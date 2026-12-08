@@ -97,11 +97,15 @@ const COMMANDS = {
     run: ([v]) => { setSound(v ? v === "on" : !soundOn()); return `sound ${soundOn() ? "on" : "off"}`; },
   },
   theme: {
-    about: "day or dusk", args: () => ["day", "dusk"],
+    about: "day, dusk, or ann-arbor (follows the sun there)", args: () => ["day", "dusk", "ann-arbor"],
     run: ([v]) => {
-      const light = document.documentElement.dataset.theme === "light";
-      if (!v || (v === "day") !== light) document.querySelector("[data-theme-toggle]").click();
-      return `theme: ${document.documentElement.dataset.theme === "light" ? "day" : "dusk"}`;
+      const want = { day: "light", dusk: "dark", "ann-arbor": "auto", auto: "auto" }[v];
+      if (v && !want) return "theme: try day, dusk or ann-arbor";
+      const root = document.documentElement, btn = document.querySelector("[data-theme-toggle]");
+      if (!want) btn.click();
+      else for (let i = 0; i < 3 && root.dataset.mode !== want; i++) btn.click();
+      const now = root.dataset.theme === "light" ? "day" : "dusk";
+      return `theme: ${root.dataset.mode === "auto" ? `Ann Arbor time (${now} there right now)` : now}`;
     },
   },
   dive: { about: "dive down to the projects", run: () => { const d = document.querySelector("[data-dive]"); if (!d) return "dive: you're already under the water"; box.close(); d.click(); return ""; } },

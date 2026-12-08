@@ -213,6 +213,9 @@ a:hover { color: var(--link); }
 .icon-btn:hover { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
 .icon-btn svg { width: 1.2rem; height: 1.2rem; }
 :root[data-theme="light"] .icon-sun, :root:not([data-theme="light"]) .icon-moon { display: none; }
+/* (with three looks, the button shows the next one: day → dusk → Ann Arbor time) */
+:root[data-mode] .icon-sun, :root[data-mode] .icon-moon, .icon-clock { display: none; }
+:root[data-mode="light"] .icon-moon, :root[data-mode="dark"] .icon-clock, :root[data-mode="auto"] .icon-sun { display: block; }
 [data-sound][aria-pressed="true"] .icon-mute, [data-sound][aria-pressed="false"] .icon-speaker { display: none; }
 
 /* ---------- Home hero ---------- */

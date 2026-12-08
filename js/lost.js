@@ -38,5 +38,5 @@ if (canvas) {
     if (!reduceMotion.matches) requestAnimationFrame(loop);
   });
   window.addEventListener("resize", () => { G.resize(); draw(); });
-  document.addEventListener("themechange", () => { G.readPalette(); draw(); });
+  document.addEventListener("themechange", () => { G.readPalette(); if (G.W) draw(); });
 }

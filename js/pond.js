@@ -2887,7 +2887,7 @@ if (sonarBtn) {
 pauseBtn.addEventListener("click", () => setRunning(!running));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { resize(); sonar.aim = null; placeAim(); frame(); });
-document.addEventListener("themechange", () => { readPalette(); frame(); });
+document.addEventListener("themechange", () => { if (!L) return; readPalette(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up
 Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast()]).then(() => {
