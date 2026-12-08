@@ -31,6 +31,8 @@
       document.documentElement.dataset.theme = light ? "light" : "dark";
       document.documentElement.dataset.mode = picked ? saved : "auto";
     } catch { document.documentElement.dataset.theme = "dark"; }
+    // (the text box can be put away, see js/pond.js)
+    try { if (localStorage.getItem("talk") === "off") document.documentElement.dataset.talk = "off"; } catch {}
     // (arriving through the water: the page starts under it, see js/tide.js)
     try { if (sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in"); } catch {}
   </script>
@@ -56,6 +58,10 @@
         </button>
         <button class="icon-btn" type="button" data-term-open aria-label="Open the pond terminal (press /)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-talk-toggle aria-pressed="true" aria-label="Hide the text box">
+          <svg class="icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="8.5" cy="10.75" r="0.6" fill="currentColor"/><circle cx="12" cy="10.75" r="0.6" fill="currentColor"/><circle cx="15.5" cy="10.75" r="0.6" fill="currentColor"/></svg>
+          <svg class="icon-hush" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m9.5 8.5 5 4.5M14.5 8.5l-5 4.5"/></svg>
         </button>
       </div>
       <nav class="nav__pages" aria-label="Pages">

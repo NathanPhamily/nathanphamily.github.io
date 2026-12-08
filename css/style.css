@@ -221,6 +221,8 @@ a:hover { color: var(--link); }
 /* ---------- Home hero ---------- */
 .hero {
   position: relative;
+  /* (the sky's color for the time of day in Ann Arbor, see js/sky.js) */
+  background: var(--sky, none);
   min-height: 100svh;
   min-height: max(100svh, 600px);
   display: flex;
@@ -326,6 +328,11 @@ a:hover { color: var(--link); }
   pointer-events: none;
 }
 .textbox p { margin: 0; text-wrap: pretty; }
+/* Put away with the speech-bubble button, to see the whole pond (it keeps its place, so the pond doesn't move) */
+.textbox { transition: opacity 220ms, translate 220ms, visibility 0s; }
+:root[data-talk="off"] .textbox { opacity: 0; translate: 0 0.5rem; visibility: hidden; transition: opacity 220ms, translate 220ms, visibility 0s 220ms; }
+[data-talk-toggle][aria-pressed="true"] .icon-hush, [data-talk-toggle][aria-pressed="false"] .icon-talk { display: none; }
+@media (prefers-reduced-motion: reduce) { .textbox, :root[data-talk="off"] .textbox { transition: none; translate: none; } }
 .textbox__arrow {
   position: absolute; right: 1rem; bottom: 0.6rem;
   font-size: 0.7rem; color: var(--ink-red);
@@ -464,7 +471,14 @@ a:hover { color: var(--link); }
 .lost p { margin-inline: auto; max-width: 32rem; }
 
 /* ---------- Projects page ---------- */
+/* The pond's sky over the top of the page (js/skyband.js): its color, then the stars, moon,
+   northern lights and weather; the page's text sits over it */
+.sky-band { position: absolute; top: 0; left: 0; width: 100%; height: min(32rem, 75vh); pointer-events: none; }
+.sky-band::before { content: ""; position: absolute; inset: 0; background: var(--sky, none); mask-image: linear-gradient(black 45%, transparent); }
+.sky-band canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask-image: linear-gradient(black 40%, transparent 92%); }
+.deep-in .sky-band { display: none; }
 .page {
+  position: relative;
   width: min(46rem, 100%);
   margin: 0 auto;
   padding: clamp(2rem, 8vh, 5rem) clamp(1.25rem, 5vw, 2rem) 4rem;
