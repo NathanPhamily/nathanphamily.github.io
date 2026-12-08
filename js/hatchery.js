@@ -328,7 +328,7 @@ function start() {
 
 function layout() { for (const b of babies) { b.G.resize(); draw(b); } }
 window.addEventListener("resize", layout);
-document.addEventListener("themechange", () => { for (const b of babies) { b.G.readPalette(); draw(b); } });
+document.addEventListener("themechange", () => { for (const b of babies) { b.G.readPalette(); if (b.G.W) draw(b); } });
 document.addEventListener("visibilitychange", start);
 reduceMotion.addEventListener("change", start);
 

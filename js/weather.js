@@ -23,7 +23,8 @@ export function annArbor(fresh = false) {
   if (KINDS.includes(fake)) return (asked = Promise.resolve({ kind: fake, temp: fake === "snow" ? 27 : 61, at: Date.now() }));
   try {
     const kept = JSON.parse(sessionStorage.getItem("weather"));
-    if (!fresh && kept && Date.now() - kept.at < KEEP) return (asked = Promise.resolve(kept));
+    // (a reading kept from before the sun times were asked for counts as out of date)
+    if (!fresh && kept && kept.sun && Date.now() - kept.at < KEEP) return (asked = Promise.resolve(kept));
   } catch { /* storage blocked */ }
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 5000);
@@ -55,6 +56,12 @@ export function sunPhase(wx, now = Date.now()) {
     if (now >= set - HOUR && now < set + 0.75 * HOUR) return "dusk";
   }
   return "night";
+}
+// Whether the sun is up in Ann Arbor right now (null without sun times, or if they're out of date)
+export function daylight(wx, now = Date.now()) {
+  if (!wx || !Array.isArray(wx.sun) || !wx.sun.length) return null;
+  if (now < wx.sun[0][0] - 24 * HOUR || now > wx.sun[wx.sun.length - 1][1] + 12 * HOUR) return null;
+  return wx.sun.some(([rise, set]) => now >= rise && now < set);
 }
 // Today's (or, after dark, tomorrow's) sunrise and sunset, as Ann Arbor clock times
 export function sunTimes(wx, now = Date.now()) {

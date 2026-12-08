@@ -549,7 +549,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   new IntersectionObserver(([e]) => { if (e.isIntersecting) start(); else cancelAnimationFrame(rafId); }).observe(section);
   window.addEventListener("scroll", () => { if (reduceMotion.matches) draw(); }, { passive: true });
   window.addEventListener("resize", () => { letGo(); layout(); draw(); });
-  document.addEventListener("themechange", () => { G.readPalette(); draw(); });
+  document.addEventListener("themechange", () => { G.readPalette(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD])]).then(() => {
