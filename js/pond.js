@@ -136,6 +136,7 @@ function buildLayout() {
     gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: H * (narrow ? 0.52 : 0.1), vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
     altaria: { s: (narrow ? 0.28 : 0.42) * k, x: W * 0.78, y: H * (narrow ? 0.44 : 0.2), vx: -1.2 * k, vy: 0, tx: W * 0.7, ty: H * 0.2, wander: 60, face: -1, sing: 0 },
     ripples: [],
+    prints: [],
     bits: [],
     shines: [],
     grass: narrow
@@ -467,6 +468,10 @@ function drawFlies() {
 }
 
 function drawRipples() {
+  if (L.wake != null) {
+    if (L.wake >= cols) L.wake = null;
+    else { L.ripples.push({ x: L.wake, y: L.waterRow + 1 + (Math.floor(L.wake / 6) % 2), age: 2, life: 14, size: 0.8 }); L.wake += 6; }
+  }
   L.ripples = L.ripples.filter((r) => r.age < (r.life || 16));
   for (const r of L.ripples) {
     const rad = (1 + r.age * 0.7) * (r.size || 1);
@@ -593,7 +598,7 @@ function spanOf(key) {
   // (While Quagsire comes back up, its spot counts as taken)
   if (L[key] && L[key].carry) return null;
   if (key === "quag") { const q = L.quag; return q.box || q.dive > 40 ? [q.x, q.x + QUAGSIRE.w * q.s, q.y + (q.dy || 0), L.waterY] : null; }
-  if (key === "lapras") { const p = L.lapras; return L.showLapras ? [p.x, p.x + LAPRAS.w * p.s, p.y + (p.dy || 0), p.y + (p.dy || 0) + LAPRAS.wet * p.s] : null; }
+  if (key === "lapras") { const p = L.lapras; return L.showLapras && !p.away ? [p.x, p.x + LAPRAS.w * p.s, p.y + (p.dy || 0), p.y + (p.dy || 0) + LAPRAS.wet * p.s] : null; }
   if (key === "wooper") { const w = L.wooper; return [w.x, w.x + SPRITES.wooper.w * w.s, L.waterY - SPRITES.wooper.h * w.s, L.waterY]; }
   return null;
 }
@@ -762,7 +767,7 @@ function quagPose(q, qw) {
 function together() {
   const w = L.wooper, q = L.quag, gl = L.gull, ev = L.together;
   if (!ev) {
-    if (!running || w.sleep || w.evolve || w.evolvePending || pointer.active || w.air) return;
+    if (L.entry || !running || w.sleep || w.evolve || w.evolvePending || pointer.active || w.air) return;
     if (q.dive == null && !q.act && Math.random() < 0.0012) L.together = { name: "five", t: 0, go: -1 };
     else if (!gl.flee && !gl.skim && !gl.swipe && Math.random() < 0.0008) startBerry();
     return;
@@ -810,6 +815,212 @@ function highFive(w, q, ev) {
     }
   } else if (g === 4) { w.hop = 1; emote(w, "♪", 20); sayIdle("WOOPER and QUAGSIRE waved at each other."); }
   if (g >= (ev.five ? 34 : 40)) endTogether();
+}
+
+/* ---------- The entrance ---------- */
+// Once a visit the pond fills up: WOOPER waddles home, something stirs the water, QUAGSIRE
+// catches his hop and sets him down, and the others arrive on the wake (about four seconds)
+const smooth = (u) => u * u * (3 - 2 * u);
+const STEPS = [[0, 3], [3, 6], [9, 15]]; // two quick steps, a pause, one slow step
+const RISE = 0.6; // how much of QUAGSIRE comes up for the catch
+function startEntry() {
+  if (L.together) endTogether();
+  settleEntry();
+  const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, gl = L.gull, al = L.altaria;
+  const ww = SPRITES.wooper.w * w.s, qw = QUAGSIRE.w * q.s, edge = L.bankEnd * cw;
+  const home = Math.max(10, edge * 0.45);
+  const qx = L.narrow ? edge + 24 * L.k : Math.max(q.minX, edge + 6 * L.k);
+  // Keeping WOOPER under the intro text wherever it passes beneath it
+  const wh = SPRITES.wooper.h * w.s, qh = QUAGSIRE.h * q.s, [right, bottom] = textEdge();
+  const room = L.waterY - wh - 6 - bottom;
+  const over = qx + qw / 2 - ww / 2 < right + 6;
+  const lift = Math.max(QUAGSIRE.wet * q.s * 0.15, Math.min(RISE * QUAGSIRE.wet * q.s - 0.1 * qh, over ? room : Infinity));
+  L.entry = {
+    t: -1, home, ww, qw, qx, lift, catch: !L.narrow, land: L.narrow ? 33 : 41,
+    hop: Math.max(0.1 * wh, Math.min(0.4 * wh, room)), up: QUAGSIRE.wet * q.s - 0.1 * qh - lift,
+    apex: Math.max(0.06 * wh, Math.min(0.3 * wh, room - lift * 0.5)),
+    from: -ww * (L.narrow ? 0.35 : 0.6), stop: home - ww * (L.narrow ? 0.15 : 0.3),
+    keep: { quag: q.x, lapras: p.x, gull: [gl.x, gl.y], altaria: [al.x, al.y] },
+  };
+  Object.assign(w, { x: L.entry.from, face: 1, vx: 0, vy: 0, jy: 0, air: false, hop: 0, act: null, target: null, sleep: false, happy: 0, emote: null, script: {} });
+  Object.assign(q, { x: qx, vx: 0, dive: null, act: null, happy: 0, shake: 0, hold: 0, dest: null, goTo: null, turn: true, emote: null, script: { sink: (QUAGSIRE.wet + 30) * q.s, lean: 0 } });
+  p.away = L.showLapras; p.glide = null; p.spout = 0; p.box = null; p.dy = p.dy || 0; p.ty = p.ty || 0;
+  gl.away = true; gl.box = null;
+  al.away = true; al.box = null;
+  // SWABLU waits in the reeds at the far bank
+  const reed = L.reeds.find((r) => r.x === cols - 5) || L.reeds[L.reeds.length - 1];
+  Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1,
+    x: reed.x * cw - (SWABLU.w * sb.s) / 2, y: L.waterY - reed.h * ch - SWABLU.h * sb.s * 0.55 });
+  try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
+}
+
+// Where the intro's words end (their lines, not their boxes), on the canvas
+function textEdge() {
+  const intro = document.querySelector(".intro"), cr = canvas.getBoundingClientRect();
+  let right = -Infinity, bottom = -Infinity;
+  if (!intro) return [right, bottom];
+  const walk = document.createTreeWalker(intro, NodeFilter.SHOW_TEXT), r = document.createRange();
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    r.selectNodeContents(n);
+    for (const b of r.getClientRects()) { right = Math.max(right, b.right - cr.left); bottom = Math.max(bottom, b.bottom - cr.top); }
+  }
+  return [right, bottom];
+}
+
+// Skipping to the end: everyone where they'd be
+function settleEntry() {
+  const e = L.entry;
+  if (!e) return;
+  L.entry = null;
+  const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, al = L.altaria;
+  if (w.script) Object.assign(w, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 20 });
+  if (q.script) Object.assign(q, { script: null, turn: false, act: null, x: e.keep.quag, tx: e.keep.quag, vx: 0 });
+  p.glide = null;
+  if (p.away) { p.away = false; p.x = e.keep.lapras; }
+  p.tx = p.x;
+  for (const [o, [x, y]] of [[L.gull, e.keep.gull], [al, e.keep.altaria]]) if (o.away) Object.assign(o, { away: false, x, y });
+  al.inbound = false;
+  if (sb.reeds) Object.assign(sb, { reeds: false, mode: "drift", wander: 0 });
+}
+
+// The timeline: QUAGSIRE under the water, and the cues for the others
+function stepEntry() {
+  const e = L.entry;
+  if (!e || !(e.step = running)) return;
+  const t = ++e.t, q = L.quag, qs = q.script, mid = e.qx + e.qw / 2;
+  if (qs) {
+    q.x = e.qx; q.vx = 0; q.turn = true;
+    const hidden = (QUAGSIRE.wet + 30) * q.s, up = e.up;
+    if (e.catch) {
+      if (t >= 27 && t <= 31) qs.sink = hidden + (up - hidden) * (1 - (1 - (t - 27) / 4) ** 2);
+      if (t > 41 && t <= 46) qs.sink = up * (1 - smooth((t - 41) / 5));
+      qs.lean = t >= 35 && t < 41 ? -0.16 * Math.sin((Math.PI * (t - 35)) / 6) : 0;
+      if (t === 28) splash(mid, 5);
+      if (t === 29) quagAct(q, "five", 18);
+      if (t === 31) { q.byV = 2.4 * L.k; say("QUAGSIRE caught WOOPER!"); }
+      if (t === 42) emote(q, "\u266a", 18);
+    } else {
+      // (on a phone: it comes up beside the landing and answers with a little splash)
+      if (t >= 32 && t <= 35) qs.sink = hidden * (1 - smooth((t - 32) / 3));
+      if (t === 33) splash(mid, 4);
+      if (t === 35) { q.byV = -2.5 * L.k; quagAct(q, "wave", 16); }
+      if (t === 39) {
+        splash(e.qx + e.qw * 0.1, 3); q.byV = 2 * L.k; emote(q, "\u266a", 18);
+        say("QUAGSIRE splashed hello!");
+      }
+    }
+    // (then back under, to come up at its usual spot)
+    if (t === 48) Object.assign(q, { script: null, turn: false, goTo: e.keep.quag, dive: 0 });
+  }
+  // The extra ripple, right where the next footstep should have landed
+  if (t === 19) {
+    sfx("bubble");
+    L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1, age: 0, life: 20, size: 1.2 });
+    for (let i = 0; i < 2; i++) drop(mid + (Math.random() - 0.5) * 12 * L.k, L.waterY, (Math.random() - 0.5) * 0.8, -0.6);
+  }
+  if (t === e.land) L.wake = Math.round((e.qx + e.qw * 0.8) / cw);
+  // Arriving on the wake
+  const top = L.narrow ? H * 0.42 : 60, al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu;
+  if (t === 34 && al.away) {
+    Object.assign(al, { away: false, inbound: true, x: W + 10, y: top + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
+      tx: W * (L.narrow ? 0.4 : 0.62), ty: top + 10 * L.k, wander: 150 });
+  }
+  if (t === 38 && gl.away) {
+    const glh = WINGULL.h * gl.s;
+    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - 150 * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
+  }
+  if (t === 41 && p.away) {
+    const to = Math.min(p.maxX, Math.max(e.keep.lapras, e.qx + e.qw + 30 * L.k));
+    Object.assign(p, { away: false, x: W + 10, face: -1, glide: { t: 0, dur: 60, from: W + 10, to } });
+  }
+  if (t === 45 && sb.reeds) {
+    Object.assign(sb, { reeds: false, mode: "drift", vy: -3 * L.k, tx: W * (L.narrow ? 0.5 : 0.66), ty: top + 40 * L.k, wander: 140 });
+    emote(sb, "\u266a", 16);
+  }
+  if (t >= 53) { L.wooper.script = null; L.wooper.wait = 30; L.entry = null; }
+}
+
+// WOOPER's part, run once QUAGSIRE has moved this tick (it lands on QUAGSIRE's head)
+function entryWooper(w, ww) {
+  const e = L.entry, t = e.t, sc = w.script, q = L.quag;
+  Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false });
+  w.vx = 0; w.target = null; w.act = null;
+  const wh = SPRITES.wooper.h * w.s, stride = (e.stop - e.from) / 3;
+  // On the head: where its feet go
+  const seat = () => {
+    const b = q.box;
+    return b ? [b[0] + b[2] / 2 - ww / 2, b[1] + b[3] * 0.1 - L.waterY] : [e.qx + e.qw / 2 - ww / 2, -e.lift];
+  };
+  STEPS.forEach(([a, b], i) => {
+    if (t < a || t > b) return;
+    const u = (t - a) / (b - a);
+    w.x = e.from + stride * (i + smooth(u));
+    sc.walk = (i + u) * Math.PI;
+    if (t === b) { print(w, ww, i % 2 ? 0.55 : 0.4); if (i === 2) w.sqV = (w.sqV || 0) + 0.05; }
+  });
+  if (t === 16) w.face = -1; // (a look back at the tracks)
+  if (t === 20) { w.face = 1; emote(w, "!", 7); }
+  if (t === 20 || t === 21) sc.sy = t === 20 ? 1.08 : 1.04;
+  if (t >= 22 && t < 25) { const k = t - 21; sc.sy = 1 - k * 0.035; sc.sx = 1 + k * 0.025; }
+  if (!e.catch && t >= 25 && t <= 33) {
+    // A hop onto its spot
+    const u = (t - 25) / 8;
+    w.x = e.stop + (e.home - e.stop) * smooth(u);
+    w.jy = -4 * e.hop * u * (1 - u);
+    sc.sy = 1.05; sc.sx = 0.97;
+    if (t === 33) {
+      w.jy = 0; w.sqV = (w.sqV || 0) + 0.12;
+      dust(w.x + ww * 0.3, L.waterY - 2, -1); dust(w.x + ww * 0.7, L.waterY - 2, 1);
+      print(w, ww, 0.4); print(w, ww, 0.55);
+    }
+  }
+  if (!e.catch && t === 40) emote(w, "\u266a", 14);
+  if (e.catch && t >= 25 && t < 31) {
+    // The hop, out over the water
+    const u = (t - 25) / 6, [cx, cy] = seat();
+    // (across low, then up onto the head)
+    w.x = e.stop + (cx - e.stop) * (1 - (1 - u) ** 2);
+    w.jy = cy * u * u - 4 * e.apex * u * (1 - u);
+    sc.sy = 1.06; sc.sx = 0.96; sc.rot = 0.12 * Math.sin(Math.PI * u);
+  }
+  if (e.catch && t >= 31 && t < 35) {
+    [w.x, w.jy] = seat();
+    if (t === 31) { sc.sy = 0.9; sc.sx = 1.06; }
+    e.held = [w.x, w.jy];
+  }
+  if (e.catch && t >= 35 && t <= 41) {
+    // Tipped gently back onto the bank, into its spot
+    const u = (t - 35) / 6, [hx, hy] = e.held;
+    w.x = hx + (e.home - hx) * smooth(u);
+    w.jy = hy * (1 - u) ** 3;
+    sc.rot = -0.3 * Math.sin(Math.PI * u);
+    if (t === 41) {
+      w.jy = 0; w.sqV = (w.sqV || 0) + 0.12;
+      dust(w.x + ww * 0.3, L.waterY - 2, -1); dust(w.x + ww * 0.7, L.waterY - 2, 1);
+      print(w, ww, 0.4); print(w, ww, 0.55);
+    }
+  }
+  if (t >= 44 && t < 52) {
+    // Shaking one muddy foot dry
+    const lift = 0.55 + 0.45 * Math.abs(Math.sin(t * 1.6));
+    sc.walk = Math.PI + Math.asin(lift); sc.still = true; sc.rot = -0.06 + Math.sin(t * 2.6) * 0.05;
+    const b = w.box;
+    if (b) for (let i = 0; i < 2; i++) L.bits.push({ x: b[0] + b[2] * 0.56, y: b[1] + b[3] * 0.9, vx: (Math.random() - 0.3) * 2.4 * L.k, vy: -1.6 * L.k - Math.random() * 1.6 * L.k, g: 0.6 * L.k, age: 0, life: 10, chars: "'.", ink: INK.mud });
+    if (t === 46) sayIdle("WOOPER shook the mud off one foot.");
+  }
+}
+
+// Little footprints in the mud, fading
+function print(w, ww, at) {
+  L.prints.push({ x: Math.round((w.x + ww * (w.face > 0 ? at : 1 - at)) / cw), age: 0 });
+}
+function drawPrints() {
+  L.prints = L.prints.filter((p) => p.age < 40);
+  for (const p of L.prints) {
+    if (p.x <= L.bankEnd - 1) put(p.x, L.waterRow, p.age < 26 ? "o" : ".", INK.mud);
+    p.age++;
+  }
 }
 
 // The berry: lying on the bank, in WOOPER's mouth, or in WINGULL's beak
@@ -1365,6 +1576,7 @@ function drawLegendSky() {
 
 function paintActors() {
   const t = tick;
+  stepEntry();
   together();
 
   // Quagsire, waist deep: wades about, looks around, dives and comes up elsewhere, and
@@ -1376,9 +1588,9 @@ function paintActors() {
     if (q.happy > 0) q.happy--;
     if (q.act && ++q.act.t >= q.act.dur) q.act = null;
     if (q.dive != null) q.act = null;
-    if (q.dive == null && near(q, 120) && !q.noticed) { q.noticed = true; emote(q, "!", 16); quagAct(q, "wave", 44); }
+    if (q.dive == null && !q.script && near(q, 120) && !q.noticed) { q.noticed = true; emote(q, "!", 16); quagAct(q, "wave", 44); }
     if (!near(q, 260)) q.noticed = false;
-    if (q.dive == null && !q.act && !L.together && Math.random() < 0.0055) {
+    if (q.dive == null && !q.act && !L.together && !L.entry && Math.random() < 0.0055) {
       const r = Math.random();
       quagAct(q, r < 0.24 ? "scratch" : r < 0.44 ? "stretch" : r < 0.62 ? "pat" : r < 0.78 ? "slap" : r < 0.9 ? "twirl" : "wave");
     }
@@ -1386,15 +1598,15 @@ function paintActors() {
     // Now and then it watches ALTARIA go by
     if (Math.random() < 0.008) q.lookTo = Math.max(-1, Math.min(1, (L.altaria.x - q.x) / 300));
     const qw = QUAGSIRE.w * q.s;
-    if (q.dive == null && !q.act && !q.happy) roam(q, q.minX, q.maxX, 1.1 * L.k);
+    if (q.dive == null && !q.act && !q.happy && !q.script) roam(q, q.minX, q.maxX, 1.1 * L.k);
     else q.vx = (q.vx || 0) * 0.85;
-    if (q.dive == null) lane(q, "quag", qw, ["lapras"]);
+    if (q.dive == null && !q.script) lane(q, "quag", qw, ["lapras"]);
     const wading = Math.abs(q.vx) > 0.2;
     if (wading) q.ph = (q.ph || 0) + Math.abs(q.vx) * 0.22;
     const center = q.x + (QUAGSIRE.w * q.s) / 2;
     const look = pointer.active ? Math.max(-1, Math.min(1, (pointer.x - center) / 300)) : q.lookTo || 0;
     q.look += (look - q.look) * 0.15;
-    if (q.dive == null && !q.act && !q.happy && !L.together && Math.random() < 0.0018) q.dive = 0;
+    if (q.dive == null && !q.act && !q.happy && !L.together && !L.entry && Math.random() < 0.0018) q.dive = 0;
     let sink = 0;
     if (q.dive != null) {
       const d = ++q.dive;
@@ -1447,9 +1659,10 @@ function paintActors() {
         if (Math.random() < 0.5) say("QUAGSIRE resurfaced. It looks pleased about it.");
       }
     }
+    if (q.script) sink = q.script.sink;
     // Floating on a buoyancy spring, and leaning into its stroke
     const qfl = spring(q, "by", 0, 0.07, 0.9);
-    spring(q, "tilt", q.vx * 0.04, 0.12, 0.8);
+    spring(q, "tilt", q.vx * 0.04 + (q.script ? q.script.lean : 0), 0.12, 0.8);
     const bob = (wading ? -Math.abs(Math.sin(q.ph)) * 4 * L.k : Math.sin(t * 0.07) * 2.5 * L.k) + qfl;
     const qa = quagPose(q, qw);
     const qBox = actor(QUAGSIRE, q.x, q.y + bob + sink + (q.dy || 0), q.s,
@@ -1468,7 +1681,7 @@ function paintActors() {
 
   // Lapras roaming the pond, turning to face where it swims, humming now and then
   const p = L.lapras;
-  if (L.showLapras && !carry("lapras")) {
+  if (L.showLapras && !p.away && !carry("lapras")) {
     if (p.blink > 0) p.blink--; else if (Math.random() < 0.008) p.blink = 2;
     if (p.sing > 0) p.sing--;
     if (near(p, 110) && !p.noticed) { p.noticed = true; emote(p, "\u266a", 20); }
@@ -1480,14 +1693,21 @@ function paintActors() {
       p.spout = 26;
       if (Math.random() < 0.5) sayIdle("LAPRAS sent a spray of water into the air.");
       const w = L.wooper;
-      if (!w.sleep && !w.evolve) { emote(w, "!", 14); w.hop = 1; }
+      if (!w.sleep && !w.evolve && !w.script) { emote(w, "!", 14); w.hop = 1; }
     }
     if (p.spout > 0) p.rest = Math.max(p.rest || 0, 2);
-    roam(p, p.minX, p.maxX, 1.4 * L.k);
-    lane(p, "lapras", LAPRAS.w * p.s, ["quag", "wooper"]);
+    if (p.glide) {
+      // Gliding in from the far side, slowing as it arrives
+      const g = p.glide, x = g.from + (g.to - g.from) * Math.sin((Math.PI / 2) * (++g.t / g.dur));
+      p.vx = x - p.x; p.x = x;
+      if (g.t >= g.dur) { p.glide = null; p.tx = p.x; p.rest = 30; }
+    } else {
+      roam(p, p.minX, p.maxX, 1.4 * L.k);
+      lane(p, "lapras", LAPRAS.w * p.s, ["quag", "wooper"]);
+    }
     if (Math.abs(p.vx) > 0.15) p.face = Math.sign(p.vx);
     const pbob = Math.sin(t * 0.08) * 2 * L.k + spring(p, "by", 0, 0.07, 0.9);
-    spring(p, "tilt", p.vx * 0.025, 0.1, 0.82);
+    spring(p, "tilt", Math.max(-0.06, Math.min(0.06, p.vx * 0.025)), 0.1, 0.82);
     p.box = actor(LAPRAS, p.x, p.y + pbob + p.dy, p.s, { t, blink: p.blink > 0, sing: p.sing > 0 },
       { wet: LAPRAS.wet - pbob / p.s, flip: p.face > 0, rot: Math.sin(t * 0.06) * 0.02 + p.tilt });
     wake(p, LAPRAS.w * p.s, p.y + p.dy + LAPRAS.wet * p.s, 0.35);
@@ -1496,7 +1716,7 @@ function paintActors() {
       const hx = p.box[0] + p.box[2] * (p.face > 0 ? 0.68 : 0.32), hy = p.box[1] + p.box[3] * 0.05;
       if (p.spout > 4) for (let i = 0; i < 2; i++) drop(hx + (Math.random() - 0.5) * 10 * L.k, hy, (Math.random() - 0.5) * 0.9, -1.5 - Math.random() * 0.7);
     }
-  } else if (!L.showLapras) p.box = null;
+  } else if (!L.showLapras || p.away) p.box = null;
 
   // Wooper on the bank: a little overworld routine of random actions, like in the games
   const w = L.wooper;
@@ -1507,7 +1727,8 @@ function paintActors() {
     const lap = spanOf("lapras");
     if (lap && lap[0] < maxX + ww) maxX = Math.max(minX + 1, lap[0] - ww - 10);
     if (w.busy > 0) w.busy--;
-    if (near(w, 150) && !w.noticed && !w.evolve && !w.busy) {
+    if (w.script && L.entry && L.entry.step) entryWooper(w, ww);
+    if (near(w, 150) && !w.noticed && !w.evolve && !w.busy && !w.script) {
       w.noticed = true;
       if (w.sleep) { w.sleep = false; say("WOOPER woke up!", true); }
       w.act = null;
@@ -1515,12 +1736,12 @@ function paintActors() {
       w.hop = w.hop || 1; w.idle = 0;
     }
     if (!near(w, 320)) w.noticed = false;
-    const following = pointer.active && pointer.y > H * 0.3 && !w.sleep && !w.evolve && !w.busy;
+    const following = pointer.active && pointer.y > H * 0.3 && !w.sleep && !w.evolve && !w.busy && !w.script;
     if (following) {
       w.act = null;
       w.target = Math.max(minX, Math.min(maxX, pointer.x - ww / 2));
       w.speed = Math.abs(w.target - w.x) > 160 * L.k ? 5.6 * L.k : 3.2 * L.k; // runs over when you're far
-    } else if (!w.sleep && !w.evolve && !w.act && --w.wait <= 0) startWooperAct(w, minX, maxX);
+    } else if (!w.sleep && !w.evolve && !w.act && !w.script && --w.wait <= 0) startWooperAct(w, minX, maxX);
     if (w.sleep || w.evolve) w.act = null;
     if (w.target != null) w.target = Math.min(w.target, maxX);
     const wspd = w.speed || 3.2 * L.k, running = wspd > 4 * L.k;
@@ -1532,7 +1753,7 @@ function paintActors() {
     } else if (w.target != null && !following && Math.abs(w.vx) < 0.3 * L.k) w.target = null;
     const vx0 = w.vx;
     w.vx += (want - w.vx) * (w.air ? 0.04 : want ? 0.22 : 0.3);
-    w.x = Math.max(minX, w.x + w.vx);
+    if (!w.script) w.x = Math.max(minX, w.x + w.vx);
     const ax = w.vx - vx0;
     const moving = Math.abs(w.vx) > 0.35 * L.k;
     if (moving && !w.air) {
@@ -1636,16 +1857,20 @@ function paintActors() {
       if (w.trick === "flip") trickRot = -(w.face > 0 ? 1 : -1) * e * Math.PI * 2;
       else wsx *= Math.cos(e * Math.PI * 4);
     }
+    const sc = w.script;
+    if (sc && sc.sx) { wsx *= sc.sx; wsy *= sc.sy; wrot += sc.rot; }
+    if (sc && sc.walk != null) w.ph = sc.walk;
     const sq = Math.max(-0.1, Math.min(0.12, spring(w, "sq", w.air ? -Math.min(0.06, (Math.abs(w.vy) / L.k) * 0.008) : 0, 0.32, 0.7)));
     const breath = moving ? 0 : Math.sin(t * (w.sleep ? 0.07 : 0.12)) * (w.sleep ? 0.025 : 0.015);
     const ws = w.s * pulse;
-    const stepping = moving && !w.air;
-    const bounce = stepping ? Math.abs(Math.sin(w.ph)) * (running ? 8 : 5) * L.k : 0;
+    const stepping = (moving && !w.air) || (sc != null && sc.walk != null);
+    const swing = stepping && !(sc && sc.still);
+    const bounce = swing ? Math.abs(Math.sin(w.ph)) * (running ? 8 : 5) * L.k : 0;
     const wy = L.waterY - (SPRITES.wooper.h - 2) * ws + w.jy - bounce;
     const mood = w.happy > 0 ? "happy" : w.sleep ? "sleep" : "";
     w.box = actor(SPRITES.wooper, w.x - (SPRITES.wooper.w * (ws - w.s)) / 2, wy, ws,
       { t, blink: (w.blink > 0 || w.sleep || (a && a.name === "yawn" && a.t > 4 && a.t < a.dur - 4)) && !glow, mood, walk: stepping ? w.ph : null, ...pose, ...(evolved && w.happy > 0 ? { up: 1, wave: 1 } : {}) },
-      { rot: (stepping ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
+      { rot: (swing ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
   }
 
   // The sky: where the birds may fly
@@ -1661,8 +1886,8 @@ function paintActors() {
 
   // Birds give each other room: close ones push apart
   const fliers = [[gl, glw, glh], [al, alw, alh]];
-  if (!sb.perch && sb.mode !== "perch") fliers.push([sb, sbw, sbh]);
-  for (let i = fliers.length - 1; i >= 0; i--) if (fliers[i][0].carry) fliers.splice(i, 1);
+  if (!sb.perch && sb.mode !== "perch" && !sb.reeds) fliers.push([sb, sbw, sbh]);
+  for (let i = fliers.length - 1; i >= 0; i--) if (fliers[i][0].carry || fliers[i][0].away) fliers.splice(i, 1);
   for (let i = 0; i < fliers.length; i++) {
     for (let j = i + 1; j < fliers.length; j++) {
       const [a, aw, ah] = fliers[i], [b, bw, bh] = fliers[j];
@@ -1684,7 +1909,10 @@ function paintActors() {
     if (sb.on === "lapras") return L.showLapras && lp.box && !lp.spout && !lp.carry ? [lp.box[0] + lp.box[2] * (lp.face > 0 ? 0.52 : 0.48) - sbw / 2, lp.box[1] - sbh * 0.82] : null;
     return qb && L.quag.dive == null && !L.quag.carry && !(L.quag.act && !["pat", "wave"].includes(L.quag.act.name)) ? [qb[0] + qb[2] * 0.5 - sbw / 2, qb[1] - sbh * 0.9] : null;
   };
-  if (!carry("swablu", { bottom, left, top })) {
+  if (sb.reeds) {
+    beat(sb, 0.55, false, 0.3);
+    sb.box = actor(SWABLU, sb.x, sb.y + Math.sin(t * 0.1) * 1.5 * L.k, sb.s, { t, ph: sb.ph, amp: sb.amp, fold: 1, blink: Math.random() < 0.02 }, { flip: sb.face > 0, mid: true });
+  } else if (!carry("swablu", { bottom, left, top })) {
     if (sb.perch && (!seat() || --sb.perchT <= 0 || near(sb, 60))) {
       const startled = sb.on === "lapras" ? lp.spout > 0 : L.quag.dive != null;
       sb.perch = false; sb.mode = "drift"; sb.wander = 30; sb.vy = -2.5 * L.k;
@@ -1762,7 +1990,8 @@ function paintActors() {
   // Wingull riding the wind across the sky: a glide that slowly sinks, bursts of wingbeats
   // that climb, and now and then a dive to skim the water
   bottom = Math.max(top, floor - glh);
-  if (!carry("gull", { bottom, left, top })) {
+  if (gl.away) gl.box = null;
+  else if (!carry("gull", { bottom, left, top })) {
     if (gl.flee > 0) gl.flee--;
     if (near(gl, 80) && !gl.flee) { gl.flee = 40; gl.flap = 30; gl.skim = 0; emote(gl, "!", 14); }
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.0035) {
@@ -1827,7 +2056,8 @@ function paintActors() {
   // Altaria soaring: slow, deep beats of its cloud wings to climb, long glides between,
   // wide easy turns. It hums when you come near; poking it starts a DRAGON DANCE loop
   bottom = Math.max(top, floor - alh);
-  if (!carry("altaria", { bottom, left, top })) {
+  if (al.away) al.box = null;
+  else if (!carry("altaria", { bottom, left, top })) {
     if (al.sing > 0) al.sing--;
     if (near(al, 100) && !al.noticed && !al.trick) {
       al.noticed = true; al.sing = 60; emote(al, "♪", 24);
@@ -1866,7 +2096,8 @@ function paintActors() {
       al.x += al.vx; al.y += al.vy;
       if (al.y > bottom) { al.y = bottom; al.vy = Math.min(0, al.vy); }
       if (al.y < top - 20 * L.k) { al.y = top - 20 * L.k; al.vy = Math.max(0, al.vy); }
-      al.x = Math.max(left - 20, Math.min(W - alw + 20, al.x));
+      if (al.inbound) al.inbound = al.x > W - alw;
+      else al.x = Math.max(left - 20, Math.min(W - alw + 20, al.x));
       if (Math.abs(al.vx) > 0.25 * L.k) al.face = Math.sign(al.vx);
       alRot = Math.max(-0.14, Math.min(0.14, al.vx * 0.04 + al.vy * 0.05 * al.face));
     }
@@ -2188,6 +2419,7 @@ function update() {
   drawFog();
   drawBolt();
   drawSeason();
+  drawPrints();
   drawLegendSky();
   baseChars.set(chars); baseInks.set(inks); baseRgb.set(rgb);
   drawnBefore = drawn; drawn = [];
@@ -2331,6 +2563,12 @@ document.addEventListener("pond:cmd", (e) => {
     // (at freezing or below in Ann Arbor, it comes down as snow)
     startRain(rnd(400, 600), false, real ? real.temp <= 32 : season === "winter");
     d.reply = rain.snow ? "it started to snow." : "it started to rain.";
+  } else if (d.cmd === "arrival") {
+    if (reduceMotion.matches) { d.reply = "arrival: reduced motion is on, so everyone's already here."; return; }
+    if (!running) { d.reply = "arrival: the pond is paused"; return; }
+    if (grip || L.wooper.evolve || L.wooper.evolvePending) { d.reply = "arrival: WOOPER is busy right now"; return; }
+    startEntry();
+    d.reply = "here comes WOOPER...";
   } else if (d.cmd === "time") {
     d.reply = `${phase} at the pond, ${season} (by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`;
   }
@@ -2388,6 +2626,7 @@ function poke(e) {
 
 // Pressing on a Pokémon: a click pokes it, a drag picks it up (see Picking them up)
 canvas.addEventListener("pointerdown", (e) => {
+  if (L && L.entry) settleEntry();
   const p = local(e);
   const key = running && L && !(fish && fish.state === "bite") ? whoAt(p) : null;
   if (!key) { poke(e); return; }
@@ -2417,6 +2656,7 @@ canvas.addEventListener("pointerleave", () => { pointer.active = false; updateTa
 canvas.addEventListener("touchstart", (e) => { if (running && L && whoAt(local(e.touches[0]))) e.preventDefault(); }, { passive: false });
 // Heading to the daycare: WOOPER jumps in first (see js/tide.js)
 document.addEventListener("dive", () => {
+  if (L && L.entry) settleEntry();
   const w = L && L.wooper;
   if (!w || w.evolve) return;
   w.sleep = false; w.hop = 1; emote(w, "!", 16);
@@ -2450,6 +2690,9 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   const lg = new URLSearchParams(location.search).get("legend");
   if (lg != null) callLegend(LEGENDS[lg] ? lg : undefined);
   if (new URLSearchParams(location.search).has("evolve")) startEvolving(true);
+  let arrived = false;
+  try { arrived = !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
+  if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); }
   else annArbor().then(setReal);
   frame();
