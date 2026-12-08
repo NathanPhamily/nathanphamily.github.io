@@ -325,7 +325,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
   canvas.addEventListener("pointerdown", (e) => {
     const p = at(e);
-    if (flipSignal(p)) return;
     const m = whoAt(p);
     // (in the dark, a tap sends LANTURN over there; the chest only opens where it's lit)
     if (!m && lan.on) {
@@ -354,7 +353,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       h.vy += (((p.y - h.y) / dt) * TICK_MS - h.vy) * 0.5;
       Object.assign(h, { x: p.x, y: p.y, t: now });
       redraw();
-    } else canvas.style.cursor = whoAt(p) ? "grab" : signalAt(p) ? "pointer" : "";
+    } else canvas.style.cursor = whoAt(p) ? "grab" : "";
     if (!held && e.pointerType === "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = Infinity; if (reduceMotion.matches && lan.on) redraw(); }
   });
   canvas.addEventListener("pointerleave", () => { if (lan.aimT === Infinity) lan.aim = null; });
@@ -384,80 +383,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (reduceMotion.matches) redraw();
   }
 
-  /* ---------- Echo to signal: at the bottom of the dive, three echoes in the dark settle into
-     CALEB's A/B/C sensor signals as you scroll down, and ripple back out as you scroll up. The
-     vote demo in CALEB's entry is the source of truth: it sets the signals, and tapping a
-     settled signal flips that sensor's vote there ---------- */
-  const vote = document.querySelector("[data-sensor-vote]");
-  const votes = vote ? [...vote.querySelectorAll("input")] : [];
-  const SETTLE = [0.8, 0.98];
-  const ease3 = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-  // 0 out in the water, 1 settled (reduced motion only ever shows it settled)
-  const settle = (p) => (!votes.length || p < SETTLE[0] ? 0 : reduceMotion.matches ? 1 : ease3((p - SETTLE[0]) / (SETTLE[1] - SETTLE[0])));
-  function traces() {
-    const L = Math.max(24, Math.min(G.cols - 14, 110)), x0 = Math.round((G.cols - L) / 2);
-    const gap = Math.max(6, Math.round(G.rows * 0.1)), y0 = Math.round(G.rows * 0.28);
-    return votes.map((input, i) => ({ input, i, name: "ABC"[i], x0, L, y: y0 + i * gap }));
-  }
-  // A settled signal: low, or a pulse up while its sensor predicts impact
-  function shape(t) {
-    const out = [], a = Math.round(t.L * 0.35), b = Math.round(t.L * 0.67), on = t.input.checked;
-    for (let j = 0; j < t.L; j++) {
-      if (on && (j === a || j === b)) out.push([j, -2, "|"], [j, -1, "|"], [j, 0, "|"]);
-      else out.push([j, on && j > a && j < b ? -3 : 0, "_"]);
-    }
-    return out;
-  }
-  const signalAt = (pt) => settle(depthAt().p) > 0.9 && traces().find((t) => pt.x >= (t.x0 - 5) * G.cw && pt.x <= (t.x0 + t.L + 5) * G.cw && pt.y >= (t.y - 4) * G.ch && pt.y <= (t.y + 2) * G.ch);
-  function flipSignal(pt) {
-    const t = signalAt(pt);
-    if (!t) return false;
-    t.input.checked = !t.input.checked;
-    t.input.dispatchEvent(new Event("change", { bubbles: true }));
-    sfx("pop");
-    say(`Sensor ${t.name} ${t.input.checked ? "now predicts impact" : "took back its vote"}. ${vote.querySelector("output").textContent}`, 4000);
-    redraw();
-    return true;
-  }
-  function drawSignals(p) {
-    const s = settle(p);
-    if (s <= 0) return;
-    const b = ease3((s - 0.15) / 0.75), fade = Math.min(1, s / 0.15), font = ctx.font;
-    const ON = "#f2cf5b", OFF = "#8fb3a6", label = (G.W < 520 ? 12 : 13) + 'px "JetBrains Mono", ui-monospace, monospace';
-    ctx.save();
-    ctx.globalAlpha = fade;
-    const ts = traces();
-    for (const t of ts) {
-      const cells = shape(t), n = cells.length, on = t.input.checked;
-      const cx = t.x0 + t.L * (0.2 + 0.3 * t.i), cy = t.y - 1, R = t.L * 0.14 * (0.5 + 0.5 * Math.min(1, s / 0.3)), ry = (R * G.cw) / G.ch;
-      ctx.fillStyle = b > 0.85 ? (on ? ON : OFF) : "#a4d4c7";
-      cells.forEach(([j, dy, c], k) => {
-        // (each character starts on its ripple and slides to its place on the signal)
-        const th = (k / n) * Math.PI * 2 + t.i * 0.7, rx = cx + Math.cos(th) * R, ry0 = cy + Math.sin(th) * ry;
-        const x = rx + (t.x0 + j - rx) * b, y = ry0 + (t.y + dy - ry0) * b + Math.sin((j / t.L) * 9 - s * 6 + t.i * 0.8) * 1.6 * Math.sin(Math.PI * b);
-        const ch = b > 0.85 ? c : b > 0.35 || Math.abs(Math.sin(th)) > 0.7 ? "~" : Math.cos(th) < 0 ? "(" : ")";
-        ctx.fillText(ch, x * G.cw, y * G.ch);
-      });
-    }
-    if (b > 0.6) {
-      // (each one's name and vote, and what the vote decides)
-      ctx.globalAlpha = (fade * (b - 0.6)) / 0.4;
-      ctx.font = label;
-      ctx.textBaseline = "middle";
-      for (const t of ts) {
-        const y = (t.y - 0.5) * G.ch;
-        ctx.fillStyle = "#e3e6db"; ctx.textAlign = "right"; ctx.fillText(t.name, (t.x0 - 2) * G.cw, y);
-        ctx.fillStyle = t.input.checked ? ON : OFF; ctx.textAlign = "left"; ctx.fillText(t.input.checked ? "1" : "0", (t.x0 + t.L + 2) * G.cw, y);
-      }
-      const mid = (ts[0].x0 + ts[0].L / 2) * G.cw, out = vote.querySelector("output").textContent;
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#cfd5c8"; ctx.fillText("CALEB \u00b7 2-of-3 sensor vote", mid, (ts[0].y - 6) * G.ch);
-      ctx.fillStyle = /Brake requested/.test(out) ? ON : "#e3e6db"; ctx.fillText(out, mid, (ts[2].y + 3) * G.ch);
-      ctx.fillStyle = OFF; ctx.fillText((matchMedia("(pointer: coarse)").matches ? "tap" : "click") + " a signal to change its vote", mid, (ts[2].y + 6) * G.ch);
-    }
-    ctx.restore();
-    ctx.font = font;
-  }
   canvas.addEventListener("pointercancel", letGo);
   canvas.addEventListener("lostpointercapture", letGo);
   // (a touch that starts on one carries it instead of scrolling the page)
@@ -602,7 +527,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     G.render();
     drawDark(top, H);
     const p = depthAt().p;
-    drawSignals(p);
     if (hint) hint.style.opacity = p > 0.97 && !(performance.now() < (say.until || 0)) ? "0" : "1";
     if (up) { up.style.opacity = p > 0.06 ? "0" : "1"; up.style.pointerEvents = p > 0.06 ? "none" : ""; }
   }
@@ -626,8 +550,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   window.addEventListener("scroll", () => { if (reduceMotion.matches) draw(); }, { passive: true });
   window.addEventListener("resize", () => { letGo(); layout(); draw(); });
   document.addEventListener("themechange", () => { G.readPalette(); draw(); });
-  // (the vote demo changed: with no ticking, the signals catch up here)
-  if (vote) for (const ev of ["change", "click"]) vote.addEventListener(ev, () => { if (reduceMotion.matches) redraw(); });
   document.addEventListener("visibilitychange", start);
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD])]).then(() => {
