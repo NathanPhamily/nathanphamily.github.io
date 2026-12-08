@@ -310,6 +310,28 @@ a:hover { color: var(--link); }
   transition: opacity 300ms, color 150ms;
 }
 .deep__up:hover { color: var(--text); }
+/* the depth gauge down the right side: a track with the zones marked, and the reading */
+.deep__gauge {
+  --p: 0; position: absolute; right: clamp(0.75rem, 2.5vw, 2rem); top: 50%; translate: 0 -50%;
+  height: min(46vh, 22rem); width: 1px; pointer-events: none;
+  font-family: var(--mono); color: var(--muted);
+}
+.deep__track { position: absolute; inset: 0; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.deep__track span { position: absolute; right: 0; width: 7px; height: 1px; background: var(--muted); }
+.deep__mark {
+  position: absolute; right: -4px; top: calc(var(--p) * 100%); translate: 0 -50%;
+  display: flex; align-items: center; gap: 0.5rem; flex-direction: row-reverse; white-space: nowrap;
+}
+.deep__mark::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-gold); }
+.deep__mark b { font-weight: 500; font-size: 0.8rem; color: var(--text); }
+.deep__mark i { font-style: normal; font-size: 0.7rem; }
+.deep__mark b, .deep__mark i { padding: 0.1rem 0.35rem; background: color-mix(in srgb, var(--bg) 80%, transparent); }
+@media (max-width: 520px) {
+  .deep__gauge { height: 34vh; }
+  .deep__mark { flex-direction: column-reverse; align-items: flex-end; gap: 0.2rem; }
+  .deep__mark::before { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
+  .deep__mark b, .deep__mark i { margin-right: 0.9rem; }
+}
 [data-pause][data-state="playing"] .icon-play, [data-pause][data-state="paused"] .icon-pause { display: none; }
 
 /* ---------- Game text box and battle tags ---------- */

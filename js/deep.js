@@ -5,6 +5,8 @@
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, loadCast, makeShiny } from "./cast.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
 import { sfx } from "./sound.js";
+import { sunAt, moonAt, lightOf } from "./sky.js";
+import { annArbor } from "./weather.js";
 
 const section = document.querySelector("[data-deep]");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -15,15 +17,24 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   section.hidden = false;
   const canvas = section.querySelector("canvas"), hint = section.querySelector(".deep__hint"), up = section.querySelector(".deep__up");
   const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
-  // Who swims where: depth is a share of the whole dive, speed in pixels a tick
+  // Who swims where: depth is a share of the whole dive, speed in pixels a tick. Each starts
+  // at its own depth and wanders up and down its range, so neighbors' waters overlap
+  // (CHINCHOU even goes down into the dark, lures and all)
   const swimmers = [
-    { name: "MANTINE", def: MANTINE, depth: 0.14, size: 0.95, speed: 1.3, bob: 12, dir: -1 },
-    { name: "HORSEA", def: HORSEA, depth: 0.28, size: 0.55, speed: 0.5, bob: 16, dir: 1 },
-    { name: "WAILMER", def: WAILMER, depth: 0.415, size: 0.85, speed: 0.8, bob: 10, dir: -1 },
-    { name: "CHINCHOU", def: CHINCHOU, depth: 0.55, size: 0.6, speed: 0.6, bob: 14, dir: 1 },
+    { name: "MANTINE", def: MANTINE, depth: 0.14, range: [0.08, 0.34], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
+    { name: "HORSEA", def: HORSEA, depth: 0.28, range: [0.17, 0.46], size: 0.55, speed: 0.5, bob: 16, dir: 1 },
+    { name: "WAILMER", def: WAILMER, depth: 0.415, range: [0.3, 0.64], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
+    { name: "CHINCHOU", def: CHINCHOU, depth: 0.55, range: [0.42, 0.86], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
   ];
-  for (const m of swimmers) Object.assign(m, { off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false });
+  for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
+  let ptr = null, plankton = [], beams = [], schools = [], jellies = [], floorBits = [], bg = [0, 0, 0];
+  const crab = { x: null, dir: 1, rest: 0, scare: 0 };
+  const view = section.querySelector(".deep__view"), gauge = section.querySelector("[data-gauge]");
+  // The real sky over Ann Arbor, for the light coming down through the water
+  let sun = sunAt(), moon = moonAt(), wx = null;
+  annArbor().then((w) => { wx = w; }).catch(() => {});
+  setInterval(() => { sun = sunAt(); moon = moonAt(); }, 60 * 1000);
 
   /* ---------- The abyss: past CHINCHOU it gets dark. LANTURN swims after your pointer (on a
      phone it wanders, and goes where you tap), and only what its light reaches shows:
@@ -190,6 +201,197 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
   }
 
+  /* ---------- The light from above: sunbeams by day, gold ones at sunset, a little silver from
+     the moon at night (none on a moonless one), dulled when it's cloudy over Ann Arbor ---------- */
+  const isLight = () => document.documentElement.dataset.theme === "light";
+  const mix = (a, b, t) => (Math.round(a[0] + (b[0] - a[0]) * t) << 16) | (Math.round(a[1] + (b[1] - a[1]) * t) << 8) | Math.round(a[2] + (b[2] - a[2]) * t);
+  function readBg() {
+    sg.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#000";
+    const h = sg.fillStyle.startsWith("#") ? sg.fillStyle : "#000000";
+    bg = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  }
+  function skyLight() {
+    const w = lightOf(sun.alt), moonlit = moon.alt > 0 ? moon.lit : 0, c = [0, 0, 0];
+    const parts = [[w.day, [255, 244, 210], 1], [w.gold, [255, 182, 104], 0.85], [w.blue, [150, 170, 236], 0.3], [w.night, [200, 214, 244], 0.5 * moonlit]];
+    let sum = 0, s = 0;
+    for (const [wt, col, str] of parts) { sum += wt; s += wt * str; col.forEach((v, i) => { c[i] += v * wt; }); }
+    const dull = wx && ["cloudy", "fog", "rain", "snow", "storm"].includes(wx.kind) ? 0.6 : 1;
+    // (on a pale page the light has to be darker than the page to show)
+    return { c: c.map((v) => (v / (sum || 1)) * (isLight() ? 0.6 : 1)), s: (s / (sum || 1)) * dull };
+  }
+  const shaft = () => (sun.az < 0 ? 0.3 : -0.3);
+  function drawBeams(row0, floor, t, sl) {
+    if (sl.s < 0.04) return;
+    const end = floor * 0.36, slope = shaft();
+    for (const b of beams) for (let y = 0; y < G.rows; y++) {
+      const wy = row0 + y;
+      if (wy < 2 || wy > end) continue;
+      const fade = (1 - wy / end) ** 1.4 * sl.s, cx = b.x + slope * wy + Math.sin(t * 0.025 + b.ph) * 2 * (wy / end);
+      for (let x = Math.floor(cx - b.w); x <= cx + b.w; x++) {
+        const v = fade * (1 - Math.abs(x - cx) / (b.w + 0.5));
+        // (motes in the light, shimmering)
+        const h = (Math.imul(x, 73856093) ^ Math.imul(Math.floor(wy), 19349663) ^ Math.imul(Math.floor(t / 3 + b.ph * 10), 83492791)) >>> 0;
+        if ((h % 1000) / 1000 > 0.15 + v * 1.1) continue;
+        G.putRgb(x, y, v > 0.5 ? ":" : v > 0.22 ? "'" : ".", mix(bg, sl.c, 0.25 + 0.65 * v));
+      }
+    }
+  }
+  // (and the shafts themselves, a soft glow behind the motes)
+  function drawShafts(top, H, t, sl) {
+    const endRow = (H * 0.36) / G.ch, endY = endRow * G.ch - top;
+    if (sl.s < 0.04 || endY < 0) return;
+    const slope = shaft(), day = isLight(), [r, g, b] = day ? [255, 251, 238] : sl.c.map(Math.round), y0 = G.ch - top;
+    ctx.save();
+    ctx.globalCompositeOperation = day ? "source-over" : "lighter";
+    for (const bm of beams) {
+      const sway = Math.sin(t * 0.025 + bm.ph) * 2, x0 = (bm.x + slope) * G.cw, x1 = (bm.x + slope * endRow + sway) * G.cw, w0 = bm.w * G.cw * 0.6, w1 = bm.w * G.cw * 1.6;
+      const gr = ctx.createLinearGradient(0, y0, 0, endY);
+      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? 0.45 : 0.13) * sl.s).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.moveTo(x0 - w0, y0); ctx.lineTo(x0 + w0, y0); ctx.lineTo(x1 + w1, endY); ctx.lineTo(x1 - w1, endY); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Ripples of light wobbling across the sand
+  const caustic = (x, t) => Math.sin(x * 0.23 + t * 0.07) + Math.sin(x * 0.11 - t * 0.05 + 1.3) + Math.sin(x * 0.41 + t * 0.09 + 2.1);
+
+  /* ---------- Plankton: specks all through the twilight and the dark that light up blue-green
+     where the water's stirred (your pointer, LANTURN's light), then fade, leaving a trail ---------- */
+  const darkAt = (y, top, H) => {
+    const { a0, a1, b0, b1 } = band(top, H);
+    return y < a0 ? 0 : y < a1 ? (y - a0) / (a1 - a0) : y < b0 ? 1 : y < b1 ? 1 - (y - b0) / (b1 - b0) : 0;
+  };
+  function stepPlankton(top) {
+    const R = Math.max(48, 80 * k), stir = ptr && ptr.fresh ? ptr : null, L = lan.on ? lure() : null, LR = lightR() * 0.55;
+    if (ptr) ptr.fresh = false;
+    for (const p of plankton) {
+      p.x += Math.sin(tick * 0.011 + p.ph) * 0.03; p.y += Math.cos(tick * 0.009 + p.ph) * 0.02;
+      p.g *= 0.92;
+      if (Math.random() < 0.0006) p.g = Math.max(p.g, 0.55); // (now and then one flickers on its own)
+      const px = p.x * G.cw, py = p.y * G.ch - top;
+      if (stir) { const d = Math.hypot(px - stir.x, py - stir.y); if (d < R) p.g = Math.max(p.g, 1 - (d / R) * 0.6); }
+      if (L) { const d = Math.hypot(px - L.x, py - L.y); if (d < LR) p.g = Math.max(p.g, 0.45 * (1 - d / LR)); }
+    }
+  }
+  // (over the dark, so it shows there)
+  function drawPlankton(top, H) {
+    const day = isLight();
+    for (const p of plankton) {
+      if (p.g < 0.05) continue;
+      const y = p.y * G.ch - top;
+      if (y < -G.ch || y > G.H) continue;
+      const tone = day && darkAt(y, top, H) < 0.5 ? "0, 128, 116" : "130, 255, 222";
+      ctx.fillStyle = `rgba(${tone}, ${Math.min(1, p.g).toFixed(2)})`;
+      ctx.fillText(p.g > 0.7 ? "*" : p.g > 0.4 ? "+" : ".", Math.floor(p.x) * G.cw, Math.floor(y / G.ch) * G.ch);
+    }
+  }
+
+  /* ---------- The little things living down here: schools of fish near the top, jellyfish
+     pulsing through the twilight, coral and shells on the sand, an old anchor, and a crab ---------- */
+  function newSchool(anywhere) {
+    const rows = section.offsetHeight / G.ch, dir = Math.random() < 0.5 ? 1 : -1, big = Math.random() < 0.2;
+    const fish = Array.from({ length: big ? 1 : rnd(3, 7) }, (_, i) => ({ dx: i * (2.5 + Math.random() * 2.5), dy: (Math.random() - 0.5) * (i ? 5 : 0), ph: Math.random() * 6 }));
+    return { dir, big, fish, y: rows * (0.05 + Math.random() * 0.48), x: anywhere ? Math.random() * G.cols : dir > 0 ? -14 : G.cols + 14, v: (big ? 0.16 : 0.28) + Math.random() * 0.2, scare: 0, ink: ["gold", "white", "foam"][rnd(0, 2)] };
+  }
+  function newJelly() {
+    const rows = section.offsetHeight / G.ch;
+    return { x: Math.random() * (G.cols - 8), y: rows * (0.33 + Math.random() * 0.22), ph: rnd(0, 39), lo: rows * 0.31, hi: rows * 0.57, vx: (Math.random() - 0.5) * 0.04 };
+  }
+  const JELLY = { open: [" .--. ", "(    )", " )||( "], shut: ["  ..  ", " (  ) ", " /||\\ "] };
+  const FLOOR = {
+    fan: { rows: ["\\ | /", " \\|/ ", "  |  "], c: [236, 108, 92] },
+    tube: { rows: ["o    ", "|| o ", "|| | "], c: [176, 126, 226] },
+    weed: { rows: [" ) ", "( (", " ) "], c: [120, 190, 110] },
+    star: { rows: ["*"], c: [255, 150, 80], sand: true },
+    shell: { rows: ["@"], c: [234, 204, 176], sand: true },
+  };
+  const ANCHOR = ["  O  ", "--+--", "  |  ", "\\_|_/"];
+  const CRAB = ["(\\/)(o,,o)(\\/)", "(/\\)(o,,o)(/\\)"];
+  function stepCritters(top) {
+    const near = (x, y, rx, ry) => ptr && ptr.fresh && Math.abs(ptr.x / G.cw - x) < rx && Math.abs((top + ptr.y) / G.ch - y) < ry;
+    schools.forEach((s, i) => {
+      if (near(s.x, s.y, 12, 6) && !s.scare) { s.scare = 18; if ((ptr.x / G.cw - s.x) * s.dir > 0) s.dir = -s.dir; }
+      s.x += s.dir * s.v * (s.scare ? 3.2 : 1);
+      if (s.scare) s.scare--;
+      if (s.x < -30 || s.x > G.cols + 30) schools[i] = newSchool(false);
+    });
+    for (const j of jellies) {
+      const shut = (tick + j.ph) % 40 < 9;
+      j.y += shut && j.y > j.lo ? -0.13 : j.y < j.hi ? 0.03 : 0;
+      j.x += j.vx;
+      if (j.x < 0) j.vx = Math.abs(j.vx);
+      if (j.x > G.cols - 6) j.vx = -Math.abs(j.vx);
+    }
+    // The crab: scuttling along the sand, stopping now and then, hurrying off if you come close
+    const fy = section.offsetHeight / G.ch - 4;
+    if (near(crab.x + 7, fy, 16, 4) && !crab.scare) { crab.scare = 20; crab.rest = 0; crab.dir = ptr.x / G.cw > crab.x + 7 ? -1 : 1; }
+    if (crab.rest > 0) crab.rest--;
+    else {
+      crab.x += crab.dir * (crab.scare ? 1.1 : 0.3);
+      if (crab.scare) crab.scare--;
+      else if (Math.random() < 0.012) crab.rest = rnd(20, 60);
+      if (Math.random() < 0.004) crab.dir = -crab.dir;
+    }
+    if (crab.x < 0) crab.dir = 1;
+    if (crab.x > G.cols - 15) crab.dir = -1;
+  }
+  function drawCritters(row0, fy, t) {
+    const { INK } = G;
+    for (const s of schools) for (const f of s.fish) {
+      const x = s.x - s.dir * f.dx, y = s.y - row0 + f.dy * (s.scare ? 1.6 : 1) + Math.sin(t * 0.2 + f.ph) * 0.4;
+      if (y < 0 || y >= G.rows) continue;
+      const body = s.big ? (s.dir > 0 ? "><(((')>" : "<(''')><") : s.dir > 0 ? "><>" : "<><";
+      G.text(Math.round(x - body.length / 2), Math.round(y), body, INK[s.ink]);
+    }
+    const pink = isLight() ? [196, 70, 140] : [240, 146, 206];
+    for (const j of jellies) {
+      const y0 = Math.round(j.y - row0);
+      if (y0 < -3 || y0 > G.rows) continue;
+      const shut = (t + j.ph) % 40 < 9;
+      (shut ? JELLY.shut : JELLY.open).forEach((r, i) => {
+        for (let c = 0; c < r.length; c++) if (r[c] !== " ") G.putRgb(j.x + c, y0 + i, i === 2 && (t + c) % 8 < 4 ? (r[c] === "|" ? ":" : r[c]) : r[c], mix(bg, pink, i === 2 ? 0.5 : 0.85));
+      });
+    }
+    if (fy - 8 > G.rows) return;
+    const at = (rows, x, base, c) => rows.forEach((r, i) => { for (let j = 0; j < r.length; j++) if (r[j] !== " ") G.putRgb(x + j, base - rows.length + 1 + i, r[j], c); });
+    for (const b of floorBits) {
+      const f = FLOOR[b.kind], c = mix(bg, f.c, 0.8);
+      at(f.rows, b.x, f.sand ? fy - 3 : fy - 4, c);
+    }
+    at(ANCHOR, Math.round(G.cols * 0.16), fy - 4, mix(bg, [150, 160, 168], 0.7));
+    at([CRAB[crab.rest ? 0 : Math.floor(t / 3) % 2]], Math.round(crab.x), fy - 4, mix(bg, [236, 96, 76], 0.9));
+  }
+
+  /* ---------- The depth gauge: meters at the middle of the view, and which zone that is ---------- */
+  const ZONES = [["sunlight zone", 0], ["twilight zone", 0.3], ["midnight zone", 0.6], ["the abyss", 0.72]];
+  let zoneSeen = 0;
+  function meters(f, f0, f1) {
+    const at = [f0, 0.3, 0.6, 0.72, Math.max(0.73, f1)], m = [0, 200, 1000, 4000, 5000];
+    for (let i = 1; i < at.length; i++) if (f <= at[i]) return m[i - 1] + (m[i] - m[i - 1]) * Math.max(0, (f - at[i - 1]) / (at[i] - at[i - 1]));
+    return m.at(-1);
+  }
+  function drawGauge(top, H, p) {
+    if (!gauge) return;
+    const f0 = G.H / 2 / H, f = (top + G.H / 2) / H, z = ZONES.findLastIndex(([, at]) => f >= at);
+    const m = Math.round(meters(f, f0, 1 - f0) / 10) * 10;
+    gauge.style.setProperty("--p", p.toFixed(4));
+    gauge.querySelector("b").textContent = `${m.toLocaleString()} m`;
+    gauge.querySelector("i").textContent = p > 0.97 ? "the daycare" : ZONES[Math.max(0, z)][0];
+    if (z === 1 && zoneSeen < 1) {
+      zoneSeen = 1;
+      say(`200 m down: the twilight zone. ${matchMedia("(hover: none)").matches ? "Tap" : "Swish through"} the water and the plankton lights up.`, 5500);
+    }
+    // (the water gets bluer the deeper it goes, then lets up by the daycare)
+    const tint = (y) => { const d = y / H; return Math.min(1, d / 0.7) * (1 - Math.min(1, Math.max(0, (d - 0.93) / 0.07))); };
+    const c = isLight() ? "40, 110, 150" : "16, 52, 86", most = isLight() ? 0.12 : 0.26;
+    view.style.background = `linear-gradient(to bottom, rgba(${c}, ${(tint(top) * most).toFixed(3)}), rgba(${c}, ${(tint(top + G.H) * most).toFixed(3)}))`;
+  }
+  function placeTicks(H) {
+    if (!gauge) return;
+    const f0 = G.H / 2 / H, track = gauge.querySelector(".deep__track");
+    track.replaceChildren(...ZONES.slice(1).map(([, at]) => { const s = document.createElement("span"); s.style.top = `${(((at - f0) / (1 - 2 * f0)) * 100).toFixed(1)}%`; return s; }));
+  }
+
   const depthAt = () => {
     const r = section.getBoundingClientRect();
     return { top: Math.max(0, -r.top), H: r.height, view: G.H, p: Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - G.H))) };
@@ -290,6 +492,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     swimmers.forEach((m, i) => { if (m.x == null) m.x = G.W * (0.15 + 0.22 * i); m.ph = i * 1.7; });
     bubbles = Array.from({ length: Math.round(G.cols / 6) }, () => ({ x: Math.random() * G.cols, y: Math.random() * (section.offsetHeight / G.ch), v: 0.15 + Math.random() * 0.35 }));
     kelp = Array.from({ length: Math.max(4, Math.round(G.cols / 22)) }, (_, i) => ({ x: Math.round((i + 0.3 + Math.random() * 0.4) * (G.cols / Math.max(4, Math.round(G.cols / 22)))), h: 8 + Math.floor(Math.random() * 14), ph: Math.random() * 6 }));
+    readBg();
+    const rows = section.offsetHeight / G.ch, n = Math.max(3, Math.round(G.cols / 45));
+    beams = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.2 + Math.random() * 0.6) / n) * G.cols * 1.2 - G.cols * 0.1 - shaft() * rows * 0.054, w: 2.5 + Math.random() * 4, ph: Math.random() * 6 }));
+    plankton = Array.from({ length: Math.round(G.cols * rows * 0.62 * (G.W < 760 ? 0.045 : 0.035)) }, () => ({ x: Math.random() * G.cols, y: rows * (0.32 + Math.random() * 0.62), g: 0, ph: Math.random() * 6 }));
+    schools = Array.from({ length: Math.max(2, Math.round(G.cols / 80)) }, () => newSchool(true));
+    jellies = Array.from({ length: Math.max(2, Math.round(G.cols / 90)) }, () => newJelly());
+    const kinds = ["fan", "tube", "weed", "star", "shell", "fan", "star", "weed"];
+    floorBits = Array.from({ length: Math.max(5, Math.round(G.cols / 16)) }, () => ({ kind: kinds[rnd(0, kinds.length - 1)], x: rnd(1, G.cols - 6) }));
+    if (crab.x == null || crab.x > G.cols - 15) crab.x = G.cols * 0.4;
+    placeTicks(section.offsetHeight);
   }
   const burst = (b, n, top) => {
     for (let i = 0; i < n; i++) bubbles.push({ x: (b[0] + b[2] / 2) / G.cw + (Math.random() - 0.5) * 8, y: (top + b[1] + b[3] / 2) / G.ch, v: 0.4 + Math.random() * 0.5, life: 30 });
@@ -325,6 +537,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
   canvas.addEventListener("pointerdown", (e) => {
     const p = at(e);
+    ptr = { ...p, fresh: true };
     const m = whoAt(p);
     // (in the dark, a tap sends LANTURN over there; the chest only opens where it's lit)
     if (!m && lan.on) {
@@ -338,6 +551,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   });
   canvas.addEventListener("pointermove", (e) => {
     const p = at(e);
+    ptr = { ...p, fresh: true };
     if (press && !held && !reduceMotion.matches && Math.hypot(p.x - press.x, p.y - press.y) > 6) {
       const m = press.m;
       held = m;
@@ -356,7 +570,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     } else canvas.style.cursor = whoAt(p) ? "grab" : "";
     if (!held && e.pointerType === "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = Infinity; if (reduceMotion.matches && lan.on) redraw(); }
   });
-  canvas.addEventListener("pointerleave", () => { if (lan.aimT === Infinity) lan.aim = null; });
+  canvas.addEventListener("pointerleave", () => { ptr = null; if (lan.aimT === Infinity) lan.aim = null; });
   function letGo() {
     if (held) {
       const m = held, h = m.hold, still = performance.now() - h.t > 90, cap = 40 * k;
@@ -391,6 +605,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function step() {
     const { top, H } = depthAt();
     stepAbyss(top, H);
+    stepCritters(top);
+    stepPlankton(top);
     if (meet) stepMeet(H);
     else if (--nextMeet <= 0) startMeet();
     for (const m of swimmers) {
@@ -417,6 +633,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         // Swimming back to its own depth, glad to be home
         m.off -= Math.sign(m.off) * Math.min(Math.abs(m.off), Math.max(2.5 * k, Math.abs(m.off) * 0.08));
         if (Math.abs(m.off) < 1) { m.off = 0; m.away = false; emote(m, "♪", 18); }
+      } else if (!busy) {
+        // Wandering up and down its range now and then
+        const d = m.goal - m.depth;
+        if (Math.abs(d) < 0.001) { if (Math.random() < 0.006) m.goal = m.range[0] + Math.random() * (m.range[1] - m.range[0]); }
+        else m.depth += Math.sign(d) * Math.min(Math.abs(d), 0.0005);
       }
       if (!busy || m.dash) m.x += m.dir * m.speed * k * (m.dash > 0 ? 6 : 1);
       if (m.dash > 0) m.dash--;
@@ -447,7 +668,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const { INK } = G, t = tick, { top, H } = depthAt();
     if (reduceMotion.matches) stepAbyss(top, H); // (no ticking then, so it keeps up here)
     G.clear();
-    const row0 = top / G.ch, floor = H / G.ch;
+    const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
+    drawBeams(row0, floor, t, sl);
     // The water: lit and busy near the surface, darker and stiller further down
     for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y, d = wy / floor;
@@ -468,6 +690,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       for (let x = 0; x < G.cols; x++) {
         const h = (x * 37 + 11) % 13;
         G.put(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", h < 2 ? INK.line : INK.mud);
+        const q = caustic(x, t);
+        if (sl.s > 0.04 && q > 1.5) G.putRgb(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", mix(bg, sl.c, Math.min(1, 0.3 + (q - 1.5) * 0.5) * Math.min(1, sl.s + 0.2)));
+        if (sl.s > 0.04 && q > 2.2) G.putRgb(x, fy - 4, "~", mix(bg, sl.c, 0.35 * Math.min(1, sl.s + 0.2)));
         if (h % 4 === 0) G.put(x, fy - 2, ",", INK.mud);
       }
       for (const kp of kelp) for (let j = 1; j <= kp.h; j++) {
@@ -475,6 +700,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         G.put(kp.x + sway, fy - 3 - j, j === kp.h ? "'" : (j + Math.floor(t / 6)) % 2 ? "(" : ")", j > kp.h - 3 ? INK.leaf : INK.grass);
       }
     }
+    drawCritters(row0, fy, t);
     drawWhale(top, H);
     // The Pokémon, drifting by
     for (const m of swimmers) {
@@ -499,12 +725,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     drawLanturn();
     G.sample();
     // CHINCHOU's lures glow, brighter and dimmer (lime when it's shiny), and flash when it's excited
-    const c = swimmers[3];
+    const c = swimmers[3], chinGlow = [];
     if (c.box) for (const [lx, ly] of CHINCHOU.lures) {
       const s = c.size * k, x = (c.box[0] + (c.dir > 0 ? CHINCHOU.w - lx : lx) * s) / G.cw, y = (c.box[1] + ly * s) / G.ch;
       const on = c.strobe ? c.strobe % 4 < 2 : Math.sin(t * 0.12 + lx) > -0.2;
       const glow = CHINCHOU.shiny ? INK.leaf : INK.gold;
       G.put(x, y, on ? "@" : "o", CHINCHOU.shiny ? INK.leaf : INK.firefly);
+      chinGlow.push({ x: x * G.cw, y: y * G.ch, on });
       if (on) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -1], [0, 1]]) G.put(x + dx, y + dy, "*", glow);
       if (on && c.strobe) for (const [dx, dy] of [[-4, 0], [4, 0], [-2, -1], [2, -1], [-2, 1], [2, 1]]) G.put(x + dx, y + dy, ".", glow);
     }
@@ -525,8 +752,21 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // Bubbles over everything
     for (const b of bubbles) { const y = b.y - row0; if (y >= 0 && y < G.rows) G.put(b.x, y, b.v > 0.4 ? "o" : ".", INK.foam); }
     G.render();
+    drawShafts(top, H, t, sl);
     drawDark(top, H);
+    drawPlankton(top, H);
+    // (down in the dark, CHINCHOU's lures still glow)
+    for (const l of chinGlow) {
+      const d = darkAt(l.y, top, H);
+      if (d < 0.15) continue;
+      const r = G.cw * (l.on ? 4 : 2.5), g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r), hue = CHINCHOU.shiny ? "170, 240, 120" : "255, 236, 150";
+      g.addColorStop(0, `rgba(${hue}, ${(0.5 * d).toFixed(2)})`); g.addColorStop(1, `rgba(${hue}, 0)`);
+      ctx.fillStyle = g; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+      ctx.fillStyle = `rgba(${hue}, ${d.toFixed(2)})`;
+      ctx.fillText(l.on ? "@" : "o", Math.floor(l.x / G.cw) * G.cw, Math.floor(l.y / G.ch) * G.ch);
+    }
     const p = depthAt().p;
+    drawGauge(top, H, p);
     if (hint) hint.style.opacity = p > 0.97 && !(performance.now() < (say.until || 0)) ? "0" : "1";
     if (up) { up.style.opacity = p > 0.06 ? "0" : "1"; up.style.pointerEvents = p > 0.06 ? "none" : ""; }
   }
@@ -549,7 +789,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   new IntersectionObserver(([e]) => { if (e.isIntersecting) start(); else cancelAnimationFrame(rafId); }).observe(section);
   window.addEventListener("scroll", () => { if (reduceMotion.matches) draw(); }, { passive: true });
   window.addEventListener("resize", () => { letGo(); layout(); draw(); });
-  document.addEventListener("themechange", () => { G.readPalette(); if (G.W) draw(); });
+  document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD])]).then(() => {
