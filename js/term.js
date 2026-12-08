@@ -89,6 +89,7 @@ const COMMANDS = {
   summon: { about: "call a legend (lugia or articuno)", args: () => ["lugia", "articuno"], run: ([who]) => pond("summon", who) || offHome },
   shiny: { about: "turn everyone shiny (or back)", run: () => pond("shiny") || offHome },
   rain: { about: "start a shower", run: () => pond("rain") || offHome },
+  arrival: { about: "replay WOOPER's entrance", run: () => { const r = pond("arrival"); if (r && !r.startsWith("arrival:")) box.close(); return r || offHome; } },
   time: { about: "the time of day and the season", run: () => pond("time") || new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) },
   sound: {
     about: "sound on or off", args: () => ["on", "off"],
