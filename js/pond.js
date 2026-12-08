@@ -2,7 +2,7 @@ import { SX, SY, DIRECT, createShader } from "./shade.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor } from "./weather.js";
 import { sfx } from "./sound.js";
-import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, MAGIKARP, REMORAID, FEEBAS, stroke, loadCast, makeShiny } from "./cast.js";
+import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
 const canvas = document.querySelector("[data-pond]");
 const hero = canvas.parentElement;
@@ -145,6 +145,9 @@ function buildLayout() {
     encounter: 0,
   };
 
+  L.floor = box ? box.getBoundingClientRect().top - cr.top : H;
+  sonar.ring = null;
+
   // Reeds at the bank edge and the far right
   for (const x of [bankEnd - 4, bankEnd - 2, bankEnd + 1, bankEnd + 3, bankEnd + 4, cols - 7, cols - 5, cols - 2]) {
     L.reeds.push({ x, h: 6 + Math.floor(rand() * 8), cat: rand() > 0.35 });
@@ -254,10 +257,13 @@ function drawPads() {
     p.ox = (p.ox || 0) + p.vx;
     const x = Math.round(p.x + p.ox + Math.sin(tick * 0.02 + p.y) * 1.5);
     const half = Math.floor((p.w - 1) / 2);
-    text(x + 1, p.y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), INK.leaf);
-    text(x, p.y, "(" + "_".repeat(p.w + 2) + ")", INK.leaf);
+    const ink = p.lit > 0 ? INK.firefly : INK.leaf;
+    if (p.lit > 0 && running) p.lit--;
+    text(x + 1, p.y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), ink);
+    text(x, p.y, "(" + "_".repeat(p.w + 2) + ")", ink);
     if (p.flower) { put(x + 2, p.y - 2, "@", INK.pink); put(x + 1, p.y - 2, "(", INK.leaf); put(x + 3, p.y - 2, ")", INK.leaf); }
   }
+  drawRock();
 }
 
 /* ---------- The visitor's clock, and the odd rain shower ---------- */
@@ -917,6 +923,7 @@ function stepEntry() {
   if (t === 19) {
     sfx("bubble");
     L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1, age: 0, life: 20, size: 1.2 });
+    hello(mid);
     for (let i = 0; i < 2; i++) drop(mid + (Math.random() - 0.5) * 12 * L.k, L.waterY, (Math.random() - 0.5) * 0.8, -0.6);
   }
   if (t === e.land) L.wake = Math.round((e.qx + e.qw * 0.8) / cw);
@@ -1253,6 +1260,172 @@ function drawBobber() {
   put(bx, row - 1 + dip, bite && dip ? "v" : "o", INK.red);
   put(bx, row - 2 + dip, "'", INK.white);
   if (bite) text(bx - 1, row - 11, "(!)", INK.white);
+}
+
+/* ---------- Echo Pond ---------- */
+// Out past the shallows a click sends a sonar ring across the water. CHINCHOU swims a hidden
+// loop down there, and only its two lures show. If the ring reaches it, it lights up for a moment;
+// the rock always answers. The latest ping is kept ("echo") for the replay in the daycare
+const SONAR = 3; // columns a tick
+const sonar = { ring: null, echoes: [], seen: 0, answer: 0, still: null, aim: null };
+let chinReady = false;
+const said = document.querySelector("[data-sonar-said]");
+const sonarBtn = document.querySelector("[data-sonar]");
+
+const shallows = () => L.bankEnd * cw + Math.max((L.narrow ? 40 : 110) * L.k, W * (L.narrow ? 0.08 : 0.14));
+const chinS = () => (L.narrow ? 0.1 : 0.14) * L.k;
+function deepBox() {
+  const s = chinS();
+  const x0 = shallows(), x1 = W - 12 * L.k - CHINCHOU.w * s;
+  const y0 = L.waterY + 2 * ch, y1 = Math.max(y0, Math.min(H, L.floor) - 6 - CHINCHOU.h * s);
+  return { x0, x1: Math.max(x0, x1), y0, y1 };
+}
+// Its loop: slow side to side, a little up and down (the same for everyone at the same tick)
+function chinAt(t) {
+  const b = deepBox(), s = chinS();
+  const x = b.x0 + (b.x1 - b.x0) * (0.5 + 0.5 * Math.sin(t * 0.008));
+  const y = b.y0 + (b.y1 - b.y0) * (0.5 + 0.5 * Math.sin(t * 0.021 + 1.3));
+  const w = CHINCHOU.w * s, h = CHINCHOU.h * s;
+  return { x, y, w, h, s, cx: x + w / 2, cy: y + h / 2, dir: Math.cos(t * 0.008) > 0 ? 1 : -1 };
+}
+const lures = (c) => CHINCHOU.lures.map(([lx, ly]) => [c.x + (c.dir > 0 ? CHINCHOU.w - lx : lx) * c.s, c.y + ly * c.s]);
+const rockAt = () => { const b = deepBox(); return { x: b.x0 + (W - b.x0) * 0.3, y: L.waterY }; };
+// (rings spread twice as wide as they are deep, like the ripples)
+const reach = (r, x, y) => Math.hypot(x - r.x, (y - r.y) * 2);
+
+function drawRock() {
+  if (!L.floor) return;
+  const r = rockAt(), x = Math.round(r.x / cw);
+  text(x - 2, L.waterRow - 1, "_/^\\_", INK.line);
+  text(x - 4, L.waterRow, "/_______\\", INK.line);
+}
+
+function hello(x) {
+  sonar.ring = { kind: "hello", x, y: L.waterY + ch, R: 0, max: reach({ x, y: L.waterY + ch }, chinAt(tick).cx, chinAt(tick).cy) + 30 * L.k };
+}
+
+function ping(x, y) {
+  if (!chinReady && !CHINCHOU.base) loadCast([CHINCHOU]).then(() => { chinReady = true; });
+  const b = deepBox();
+  x = Math.max(b.x0, Math.min(W - 4, x));
+  y = Math.max(L.waterY + ch, Math.min(H - 4, y));
+  const r = { kind: "ping", x, y, R: 0, t0: tick, n: 0, idle: 0, max: (L.narrow ? 0.38 : 0.17) * W, hit: null, rockAt: null, path: [] };
+  for (let k = -36; k < 0; k += 3) { const c = chinAt(tick + k); r.path.push([Math.round(c.cx), Math.round(c.cy)]); }
+  r.pre = r.path.length;
+  sonar.ring = r; sonar.echoes = []; sonar.seen = 0; sonar.still = null;
+  L.ripples.push({ x: Math.round(x / cw), y: Math.round(y / ch), age: 0, life: 10 });
+  sfx("sonar");
+  // (paused, or reduced motion: the whole ping is worked out at once and shown as one still frame)
+  if (!running) {
+    while (sonar.ring === r) stepRing(r, r.t0 + r.n + 1);
+    sonar.still = r;
+  }
+}
+
+// One tick of a ring: it widens, and finds whatever it reaches
+function stepRing(r, t) {
+  r.n++;
+  r.R += SONAR * cw;
+  if (r.kind === "echo") { if (r.R >= r.max) sonar.echoes.splice(sonar.echoes.indexOf(r), 1); return; }
+  const c = chinAt(t);
+  if (r.kind === "hello") {
+    if (reach(r, c.cx, c.cy) <= r.R) { sonar.answer = 18; sonar.ring = null; }
+    return;
+  }
+  if (r.n % 3 === 0) r.path.push([Math.round(c.cx), Math.round(c.cy)]);
+  const rock = rockAt();
+  if (r.rockAt == null && reach(r, rock.x, rock.y) <= r.R) {
+    r.rockAt = r.n;
+    sonar.echoes.push({ kind: "echo", x: rock.x, y: rock.y, R: 0, max: 60 * L.k });
+    if (running) sfx("echo");
+  }
+  if (!r.hit && reach(r, c.cx, c.cy) - c.w * 0.45 <= r.R) {
+    r.hit = { n: r.n, x: Math.round(c.cx), y: Math.round(c.cy), R: Math.round(r.R) };
+    sonar.seen = 30; sonar.at = c;
+    let pad = null, best = 40;
+    for (const p of L.pads) {
+      const d = Math.hypot((p.x + p.w / 2) * cw - c.cx, p.y * ch - c.cy) / cw;
+      if (d < best) { best = d; pad = p; }
+    }
+    if (pad) pad.lit = 24;
+    sfx("pop");
+    tell("The ping reached a CHINCHOU! Its lures lit up.");
+  }
+  if (r.R >= r.max) {
+    sonar.ring = null;
+    if (!r.hit) {
+      r.near = { x: Math.round(c.cx), y: Math.round(c.cy), gap: Math.round(reach(r, c.cx, c.cy) - c.w * 0.45 - r.R) };
+      tell(r.rockAt != null ? "Only the rock answered. Something glowing swam past..." : "The ping faded out. Nothing answered.");
+    }
+    keep(r);
+  }
+}
+
+function tell(line) {
+  say(line, true);
+  if (said) said.textContent = line;
+}
+
+// The latest ping, for the daycare's replay
+function keep(r) {
+  const b = deepBox(), c = chinAt(r.t0), rock = rockAt();
+  const rec = {
+    v: 1, when: Date.now(), w: Math.round(W), top: Math.round(L.waterY), floor: Math.round(Math.min(H, L.floor)), left: Math.round(b.x0),
+    o: [Math.round(r.x), Math.round(r.y)], rock: [Math.round(rock.x), Math.round(rock.y)], step: +(SONAR * cw).toFixed(2), max: Math.round(r.max),
+    body: [Math.round(c.w), Math.round(c.h)], pre: r.pre, path: r.path, hit: r.hit, near: r.near || null, rockAt: r.rockAt,
+  };
+  try { localStorage.setItem("echo", JSON.stringify(rec)); } catch { /* storage blocked */ }
+}
+
+function stepEcho(t) {
+  if (!L.floor) return;
+  if (sonar.ring && !sonar.still && running) stepRing(sonar.ring, t);
+  // (a still frame from while it was paused fades once it's playing again)
+  if (sonar.still && running && ++sonar.still.idle > 40) sonar.still = null;
+  if (running) for (const e of sonar.echoes.slice()) stepRing(e, t);
+  if (running && sonar.answer > 0) sonar.answer--;
+  // CHINCHOU itself, only while the ping has it lit
+  if (sonar.seen > 0 && CHINCHOU.base) {
+    const c = sonar.still ? sonar.at : chinAt(t);
+    actor(CHINCHOU, c.x, c.y, c.s, { t }, { flip: c.dir > 0, glow: 0.45 * Math.min(1, sonar.seen / 12) });
+    if (running) sonar.seen--;
+  }
+}
+
+function drawRing(r, ink) {
+  const rx = r.R / cw, ry = r.R / 2 / ch, cx = r.x / cw, cy = r.y / ch;
+  const u = r.R / (r.max || 1);
+  const c = u < 0.5 ? "~" : u < 0.85 ? "-" : ".";
+  const step = 1 / Math.max(8, rx);
+  for (let a = 0; a < 6.283; a += step) {
+    const y = cy + Math.sin(a) * ry;
+    if (y < L.waterRow + 1) continue;
+    const ca = Math.cos(a);
+    put(cx + ca * rx, y, ca < -0.9 ? "(" : ca > 0.9 ? ")" : c, ink === INK.foam && u < 0.6 ? INK.white : ink);
+  }
+}
+
+function drawSonar() {
+  if (!L.floor) return;
+  const st = sonar.still;
+  for (const r of [sonar.ring, st, ...sonar.echoes]) if (r) drawRing(r.hit && r === st ? { ...r, R: r.hit.R } : r, r.kind === "echo" ? INK.line : INK.foam);
+  if (st) {
+    // The still frame: where it swam, and where the ring met it (or how close it came)
+    for (const [x, y] of st.path) put(Math.round(x / cw), Math.round(y / ch), ".", INK.firefly);
+    const end = st.hit || st.near;
+    if (end) put(Math.round(end.x / cw), Math.round(end.y / ch), st.hit ? "*" : "x", st.hit ? INK.gold : INK.red);
+    put(Math.round(st.x / cw), Math.round(st.y / ch), "+", INK.white);
+  }
+  // The two lures: faint, blinking out of step (bright when they answer the first ring)
+  if (sonar.seen <= 0 || !CHINCHOU.base) {
+    const c = chinAt(tick);
+    lures(c).forEach(([x, y], i) => {
+      const on = sonar.answer > 0 || (tick + i * 17) % 60 < 42;
+      if (on) put(Math.round(x / cw), Math.round(y / ch), sonar.answer > 0 ? "*" : ".", sonar.answer > 0 ? INK.gold : INK.firefly);
+    });
+  }
+  // Where the keyboard is aiming
+  if (sonarBtn && document.activeElement === sonarBtn && sonar.aim) text(Math.round(sonar.aim.x / cw) - 1, Math.round(sonar.aim.y / ch), "(+)", INK.white);
 }
 
 /* ---------- Picking them up ---------- */
@@ -2107,6 +2280,7 @@ function paintActors() {
 
   stepLegend(t);
   stepFish(t);
+  stepEcho(t);
 
   // A shiny one glints: a burst when it first shows up or is poked, then now and then
   for (const key of Object.keys(SPRITES)) {
@@ -2356,6 +2530,7 @@ function drawOverlays() {
   }
 
   drawBobber();
+  drawSonar();
 
   // Shiny stars
   L.shines = L.shines.filter((s) => s.age < SHINE.length * 2);
@@ -2569,6 +2744,12 @@ document.addEventListener("pond:cmd", (e) => {
     if (grip || L.wooper.evolve || L.wooper.evolvePending) { d.reply = "arrival: WOOPER is busy right now"; return; }
     startEntry();
     d.reply = "here comes WOOPER...";
+  } else if (d.cmd === "ping") {
+    const a = aim();
+    ping(a.x, a.y);
+    if (!running) frame();
+    const r = sonar.still;
+    d.reply = r ? (r.hit ? "ping: it reached CHINCHOU." : "ping: only the rock answered.") : "ping sent. Listen...";
   } else if (d.cmd === "time") {
     d.reply = `${phase} at the pond, ${season} (by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`;
   }
@@ -2617,9 +2798,12 @@ function poke(e) {
     say(pick(["QUAGSIRE waved back!", "QUAGSIRE is smiling. It isn't sure why."]), true); meet("quag");
   }
   else if (p.y >= L.waterY) {
-    L.ripples.push({ x: Math.round(p.x / cw), y: Math.round(p.y / ch), age: 0 });
-    if (fish && fish.state === "wait") hook();
-    else if (!fish && p.x > L.bankEnd * cw) cast(p.x);
+    if (!fish && p.x >= shallows()) { ping(p.x, p.y); sonar.aim = { x: p.x, y: p.y }; placeAim(); }
+    else {
+      L.ripples.push({ x: Math.round(p.x / cw), y: Math.round(p.y / ch), age: 0 });
+      if (fish && fish.state === "wait") hook();
+      else if (!fish && p.x > L.bankEnd * cw) cast(p.x);
+    }
   }
   if (!running) frame();
 }
@@ -2644,7 +2828,7 @@ canvas.addEventListener("pointermove", (e) => {
     grip.vx += (((p.x - grip.px) / dt) * TICK_MS - grip.vx) * 0.5;
     grip.vy += (((p.y - grip.py) / dt) * TICK_MS - grip.vy) * 0.5;
     Object.assign(grip, { px: p.x, py: p.y, pt: now });
-  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : "";
+  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : !fish && p.y >= L.waterY && p.x >= shallows() ? "crosshair" : "";
   if (!running) updateTag();
 });
 function release() { if (grip) letGo(); press = null; }
@@ -2663,9 +2847,39 @@ document.addEventListener("dive", () => {
   if (w.box) splash(Math.min(W - 10, w.box[0] + w.box[2] * 0.8), 8);
   say("WOOPER dove in! Off to the daycare...", true);
 });
+function aim() {
+  if (!sonar.aim) { const b = deepBox(); sonar.aim = { x: (b.x0 + W) / 2, y: Math.min(H - 8, (L.waterY + L.floor) / 2) }; }
+  return sonar.aim;
+}
+function placeAim() {
+  if (!sonarBtn || !L) return;
+  const a = aim();
+  sonarBtn.style.left = a.x + "px"; sonarBtn.style.top = a.y + "px";
+}
+if (sonarBtn) {
+  sonarBtn.addEventListener("focus", () => { placeAim(); if (!running) frame(); });
+  sonarBtn.addEventListener("blur", () => { if (!running) frame(); });
+  sonarBtn.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 4 : 1, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || !L) return;
+    e.preventDefault();
+    const a = aim(), b = deepBox();
+    a.x = Math.max(b.x0, Math.min(W - 6, a.x + d[0] * 4 * cw * step));
+    a.y = Math.max(L.waterY + ch, Math.min(Math.min(H, L.floor) - 6, a.y + d[1] * ch * step));
+    placeAim();
+    if (!running) frame();
+  });
+  sonarBtn.addEventListener("click", () => {
+    if (!L) return;
+    if (L.entry) settleEntry();
+    const a = aim();
+    ping(a.x, a.y);
+    if (!running) frame();
+  });
+}
 pauseBtn.addEventListener("click", () => setRunning(!running));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
-window.addEventListener("resize", () => { resize(); frame(); });
+window.addEventListener("resize", () => { resize(); sonar.aim = null; placeAim(); frame(); });
 document.addEventListener("themechange", () => { readPalette(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up
@@ -2683,6 +2897,8 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   try { still = !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
   if (still) { shinyAll(true); say("Everyone's still shiny."); }
   L.encounter = 600;
+  placeAim();
+  (CHINCHOU.base ? Promise.resolve() : loadCast([CHINCHOU])).then(() => { chinReady = true; });
   // (?together=five or ?together=berry in the address starts one of those right away)
   const asked = new URLSearchParams(location.search).get("together");
   if (asked === "five") L.together = { name: "five", t: 0, go: -1 };

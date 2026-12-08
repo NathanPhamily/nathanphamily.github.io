@@ -175,6 +175,32 @@ a:hover { color: var(--link); }
 }
 .nav__pages a:hover { text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .nav__pages a[aria-current="page"] { color: var(--text); text-decoration-color: var(--ink-wooper); }
+/* Tiny reactions over the top links, on hover or keyboard focus (the "/ ''" keeps them out of the names) */
+:is(.nav__pages, .nav__social) a { position: relative; }
+:is(.nav__pages, .nav__social) a::after {
+  position: absolute; left: 50%; bottom: calc(100% - 0.15rem); translate: -50% 0;
+  font: 0.68rem/1 var(--mono); white-space: pre; pointer-events: none; opacity: 0;
+}
+:is(.nav__pages, .nav__social) a:is(:hover, :focus-visible)::after { opacity: 1; animation: var(--react); }
+.nav__pages a:nth-child(1) { --react: react-show 0.5s steps(2, jump-start) both; }
+.nav__pages a:nth-child(1)::after { content: "o  o"; content: "o  o" / ""; color: var(--ink-mud); }
+.nav__pages a:nth-child(2) { --react: react-wobble 0.6s ease-in-out both; }
+.nav__pages a:nth-child(2)::after { content: "(/)"; content: "(/)" / ""; color: var(--ink-cream); }
+.nav__social a:nth-child(1) { --react: react-show 0.45s steps(3, jump-start) both; }
+.nav__social a:nth-child(1)::after { content: "o-<"; content: "o-<" / ""; color: var(--ink-foam); }
+.nav__social a:nth-child(2) { --react: react-show 0.45s steps(3, jump-start) both; }
+.nav__social a:nth-child(2)::after { content: "*-*"; content: "*-*" / ""; color: var(--ink-gold); }
+.nav__social a:nth-child(3) { --react: react-stamp 0.3s ease-out both; }
+.nav__social a:nth-child(3)::after { content: "[seen]"; content: "[seen]" / ""; color: var(--ink-red); rotate: -8deg; }
+.nav__social a:nth-child(4) { --react: react-float 1.6s ease-in-out infinite; }
+.nav__social a:nth-child(4)::after { content: "[\\/]"; content: "[\\/]" / ""; color: var(--ink-foam); }
+@keyframes react-show { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes react-wobble { 25% { rotate: -14deg; } 50% { rotate: 10deg; } 75% { rotate: -5deg; } }
+@keyframes react-stamp { from { scale: 1.8; opacity: 0; } 70% { scale: 0.92; opacity: 1; } to { scale: 1; opacity: 1; } }
+@keyframes react-float { 50% { translate: -50% -3px; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.nav__pages, .nav__social) a:is(:hover, :focus-visible)::after { animation: none; }
+}
 
 .icon-btn {
   display: inline-grid; place-items: center;
@@ -244,6 +270,13 @@ a:hover { color: var(--link); }
   font-family: var(--mono); font-size: 0.75rem; color: var(--muted);
 }
 .hero__foot .icon-btn { margin-left: -0.6rem; }
+/* Keyboard aim for the sonar ping: invisible until it has focus, clicks pass through to the pond */
+.sonar {
+  position: absolute; z-index: 1; left: 0; top: 0;
+  width: 2.25rem; height: 2.25rem; margin: -1.125rem 0 0 -1.125rem;
+  border: 0; border-radius: 50%; background: transparent; opacity: 0; pointer-events: none;
+}
+.sonar:focus-visible { opacity: 1; outline: 2px solid var(--ink-firefly); outline-offset: 2px; }
 .hero__dive { color: var(--muted); text-decoration: none; }
 .hero__dive::before { content: "·"; margin-right: 0.75rem; }
 .hero__dive:hover { color: var(--text); }
@@ -558,6 +591,12 @@ a:hover { color: var(--link); }
   transform: rotate(45deg);
 }
 .hatchling.is-talking .hatchling__say { opacity: 1; transform: none; }
+/* While it's still an egg, a quiet hint under it (Open entry stays the way straight in) */
+.hatchling.is-egg::after {
+  content: "tap to hatch"; content: "tap to hatch" / "";
+  position: absolute; left: 0; right: 0; bottom: -1.1rem;
+  font: 0.68rem/1 var(--mono); color: var(--muted); text-align: center; letter-spacing: 0.02em;
+}
 
 /* Opening an entry: the row unfolds into its Pokédex page (what was built, the role,
    the tools, links), from the button or by clicking the baby */
@@ -743,3 +782,58 @@ a:hover { color: var(--link); }
 .sensor-vote__pairs .is-active { color: var(--bg); background: var(--ink-water); font-weight: bold; }
 .sensor-vote output { display: block; margin-bottom: .6rem; }
 .sensor-vote button { min-height: 44px; background: transparent; color: inherit; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+
+/* ThermistorDAQ's board: the copper layers, three numbered spots and a close-up of the one picked */
+.board { margin: 1.5rem 0 0; max-width: 46rem; }
+.board button { font: 0.8rem/1.2 var(--mono); color: var(--muted); background: transparent; cursor: pointer; }
+.board__layers { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
+.board__layers button { min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--rule); border-radius: 999px; }
+.board__layers button:hover { color: var(--text); }
+.board__layers button[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+.board__stage { display: grid; grid-template-columns: minmax(0, 22rem); gap: 1rem; align-items: start; }
+.board.has-spot .board__stage { grid-template-columns: repeat(2, minmax(0, 22rem)); }
+.board__view { position: relative; overflow: hidden; border: 1px solid var(--rule); border-radius: 6px; }
+.board__view img { display: block; width: 100%; height: auto; }
+.board__frame { position: absolute; outline: 2px solid var(--ink-gold); border-radius: 3px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); pointer-events: none; }
+.board .board__mark {
+  position: absolute; display: grid; place-items: center;
+  width: 1.6rem; height: 1.6rem; margin: -0.45rem 0 0 -0.45rem; padding: 0;
+  color: var(--text); font-weight: 700; background: var(--bg);
+  border: 2px solid var(--ink-gold); border-radius: 50%;
+}
+.board .board__mark[aria-pressed="true"] { color: var(--bg); background: var(--ink-gold); }
+.board[data-showing="top"] .board__mark[data-on="bottom"], .board[data-showing="bottom"] .board__mark[data-on="top"] { display: none; }
+.board__zoom { border: 1px solid var(--rule); border-radius: 6px; background-repeat: no-repeat; }
+.board__spots { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.75rem 0 0; padding: 0; list-style: none; counter-reset: spot; }
+.board__spots li { display: flex; align-items: center; gap: 0.45rem; counter-increment: spot; }
+.board__spots li::before {
+  content: counter(spot); display: grid; place-items: center; width: 1.3rem; height: 1.3rem;
+  font: 700 0.7rem var(--mono); color: var(--text); border: 2px solid var(--ink-gold); border-radius: 50%;
+}
+.board__spots button { min-height: 44px; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-color: transparent; }
+.board__spots button:hover { color: var(--text); text-decoration-color: var(--muted); }
+.board__spots button[aria-pressed="true"] { color: var(--text); text-decoration-color: var(--ink-gold); }
+.board output { display: block; min-height: 3em; max-width: 60ch; margin-top: 0.25rem; font: 0.82rem/1.5 var(--mono); }
+@media (max-width: 640px) { .board.has-spot .board__stage { grid-template-columns: minmax(0, 1fr); } }
+
+/* Echo Pond's replay (This Pond) */
+.echo { margin: 1.5rem 0 0; max-width: 40rem; }
+.project .dex .echo p { grid-column: auto; }
+.echo__label, .echo output, .echo__key { font: 0.75rem/1.5 var(--mono); color: var(--muted); }
+.echo__grid {
+  margin: 0.6rem 0; padding: 0.6rem 0.75rem; overflow-x: auto;
+  font: clamp(0.55rem, 2.3vw, 0.8rem)/1.25 var(--mono);
+  border: 1px solid var(--rule); border-radius: 6px;
+}
+.echo__key { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.echo__key b { font-weight: 400; }
+.echo output { display: block; margin-top: 0.5rem; color: var(--text); }
+.echo button { min-height: 44px; background: transparent; color: inherit; border: 0; padding: 0; font: 0.85rem/1.4 var(--mono); text-decoration: underline; cursor: pointer; }
+.echo--water { color: var(--ink-water); }
+.echo--ring { color: var(--ink-foam); }
+.echo--path { color: var(--ink-leaf); }
+.echo--hit { color: var(--ink-gold); font-weight: 700; }
+.echo--miss { color: var(--ink-red); }
+.echo--rock { color: var(--ink-rock); }
+.echo--echo { color: var(--ink-foam); font-weight: 700; }
+.echo--you { color: var(--text); font-weight: 700; }
