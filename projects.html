@@ -164,6 +164,29 @@
             </dl>
             <h3>What I built</h3>
             <p>The board's two-layer PCB layout in Altium Designer. I placed the parts and routed the board, then revised the ground pours, thermal vias and connector routing from the team's feedback.</p>
+            <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
+              <h3 id="board-title">Explore the board</h3>
+              <div class="board__layers" role="group" aria-label="Copper layer">
+                <button type="button" data-layer="top" aria-pressed="true">Top copper</button>
+                <button type="button" data-layer="bottom" aria-pressed="false">Bottom copper</button>
+              </div>
+              <div class="board__stage">
+                <div class="board__view">
+                  <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async">
+                  <span class="board__frame" hidden></span>
+                  <button class="board__mark" type="button" data-spot="power" data-on="top" style="left: 29.6%; top: 5.9%" tabindex="-1" aria-hidden="true">1</button>
+                  <button class="board__mark" type="button" data-spot="u2" data-on="top" style="left: 17.1%; top: 50%" tabindex="-1" aria-hidden="true">2</button>
+                  <button class="board__mark" type="button" data-spot="vias" data-on="bottom" style="left: 52.6%; top: 28.3%" tabindex="-1" aria-hidden="true">3</button>
+                </div>
+                <div class="board__zoom" aria-hidden="true" hidden></div>
+              </div>
+              <ol class="board__spots" aria-label="Spots on the board">
+                <li><button type="button" data-spot="power" aria-pressed="false">Power along the top</button></li>
+                <li><button type="button" data-spot="u2" aria-pressed="false">Around U2</button></li>
+                <li><button type="button" data-spot="vias" aria-pressed="false">Under the top routing</button></li>
+              </ol>
+              <output aria-live="polite"></output>
+            </section>
           </div>
         </div>
       </li>
@@ -193,7 +216,16 @@
               <li>A pond that follows the visitor's clock (stars and fireflies at night), passing rain showers, rare shiny Pokémon, and Pokémon that play together</li>
               <li>Day and night themes, a pause button, and a still pond for people who prefer reduced motion</li>
               <li>This Pokédex, where each project hatches a baby Pokémon</li>
+              <li>Echo Pond: tap the open water to send a sonar ping after a CHINCHOU you can't see (replayed below)</li>
             </ul>
+            <section class="echo" data-echo aria-labelledby="echo-title" hidden>
+              <h3 id="echo-title">Echo Pond</h3>
+              <p class="echo__label"></p>
+              <pre class="echo__grid" aria-hidden="true"></pre>
+              <p class="echo__key" aria-hidden="true"><span><b class="echo--you">+</b> ping</span><span><b class="echo--ring">)</b> ring</span><span><b class="echo--path">.</b> CHINCHOU's path</span><span><b class="echo--hit">*</b> contact</span><span><b class="echo--miss">x</b> closest</span><span><b class="echo--rock">^</b> rock</span></p>
+              <output aria-live="polite"></output>
+              <button type="button">Replay my ping</button>
+            </section>
             <p class="dex__links"><a href="index.html" data-tide>Visit the pond</a><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub</a></p>
           </div>
         </div>
@@ -218,6 +250,8 @@
   <script type="module" src="js/deep.js"></script>
   <script type="module" src="js/hatchery.js"></script>
   <script type="module" src="js/sensor-vote.js"></script>
+  <script type="module" src="js/echo-replay.js"></script>
+  <script type="module" src="js/board.js"></script>
   <script type="module" src="js/egg.js"></script>
   <script type="module" src="js/weather.js"></script>
 </body>

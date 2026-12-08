@@ -77,6 +77,8 @@ const SOUNDS = {
   thunder: () => { hiss(0, 0.12, 6000, 900, 0.5, "highpass"); hiss(0.25, 1.8, 420, 60, 0.7); },
   hatch: () => run([659, 784, 1046, 1318], 0.08, { type: "triangle", vol: 0.55 }),
   pop: () => tone(620, 0, 0.06, { vol: 0.3, to: 900 }),
+  sonar: () => { tone(1480, 0, 0.16, { type: "sine", vol: 0.45, to: 1240 }); tone(1480, 0.2, 0.28, { type: "sine", vol: 0.15, to: 1240 }); },
+  echo: () => tone(990, 0, 0.12, { type: "sine", vol: 0.2, to: 880 }),
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)

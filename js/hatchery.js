@@ -1,7 +1,8 @@
 // The hatchery: every finished project hatched a baby Pokémon that sits beside its entry.
 // Hovering the entry makes it hop up, wave and say something about it; clicking it opens
 // the project's Pokédex entry. A new project's baby is still an egg the first time someone
-// visits: it wobbles now and then, and clicking it makes it crack and hatch.
+// visits: it wobbles now and then, and clicking it (or opening its entry) makes it wobble,
+// crack and pop out, landing on the grass.
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
@@ -38,7 +39,8 @@ const EGG = [
 ];
 const CRACK = " |/\\/\\/\\/\\/\\/\\/\\/\\/| ";
 const MID = 6; // (the row it cracks along)
-const HATCH_AT = 46;
+const CRACK_AT = 6, HATCH_AT = 13; // a quick wobble, the crack runs across, then it bursts
+const LAND = 9; // ticks from popping out to landing
 
 const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) => {
   const def = KINDS[el.dataset.hatchling];
@@ -52,7 +54,9 @@ const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) =
     egg: el.closest(".project").id && (eggsAgain || !hatched.includes(el.closest(".project").id)) && !reduceMotion.matches ? { t: -1 } : null,
   }];
 });
-babies.forEach((b) => { b.say.textContent = ""; });
+babies.forEach((b) => { b.say.textContent = ""; b.el.classList.toggle("is-egg", !!b.egg); });
+
+function hatch(b) { if (b.egg && b.egg.t < 0) b.egg.t = 0; }
 
 let tick = 0, rafId = 0, last = 0, acc = 0;
 
@@ -77,7 +81,9 @@ for (const b of babies) {
   b.row.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { b.hover = false; if (!b.row.classList.contains("is-open")) settle(b); } });
   b.el.addEventListener("click", () => {
     // (an egg hatches when it's clicked; only that one)
-    if (b.egg) { if (b.egg.t < 0) b.egg.t = 0; return; }
+    if (b.egg) { hatch(b); return; }
+    // (taps that were meant for the egg don't open the entry as it lands)
+    if (b.land > 0 || b.squash > 0) return;
     toggleEntry(b.row);
   });
 }
@@ -91,7 +97,7 @@ function toggleEntry(row, open = !row.classList.contains("is-open"), quiet = fal
   btn.querySelector("span").textContent = open ? "Close entry" : "Open entry";
   dex.inert = !open;
   const b = babies.find((x) => x.row === row);
-  if (b) open ? perk(b) : settle(b);
+  if (b) { if (open) hatch(b); open ? perk(b) : settle(b); }
   // (so the entry can be linked to)
   if (!quiet) history.replaceState(null, "", open ? "#" + row.id : location.pathname + location.search);
 }
@@ -119,14 +125,16 @@ function stepEgg(b) {
     return;
   }
   const t = ++e.t;
-  e.dx = (t < 12 || (t > 20 && t < 30) || t > 36) ? [0, 1, 0, -1][Math.floor(t / 2) % 4] : 0;
+  // (rocking harder as it goes)
+  e.dx = t < CRACK_AT ? [0, 1, 0, -1][t % 4] : [0, 1, 2, 1, 0, -1, -2, -1][(t * 2) % 8];
   if (t === HATCH_AT) {
     const { G } = b, cx = Math.round(G.cols * 0.44), cy = Math.floor(G.H / G.ch) - 2 - MID;
     for (let i = 0; i < 12; i++) {
       const a = Math.PI * (1.05 + Math.random() * 0.9);
       b.bits.push({ x: cx + (Math.random() - 0.5) * 8, y: cy, vx: Math.cos(a) * (0.6 + Math.random()), vy: Math.sin(a) * (0.7 + Math.random() * 0.6), c: i < 6 ? "*+."[i % 3] : "^'/\\"[i % 4], age: 0, life: 10 + rnd(0, 6), ink: i < 6 ? "text" : "line" });
     }
-    b.egg = null; b.hop = 1; b.perk = 14;
+    b.egg = null; b.hop = 0; b.perk = 14; b.land = LAND;
+    b.el.classList.remove("is-egg");
     remember(b.row.id);
     // Saying so in its bubble for a little while
     const name = b.el.dataset.hatchling.toUpperCase();
@@ -145,6 +153,12 @@ function step(b) {
     b.line = b.saved; b.shown = 0;
     if (!b.hover && !b.row.classList.contains("is-open")) settle(b);
   }
+  // Popping out, then landing: a squash and a puff of dust
+  if (b.land > 0 && --b.land === 0) {
+    b.squash = 3;
+    const { G } = b, cx = Math.round(G.cols * 0.44), gy = Math.floor(G.H / G.ch) - 2;
+    for (const d of [-1, 1]) for (let i = 0; i < 3; i++) b.bits.push({ x: cx + d * (5 + i * 2), y: gy, vx: d * (0.5 + i * 0.3), vy: -0.35, c: "~-."[i], age: 0, life: 6 + i, ink: "mud" });
+  } else if (b.squash > 0) b.squash--;
   if (b.blink > 0) b.blink--; else if (Math.random() < 0.015) b.blink = 2;
   if (b.hop) b.hop = (b.hop + 1) % HOP.length;
   if (b.perk > 0) b.perk--;
@@ -181,7 +195,11 @@ function draw(b) {
     // Still in its egg
     const e = b.egg, ex = Math.round(G.cols * 0.44 - EGG[0].length / 2) + (e.dx || 0), ey = gr - EGG.length + 1;
     EGG.forEach((r, i) => {
-      if (e.t > 30 && i === MID) { const n = e.t > 38 ? CRACK.length : 11; G.text(ex, ey + i, CRACK.slice(0, n) + r.slice(n), G.INK.cream); return; }
+      if (e.t >= CRACK_AT && i === MID) {
+        const n = Math.min(CRACK.length, Math.round(((e.t - CRACK_AT + 1) / (HATCH_AT - CRACK_AT)) * CRACK.length));
+        G.text(ex, ey + i, CRACK.slice(0, n) + r.slice(n), G.INK.cream);
+        return;
+      }
       // Outline in cream, spots in green, the inside filled in faintly
       const a = r.search(/\S/), z = r.length - 1 - [...r].reverse().join("").search(/\S/);
       for (let j = a; j <= z; j++) {
@@ -200,7 +218,11 @@ function draw(b) {
   const breathe = Math.sin(tick * 0.15) * 0.015;
   const st = { t: tick, blink: b.blink > 0, startle: b.perk > 8, wave: b.talking && b.perk <= 8 };
   const rot = st.wave && !def.wave ? Math.sin(tick * 0.5) * 0.14 : 0; // Cleffa waves by rocking
-  G.actor(def, x, ground - h + HOP[b.hop] * k, s, st, { flip: b.face > 0, rot, sy: 1 + breathe, sx: 1 - breathe * 0.5 });
+  // (out of the shell it rises a little, then drops onto the grass)
+  const u = b.land > 0 ? 1 - b.land / LAND : 1;
+  const air = b.land > 0 ? -Math.sin(Math.PI * (0.35 + 0.65 * u)) * 34 * k : 0;
+  const sq = b.squash > 0 ? [1, 0.93, 0.86][b.squash - 1] : 1;
+  G.actor(def, x, ground - h + HOP[b.hop] * k + air, s, st, { flip: b.face > 0, rot, sy: (1 + breathe) * sq, sx: (1 - breathe * 0.5) / Math.sqrt(sq) });
   G.sample();
   for (const p of b.bits) G.put(Math.round(p.x), Math.round(p.y), p.c, G.INK[p.ink]);
   G.render();
