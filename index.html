@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nathan</title>
+  <meta name="description" content="Nathan Pham, computer engineering student at the University of Michigan, and a pond full of ASCII Pokémon.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <!-- Link previews (LinkedIn, Discord, iMessage) need full addresses: these assume the site
+       lives at nathanphamily.github.io; change them if it moves -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="nathan">
+  <meta property="og:description" content="Nathan Pham, computer engineering student at the University of Michigan, and a pond full of ASCII Pokémon.">
+  <meta property="og:url" content="https://nathanphamily.github.io/">
+  <meta property="og:image" content="https://nathanphamily.github.io/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="An ASCII pond at dusk with Wooper, Lapras and Quagsire in the water and birds overhead, beside the greeting hi, i'm nathan.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Applying the saved theme before paint; without one, the visitor's clock picks
+    // (day from 7am to 7pm, dusk otherwise)
+    try {
+      const saved = new URLSearchParams(location.search).get("theme") || localStorage.getItem("theme"), h = new Date().getHours();
+      document.documentElement.dataset.theme = saved ? (saved === "light" ? "light" : "dark") : h >= 7 && h < 19 ? "light" : "dark";
+    } catch { document.documentElement.dataset.theme = "dark"; }
+    // (arriving through the water: the page starts under it, see js/tide.js)
+    try { if (sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in"); } catch {}
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="hero">
+    <canvas class="pond" data-pond role="img"
+      aria-label="An animated ASCII-art pond. Wooper waddles and hops along a muddy bank, Lapras and Quagsire swim in the water, and Swablu, Wingull and Altaria fly overhead."></canvas>
+
+    <header class="nav">
+      <div>
+        <button class="icon-btn" type="button" data-theme-toggle>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-sound aria-pressed="false" aria-label="Turn sound on">
+          <svg class="icon-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <svg class="icon-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-term-open aria-label="Open the pond terminal (press /)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/></svg>
+        </button>
+      </div>
+      <nav class="nav__pages" aria-label="Pages">
+        <a href="index.html" aria-current="page">Home</a>
+        <a href="projects.html">Projects</a>
+      </nav>
+      <div class="nav__social">
+        <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Resume</a>
+        <a href="mailto:napham@umich.edu">Contact</a>
+      </div>
+    </header>
+
+    <main id="main" class="intro">
+      <h1>hi, i'm nathan.</h1>
+      <p>I'm studying computer engineering at the University of Michigan and building hardware with Michigan Supermileage.</p>
+      <p>This pond is where I keep my <a href="projects.html" data-tide>projects</a>, <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">resume</a> and <button class="link" type="button" data-card-open aria-haspopup="dialog">trainer card</button>. Click around; everyone in it reacts.</p>
+    </main>
+
+    <!-- The trainer card: only what's on the resume (edit freely) -->
+    <dialog class="card" data-card aria-labelledby="card-title">
+      <header class="card__head">
+        <h2 id="card-title" tabindex="-1" autofocus>Trainer card</h2>
+        <span>Class of 2028</span>
+      </header>
+      <div class="card__body">
+        <dl class="card__info">
+          <div><dt>Name</dt><dd>Nathan Pham</dd></div>
+          <div><dt>School</dt><dd>University of Michigan, College of Engineering</dd></div>
+          <div><dt>Major</dt><dd>Computer Engineering (intended), B.S.E. expected Dec 2028</dd></div>
+          <div><dt>Team</dt><dd>Michigan Supermileage, Electrical Systems</dd></div>
+          <div><dt>Likes</dt><dd>Swimming, soccer, AI, competitive gaming</dd></div>
+        </dl>
+        <figure class="card__partner">
+          <canvas aria-hidden="true"></canvas>
+          <figcaption>Partner: Wooper</figcaption>
+        </figure>
+      </div>
+      <h3 class="card__label">Badges</h3>
+      <ul class="card__badges">
+        <li class="badge--octagon type--water">Python</li>
+        <li class="badge--diamond type--fire">Java</li>
+        <li class="badge--hexagon type--psychic">C++<small>coursework</small></li>
+        <li class="badge--circle type--electric">Arduino</li>
+        <li class="badge--bolt type--electric">STM32</li>
+        <li class="badge--square type--steel">Digital logic</li>
+        <li class="badge--leaf type--grass">Altium<small>learning</small></li>
+        <li class="badge--empty" aria-label="Next badge: not earned yet">???</li>
+      </ul>
+      <form method="dialog" class="card__foot"><button type="submit">Close</button></form>
+    </dialog>
+
+    <div class="tag" data-tag aria-hidden="true" hidden>
+      <div class="tag__row"><b data-tag-name></b><span data-tag-lv></span></div>
+      <div class="tag__hp"><span>HP</span><i><em data-tag-bar></em></i></div>
+    </div>
+
+    <div class="textbox" data-textbox aria-hidden="true">
+      <p data-textbox-line></p>
+      <span class="textbox__arrow" data-textbox-arrow hidden>&#9660;</span>
+    </div>
+
+    <div class="hero__foot">
+      <button class="icon-btn" type="button" data-pause data-state="playing" aria-pressed="false" aria-label="Pause animation">
+        <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+      </button>
+      <span data-weather>ann arbor, michigan</span>
+      <a class="hero__dive" href="projects.html" data-tide data-dive><span class="dive--scroll">scroll down to dive in</span><span class="dive--swipe">swipe up to dive in</span> &darr;</a>
+    </div>
+  </div>
+
+  <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/sound.js"></script>
+  <script type="module" src="js/term.js"></script>
+  <script type="module" src="js/tide.js"></script>
+  <script type="module" src="js/pond.js"></script>
+  <script type="module" src="js/card.js"></script>
+</body>
+</html>

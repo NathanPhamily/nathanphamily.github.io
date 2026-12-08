@@ -1,0 +1,537 @@
+// The cast, drawn from official artwork (fan use; art © Nintendo / Creatures / GAME FREAK).
+// Each sprite is cropped to its art; sizes, parts and pivots are in those crop pixels.
+//
+// Each Pokémon is a cut-out puppet: its parts (gills, tail, arm, wings...) are cut
+// out of the artwork once, then redrawn every frame turned about their joints, the
+// way overworld models in the games idle, walk and wave.
+
+const sin = Math.sin;
+
+// One wingbeat over a phase of 2π: +1 is wings up, -1 is wings down. The downstroke is
+// quicker than the upstroke, the way real wings push air down and then recover
+export function stroke(ph) {
+  return Math.cos(ph + 0.45 * Math.sin(ph));
+}
+
+function sprite(file, crop, extra = {}) {
+  const [x0, y0, x1, y1] = crop;
+  const def = {
+    img: new Image(),
+    crop, w: x1 - x0, h: y1 - y0,
+    eyes: [], skin: [], parts: [],
+    pose: () => ({}),
+    ...extra,
+    draw(g, st) {
+      const P = def.pose(st);
+      def.last = P;
+      const c = def.sg, pad = def.pad || 0;
+      // (drawn with a margin, so a wing swung past the art's edge isn't cut off)
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, def.scratch.width, def.scratch.height);
+      c.translate(pad, pad);
+      for (const p of def.parts) if (p.z === "back") drawPart(def, c, p, P, st);
+      c.drawImage(def.shiny && def.shinyBase ? def.shinyBase : def.base, 0, 0);
+      drawBlinks(def, c, null, st);
+      for (const p of def.parts) if (p.z !== "back") drawPart(def, c, p, P, st);
+      // A soft bend above a waist line: rows shift a little more the higher they are
+      if (P.bend && Math.abs(P.bend.amt) > 0.3) {
+        const { y: y0b, amt } = P.bend;
+        const W = def.scratch.width, H = def.scratch.height;
+        for (let y = -pad; y < y0b; y += 6) {
+          const dx = amt * Math.pow(Math.max(0, y0b - y) / y0b, 1.5);
+          g.drawImage(def.scratch, 0, y + pad, W, 7, dx - pad, y, W, 7);
+        }
+        g.drawImage(def.scratch, 0, y0b + pad, W, H - y0b - pad, -pad, y0b, W, H - y0b - pad);
+      } else {
+        g.drawImage(def.scratch, -pad, -pad);
+      }
+    },
+    // Where a point of the art sits right now, after its part has moved
+    point(x, y, partName) {
+      const part = def.parts.find((p) => p.name === partName);
+      const chain = [];
+      for (let p = part; p; p = def.parts.find((q) => q.name === p.parent)) chain.unshift(p);
+      for (let i = chain.length - 1; i >= 0; i--) {
+        const p = chain[i], m = def.last && def.last[p.name];
+        if (!m) continue;
+        const [px, py] = p.pivot;
+        let dx = (x - px) * (m.sx ?? 1), dy = (y - py) * (m.sy ?? 1);
+        const r = m.r || 0;
+        x = px + (m.dx || 0) + dx * Math.cos(r) - dy * Math.sin(r);
+        y = py + (m.dy || 0) + dx * Math.sin(r) + dy * Math.cos(r);
+      }
+      return [x, y];
+    },
+  };
+  def.src = new URL("../assets/pokemon/" + file, import.meta.url).href; // (works from any page, the 404 too)
+  // Rigs written in the artwork's own pixels are moved into crop pixels
+  if (extra.art) {
+    const mv = ([x, y]) => [x - x0, y - y0];
+    def.eyes = def.eyes.map(([x, y, r, p]) => [x - x0, y - y0, r, p]);
+    for (const p of def.parts) {
+      p.pivot = mv(p.pivot);
+      p.poly = p.poly.map(mv);
+      if (p.patch) p.patch = [p.patch[0].map(mv), mv(p.patch[1])];
+    }
+  }
+  return def;
+}
+
+// Turning a part (and its parents) about its joint, then drawing it
+function place(def, c, p, P) {
+  if (p.parent) place(def, c, def.parts.find((q) => q.name === p.parent), P);
+  const m = P[p.name];
+  if (!m) return;
+  const [px, py] = p.pivot;
+  c.translate(px + (m.dx || 0), py + (m.dy || 0));
+  if (m.r) c.rotate(m.r);
+  if (m.sx != null || m.sy != null) c.scale(m.sx ?? 1, m.sy ?? 1);
+  c.translate(-px, -py);
+}
+
+function drawPart(def, c, p, P, st) {
+  if (P[p.name] && P[p.name].hide) return;
+  c.save();
+  place(def, c, p, P);
+  c.drawImage(def.shiny && p.shinyCanvas ? p.shinyCanvas : p.canvas, p.bx, p.by);
+  drawBlinks(def, c, p.name, st);
+  c.restore();
+}
+
+// Blinking: skin over each eye, with a closed-lid line
+function drawBlinks(def, c, partName, st) {
+  if (!st.blink || !def.skin.length) return;
+  def.eyes.forEach(([x, y, r, part], k) => {
+    if ((part || null) !== partName) return;
+    c.fillStyle = (def.shiny && def.shinySkin ? def.shinySkin : def.skin)[k];
+    c.beginPath();
+    c.ellipse(x, y, r * 1.15, r * 1.25, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#1b1b22";
+    c.lineWidth = Math.max(3, r * 0.3);
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x - r, y + r * 0.1);
+    c.quadraticCurveTo(x, y + r * 0.55, x + r, y + r * 0.1);
+    c.stroke();
+  });
+}
+
+const part = (name, z, pivot, poly, more = {}) => ({ name, z, pivot, poly, ...more });
+// Half of an oval as a polygon (for a rounded patch behind a wing)
+const arc = (cx, cy, rx, ry, a0, a1) => Array.from({ length: 13 }, (_, i) => {
+  const a = a0 + ((a1 - a0) * i) / 12;
+  return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+});
+
+/* ---------- Wooper: gills sway, tail wags, little feet step ---------- */
+export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
+  shinyHue: 130, shinyRange: [165, 232],
+  eyes: [[206, 83, 13, "head"], [316, 93, 13, "head"]],
+  parts: [
+    part("tail", "back", [172, 275], [[0, 195], [130, 195], [176, 255], [176, 292], [140, 302], [0, 318]]),
+    part("footL", "back", [170, 330], [[130, 318], [168, 318], [186, 332], [204, 340], [204, 390], [130, 390]]),
+    part("footR", "back", [235, 348], [[205, 350], [230, 350], [250, 343], [262, 332], [262, 390], [205, 390]]),
+    part("head", "front", [232, 205], [[110, 0], [372, 0], [372, 200], [330, 210], [250, 208], [200, 210], [160, 196], [110, 172]],
+      { patch: [[[196, 186], [270, 186], [270, 216], [196, 216]], [232, 230]] }),
+    part("gillL", "front", [135, 112], [[20, 20], [112, 20], [125, 88], [150, 95], [150, 130], [118, 135], [112, 206], [20, 206]],
+      { parent: "head", patch: [[[124, 94], [152, 94], [152, 132], [122, 132]], [170, 120]] }),
+    part("gillR", "front", [352, 135], [[355, 20], [440, 20], [440, 240], [370, 240], [352, 170], [338, 140], [343, 104]],
+      { parent: "head", patch: [[[338, 102], [355, 102], [357, 148], [346, 160], [334, 140]], [318, 132]] }),
+  ],
+  pose(st) {
+    const t = st.t, ph = st.walk;
+    const happy = st.mood === "happy", sleep = st.mood === "sleep";
+    let gill = sin(t * 0.09) * 0.07, flap = 0, tail = sin(t * 0.07) * 0.06;
+    if (ph != null) { gill = sin(ph - 0.9) * 0.13; tail = sin(ph) * 0.18; }
+    if (happy) { flap = sin(t * 1.5) * 0.26; tail = sin(t * 1.1) * 0.24; }
+    if (sleep) { gill = 0; flap = -0.1 + sin(t * 0.08) * 0.03; tail = 0; }
+    if (st.shake) { flap = sin(t * 2.6) * 0.3; tail = sin(t * 2.6) * 0.3; }
+    flap += st.lift || 0;
+    return {
+      gillL: { r: gill + flap },
+      gillR: { r: gill - flap },
+      tail: { r: tail },
+      footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0 },
+      footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0 },
+      head: { r: (st.tilt || 0) + (sleep ? 0 : sin(t * 0.04) * 0.03), dy: (sleep ? 8 + sin(t * 0.08) * 2 : sin(t * 0.12) * 1.5) + (st.headDy || 0) },
+    };
+  },
+});
+
+/* ---------- Quagsire: arm hangs at rest; it waves, scratches its head, stretches ---------- */
+// (the hanging arm is a mirrored copy of the other one; the raised arm swings up in its place)
+const quagsire = () => sprite("quagsire.png", [55, 22, 418, 452], {
+  shinyHue: 115,
+  wet: 300, pad: 100,
+  parts: [
+    part("rest", "front", [145, 200], [[124, 200], [162, 188], [175, 200], [190, 225], [205, 250], [218, 280], [221, 300], [218, 318], [200, 323], [160, 327], [146, 316], [138, 280], [130, 240], [124, 212]],
+      { copy: true, fade: [192, 222], tint: "rgba(20, 50, 80, 0.14)" }),
+    part("arm", "front", [285, 188], [[290, 40], [320, 0], [365, 0], [365, 110], [335, 170], [305, 198], [280, 210], [250, 190], [248, 160], [268, 130], [282, 95]],
+      { patch: [[[262, 100], [286, 100], [296, 140], [306, 192], [280, 208], [250, 190], [248, 160]], [225, 175], [[282, 104], [289, 130], [295, 152], [300, 175], [304, 196]]] }),
+  ],
+  pose(st) {
+    const t = st.t, up = st.up || 0;
+    // up: 0 hangs, 1 raised; reach turns the raised arm (- toward its head, + out to the side)
+    const swing = st.wave ? sin(t * 0.85) * 0.3 * st.wave + 0.04 : 0;
+    const raised = up >= 0.3;
+    return {
+      rest: raised ? { hide: true } : { sx: -1, dx: 140, dy: -5 + up * 10, r: -up * 0.5 + sin(t * 0.05) * 0.03 + (st.pat || 0) * 0.12 },
+      arm: raised ? { r: (st.reach || 0) + swing + (1 - up) * 1.3 + sin(t * 0.05) * 0.04 } : { hide: true },
+      bend: { y: 300, amt: (st.lean || 0) * 14 + sin(t * 0.05) * 5 },
+    };
+  },
+});
+export const QUAGSIRE = quagsire();
+// (a second one, for when WOOPER really does evolve)
+export const EVOLVED = quagsire();
+
+/* ---------- Lapras: swims with a swaying neck, nods its head ---------- */
+export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
+  shinyHue: 65,
+  wet: 330, lift: 0.1,
+  eyes: [[205, 77, 9, "head"]],
+  parts: [
+    part("head", "front", [212, 128], [[125, 0], [290, 0], [290, 115], [232, 126], [215, 136], [180, 134], [125, 122]],
+      { patch: [[[178, 108], [232, 108], [232, 142], [178, 142]], [200, 165]] }),
+  ],
+  pose(st) {
+    const t = st.t;
+    return {
+      head: { r: st.sing ? sin(t * 0.35) * 0.12 : sin(t * 0.04) * 0.05 },
+      bend: { y: 220, amt: sin(t * (st.sing ? 0.2 : 0.06)) * (st.sing ? 14 : 8) },
+    };
+  },
+});
+
+/* ---------- Swablu: cotton wings flap slowly, head plumes bounce ---------- */
+export const SWABLU = sprite("swablu.png", [22, 108, 453, 366], {
+  shinyHue: -150,
+  pad: 24,
+  eyes: [[187, 128, 8]],
+  parts: [
+    part("wingB", "back", [112, 150], [[0, 30], [125, 30], [125, 95], [110, 120], [104, 160], [108, 200], [0, 200]]),
+    part("plume", "front", [200, 92], [[125, 0], [320, 0], [320, 40], [230, 70], [207, 96], [195, 92], [170, 40], [125, 10]]),
+    part("wingF", "front", [225, 160], [[218, 85], [435, 85], [435, 235], [262, 235], [240, 215], [218, 200]],
+      { patch: [[[210, 138], [242, 138], [242, 200], [212, 206]], [185, 170]] }),
+  ],
+  pose(st) {
+    const t = st.t, amp = st.amp ?? 1, ph = st.ph ?? t * 0.55;
+    // Folded in when it's perched; the plume trails a beat behind the wings
+    const f = stroke(ph) * amp - (st.fold || 0) * 0.35;
+    const lag = stroke(ph - 1.1) * amp;
+    return {
+      wingF: { r: -f * 0.24, sy: 1 - Math.max(0, -f) * 0.12 },
+      wingB: { r: f * 0.26, sy: 1 - Math.max(0, -f) * 0.12 },
+      plume: { r: lag * 0.1 + sin(t * 0.13) * 0.03 },
+    };
+  },
+});
+
+/* ---------- Wingull: long glides, then a few strong wingbeats ---------- */
+export const WINGULL = sprite("wingull.png", [22, 86, 453, 388], {
+  shinyHue: -35,
+  pad: 60,
+  parts: [
+    part("wingUp", "back", [140, 122], [[0, 0], [95, 0], [155, 100], [148, 118], [133, 132], [45, 78], [0, 50]]),
+    part("wingDown", "front", [205, 172], [[190, 170], [215, 160], [260, 170], [440, 240], [440, 310], [300, 310], [195, 200]],
+      { patch: [[[185, 165], [225, 160], [230, 180], [195, 190]], [180, 150]] }),
+    // The outer half of each wing bends on its own, a beat behind
+    part("tipUp", "back", [70, 55], [[97, 13], [97, 0], [0, 0], [0, 60], [43, 97]], { parent: "wingUp" }),
+    part("tipDown", "front", [330, 230], [[349, 189], [431, 215], [431, 300], [300, 300], [311, 271]], { parent: "wingDown" }),
+  ],
+  pose(st) {
+    const t = st.t, amp = st.amp ?? (st.flap ? 1 : 0), ph = st.ph ?? t * 1.2;
+    // Gliding: wings held in a shallow V that wobbles in the wind
+    const a = stroke(ph) * amp * 0.34 + (1 - amp) * (0.05 + sin(t * 0.1) * 0.03);
+    const tip = (stroke(ph - 0.9) - stroke(ph)) * amp * 0.3 + (1 - amp) * sin(t * 0.13) * 0.04;
+    return { wingUp: { r: a }, wingDown: { r: -a * 0.8 }, tipUp: { r: tip }, tipDown: { r: -tip * 0.8 } };
+  },
+});
+
+/* ---------- Altaria: slow, deep beats of its cloud wings, then long soaring glides ---------- */
+export const ALTARIA = sprite("altaria.png", [40, 18, 436, 458], {
+  shinyHue: -160,
+  art: true, pad: 30,
+  eyes: [[175, 152, 7, "head"], [204, 155, 7, "head"]],
+  parts: [
+    part("wingB", "back", [150, 290],
+      [[160, 170], [100, 176], [58, 222], [40, 275], [42, 350], [70, 368], [110, 372], [150, 372], [150, 300], [128, 272], [128, 240], [160, 200]],
+      { patch: [arc(154, 290, 42, 84, Math.PI / 2, Math.PI * 1.5), [230, 340]] }),
+    part("wingF", "front", [292, 295],
+      [[290, 195], [335, 190], [362, 215], [384, 252], [390, 295], [378, 345], [352, 380], [300, 388]],
+      { patch: [arc(288, 295, 38, 92, -Math.PI / 2, Math.PI / 2), [240, 330]] }),
+    part("head", "front", [205, 215], [[160, 108], [255, 108], [255, 182], [232, 182], [222, 200], [188, 200], [160, 182]],
+      { patch: [[[185, 178], [228, 178], [224, 206], [188, 206]], [200, 215]] }),
+    part("crest", "front", [212, 112],
+      [[176, 104], [176, 40], [210, 22], [370, 18], [440, 95], [440, 150], [360, 152], [240, 112], [214, 116], [200, 104]],
+      { parent: "head" }),
+  ],
+  pose(st) {
+    const t = st.t, amp = st.amp ?? 1, ph = st.ph ?? t * 0.3;
+    // Soaring: wings held a little raised, rocking on the air
+    const f = stroke(ph) * amp + (1 - amp) * (0.15 + sin(t * 0.08) * 0.05);
+    const lag = stroke(ph - 1) * amp;
+    return {
+      // Cloud wings lift as well as turn, so the fluff never tears away from the body
+      wingB: { r: f * 0.24, dy: -f * 9, sy: 1 + f * 0.05 },
+      wingF: { r: -f * 0.2, dy: -f * 9, sy: 1 + f * 0.05 },
+      head: { r: sin(t * 0.06) * 0.05 + (st.sing ? sin(t * 0.3) * 0.07 : 0) - lag * 0.03 },
+      crest: { r: lag * 0.08 + sin(t * 0.11 - 1) * 0.06 },
+    };
+  },
+});
+
+/* ---------- Rare visitors: Articuno and Lugia, only now and then ---------- */
+// Articuno: wide, slow wingbeats from its raised-wing pose
+export const ARTICUNO = sprite("articuno.png", [0, 0, 475, 475], {
+  pad: 90,
+  shinyHue: -28,
+  parts: [
+    part("wingB", "back", [135, 212], [[40, 15], [100, 15], [132, 60], [134, 130], [130, 186], [142, 204], [140, 222], [112, 234], [88, 228], [45, 182], [40, 100]]),
+    part("wingF", "front", [212, 208], [[235, 22], [392, 20], [395, 110], [345, 188], [320, 210], [290, 222], [240, 220], [198, 214], [198, 198], [218, 184], [232, 150], [236, 100]]),
+  ],
+  pose(st) {
+    const amp = st.amp ?? 1, ph = st.ph ?? st.t * 0.3;
+    const down = (1 - stroke(ph)) * 0.5 * amp + (1 - amp) * 0.35; // 0 wings up, 1 spread down
+    return { wingB: { r: -down * 0.55 }, wingF: { r: down * 0.5 } };
+  },
+});
+// Lugia: huge, slow beats of its hand-like wings
+export const LUGIA = sprite("lugia.png", [0, 40, 475, 430], {
+  art: true,
+  pad: 90,
+  shinyHue: 125, shinyRange: [190, 260],
+  parts: [
+    part("wingB", "back", [300, 215], [[330, 62], [420, 62], [446, 120], [442, 200], [415, 234], [350, 232], [300, 228], [288, 206], [300, 190], [318, 176], [322, 120]]),
+    part("wingF", "front", [210, 282], [[18, 215], [70, 214], [108, 226], [118, 252], [150, 260], [190, 265], [220, 275], [220, 295], [185, 305], [150, 322], [112, 342], [100, 356], [55, 352], [18, 332]]),
+  ],
+  pose(st) {
+    const amp = st.amp ?? 1, ph = st.ph ?? st.t * 0.24;
+    const f = stroke(ph) * amp;
+    return { wingB: { r: (1 - f) * 0.2 }, wingF: { r: f * 0.18 } };
+  },
+});
+
+/* ---------- Deep-water Pokémon, for the dive down to the daycare (js/deep.js) ---------- */
+// They swim as whole puppets (all four face left in their art)
+export const HORSEA = sprite("horsea.png", [30, 20, 400, 450], { shinyHue: -24, shinyRange: [165, 240], shinySat: 0.72 });
+export const CHINCHOU = sprite("chinchou.png", [15, 60, 445, 415], { lift: 0.22, lures: [[47, 188], [408, 296]], shinyHue: 38, shinyRange: [20, 100] });
+export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { shinyHue: 0, shinyRange: [180, 300], shinyLift: 0.22, shinySat: 2 });
+export const WAILMER = sprite("wailmer.png", [15, 105, 465, 395], { shinyHue: 70, shinyRange: [165, 240], shinyLift: 0.28 });
+// Down in the abyss (both face left too): LANTURN's two lures, and WAILORD's eye
+export const LANTURN = sprite("lanturn.png", [18, 106, 456, 367], { lures: [[31, 104], [164, 23]] });
+export const WAILORD = sprite("wailord.png", [18, 114, 456, 360], { eye: [133, 44] });
+// What can be fished out of the pond (all face left; shiny colors measured from the official
+// shiny artwork: a gold MAGIKARP, a purple REMORAID, a purple FEEBAS)
+export const MAGIKARP = sprite("magikarp.png", [34, 12, 440, 462], { shinyHue: 32, shinyRange: [0, 22] });
+export const REMORAID = sprite("remoraid.png", [51, 12, 423, 462], { shinyHue: 125, shinyRange: [120, 185] });
+export const FEEBAS = sprite("feebas.png", [69, 12, 405, 462], { shinyHue: 245, shinyRange: [22, 55] });
+
+/* ---------- Baby Pokémon for the Projects page: they toddle, startle and wave ---------- */
+// One pose for all of them: feet step, arms swing, the waving arm goes up and waves,
+// and when startled both arms fly up
+function babyPose(def, st) {
+  const t = st.t, ph = st.walk;
+  const P = {};
+  const swing = ph != null ? sin(ph) * 0.16 : sin(t * 0.08) * 0.04;
+  for (const [name, side] of def.arms) P[name] = { r: side * swing };
+  if (st.wave && def.wave) P[def.wave[0]] = { r: def.wave[1] + sin(t * 1.1) * 0.45 };
+  if (st.startle) for (const [name, side] of def.arms) P[name] = { r: -side * 0.5 };
+  if (def.feet) {
+    P[def.feet[0]] = { dy: ph != null ? -Math.max(0, sin(ph)) * 18 : 0 };
+    P[def.feet[1]] = { dy: ph != null ? -Math.max(0, -sin(ph)) * 18 : 0 };
+  }
+  if (def.tail) P[def.tail] = { r: sin(t * (ph != null ? 0.5 : 0.15)) * (st.startle ? 0.3 : 0.12) };
+  for (const [name, side] of def.ears || []) P[name] = { r: st.startle ? side * 0.18 : sin(t * 0.07 + side) * 0.05 };
+  return P;
+}
+function baby(file, crop, extra) {
+  const d = sprite(file, crop, { art: true, ...extra, pose: (st) => babyPose(d, st) });
+  return d;
+}
+
+export const PICHU = baby("pichu.png", [44, 16, 430, 456], {
+  eyes: [[137, 230, 20], [247, 239, 20]],
+  arms: [["armL", 1], ["armR", -1]], wave: ["armL", 0.15], feet: ["footL", "footR"], tail: "tail",
+  ears: [["earL", -1], ["earR", 1]],
+  parts: [
+    part("earL", "back", [150, 175], [[44, 16], [185, 16], [185, 120], [160, 160], [125, 175], [90, 175], [44, 190]]),
+    part("earR", "back", [262, 185], [[248, 75], [432, 75], [432, 150], [350, 218], [300, 195], [262, 180], [248, 165]]),
+    part("tail", "back", [254, 392], [[250, 360], [345, 360], [345, 422], [255, 422]]),
+    part("footL", "back", [140, 418], [[104, 415], [172, 415], [172, 452], [104, 452]]),
+    part("footR", "back", [240, 415], [[208, 412], [280, 412], [280, 452], [208, 452]]),
+    part("armL", "front", [145, 318], [[74, 296], [135, 296], [152, 316], [150, 332], [74, 332]]),
+    part("armR", "front", [238, 330], [[232, 318], [306, 318], [306, 362], [240, 362], [230, 340]]),
+  ],
+});
+export const TOGEPI = baby("togepi.png", [34, 18, 438, 456], {
+  eyes: [[196, 120, 10], [269, 128, 10]],
+  arms: [["armL", 1], ["armR", -1]], wave: ["armR", -0.2], feet: ["footL", "footR"],
+  parts: [
+    part("footL", "back", [120, 400], [[64, 395], [172, 410], [178, 445], [64, 445]]),
+    part("footR", "back", [320, 405], [[275, 412], [382, 392], [382, 454], [275, 454]]),
+    part("armL", "front", [98, 170], [[34, 120], [100, 120], [110, 150], [104, 200], [90, 236], [34, 236]]),
+    part("armR", "front", [352, 245], [[345, 196], [438, 196], [438, 292], [350, 292], [352, 240]],
+      { patch: [[[330, 205], [362, 205], [362, 292], [330, 292]], [330, 320]] }),
+  ],
+});
+export const AZURILL = baby("azurill.png", [50, 18, 428, 456], {
+  eyes: [[113, 126, 10], [171, 138, 12]],
+  arms: [["armL", 1], ["armR", -1]], wave: ["armL", 0.1], tail: "tail",
+  parts: [
+    part("tail", "back", [300, 250], [[296, 200], [428, 200], [428, 412], [330, 412], [312, 395], [318, 350], [312, 290], [296, 262]]),
+    part("armL", "front", [90, 232], [[50, 176], [82, 176], [86, 215], [95, 245], [106, 266], [50, 266]]),
+    part("armR", "front", [172, 250], [[146, 234], [198, 234], [198, 320], [146, 320]],
+      { patch: [[[146, 234], [198, 234], [198, 320], [146, 320]], [231, 331]] }),
+  ],
+});
+export const CLEFFA = baby("cleffa.png", [20, 34, 455, 438], {
+  eyes: [[270, 221, 9], [331, 218, 9]],
+  arms: [], // its arms are only lines on its body, so it waves by rocking
+  ears: [["earL", -1], ["earR", 1]],
+  parts: [
+    part("earL", "back", [160, 190], [[18, 95], [165, 95], [176, 169], [150, 225], [120, 268], [18, 268]]),
+    part("earR", "back", [340, 120], [[318, 90], [456, 90], [456, 250], [402, 250], [360, 160], [318, 105]]),
+  ],
+});
+export const BABIES = [PICHU, TOGEPI, AZURILL, CLEFFA];
+
+const ALL = [WOOPER, QUAGSIRE, LAPRAS, SWABLU, WINGULL, ALTARIA];
+
+function trace(g, poly) {
+  g.beginPath();
+  poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+}
+
+function canvasOf(w, h) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+  return c;
+}
+
+// Cutting the artwork into its parts once, leaving the rest as the base
+function rig(d) {
+  const full = canvasOf(d.w, d.h);
+  const fg = full.getContext("2d", { willReadFrequently: true });
+  fg.drawImage(d.img, d.crop[0], d.crop[1], d.w, d.h, 0, 0, d.w, d.h);
+  // Lifting darker art a little so it reads as strongly in ASCII as the rest
+  if (d.lift) {
+    fg.globalCompositeOperation = "source-atop";
+    fg.fillStyle = `rgba(255, 255, 255, ${d.lift})`;
+    fg.fillRect(0, 0, d.w, d.h);
+    fg.globalCompositeOperation = "source-over";
+  }
+  d.skin = d.eyes.map(([x, y, r]) => {
+    const p = fg.getImageData(Math.round(x), Math.round(y - r * 1.7), 1, 1).data;
+    return `rgb(${p[0]},${p[1]},${p[2]})`;
+  });
+
+  d.parts.forEach((p, i) => {
+    const xs = p.poly.map((v) => v[0]), ys = p.poly.map((v) => v[1]);
+    p.bx = Math.max(0, Math.floor(Math.min(...xs)));
+    p.by = Math.max(0, Math.floor(Math.min(...ys)));
+    const bw = Math.min(d.w, Math.ceil(Math.max(...xs))) - p.bx, bh = Math.min(d.h, Math.ceil(Math.max(...ys))) - p.by;
+    p.canvas = canvasOf(bw, bh);
+    const g = p.canvas.getContext("2d");
+    g.translate(-p.bx, -p.by);
+    g.drawImage(full, 0, 0);
+    g.globalCompositeOperation = "destination-in";
+    trace(g, p.poly); g.fill();
+    // Later parts own the pixels they share with this one
+    g.globalCompositeOperation = "destination-out";
+    for (const q of d.parts.slice(i + 1)) if (!q.copy) { trace(g, q.poly); g.fill(); }
+    // Copies melt into the body at their top and take on the shade where they're put
+    if (p.fade) {
+      const [f0, f1] = p.fade, fade = g.createLinearGradient(0, f0, 0, f1);
+      fade.addColorStop(0, "#000"); fade.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = fade; g.fillRect(p.bx, p.by, bw, f1 - p.by);
+    }
+    if (p.tint) { g.globalCompositeOperation = "source-atop"; g.fillStyle = p.tint; g.fillRect(p.bx, p.by, bw, bh); }
+  });
+
+  d.base = canvasOf(d.w, d.h);
+  const bg = d.base.getContext("2d");
+  bg.drawImage(full, 0, 0);
+  bg.globalCompositeOperation = "destination-out";
+  for (const p of d.parts) if (!p.copy) { trace(bg, p.poly); bg.fill(); }
+  // Filling the holes a part leaves when it turns away, in the body color behind it
+  bg.globalCompositeOperation = "destination-over";
+  for (const p of d.parts) {
+    if (!p.patch) continue;
+    const [poly, [sx, sy], edge] = p.patch;
+    const c = fg.getImageData(sx, sy, 1, 1).data;
+    // (with the outline the part hid, so the body keeps its edge)
+    if (edge) {
+      bg.strokeStyle = "#1b1b22"; bg.lineWidth = 3; bg.lineCap = bg.lineJoin = "round";
+      bg.beginPath();
+      edge.forEach(([x, y], i) => (i ? bg.lineTo(x, y) : bg.moveTo(x, y)));
+      bg.stroke();
+    }
+    bg.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    trace(bg, poly); bg.fill();
+  }
+
+  d.scratch = canvasOf(d.w + 2 * (d.pad || 0), d.h + 2 * (d.pad || 0));
+  d.sg = d.scratch.getContext("2d");
+}
+
+// Shiny colors: a copy of the art with its hues turned (grays and whites stay put), made
+// the first time a shiny one shows up
+function turnHue(r, g, b, deg, range = [0, 360], lift = 0, sat = 1) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let l = (max + min) / 510;
+  if (max === min) return [r, g, b];
+  const d = (max - min) / 255;
+  let s = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
+  h = ((h * 60) % 360 + 360) % 360;
+  // (only the body color turns: blues by default, so mouths, cheeks and gills keep theirs)
+  if (h < range[0] || h > range[1]) return [r, g, b];
+  h = (((h + deg) % 360) + 360) % 360;
+  // (some shinies are paler or brighter too; the dark outlines stay dark)
+  if (lift || sat !== 1) {
+    l = Math.min(0.92, l + lift * Math.min(1, Math.max(0, (l - 0.12) / 0.2)));
+    s = Math.min(1, s * sat);
+  }
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
+}
+function shinyCopy(src, deg, range, lift, sat) {
+  const c = canvasOf(src.width, src.height), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height), px = img.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const [r, gg, b] = turnHue(px[i], px[i + 1], px[i + 2], deg, range, lift, sat);
+    px[i] = r; px[i + 1] = gg; px[i + 2] = b;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+export function makeShiny(d) {
+  if (d.shinyBase || d.shinyHue == null || !d.base) return;
+  const range = d.shinyRange || [165, 255], lift = d.shinyLift || 0, sat = d.shinySat || 1;
+  d.shinyBase = shinyCopy(d.base, d.shinyHue, range, lift, sat);
+  for (const p of d.parts) if (p.canvas) p.shinyCanvas = shinyCopy(p.canvas, d.shinyHue, range, lift, sat);
+  d.shinySkin = d.skin.map((c) => {
+    const [r, g, b] = c.match(/\d+/g).map(Number);
+    return `rgb(${turnHue(r, g, b, d.shinyHue, range, lift, sat).join(",")})`;
+  });
+}
+
+// Loading every sprite, then rigging it
+export function loadCast(list = ALL) {
+  return Promise.all(list.map((d) => new Promise((done) => {
+    d.img.onload = () => { rig(d); done(); };
+    d.img.onerror = () => {
+      d.base = d.scratch = canvasOf(d.w, d.h);
+      d.sg = d.scratch.getContext("2d");
+      d.parts = [];
+      done();
+    };
+    d.img.src = d.src;
+  })));
+}

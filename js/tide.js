@@ -1,0 +1,124 @@
+// Going between the pond and the daycare (Projects) through the water: it rises over the
+// page in ASCII waves and bubbles, the next page loads, and the water drains off it.
+// Scrolling past the bottom of the pond dives in too, and past the top of the daycare back up
+const root = document.documentElement;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const RISE_MS = 800, DRAIN_MS = 900;
+const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+let going = false;
+
+function play(rising, done) {
+  const c = document.createElement("canvas");
+  c.className = "tide";
+  c.setAttribute("aria-hidden", "true");
+  document.body.append(c);
+  const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext("2d");
+  g.scale(dpr, dpr);
+  const css = getComputedStyle(root), ink = (n) => css.getPropertyValue(n).trim();
+  const bg = ink("--bg"), water = ink("--ink-water"), foam = ink("--ink-foam");
+  const fs = W < 760 ? 12 : 14, cw = fs * 0.6, ch = fs * 1.3;
+  const cols = Math.ceil(W / cw), rows = Math.ceil(H / ch);
+  g.font = `${fs}px "JetBrains Mono", ui-monospace, monospace`;
+  g.textBaseline = "top";
+  const bubbles = Array.from({ length: Math.round((cols * rows) / 70) }, () => ({ x: Math.random() * cols, y: Math.random() * rows * 1.4, v: 0.25 + Math.random() * 0.5 }));
+  const t0 = performance.now(), dur = rising ? RISE_MS : DRAIN_MS;
+
+  function frame(now) {
+    const p = Math.min(1, (now - t0) / dur), e = ease(p), t = now / 1000;
+    // Where the surface is: from below the bottom up past the top (or back down)
+    const surf = H + 2 * ch - (rising ? e : 1 - e) * (H + 5 * ch);
+    g.clearRect(0, 0, W, H);
+    for (let x = 0; x < cols; x++) {
+      const top = surf + Math.sin(x * 0.22 + t * 5) * ch * 0.9 + Math.sin(x * 0.06 - t * 2.4) * ch * 0.8;
+      if (top >= H) continue;
+      g.fillStyle = bg;
+      g.fillRect(x * cw, Math.max(0, top), cw + 1, H);
+      g.fillStyle = foam;
+      g.fillText((x + Math.floor(t * 8)) % 3 ? "~" : "-", x * cw, top - ch * 0.6);
+      g.fillStyle = water;
+      for (let y = Math.max(0, Math.ceil(top / ch) + 1); y < rows; y++) {
+        const v = Math.sin(x * 0.17 + y * 1.7 + t * 4) + Math.sin(x * 0.047 - y * 2.3 - t * 2) * 0.8;
+        if (v > 1.15) g.fillText(v > 1.5 ? "~" : "-", x * cw, y * ch);
+      }
+    }
+    // Bubbles rising through it
+    g.fillStyle = foam;
+    for (const b of bubbles) {
+      b.y -= b.v;
+      if (b.y < -1) b.y = rows + Math.random() * 4;
+      if (b.y * ch > surf + ch) g.fillText(b.v > 0.6 ? "O" : b.v > 0.4 ? "o" : ".", b.x * cw, b.y * ch);
+    }
+    if (p < 1) requestAnimationFrame(frame);
+    else done(c);
+  }
+  requestAnimationFrame(frame);
+  return c;
+}
+
+// Diving in: the water rises, then the next page opens under it
+function dive(href) {
+  if (going) return;
+  going = true;
+  if (reduceMotion.matches) { location.href = href; return; }
+  document.dispatchEvent(new Event("dive"));
+  setTimeout(() => play(true, () => {
+    try { sessionStorage.setItem("tide", "1"); } catch { /* storage blocked */ }
+    location.href = href;
+  }), 260);
+}
+
+// Arriving through the water: it drains off the page (on Projects, js/deep.js takes over:
+// the page opens deep under the water instead)
+if (root.classList.contains("tide-in")) {
+  try { sessionStorage.removeItem("tide"); } catch { /* storage blocked */ }
+  if (reduceMotion.matches || root.classList.contains("deep-in")) root.classList.remove("tide-in");
+  else {
+    const c = play(false, () => c.remove());
+    requestAnimationFrame(() => root.classList.remove("tide-in"));
+  }
+}
+// (coming back with the browser's back button shows the page, not the water)
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  going = false;
+  root.classList.remove("tide-in");
+  document.querySelectorAll(".tide").forEach((c) => c.remove());
+});
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest(".nav__pages a:not([aria-current]), [data-tide]");
+  if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  dive(a.getAttribute("href"));
+});
+
+// Past the end of a page, a firm scroll or a swipe goes through the water: down past the
+// bottom of the pond to the daycare, up past the top of the daycare back to the pond.
+// It only counts if it starts at the edge, so a fling that just reaches it doesn't
+function edge(link, down) {
+  const href = link.getAttribute("href");
+  const at = () => (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
+  let pull = 0, armed = false, lastWheel = 0, touchY = null, touchT = 0, touchAt = false;
+  window.addEventListener("wheel", (e) => {
+    const now = performance.now();
+    if (now - lastWheel > 400) { pull = 0; armed = at(); }
+    lastWheel = now;
+    const d = (e.deltaMode ? 30 : 1) * (down ? e.deltaY : -e.deltaY);
+    if (d <= 0 || !at()) { pull = 0; armed = false; return; }
+    if (armed && (pull += d) > 260) dive(href);
+  }, { passive: true });
+  // (not a touch that picked up a Pokémon, see js/pond.js)
+  window.addEventListener("touchstart", (e) => { if (e.defaultPrevented) { touchY = null; return; } touchY = e.touches[0].clientY; touchT = performance.now(); touchAt = at(); }, { passive: true });
+  window.addEventListener("touchend", (e) => {
+    if (touchY == null) return;
+    const dy = (touchY - e.changedTouches[0].clientY) * (down ? 1 : -1);
+    if (dy > 110 && performance.now() - touchT < 700 && touchAt && at()) dive(href);
+    touchY = null;
+  }, { passive: true });
+}
+const toDaycare = document.querySelector("[data-dive]"), toPond = document.querySelector("[data-surface]");
+if (toDaycare) edge(toDaycare, true);
+// (a swipe down at the top of the daycare surfaces instead of reloading the page)
+if (toPond) { edge(toPond, false); root.style.overscrollBehaviorY = "none"; }
