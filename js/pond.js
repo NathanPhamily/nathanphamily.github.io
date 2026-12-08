@@ -1,6 +1,7 @@
 import { SX, SY, DIRECT, createShader } from "./shade.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunPhase, sunTimes } from "./weather.js";
+import { sunAt, moonAt, moonCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
 import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
@@ -27,7 +28,7 @@ const paintBig = document.createElement("canvas");
 const pg = paintBig.getContext("2d", { willReadFrequently: true });
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
-let chars, inks, rgb, palette = [], light = false;
+let chars, inks, rgb, palette = [], paletteNum = [], light = false;
 let baseChars, baseInks, baseRgb, overChars, overInks; // the scenery, and what's drawn over the Pokémon
 let fogChars; // (fog, filled in around the Pokémon afterwards)
 let drawn = [], drawnBefore = []; // this tick's Pokémon, and last tick's
@@ -38,6 +39,7 @@ const pointer = { x: -1, y: -1, active: false };
 const styleCache = new Map();
 const tone = { bg: [0, 0, 0], water: [0, 0, 0], foam: [0, 0, 0] }; // scenery colors as numbers, for blending
 const blend = (a, b, t) => ((Math.round(a[0] + (b[0] - a[0]) * t) << 16) | (Math.round(a[1] + (b[1] - a[1]) * t) << 8) | Math.round(a[2] + (b[2] - a[2]) * t));
+const unpack = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 
 // Reading theme colors from CSS custom properties
 function readPalette() {
@@ -48,6 +50,7 @@ function readPalette() {
   tone.bg = hex(css.getPropertyValue("--bg").trim() || "#0f1513");
   tone.water = hex(palette[INK.water]);
   tone.foam = hex(palette[INK.foam]);
+  paletteNum = palette.map((p) => { const [r, g, b] = hex(p); return (r << 16) | (g << 8) | b; });
   styleCache.clear();
 }
 
@@ -179,6 +182,23 @@ function put(x, y, c, ink) {
 
 function text(x, y, s, ink) {
   for (let i = 0; i < s.length; i++) if (s[i] !== " ") put(x + i, y, s[i], ink);
+}
+// (in a color of its own, as a 0xRRGGBB number)
+function putRgb(x, y, c, n) {
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+  const i = y * cols + x;
+  chars[i] = c.charCodeAt(0); inks[i] = DIRECT; rgb[i] = n;
+}
+// Open water (not the muddy bank, which slopes out under the surface for a few rows)
+const isWater = (x, y) => y > L.waterRow && (y - L.waterRow >= 5 || x > L.bankEnd - (y - L.waterRow) * 8);
+// Whether a ripple ring is passing over this cell right now (it breaks up reflections)
+function rippled(x, y) {
+  for (const r of L.ripples) {
+    const rad = (1 + r.age * 0.7) * (r.size || 1);
+    if (((x - r.x) / (rad * 2 + 2)) ** 2 + ((y - r.y) / (rad * 0.5 + 1.2)) ** 2 < 1) return true;
+  }
+  return false;
 }
 
 // Water surface pattern
@@ -336,7 +356,7 @@ function setReal(wx) {
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
 }
 function stepWeather() {
-  if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); annArbor().then(setReal); }
+  if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); annArbor().then(setReal); lookUp(); }
   if (rain.on) {
     if (--rain.t <= 0) stopRain();
   } else if (running && !real && --rain.wait <= 0) startRain(rnd(300, 560));
@@ -362,31 +382,244 @@ function drawBolt() {
   }
 }
 // Fog: soft bands drifting low over the water and the bank, only in the gaps around everything else
+// ...and on a calm morning, from just before sunrise until the sun is up a while, a thin
+// mist lying on the water
+let fogOn = false;
 function drawFog() {
   fogChars.fill(0);
-  if (!real || real.kind !== "fog") return;
+  const fog = real && real.kind === "fog", sun = sky.sun;
+  const mist = !fog && !rain.on && sun.az < 0 && sun.alt > -4 && sun.alt < 8 && !(real && real.kind === "storm");
+  fogOn = fog || mist;
+  if (!fogOn) return;
   const [x0, y0, x1, y1] = L.introBox;
-  for (let k = 0; k < 6; k++) {
-    const y = L.waterRow - 1 - k * 2;
+  for (let k = 0; k < (fog ? 6 : 2); k++) {
+    const y = fog ? L.waterRow - 1 - k * 2 : L.waterRow - 1 + k * 2;
     if (y < 0) break;
-    for (let x = 0; x < cols; x++) {
+    for (let x = fog ? 0 : L.bankEnd - 2; x < cols; x++) {
       const v = Math.sin(x * 0.11 + k * 1.7 + tick * 0.02 * (k % 2 ? 1 : -1)) + Math.sin(x * 0.037 - k + tick * 0.013);
-      if (v < 0.9 - k * 0.12 || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+      if (v < (fog ? 0.9 - k * 0.12 : 1.1) || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
       fogChars[y * cols + x] = v > 1.4 ? 61 : v > 1.15 ? 126 : 45; // = ~ -
     }
   }
 }
 
-// Stars at night, twinkling, kept off the intro text
+// The real sky over Ann Arbor (js/sky.js): the sun's height, the moon, and how strong the
+// geomagnetic storm is, looked up again every minute
+const sky = { sun: sunAt(), moon: moonAt(), kp: null, told: false };
+function lookUp() {
+  sky.sun = sunAt(); sky.moon = moonAt();
+  spaceWeather().then((sw) => { sky.kp = sw ? sw.kp : null; });
+}
+const clearSky = () => rain.amt < 0.5 && !(real && ["cloudy", "fog"].includes(real.kind));
+const inIntro = (x, y) => { const [x0, y0, x1, y1] = L.introBox; return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
+
+// Stars come out one by one as the sun sinks (most of them by the end of blue hour),
+// twinkling, kept off the intro text
 function drawSky() {
-  if (light || phase !== "night" || rain.amt > 0.5 || (real && ["cloudy", "fog"].includes(real.kind))) return;
-  const [x0, y0, x1, y1] = L.introBox;
-  for (const s of L.stars) {
-    if (s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1) continue;
+  if (light || !clearSky()) return;
+  const alt = sky.sun.alt, out = 1 - Math.min(1, Math.max(0, (alt + 12) / 9));
+  drawAurora();
+  for (let n = 0; n < L.stars.length; n++) {
+    const s = L.stars[n];
+    if (n >= out * L.stars.length || inIntro(s.x, s.y)) continue;
     const tw = Math.sin(tick * 0.05 + s.ph);
     if (tw < -0.6) continue;
-    put(s.x, s.y, s.big && tw > 0.7 ? "+" : tw > 0.85 ? "*" : ".", s.big || tw > 0.85 ? INK.white : INK.line);
+    const g = s.big && tw > 0.7 ? "+" : tw > 0.85 ? "*" : ".";
+    // (a few burn blue-white, a few warm, the way they do on a clear night)
+    const tint = n % 6 === 1 ? STAR_BLUE : n % 9 === 4 ? STAR_WARM : null;
+    if (tint) putRgb(s.x, s.y, g, blend(tone.bg, tint, 0.45 + 0.5 * Math.max(0, tw)));
+    else put(s.x, s.y, g, s.big || tw > 0.85 ? INK.white : INK.line);
   }
+  drawMoon();
+  drawMeteor(out);
+}
+const STAR_BLUE = [176, 200, 255], STAR_WARM = [255, 214, 168];
+
+// Now and then on a dark night, a shooting star streaks down across the sky
+function drawMeteor(out) {
+  let m = sky.meteor;
+  if (!m && out > 0.6 && Math.random() < 1 / 800) {
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    m = sky.meteor = { x: cols * (0.3 + Math.random() * 0.6), y: 1 + Math.random() * L.waterRow * 0.3, dir, t: 0, life: 10 + rnd(0, 6) };
+    const w = L.wooper;
+    if (!w.sleep && !w.carry && Math.random() < 0.4) say("A shooting star! WOOPER made a wish.");
+  }
+  if (!m) return;
+  const tail = m.dir > 0 ? "\\" : "/", fade = 1 - m.t / m.life;
+  for (let k = 0; k < 6; k++) {
+    const x = m.x - m.dir * k * 2.2, y = m.y - k * 0.9;
+    if (inIntro(Math.round(x), Math.round(y))) continue;
+    putRgb(x, y, k ? tail[0] : "*", blend(tone.bg, [250, 248, 236], fade * (1 - k / 7)));
+  }
+  m.x += m.dir * 2.2; m.y += 0.9;
+  if (++m.t >= m.life || m.y >= L.waterRow - 3) sky.meteor = null;
+}
+
+/* ---------- Clouds: drifting across, a few wisps on a clear day, a whole deck when it's
+   cloudy, heavy and dark in the rain; lit by the sky, so pink and gold at golden hour ---------- */
+const clouds = [];
+function cloudsWanted() {
+  const few = L.narrow ? 0.5 : 1, kind = real ? real.kind : "clear";
+  if (kind === "fog") return { puffs: 0, wisps: 0 };
+  if (kind === "clear") return { puffs: Math.round(2 * few), wisps: Math.round(3 * few) };
+  return { puffs: Math.round(7 * few), wisps: Math.round(2 * few), heavy: kind !== "cloudy" };
+}
+// A puffy cloud: a row of round bumps on a flat bottom, outlined the classic way, (__)
+function makePuff(heavy) {
+  const k = Math.min(2, Math.max(0.75, cols / 150));
+  const r0 = (heavy ? 4.2 + Math.random() * 1.8 : 2.6 + Math.random() * 1.4) * k, n = 2 + rnd(heavy ? 2 : 1, heavy ? 4 : 2);
+  const bumps = [];
+  let x = 1;
+  for (let i = 0; i < n; i++) {
+    const r = r0 * (0.75 + Math.random() * 0.5) * (i === 0 || i === n - 1 ? 0.72 : 1.1);
+    x += i ? r * 1.7 : r * 2; bumps.push([x, r]);
+  }
+  const tall = Math.max(...bumps.map(([, r]) => r)), base = Math.ceil(tall * 1.5);
+  const inside = (cx, cy) => cy <= base && cy >= 0 && (bumps.some(([bx, r]) => ((cx - bx) / (2 * r)) ** 2 + ((cy - (base - r * 0.5)) / r) ** 2 <= 1) || (cy === base && cx >= bumps[0][0] - bumps[0][1] && cx <= bumps[n - 1][0] + bumps[n - 1][1]));
+  const cells = [], wide = Math.ceil(x + bumps[n - 1][1] * 2) + 2;
+  for (let cy = 0; cy <= base; cy++) {
+    for (let cx = 0; cx <= wide; cx++) {
+      if (!inside(cx, cy)) continue;
+      const up = inside(cx, cy - 1), lf = inside(cx - 1, cy), rt = inside(cx + 1, cy), dn = inside(cx, cy + 1);
+      const low = cy / base;
+      let g = !lf ? "(" : !rt ? ")" : !dn ? "_" : !up ? (inside(cx - 1, cy - 1) || inside(cx + 1, cy - 1) ? "." : "-") : " ";
+      // (soft shading inside: a few specks up top, thickening into the shadow underneath)
+      if (g === " ") { const h = (cx * 7 + cy * 13 + ((cx * cy) % 5)) % 11; g = low > 0.7 ? (h < 4 ? ":" : h < 6 ? "." : " ") : low > 0.45 ? (h < 2 ? "." : " ") : " "; }
+      cells.push([cx, cy, g, low > 0.55 ? 1 : 0]);
+    }
+  }
+  return { cells, w: wide, h: base + 1 };
+}
+// A wisp: a long thin streak, high up
+function makeWisp() {
+  const len = Math.round(rnd(16, 40) * Math.min(1.8, Math.max(0.6, cols / 150))), cells = [];
+  for (let i = 0; i < len; i++) {
+    const mid = Math.abs(i / len - 0.5) < 0.3;
+    if (Math.random() < 0.85) cells.push([i, 0, Math.random() < 0.6 ? "~" : "-", 0]);
+    if (mid && Math.random() < 0.5) cells.push([i + 3, -1, Math.random() < 0.5 ? "-" : "~", 0]);
+  }
+  return { cells, w: len + 4, h: 2, wisp: true };
+}
+// Clouds keep below the nav and in the upper half of the sky
+function newCloud(wisp, heavy, anywhere) {
+  const c = wisp ? makeWisp() : makePuff(heavy);
+  const nav = document.querySelector(".nav"), roof = nav ? Math.ceil(nav.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) / ch + 1 : 2;
+  const low = Math.max(roof + 1, Math.round(L.waterRow * (wisp ? 0.32 : heavy ? 0.5 : 0.46)) - c.h);
+  return Object.assign(c, { x: anywhere ? Math.random() * cols - c.w / 2 : -c.w - Math.random() * 40, y: rnd(Math.ceil(roof) + (wisp ? 0 : 1), Math.max(Math.ceil(roof) + 1, low)), v: (wisp ? 0.05 : 0.025) + Math.random() * 0.03, heavy });
+}
+// The color of a cloud's top and its underside, for the light in the sky right now
+const CLOUD = {
+  dark: { day: [[210, 218, 218], [150, 166, 172]], gold: [[236, 200, 206], [242, 150, 98]], blue: [[150, 158, 210], [104, 112, 168]], night: [[104, 114, 130], [66, 76, 92]] },
+  light: { day: [[112, 132, 138], [146, 160, 166]], gold: [[186, 128, 140], [206, 116, 70]], blue: [[98, 108, 160], [120, 118, 172]], night: [[90, 100, 116], [110, 116, 126]] },
+};
+function cloudColors(heavy) {
+  const w = lightOf(sky.sun.alt), set = CLOUD[light ? "light" : "dark"], out = [[0, 0, 0], [0, 0, 0]];
+  let sum = 0;
+  for (const k in w) sum += w[k];
+  for (const k in w) for (const p of [0, 1]) for (const c of [0, 1, 2]) out[p][c] += (set[k][p][c] * w[k]) / (sum || 1);
+  // (rain clouds are heavier and grayer)
+  if (heavy) for (const p of out) for (const c of [0, 1, 2]) p[c] = p[c] * 0.72 + (light ? 70 : 40) * 0.28;
+  return out;
+}
+function drawClouds() {
+  const want = cloudsWanted(), puffs = clouds.filter((c) => !c.wisp && !c.gone).length, wisps = clouds.filter((c) => c.wisp && !c.gone).length;
+  // (new ones gather where they are; extra ones thin away)
+  const fresh = !clouds.length;
+  for (let i = puffs; i < want.puffs; i++) clouds.push(Object.assign(newCloud(false, want.heavy, true), { fade: fresh ? 1 : 0 }));
+  for (let i = wisps; i < want.wisps; i++) clouds.push(Object.assign(newCloud(true, false, true), { fade: fresh ? 1 : 0 }));
+  let extraP = puffs - want.puffs, extraW = wisps - want.wisps;
+  for (const c of clouds) if (!c.gone && (c.wisp ? extraW-- > 0 : extraP-- > 0)) c.gone = true;
+  const colors = [cloudColors(false), cloudColors(true)], dim = light ? 1 : 0.55 + 0.45 * (1 - lightOf(sky.sun.alt).night);
+  for (let i = clouds.length - 1; i >= 0; i--) {
+    const c = clouds[i];
+    c.x += c.v;
+    c.fade = Math.max(0, Math.min(1, c.fade + (c.gone ? -1 : 1) / 48));
+    if (c.gone && !c.fade) { clouds.splice(i, 1); continue; }
+    if (c.x > cols + 2) Object.assign(c, newCloud(c.wisp, want.heavy, false), { fade: 1 });
+    const [top, under] = colors[c.heavy ? 1 : 0];
+    for (const [dx, dy, g, part] of c.cells) {
+      const x = Math.round(c.x + dx), y = c.y + dy;
+      if (x < 0 || x >= cols || y < 0 || y >= L.waterRow - 1) continue;
+      const i2 = y * cols + x;
+      if (g === " ") { chars[i2] = 32; continue; } // (the inside hides the stars behind it)
+      const a = (c.wisp ? 0.55 : 0.9) * dim * c.fade * (inIntro(x, y) ? 0.45 : 1);
+      putRgb(x, y, g, blend(tone.bg, part ? under : top, a));
+    }
+  }
+}
+
+/* ---------- The far shore: a line of pines across the water, faint with distance ---------- */
+function drawShore() {
+  if (!L.shore) {
+    const r = mulberry(5), hi = L.narrow ? 3 : 5, a = r() * 6, b = r() * 6;
+    L.shore = Array.from({ length: cols }, (_, x) => Math.max(1, Math.min(hi, Math.round(hi * 0.45 + Math.sin(x * 0.11 + a) * hi * 0.3 + Math.sin(x * 0.29 + b) * hi * 0.2 + (r() - 0.5) * 1.6))));
+  }
+  const from = L.bankEnd + 3, c = unpack(paletteNum[INK.reed]), a = light ? 0.42 : 0.3 + 0.12 * (1 - lightOf(sky.sun.alt).night);
+  for (let x = from; x < cols; x++) {
+    const h = L.shore[x], l = L.shore[x - 1] ?? h, r = L.shore[x + 1] ?? h;
+    const top = L.waterRow - 1 - h, g = h > l && h >= r ? "^" : h > l ? "/" : h < l ? "\\" : h > r ? "\\" : "-";
+    if (!inIntro(x, top)) putRgb(x, top, g, blend(tone.bg, c, a));
+    for (let y = top + 1; y < L.waterRow; y++) if ((x + y) % 3 === 0 && !inIntro(x, y)) putRgb(x, y, ":", blend(tone.bg, c, a * 0.6));
+  }
+}
+
+// Where the moon sits on screen: across the open sky by its bearing (east on the left,
+// since the pond looks south), up from the waterline by its height. Clear of the intro text
+function moonSpot() {
+  const m = sky.moon, r = L.narrow ? 2 : W < 1100 ? 3 : 4, horizon = L.waterRow - 2, [, , x1, y1] = L.introBox;
+  let left = 2 * r + 3, top = r + 2;
+  const right = cols - 2 * r - 4;
+  if (cols - x1 > 8 * r + 12) left = Math.max(left, Math.round(x1) + 2 * r + 4);
+  else top = Math.max(top, Math.round(y1) + r + 2);
+  if (right <= left || horizon <= top) return null;
+  const az = Math.max(-110, Math.min(110, m.az));
+  return { r, x: Math.round(left + ((az + 110) / 220) * (right - left)), y: Math.round(horizon - Math.min(1, Math.max(0, m.alt) / 65) * (horizon - top)) };
+}
+// (low in the sky it's warmer, the way it rises orange)
+const moonColor = () => { const low = 1 - Math.min(1, Math.max(0, sky.moon.alt / 22)); return [244, 241 - 46 * low, 232 - 112 * low]; };
+const moonUp = () => !light && clearSky() && sky.sun.alt < -2 && sky.moon.alt > -3 && sky.moon.lit > 0.02;
+
+// Tonight's moon, as full as it really is, rising out of the pond and setting into it
+function drawMoon() {
+  const spot = moonUp() && moonSpot();
+  if (!spot) return;
+  const c = moonColor();
+  for (const [dx, dy, g, b] of moonCells(spot.r, sky.moon.age)) {
+    const y = spot.y + dy;
+    if (y >= L.waterRow) continue;
+    putRgb(spot.x + dx, y, g, blend(tone.bg, c, g === "." && !b ? 0.22 : 0.3 + 0.7 * b));
+  }
+}
+// ...and its light on the water: a path of glints under it, longer when it's low, broken
+// up wherever something swims through
+function drawGlade() {
+  const spot = moonUp() && moonSpot();
+  if (!spot) return;
+  const m = sky.moon, c = moonColor(), depth = rows - L.waterRow;
+  const len = Math.round(depth * (0.4 + 0.6 * (1 - Math.min(1, Math.max(0, m.alt) / 60))));
+  for (let k = 1; k <= len; k++) {
+    const y = L.waterRow + k, half = spot.r * 2 * (0.35 + m.lit * 0.65) * (0.7 + (k / len) * 0.9);
+    const sway = Math.round(Math.sin(k * 0.9 + tick * 0.12) * 1.3);
+    for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
+      const x = spot.x + dx + sway;
+      const v = Math.sin(x * 0.7 + k * 2.1 + tick * 0.21) + Math.sin(x * 0.23 - tick * 0.13 + k);
+      if (v < 0.1 + (Math.abs(dx) / half) * 1.1 || !isWater(x, y) || rippled(x, y)) continue;
+      const f = (1 - k / (len + 1)) * (0.45 + 0.55 * m.lit);
+      putRgb(x, y, v > 1.3 ? "=" : v > 0.75 ? "~" : "-", blend(tone.water, c, 0.25 + 0.65 * f));
+    }
+  }
+}
+
+// The northern lights, on the rare nights a storm is strong enough to reach Ann Arbor
+// (Kp about 6 and up): only when it's properly dark and clear
+function drawAurora() {
+  const s = auroraStrength(sky.kp);
+  if (!s || sky.sun.alt > -10) return;
+  if (!sky.told) { sky.told = true; say("The northern lights are out over Ann Arbor tonight!"); }
+  const horizon = L.waterRow - 2;
+  // (behind the intro too: its glow keeps the words readable)
+  aurora((x, y, g, c, b) => putRgb(x, y, g, blend(tone.bg, c, 0.3 + 0.7 * b)),
+    cols, horizon, Math.round(horizon * (0.25 + 0.35 * s)), tick, s);
 }
 
 function newDrop(y) {
@@ -2370,7 +2603,7 @@ function say(line, now) {
   else if (talk.queue.length < 3 && talk.line !== line && !talk.queue.includes(line)) talk.queue.push(line);
 }
 function stepTalk() {
-  if (talk.shown < talk.line.length) { talk.shown = Math.min(talk.line.length, talk.shown + 3); showTalk(); sfx("text"); return; }
+  if (talk.shown < talk.line.length) { talk.shown = Math.min(talk.line.length, talk.shown + 3); showTalk(); if (talkOn()) sfx("text"); return; }
   if (talk.hold > 0) { talk.hold--; return; }
   if (talk.queue.length) { talk.line = talk.queue.shift(); talk.shown = 0; talk.hold = 46; showTalk(); return; }
   if (--talk.idle <= 0) {
@@ -2383,6 +2616,15 @@ function stepTalk() {
     talk.idle = 140 + Math.floor(Math.random() * 90);
   }
 }
+// The speech-bubble button puts the text box away (and quiets its blips); kept in localStorage ("talk")
+const talkBtn = document.querySelector("[data-talk-toggle]");
+const talkOn = () => document.documentElement.dataset.talk !== "off";
+function setTalk(on) {
+  document.documentElement.dataset.talk = on ? "on" : "off";
+  try { on ? localStorage.removeItem("talk") : localStorage.setItem("talk", "off"); } catch { /* storage blocked */ }
+  if (talkBtn) { talkBtn.setAttribute("aria-pressed", String(on)); talkBtn.setAttribute("aria-label", on ? "Hide the text box" : "Show the text box"); }
+}
+if (talkBtn) { setTalk(talkOn()); talkBtn.addEventListener("click", () => setTalk(!talkOn())); }
 function showTalk() {
   if (!boxLine) return;
   const s = talk.line.slice(0, talk.shown);
@@ -2587,8 +2829,11 @@ function update() {
   chars.fill(32);
   stepWeather();
   drawSky();
+  drawShore();
+  drawClouds();
   drawFlies();
   drawWater();
+  drawGlade();
   drawPads();
   drawBank();
   drawReeds();
@@ -2632,10 +2877,37 @@ function compose(a) {
   }
   for (const d of now) paintActor(d.def, d.x, d.y, d.s, d.st, d.opt);
   sampleActors(now);
-  if (real && real.kind === "fog") for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
+  reflect(tick + a);
+  if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; }
 }
 function frame() { update(); compose(1); render(); }
+
+// Everyone above the water shows in it, faint, upside down and broken up by the waves. Near
+// the surface it's a true mirror; further down, more and more of the sky above is squeezed
+// in, so the birds overhead show up deep in the pond
+const FLIP = { "/": "\\", "\\": "/", "'": ",", ",": "'", ".": "'", "`": ",", "^": "v", "v": "^", "_": "¯", "¯": "_" };
+function reflect(t) {
+  const top = L.waterRow, depth = rows - top;
+  if (depth < 3 || top < 3) return;
+  const squeeze = Math.max(0, top / depth - 1);
+  for (let k = 1; k < depth; k++) {
+    const y = top + k, f = k / depth, src = top - Math.round(k * (1 + squeeze * f * f));
+    if (src < 0) break;
+    const fade = 0.42 + 0.4 * f, wob = Math.round(Math.sin(k * 0.8 + t * 0.3) * (0.6 + f * 1.6));
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x, sx = x + wob;
+      if (sx < 0 || sx >= cols || !isWater(x, y) || chars[i] !== baseChars[i] || inks[i] !== baseInks[i]) continue;
+      const j = src * cols + sx, c = chars[j];
+      if (c === 32 || (c === baseChars[j] && inks[j] === baseInks[j])) continue; // (only the Pokémon)
+      if (Math.sin(x * 0.45 + k * 1.9 + t * 0.25) > 0.5 - f * 0.45 || rippled(x, y)) continue;
+      const g = FLIP[String.fromCharCode(c)];
+      chars[i] = g ? g.charCodeAt(0) : c;
+      rgb[i] = blend(unpack(inks[j] === DIRECT ? rgb[j] : paletteNum[inks[j]]), tone.water, fade);
+      inks[i] = DIRECT;
+    }
+  }
+}
 
 function styleFor(i) {
   if (inks[i] !== DIRECT) return palette[inks[i]];
@@ -2756,9 +3028,11 @@ document.addEventListener("pond:cmd", (e) => {
     d.reply = r ? (r.hit ? "ping: it reached CHINCHOU." : "ping: only the rock answered.") : "ping sent. Listen...";
   } else if (d.cmd === "time") {
     const sun = !new URLSearchParams(location.search).has("time") && sunTimes(real);
-    d.reply = `${phase} at the pond, ${season} ` + (sun
+    d.reply = [`${phase} at the pond, ${season} ` + (sun
       ? `(in Ann Arbor the sun rises at ${sun.rise} and sets at ${sun.set})`
-      : `(by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`);
+      : `(by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`),
+    `moon: ${sky.moon.name}, ${Math.round(sky.moon.lit * 100)}% lit, ${sky.moon.alt > 0 ? "up" : "below the horizon"}` +
+      (sky.kp != null ? ` · Kp ${sky.kp.toFixed(1)}${auroraStrength(sky.kp) ? ", northern lights possible" : ""}` : "")];
   }
 });
 
@@ -2904,6 +3178,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   try { still = !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
   if (still) { shinyAll(true); say("Everyone's still shiny."); }
   L.encounter = 600;
+  lookUp();
   placeAim();
   (CHINCHOU.base ? Promise.resolve() : loadCast([CHINCHOU])).then(() => { chinReady = true; });
   // (?together=five or ?together=berry in the address starts one of those right away)

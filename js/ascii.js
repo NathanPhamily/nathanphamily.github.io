@@ -55,6 +55,13 @@ export function createGrid(canvas, inkNames, opts = {}) {
     chars[i] = c.charCodeAt(0);
     inks[i] = ink;
   };
+  // (in a color of its own, as a 0xRRGGBB number)
+  G.putRgb = (x, y, c, n) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return;
+    const i = y * G.cols + x;
+    chars[i] = c.charCodeAt(0); inks[i] = DIRECT; rgb[i] = n;
+  };
   G.text = (x, y, s, ink) => { for (let i = 0; i < s.length; i++) if (s[i] !== " ") G.put(x + i, y, s[i], ink); };
   // Writing a row including its spaces, so a bubble's inside stays clear
   G.row = (x, y, s, ink) => {
