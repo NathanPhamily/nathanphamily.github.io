@@ -1,6 +1,6 @@
 import { SX, SY, DIRECT, createShader } from "./shade.js";
 import { SHINE, shineAt } from "./ascii.js";
-import { annArbor } from "./weather.js";
+import { annArbor, sunPhase, sunTimes } from "./weather.js";
 import { sfx } from "./sound.js";
 import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
@@ -266,12 +266,15 @@ function drawPads() {
   drawRock();
 }
 
-/* ---------- The visitor's clock, and the odd rain shower ---------- */
-// dawn 5-8, day 8-17, dusk 17-20, night otherwise
+/* ---------- Ann Arbor's sky, and the odd rain shower ---------- */
+// The time of day follows sunrise and sunset in Ann Arbor (see js/weather.js); until the
+// forecast answers, or if it can't, the visitor's clock: dawn 5-8, day 8-17, dusk 17-20
 // (?time=night in the address picks one)
-function phaseNow() {
+function phaseNow(wx) {
   const asked = new URLSearchParams(location.search).get("time");
   if (["dawn", "day", "dusk", "night"].includes(asked)) return asked;
+  const sky = sunPhase(wx);
+  if (sky) return sky;
   const h = new Date().getHours();
   return h >= 5 && h < 8 ? "dawn" : h < 17 && h >= 8 ? "day" : h >= 17 && h < 20 ? "dusk" : "night";
 }
@@ -322,6 +325,7 @@ function setReal(wx) {
   if (!wx || !L) return;
   const was = real;
   real = wx;
+  phase = phaseNow(wx);
   if (was && was.kind === wx.kind) return;
   if (!was) say(`It's ${wx.temp}°F and ${FEELS[wx.kind]} in Ann Arbor right now.`);
   if (wet()) {
@@ -332,7 +336,7 @@ function setReal(wx) {
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
 }
 function stepWeather() {
-  if (tick % 720 === 0) { phase = phaseNow(); season = seasonNow(); annArbor().then(setReal); }
+  if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); annArbor().then(setReal); }
   if (rain.on) {
     if (--rain.t <= 0) stopRain();
   } else if (running && !real && --rain.wait <= 0) startRain(rnd(300, 560));
@@ -2751,7 +2755,10 @@ document.addEventListener("pond:cmd", (e) => {
     const r = sonar.still;
     d.reply = r ? (r.hit ? "ping: it reached CHINCHOU." : "ping: only the rock answered.") : "ping sent. Listen...";
   } else if (d.cmd === "time") {
-    d.reply = `${phase} at the pond, ${season} (by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`;
+    const sun = !new URLSearchParams(location.search).has("time") && sunTimes(real);
+    d.reply = `${phase} at the pond, ${season} ` + (sun
+      ? `(in Ann Arbor the sun rises at ${sun.rise} and sets at ${sun.set})`
+      : `(by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`);
   }
 });
 

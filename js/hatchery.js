@@ -2,7 +2,8 @@
 // Hovering the entry makes it hop up, wave and say something about it; clicking it opens
 // the project's Pokédex entry. A new project's baby is still an egg the first time someone
 // visits: it wobbles now and then, and clicking it (or opening its entry) makes it wobble,
-// crack and pop out, landing on the grass.
+// crack and pop out, landing on the grass. A hatched baby can be picked up and carried
+// about the page; let go, it hops back to its spot.
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
@@ -56,6 +57,15 @@ const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) =
 });
 babies.forEach((b) => { b.say.textContent = ""; b.el.classList.toggle("is-egg", !!b.egg); });
 
+// What each one says while it's being carried
+const HELD = {
+  pichu: "PICHU let off a tiny spark!",
+  togepi: "TOGEPI is enjoying the ride!",
+  azurill: "AZURILL is swinging its tail around!",
+  cleffa: "CLEFFA can see the stars from up here!",
+};
+const BACK = 12; // ticks to hop home
+
 function hatch(b) { if (b.egg && b.egg.t < 0) b.egg.t = 0; }
 
 let tick = 0, rafId = 0, last = 0, acc = 0;
@@ -79,14 +89,70 @@ for (const b of babies) {
   b.row.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { b.hover = true; perk(b); } });
   b.el.addEventListener("pointerenter", () => { if (b.egg && b.egg.t < 0) b.egg.idle = 7; });
   b.row.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { b.hover = false; if (!b.row.classList.contains("is-open")) settle(b); } });
+  b.el.addEventListener("pointerdown", (e) => {
+    if (b.egg || b.land > 0 || b.back || e.button > 0) return;
+    b.press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  b.el.addEventListener("pointermove", (e) => {
+    const p = b.press;
+    if (!p || p.id !== e.pointerId) return;
+    if (!b.carry && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) pickUp(b, e);
+    if (b.carry) carry(b, e);
+  });
+  const drop = (e) => { if (b.press && b.press.id === e.pointerId) { if (b.carry) letGo(b); b.press = null; } };
+  b.el.addEventListener("pointerup", drop);
+  b.el.addEventListener("pointercancel", drop);
   b.el.addEventListener("click", () => {
     // (an egg hatches when it's clicked; only that one)
     if (b.egg) { hatch(b); return; }
+    // (the click that ends a carry doesn't count)
+    if (b.dragged) { b.dragged = false; return; }
     // (taps that were meant for the egg don't open the entry as it lands)
     if (b.land > 0 || b.squash > 0) return;
     toggleEntry(b.row);
   });
 }
+
+/* ---------- Picking one up ---------- */
+function say(b, line, hold) {
+  if (!(b.hatchSay > 0)) b.saved = b.line;
+  b.line = line; b.shown = 0; b.talking = true; b.el.classList.add("is-talking");
+  b.hatchSay = hold;
+  // (with reduced motion nothing types it out, so it's shown whole)
+  if (!running()) { b.shown = line.length; b.say.textContent = line; }
+}
+function pickUp(b, e) {
+  b.carry = { x: 0, y: 0, vx: 0, t: 0 };
+  b.dragged = true;
+  b.hop = 0; b.squash = 0;
+  b.el.classList.add("is-carried");
+  try { b.el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+  say(b, HELD[b.el.dataset.hatchling] || "Wheee!", Infinity);
+  sfx("pop");
+}
+function carry(b, e) {
+  const c = b.carry, x = e.clientX - b.press.x, y = e.clientY - b.press.y;
+  c.vx += (x - c.x - c.vx) * 0.5;
+  c.x = x; c.y = y;
+  b.el.style.translate = `${x}px ${y}px`;
+  if (Math.abs(c.vx) > 1) b.face = c.vx > 0 ? 1 : -1;
+  if (!running()) draw(b);
+}
+// Let go, it hops back to its spot and lands (straight back with reduced motion)
+function letGo(b) {
+  const { x, y } = b.carry;
+  b.carry = null;
+  b.hatchSay = 1;
+  if (!running()) {
+    b.el.classList.remove("is-carried");
+    b.hatchSay = 0; b.line = b.saved; b.el.style.translate = "";
+    if (b.hover || b.row.classList.contains("is-open")) { b.shown = b.line.length; b.say.textContent = b.line; } else settle(b);
+    draw(b);
+    return;
+  }
+  b.back = { x, y, t: 0 };
+}
+const running = () => !!rafId;
 
 /* ---------- Opening a project's Pokédex entry (its button, or clicking its baby) ---------- */
 function toggleEntry(row, open = !row.classList.contains("is-open"), quiet = false) {
@@ -153,6 +219,13 @@ function step(b) {
     b.line = b.saved; b.shown = 0;
     if (!b.hover && !b.row.classList.contains("is-open")) settle(b);
   }
+  if (b.carry) b.carry.t++;
+  if (b.back) {
+    const k = b.back, u = ++k.t / BACK, ease = 1 - (1 - u) ** 2;
+    const arc = -Math.sin(Math.PI * u) * Math.min(90, 30 + Math.hypot(k.x, k.y) * 0.15);
+    b.el.style.translate = `${k.x * (1 - ease)}px ${k.y * (1 - ease) + arc}px`;
+    if (u >= 1) { b.back = null; b.el.style.translate = ""; b.el.classList.remove("is-carried"); b.land = 1; }
+  }
   // Popping out, then landing: a squash and a puff of dust
   if (b.land > 0 && --b.land === 0) {
     b.squash = 3;
@@ -179,17 +252,18 @@ function draw(b) {
   const { G, def } = b;
   G.clear();
   const k = G.H / 130;
-  // A patch of ground (on the last whole rows), and the shell it hatched from
+  // A patch of ground (on the last whole rows), and the shell it hatched from (left behind when it's carried)
   const gr = Math.floor(G.H / G.ch) - 2;
+  const held = b.carry || b.back;
   const ground = gr * G.ch + G.ch * 0.55;
   const c0 = Math.round(G.cols * 0.12), c1 = Math.round(G.cols * 0.88);
-  for (let x = c0; x <= c1; x++) {
+  for (let x = c0; x <= c1 && !held; x++) {
     const h = (x * 37 + 11) % 13;
     G.put(x, gr + 1, h < 3 ? "," : h < 5 ? "." : "_", G.INK.mud);
     if (h === 7 || h === 11) G.put(x, gr, "\\|/"[x % 3], G.INK.grass);
   }
   const sx = Math.round(G.cols * 0.72);
-  if (!b.egg) { G.text(sx, gr - 1, "/\\/\\", G.INK.line); G.text(sx - 1, gr, "(____)", G.INK.line); }
+  if (!b.egg && !held) { G.text(sx, gr - 1, "/\\/\\", G.INK.line); G.text(sx - 1, gr, "(____)", G.INK.line); }
 
   if (b.egg) {
     // Still in its egg
@@ -217,12 +291,20 @@ function draw(b) {
   const x = (G.W - w) / 2 - G.W * 0.06;
   const breathe = Math.sin(tick * 0.15) * 0.015;
   const st = { t: tick, blink: b.blink > 0, startle: b.perk > 8, wave: b.talking && b.perk <= 8 };
-  const rot = st.wave && !def.wave ? Math.sin(tick * 0.5) * 0.14 : 0; // Cleffa waves by rocking
+  let rot = st.wave && !def.wave ? Math.sin(tick * 0.5) * 0.14 : 0; // Cleffa waves by rocking
+  if (b.carry) {
+    // (dangling: it swings against the way it's moved, and kicks a little)
+    st.startle = true;
+    rot = Math.max(-0.25, Math.min(0.25, -b.carry.vx * 0.02)) + Math.sin(b.carry.t * 0.9) * 0.04;
+  }
   // (out of the shell it rises a little, then drops onto the grass)
   const u = b.land > 0 ? 1 - b.land / LAND : 1;
   const air = b.land > 0 ? -Math.sin(Math.PI * (0.35 + 0.65 * u)) * 34 * k : 0;
-  const sq = b.squash > 0 ? [1, 0.93, 0.86][b.squash - 1] : 1;
-  G.actor(def, x, ground - h + HOP[b.hop] * k + air, s, st, { flip: b.face > 0, rot, sy: (1 + breathe) * sq, sx: (1 - breathe * 0.5) / Math.sqrt(sq) });
+  let sq = b.squash > 0 ? [1, 0.93, 0.86][b.squash - 1] : 1;
+  // (held from the top: it hangs a little longer, and swings about its head rather than its feet)
+  const lift = b.carry ? -8 * k : 0, swing = b.carry ? -h * Math.sin(rot) : 0;
+  if (b.carry) sq = 1.05;
+  G.actor(def, x + swing, ground - h + HOP[b.hop] * k + air + lift, s, st, { flip: b.face > 0, rot, sy: (1 + breathe) * sq, sx: (1 - breathe * 0.5) / Math.sqrt(sq) });
   G.sample();
   for (const p of b.bits) G.put(Math.round(p.x), Math.round(p.y), p.c, G.INK[p.ink]);
   G.render();

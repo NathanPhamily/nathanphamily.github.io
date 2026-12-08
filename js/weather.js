@@ -1,7 +1,8 @@
-// The real weather in Ann Arbor right now, from Open-Meteo (free, no key). The request only
-// carries Ann Arbor's coordinates, never the visitor's location. Kept for 20 minutes in
+// The real weather in Ann Arbor right now, and today's and tomorrow's sunrise and sunset there,
+// from Open-Meteo (free, no key). The request only carries Ann Arbor's coordinates, never the
+// visitor's location. Kept for 20 minutes in
 // sessionStorage; null if it can't be reached. (?weather=snow in the address fakes one)
-const API = "https://api.open-meteo.com/v1/forecast?latitude=42.28&longitude=-83.74&current=temperature_2m,weather_code&temperature_unit=fahrenheit";
+const API = "https://api.open-meteo.com/v1/forecast?latitude=42.28&longitude=-83.74&current=temperature_2m,weather_code&temperature_unit=fahrenheit&daily=sunrise,sunset&timezone=America%2FDetroit&timeformat=unixtime&forecast_days=2";
 const KEEP = 20 * 60 * 1000;
 export const KINDS = ["clear", "cloudy", "fog", "rain", "snow", "storm"];
 
@@ -32,12 +33,35 @@ export function annArbor(fresh = false) {
       const c = d && d.current;
       if (!c || typeof c.weather_code !== "number") return null;
       const wx = { kind: kindOf(c.weather_code), temp: Math.round(c.temperature_2m), at: Date.now() };
+      const day = d.daily;
+      if (day && Array.isArray(day.sunrise) && Array.isArray(day.sunset)) wx.sun = day.sunrise.map((r, i) => [r * 1000, day.sunset[i] * 1000]);
       try { sessionStorage.setItem("weather", JSON.stringify(wx)); } catch { /* storage blocked */ }
       return wx;
     })
     .catch(() => null)
     .finally(() => clearTimeout(timer));
   return asked;
+}
+
+// The pond's time of day from Ann Arbor's sky: dawn from 45 minutes before sunrise to an hour
+// after, dusk from an hour before sunset to 45 minutes after, day between, night otherwise.
+// null without sun times (the forecast couldn't be reached, or ?weather= faked one)
+const HOUR = 3600000;
+export function sunPhase(wx, now = Date.now()) {
+  if (!wx || !Array.isArray(wx.sun) || !wx.sun.length) return null;
+  for (const [rise, set] of wx.sun) {
+    if (now >= rise - 0.75 * HOUR && now < rise + HOUR) return "dawn";
+    if (now >= rise + HOUR && now < set - HOUR) return "day";
+    if (now >= set - HOUR && now < set + 0.75 * HOUR) return "dusk";
+  }
+  return "night";
+}
+// Today's (or, after dark, tomorrow's) sunrise and sunset, as Ann Arbor clock times
+export function sunTimes(wx, now = Date.now()) {
+  if (!wx || !Array.isArray(wx.sun) || !wx.sun.length) return null;
+  const [rise, set] = wx.sun.find(([, s]) => now < s + 0.75 * HOUR) || wx.sun[wx.sun.length - 1];
+  const at = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Detroit" });
+  return { rise: at(rise), set: at(set) };
 }
 
 export const WORDS = { clear: "clear", cloudy: "cloudy", fog: "fog", rain: "rain", snow: "snow", storm: "storms" };
