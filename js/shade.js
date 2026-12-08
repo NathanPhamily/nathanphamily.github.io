@@ -1,0 +1,172 @@
+// Turning painted Pokémon into colored characters. Each character cell is sampled as a
+// 2x4 block of painted pixels: the block's coverage picks an edge glyph that sits where
+// the outline really runs, dark strokes in the art become line glyphs, and everything
+// else gets a glyph by the art's own brightness, drawn in the art's own color.
+export const SX = 2, SY = 4;
+export const DIRECT = 255;
+// A short ramp of glyphs, thinnest to thickest: fewer kinds of glyph read calmer
+const RAMP = " .:-+*#@";
+const N = SX * SY;
+const q = (c) => Math.max(0, Math.min(255, Math.round(c / 12) * 12));
+const pack = (r, g, b) => (q(r) << 16) | (q(g) << 8) | q(b);
+const lumOf = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+
+// Glyphs for a line through a cell, by its angle (0 = flat) and height in the cell (0 = top)
+function lineGlyph(ang, pos) {
+  const a = ((ang % Math.PI) + Math.PI) % Math.PI; // 0..PI
+  if (a < 0.42 || a > Math.PI - 0.42) return pos < 0.3 ? "¯" : pos > 0.7 ? "_" : "-";
+  if (a > 1.15 && a < Math.PI - 1.15) return "|";
+  return a < Math.PI / 2 ? "\\" : "/";
+}
+
+export function createShader() {
+  let n = 0, cov, cr, cg, cb, lum, blurA, tmp;
+
+  function ensure(cells) {
+    if (cells <= n) return;
+    n = cells;
+    cov = new Float32Array(n); cr = new Float32Array(n); cg = new Float32Array(n); cb = new Float32Array(n);
+    lum = new Float32Array(n); blurA = new Float32Array(n); tmp = new Float32Array(n);
+  }
+
+  function blur(cols, rows, rx, ry) {
+    for (let y = 0; y < rows; y++) {
+      let acc = 0;
+      const o = y * cols;
+      for (let x = -rx; x < cols; x++) {
+        if (x + rx < cols) acc += cov[o + x + rx];
+        if (x - rx - 1 >= 0) acc -= cov[o + x - rx - 1];
+        if (x >= 0) tmp[o + x] = acc / (rx * 2 + 1);
+      }
+    }
+    for (let x = 0; x < cols; x++) {
+      let acc = 0;
+      for (let y = -ry; y < rows; y++) {
+        if (y + ry < rows) acc += tmp[(y + ry) * cols + x];
+        if (y - ry - 1 >= 0) acc -= tmp[(y - ry - 1) * cols + x];
+        if (y >= 0) blurA[y * cols + x] = acc / (ry * 2 + 1);
+      }
+    }
+  }
+
+  // data: RGBA pixels painted at SX x SY per cell; out: { chars, inks, rgb } to write into.
+  // It can shade just a patch of the grid: at.ox/at.oy is where the patch sits in the grid
+  // (at.stride its width), at.dx/at.dy where it sits in the pixels (at.dataCols their width)
+  return function shade(data, cols, rows, cw, ch, light, out, at = {}) {
+    const { ox = 0, oy = 0, stride = cols, dx: px = 0, dy: py = 0, dataCols = cols } = at;
+    ensure(cols * rows);
+    const bw = dataCols * SX;
+    const sa = new Float32Array(N), sl = new Float32Array(N);
+    const sr = new Float32Array(N), sg = new Float32Array(N), sb = new Float32Array(N);
+    const top = RAMP.length - 1;
+
+    // Pass 1: coverage and color of each cell
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        let a = 0, r = 0, g = 0, b = 0;
+        for (let k = 0; k < N; k++) {
+          const o = (((y + py) * SY + ((k / SX) | 0)) * bw + (x + px) * SX + (k % SX)) * 4;
+          const pa = data[o + 3] / 255;
+          a += pa; r += data[o] * pa; g += data[o + 1] * pa; b += data[o + 2] * pa;
+        }
+        cov[i] = a / N;
+        const w = a || 1;
+        cr[i] = r / w; cg[i] = g / w; cb[i] = b / w;
+        lum[i] = a > 0.1 ? lumOf(cr[i], cg[i], cb[i]) : 0;
+      }
+    }
+
+    // A rounded "height" from the silhouette, for a soft light from the upper left
+    const R = Math.max(2, Math.round((6 / cw) * 2));
+    blur(cols, rows, R, Math.max(1, Math.round(R / 2)));
+    const C = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? 0 : cov[y * cols + x]);
+    const Bv = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? 0 : blurA[y * cols + x]);
+
+    // Pass 2: a glyph and color for each covered cell
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        const c0 = cov[i];
+        if (c0 < 0.14) continue;
+        let r = cr[i], g = cg[i], b = cb[i];
+        const L = lum[i];
+        const nx = Bv(x - 1, y) - Bv(x + 1, y), ny = Bv(x, y - 1) - Bv(x, y + 1);
+        const lit = Math.max(0, Math.min(1, 0.6 - (nx * 0.55 + ny * 0.8) * 2.2 + (blurA[i] - 0.75) * 0.35));
+        let glyph, f;
+
+        // Reading the cell's 2x4 pixels again for its shape
+        let mx = 0, my = 0, lmax = 0, amax = 0;
+        for (let k = 0; k < N; k++) {
+          const o = (((y + py) * SY + ((k / SX) | 0)) * bw + (x + px) * SX + (k % SX)) * 4;
+          sa[k] = data[o + 3] / 255;
+          sr[k] = data[o]; sg[k] = data[o + 1]; sb[k] = data[o + 2];
+          sl[k] = sa[k] > 0.4 ? lumOf(sr[k], sg[k], sb[k]) : -1;
+          if (sl[k] > lmax) lmax = sl[k];
+          if (sa[k] > amax) amax = sa[k];
+        }
+        const outside = Math.min(C(x + 1, y), C(x - 1, y), C(x, y + 1), C(x, y - 1)) < 0.1;
+
+        // (a faded cell, like a body under the water, is see-through all over, not an edge)
+        if (c0 < 0.78 && outside && amax > 0.7) {
+          // Silhouette: where the covered part of the cell sits says which way the edge runs
+          for (let k = 0; k < N; k++) { mx += sa[k] * ((k % SX) - 0.5); my += sa[k] * (((k / SX) | 0) - 1.5) / 1.5; }
+          const gx = (C(x + 1, y) - C(x - 1, y)) * 0.5 + mx / N, gy = (C(x, y + 1) - C(x, y - 1)) * 0.5 + my / N;
+          // The edge runs across the direction the cover grows in (scaled to pixels)
+          const px = gx / cw, py = gy / ch;
+          const ang = Math.atan2(py, px) + Math.PI / 2;
+          // Where along the cell a flat edge sits: filled from the bottom puts it low, and so on
+          const pos = py > 0 ? 1 - c0 : c0;
+          glyph = lineGlyph(ang, pos);
+          if (glyph === "|") glyph = px > 0 ? "(" : ")";
+          f = light ? 0.55 : 0.95;
+        } else {
+          // Dark strokes in the art (eye rims, mouths): the dark pixels' own line
+          let dn = 0, dx = 0, dy = 0;
+          const dark = Math.min(0.18, lmax * 0.4);
+          for (let k = 0; k < N; k++) if (sl[k] >= 0 && sl[k] < dark) { dn++; dx += k % SX; dy += (k / SX) | 0; }
+          if (dn >= 2 && dn <= N - 2 && lmax > 0.3) {
+            dx /= dn; dy /= dn;
+            let sxx = 0, syy = 0, sxy = 0;
+            for (let k = 0; k < N; k++) {
+              if (!(sl[k] >= 0 && sl[k] < dark)) continue;
+              const ex = ((k % SX) - dx) * cw / SX, ey = (((k / SX) | 0) - dy) * ch / SY;
+              sxx += ex * ex; syy += ey * ey; sxy += ex * ey;
+            }
+            const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+            glyph = lineGlyph(ang, (dy + 0.5) / SY);
+            // Drawn in a deep shade of the color around it
+            let lr = 0, lg = 0, lb = 0, ln = 0;
+            for (let k = 0; k < N; k++) if (sl[k] >= dark) { lr += sr[k]; lg += sg[k]; lb += sb[k]; ln++; }
+            if (ln) { r = lr / ln; g = lg / ln; b = lb / ln; }
+            f = light ? 0.38 : 0.5;
+          } else if (dn > N - 2 && !light) {
+            // A dark patch (pupils, deep shadow) stays open, so it reads as dark
+            glyph = L < 0.08 ? " " : ".";
+            f = 0.8;
+          } else {
+            // Body: density from the art's brightness, nudged by the light
+            // (dark colors still get a solid glyph: their color already says they're dark)
+            const v = light ? 0.62 + 0.38 * Math.pow(1 - L, 0.8) : (0.22 + 0.78 * L) * (0.9 + 0.2 * lit);
+            const lvl = Math.max(1, Math.min(top, Math.round(c0 * Math.min(1, v * 1.05) * top)));
+            glyph = RAMP[lvl];
+            f = light ? 0.5 + 0.12 * lit : 0.82 + 0.3 * lit;
+          }
+        }
+        if (glyph === " ") continue;
+        if (light) {
+          // Richer and darker, so it reads on paper
+          const m = (r + g + b) / 3;
+          r = m + (r - m) * 1.25; g = m + (g - m) * 1.25; b = m + (b - m) * 1.25;
+        } else {
+          const m = (r + g + b) / 3;
+          r = m + (r - m) * 1.08; g = m + (g - m) * 1.08; b = m + (b - m) * 1.08;
+        }
+        const j = (y + oy) * stride + x + ox;
+        out.chars[j] = glyph.charCodeAt(0);
+        out.inks[j] = DIRECT;
+        out.rgb[j] = pack(r * f, g * f, b * f);
+      }
+    }
+  };
+}
