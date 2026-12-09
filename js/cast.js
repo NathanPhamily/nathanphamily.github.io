@@ -315,13 +315,38 @@ export const LUGIA = sprite("lugia.png", [0, 40, 475, 430], {
 
 /* ---------- Deep-water Pokémon, for the dive down to the daycare (js/deep.js) ---------- */
 // They swim as whole puppets (all four face left in their art)
-export const HORSEA = sprite("horsea.png", [30, 20, 400, 450], { shinyHue: -24, shinyRange: [165, 240], shinySat: 0.72 });
+// HORSEA: its back fin flutters fast, the way a seahorse's does, and it sways above the curl of
+// its tail, leaning in when it darts ahead (rig in the artwork's own pixels)
+export const HORSEA = sprite("horsea.png", [30, 20, 440, 450], {
+  shinyHue: -24, shinyRange: [165, 240], shinySat: 0.72, art: true,
+  parts: [
+    part("fin", "back", [298, 250], [[300, 236], [318, 214], [352, 196], [372, 188], [420, 190], [434, 212], [432, 234], [416, 260], [398, 278], [370, 290], [338, 290], [312, 278], [298, 262]]),
+  ],
+  pose(st) {
+    const t = st.t, s = st.surge || 0;
+    return {
+      fin: { r: sin(t * 1.1) * (0.3 + s * 0.15), sx: 1 + sin(t * 1.1 + 1) * 0.06 },
+      bend: { y: 270, amt: sin(t * 0.13) * 7 - s * 12 },
+    };
+  },
+});
 export const CHINCHOU = sprite("chinchou.png", [15, 60, 445, 415], { lift: 0.22, lures: [[47, 188], [408, 296]], shinyHue: 38, shinyRange: [20, 100] });
 export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { shinyHue: 0, shinyRange: [180, 300], shinyLift: 0.22, shinySat: 2 });
 export const WAILMER = sprite("wailmer.png", [15, 105, 465, 395], { shinyHue: 70, shinyRange: [165, 240], shinyLift: 0.28 });
 // Down in the abyss (both face left too): LANTURN's two lures, and WAILORD's eye
 export const LANTURN = sprite("lanturn.png", [18, 106, 456, 367], { lures: [[31, 104], [164, 23]] });
 export const WAILORD = sprite("wailord.png", [18, 114, 456, 360], { eye: [133, 44] });
+// Wild ones in the seaweed: CLAMPERL (facing out), CORSOLA (facing right), RELICANTH (left)
+export const CLAMPERL = sprite("clamperl.png", [39, 18, 435, 457]);
+export const CORSOLA = sprite("corsola.png", [18, 30, 457, 444], { faces: 1 });
+export const RELICANTH = sprite("relicanth.png", [18, 85, 457, 390]);
+// WISHIWASHI alone, and its School form; KYOGRE, deep down (all face left)
+export const WISHIWASHI = sprite("wishiwashi.png", [45, 150, 427, 352]);
+export const WISHIWASHI_SCHOOL = sprite("wishiwashi-school.png", [33, 109, 442, 370], { lift: 0.38 });
+export const KYOGRE = sprite("kyogre.png", [22, 139, 453, 336], { marks: [[62, 37], [87, 58], [212, 62], [187, 12], [87, 137], [162, 137], [237, 112], [262, 137], [287, 155], [312, 125]] });
+// Up on the pond: SUICUNE running across it, PELIPPER bringing the mail
+export const SUICUNE = sprite("suicune.png", [22, 30, 453, 444]);
+export const PELIPPER = sprite("pelipper.png", [27, 22, 447, 453]);
 // What can be fished out of the pond (all face left; shiny colors measured from the official
 // shiny artwork: a gold MAGIKARP, a purple REMORAID, a purple FEEBAS)
 export const MAGIKARP = sprite("magikarp.png", [34, 12, 440, 462], { shinyHue: 32, shinyRange: [0, 22] });

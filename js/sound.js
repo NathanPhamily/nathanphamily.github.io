@@ -59,13 +59,36 @@ const CRIES = {
   altaria: () => run([659, 784, 988, 784], 0.11, { type: "triangle", vol: 0.6 }),
   articuno: () => { tone(1046, 0, 0.5, { type: "triangle", vol: 0.5, to: 1568 }); tone(1568, 0.45, 0.5, { type: "triangle", vol: 0.4, to: 1318 }); },
   lugia: () => { tone(147, 0, 0.6, { vol: 0.5, to: 220 }); tone(220, 0.55, 0.7, { vol: 0.45, to: 165 }); },
+  wishiwashi: () => { tone(1046, 0, 0.07, { to: 1318 }); tone(880, 0.09, 0.1, { to: 1174 }); },
+  kyogre: () => { tone(110, 0, 0.7, { type: "triangle", vol: 0.7, to: 82 }); tone(165, 0.6, 0.9, { vol: 0.4, to: 98 }); },
+  suicune: () => { tone(784, 0, 0.25, { type: "triangle", vol: 0.55, to: 1174 }); tone(1174, 0.22, 0.4, { type: "triangle", vol: 0.45, to: 988 }); },
+  pelipper: () => { tone(660, 0, 0.12, { to: 520 }); tone(520, 0.14, 0.2, { to: 700 }); },
 };
+// A few have their real cry (PokeAPI/cries); if it can't load, the chiptune one plays instead
+const CRY_FILES = { wishiwashi: 746, kyogre: 382, suicune: 245, pelipper: 279 }, cryBuf = {};
+const cryFailed = {}, cryUntil = {};
+function realCry(key) {
+  const id = CRY_FILES[key];
+  if (!id || cryFailed[key]) return false;
+  // (one cry at a time for each Pokémon, so quick clicks don't pile them up)
+  if (ac.currentTime < (cryUntil[key] || 0)) return true;
+  cryBuf[key] ||= fetch(new URL(`../assets/cries/${id}.ogg`, import.meta.url))
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => ac.decodeAudioData(b));
+  cryBuf[key].then((buf) => {
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = buf; g.gain.value = 2;
+    s.connect(g).connect(out); s.start();
+    cryUntil[key] = ac.currentTime + buf.duration * 0.8;
+  }, () => { cryFailed[key] = true; CRIES[key](); });
+  return true;
+}
 
 const SOUNDS = {
   text: () => tone(1180, 0, 0.03, { vol: 0.12 }),
   splash: (n = 6) => hiss(0, 0.18 + Math.min(n, 26) * 0.012, 2600, 260, 0.25 + Math.min(n, 26) * 0.012),
   bubble: () => tone(380, 0, 0.09, { type: "sine", vol: 0.5, to: 950 }),
-  cry: (key) => (CRIES[key] || CRIES.wooper)(),
+  cry: (key) => realCry(key) || (CRIES[key] || CRIES.wooper)(),
   level: () => run([523, 659, 784, 1046], 0.07),
   shiny: () => { tone(1568, 0, 0.12, { type: "triangle", vol: 0.5 }); tone(2093, 0.1, 0.22, { type: "triangle", vol: 0.45 }); },
   evolving: () => run([392, 523, 392, 659, 392, 784], 0.09, { vol: 0.35 }),
