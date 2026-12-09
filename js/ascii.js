@@ -31,6 +31,8 @@ export function createGrid(canvas, inkNames, opts = {}) {
     const fontSize = opts.fontSize ? opts.fontSize(G.W) : G.W < 520 ? 5 : G.W < 900 ? 5.5 : G.W < 1600 ? 6.5 : 7;
     ctx.font = `${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.textBaseline = "top";
+    // (no ligatures: in this font ">=" would join into one sign and break the art)
+    if ("textRendering" in ctx) ctx.textRendering = "optimizeSpeed";
     G.cw = ctx.measureText("M").width;
     G.ch = Math.round(fontSize * 1.2);
     G.cols = Math.ceil(G.W / G.cw);
@@ -61,6 +63,13 @@ export function createGrid(canvas, inkNames, opts = {}) {
     if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return;
     const i = y * G.cols + x;
     chars[i] = c.charCodeAt(0); inks[i] = DIRECT; rgb[i] = n;
+  };
+  // What's in a cell now: its character code and its color as a 0xRRGGBB number, and
+  // whether a puppet was sampled into it (null off the grid)
+  G.peek = (x, y) => {
+    if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return null;
+    const i = y * G.cols + x, ink = inks[i];
+    return { c: chars[i], n: ink === DIRECT ? rgb[i] : parseInt((palette[ink] || "#cccccc").slice(1, 7), 16) || 0xcccccc, direct: ink === DIRECT };
   };
   G.text = (x, y, s, ink) => { for (let i = 0; i < s.length; i++) if (s[i] !== " ") G.put(x + i, y, s[i], ink); };
   // Writing a row including its spaces, so a bubble's inside stays clear

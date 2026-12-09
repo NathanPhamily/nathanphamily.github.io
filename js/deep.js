@@ -2,7 +2,8 @@
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the daycare at the bottom.
 // Arriving any other way skips it
-import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, loadCast, makeShiny } from "./cast.js";
+import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, loadCast, makeShiny } from "./cast.js";
+import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
 import { sfx } from "./sound.js";
 import { sunAt, moonAt, lightOf } from "./sky.js";
@@ -22,13 +23,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // (CHINCHOU even goes down into the dark, lures and all)
   const swimmers = [
     { name: "MANTINE", def: MANTINE, depth: 0.14, range: [0.08, 0.34], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
-    { name: "HORSEA", def: HORSEA, depth: 0.28, range: [0.17, 0.46], size: 0.55, speed: 0.5, bob: 16, dir: 1 },
+    { name: "HORSEA", def: HORSEA, depth: 0.28, range: [0.17, 0.46], size: 0.5, speed: 0.5, bob: 16, dir: 1 },
     { name: "WAILMER", def: WAILMER, depth: 0.415, range: [0.3, 0.64], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
     { name: "CHINCHOU", def: CHINCHOU, depth: 0.55, range: [0.42, 0.86], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
   ];
   for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
-  let ptr = null, plankton = [], beams = [], schools = [], jellies = [], floorBits = [], bg = [0, 0, 0];
+  let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
   const crab = { x: null, dir: 1, rest: 0, scare: 0 };
   const view = section.querySelector(".deep__view"), gauge = section.querySelector("[data-gauge]");
   // The real sky over Ann Arbor, for the light coming down through the water
@@ -95,7 +96,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (!reduceMotion.matches && tick % 9 === 0) bubbles.push({ x: lan.x / G.cw + lan.dir * 3, y: (top + lan.y) / G.ch + 2, v: 0.3, life: 30 });
     // Something enormous, drifting across
     if (whale.x == null) whale.x = G.W * 0.2;
-    if (!reduceMotion.matches) whale.x += whale.dir * 0.6 * k;
+    if (!reduceMotion.matches && !kyo.on) whale.x += whale.dir * 0.6 * k; // (it waits while KYOGRE passes)
     const [wx, wy, ww, wh] = whaleBox(top, H), l = lure();
     if (wx > G.W + 20) whale.x = -ww - 20;
     if (!whale.met && ((l.x - wx - ww / 2) / (ww * 0.45)) ** 2 + ((l.y - wy - wh / 2) / (wh * 0.4)) ** 2 < 1) {
@@ -109,6 +110,41 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const [x, y, w, h] = whaleBox(top, H);
     if (y > G.H || y + h < 0) return;
     G.actor(WAILORD, x, y, w / WAILORD.w, { t: tick }, { flip: whale.dir > 0 });
+  }
+  // KYOGRE: now and then (always with ?legend=kyogre) it passes once through the deep, under
+  // WAILORD, its markings glowing faintly in the dark
+  const kyo = { due: Math.random() < 1 / 6 || new URLSearchParams(location.search).get("legend") === "kyogre", on: false, done: false, x: 0, v: 0, box: null };
+  const kyoSize = (H) => Math.min((0.6 * G.W) / KYOGRE.w, (0.085 * H) / KYOGRE.h);
+  function stepKyogre(top, H) {
+    if (!kyo.due || kyo.done || reduceMotion.matches) return;
+    const w = KYOGRE.w * kyoSize(H);
+    if (!kyo.on) {
+      const y = 0.905 * H - top;
+      if (!lan.on || y < G.H * 0.2 || y > G.H * 0.8) return;
+      Object.assign(kyo, { on: true, x: G.W + 10, v: (G.W + w + 20) / 160 });
+      say("Huh? KYOGRE is passing through the deep!", 4500); sfx("cry", "kyogre");
+      return;
+    }
+    kyo.x -= kyo.v;
+    if (kyo.x < -w - 10) Object.assign(kyo, { on: false, done: true, box: null });
+  }
+  function drawKyogre(top, H) {
+    kyo.box = null;
+    if (!kyo.on) return;
+    const s = kyoSize(H), h = KYOGRE.h * s, y = 0.905 * H - top - h / 2 + Math.sin(tick * 0.08) * 4 * k;
+    if (y > G.H || y + h < 0) return;
+    kyo.box = G.actor(KYOGRE, kyo.x, y, s, { t: tick });
+  }
+  function glowKyogre(top, H) {
+    if (!kyo.box) return;
+    const [bx, by, bw] = kyo.box, s = bw / KYOGRE.w, pulse = 0.75 + Math.sin(tick * 0.1) * 0.25;
+    for (const [mx, my] of KYOGRE.marks) {
+      const x = bx + mx * s, y = by + my * s, d = darkAt(y, top, H) * pulse;
+      if (d < 0.15) continue;
+      const r = G.cw * 3, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255, 90, 80, ${(0.35 * d).toFixed(2)})`); g.addColorStop(1, "rgba(255, 90, 80, 0)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
   }
   // Where its eye is, in canvas pixels
   const whaleEye = (top, H) => {
@@ -276,28 +312,21 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // (over the dark, so it shows there)
   function drawPlankton(top, H) {
     const day = isLight();
+    const rows = H / G.ch;
     for (const p of plankton) {
-      if (p.g < 0.05) continue;
+      // (in the twilight some of it glows faintly all the time, twinkling)
+      const g = Math.max(p.g, p.a * (0.55 + 0.45 * Math.sin(tick * 0.05 + p.ph * 3)) * (p.y < rows * 0.62 ? 1 : 0.35));
+      if (g < 0.05) continue;
       const y = p.y * G.ch - top;
       if (y < -G.ch || y > G.H) continue;
       const tone = day && darkAt(y, top, H) < 0.5 ? "0, 128, 116" : "130, 255, 222";
-      ctx.fillStyle = `rgba(${tone}, ${Math.min(1, p.g).toFixed(2)})`;
-      ctx.fillText(p.g > 0.7 ? "*" : p.g > 0.4 ? "+" : ".", Math.floor(p.x) * G.cw, Math.floor(y / G.ch) * G.ch);
+      ctx.fillStyle = `rgba(${tone}, ${Math.min(1, g).toFixed(2)})`;
+      ctx.fillText(g > 0.7 ? "*" : g > 0.4 ? "+" : ".", Math.floor(p.x) * G.cw, Math.floor(y / G.ch) * G.ch);
     }
   }
 
-  /* ---------- The little things living down here: schools of fish near the top, jellyfish
-     pulsing through the twilight, coral and shells on the sand, an old anchor, and a crab ---------- */
-  function newSchool(anywhere) {
-    const rows = section.offsetHeight / G.ch, dir = Math.random() < 0.5 ? 1 : -1, big = Math.random() < 0.2;
-    const fish = Array.from({ length: big ? 1 : rnd(3, 7) }, (_, i) => ({ dx: i * (2.5 + Math.random() * 2.5), dy: (Math.random() - 0.5) * (i ? 5 : 0), ph: Math.random() * 6 }));
-    return { dir, big, fish, y: rows * (0.05 + Math.random() * 0.48), x: anywhere ? Math.random() * G.cols : dir > 0 ? -14 : G.cols + 14, v: (big ? 0.16 : 0.28) + Math.random() * 0.2, scare: 0, ink: ["gold", "white", "foam"][rnd(0, 2)] };
-  }
-  function newJelly() {
-    const rows = section.offsetHeight / G.ch;
-    return { x: Math.random() * (G.cols - 8), y: rows * (0.33 + Math.random() * 0.22), ph: rnd(0, 39), lo: rows * 0.31, hi: rows * 0.57, vx: (Math.random() - 0.5) * 0.04 };
-  }
-  const JELLY = { open: [" .--. ", "(    )", " )||( "], shut: ["  ..  ", " (  ) ", " /||\\ "] };
+  /* ---------- The little things down here: a reef of rock ledges with kelp up both sides,
+     coral and shells on the sand, an old anchor, and a KRABBY. (Only Pokémon swim here) ---------- */
   const FLOOR = {
     fan: { rows: ["\\ | /", " \\|/ ", "  |  "], c: [236, 108, 92] },
     tube: { rows: ["o    ", "|| o ", "|| | "], c: [176, 126, 226] },
@@ -306,23 +335,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     shell: { rows: ["@"], c: [234, 204, 176], sand: true },
   };
   const ANCHOR = ["  O  ", "--+--", "  |  ", "\\_|_/"];
-  const CRAB = ["(\\/)(o,,o)(\\/)", "(/\\)(o,,o)(/\\)"];
+  const KRABBY = ["(\\/)(o,,o)(\\/)", "(/\\)(o,,o)(/\\)"];
   function stepCritters(top) {
     const near = (x, y, rx, ry) => ptr && ptr.fresh && Math.abs(ptr.x / G.cw - x) < rx && Math.abs((top + ptr.y) / G.ch - y) < ry;
-    schools.forEach((s, i) => {
-      if (near(s.x, s.y, 12, 6) && !s.scare) { s.scare = 18; if ((ptr.x / G.cw - s.x) * s.dir > 0) s.dir = -s.dir; }
-      s.x += s.dir * s.v * (s.scare ? 3.2 : 1);
-      if (s.scare) s.scare--;
-      if (s.x < -30 || s.x > G.cols + 30) schools[i] = newSchool(false);
-    });
-    for (const j of jellies) {
-      const shut = (tick + j.ph) % 40 < 9;
-      j.y += shut && j.y > j.lo ? -0.13 : j.y < j.hi ? 0.03 : 0;
-      j.x += j.vx;
-      if (j.x < 0) j.vx = Math.abs(j.vx);
-      if (j.x > G.cols - 6) j.vx = -Math.abs(j.vx);
-    }
-    // The crab: scuttling along the sand, stopping now and then, hurrying off if you come close
+    // KRABBY: scuttling along the sand, stopping now and then, hurrying off if you come close
     const fy = section.offsetHeight / G.ch - 4;
     if (near(crab.x + 7, fy, 16, 4) && !crab.scare) { crab.scare = 20; crab.rest = 0; crab.dir = ptr.x / G.cw > crab.x + 7 ? -1 : 1; }
     if (crab.rest > 0) crab.rest--;
@@ -335,31 +351,453 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (crab.x < 0) crab.dir = 1;
     if (crab.x > G.cols - 15) crab.dir = -1;
   }
+  const stamp = (rows, x, base, c) => rows.forEach((r, i) => { for (let j = 0; j < r.length; j++) if (r[j] !== " ") G.putRgb(x + j, base - rows.length + 1 + i, r[j], c); });
   function drawCritters(row0, fy, t) {
-    const { INK } = G;
-    for (const s of schools) for (const f of s.fish) {
-      const x = s.x - s.dir * f.dx, y = s.y - row0 + f.dy * (s.scare ? 1.6 : 1) + Math.sin(t * 0.2 + f.ph) * 0.4;
-      if (y < 0 || y >= G.rows) continue;
-      const body = s.big ? (s.dir > 0 ? "><(((')>" : "<(''')><") : s.dir > 0 ? "><>" : "<><";
-      G.text(Math.round(x - body.length / 2), Math.round(y), body, INK[s.ink]);
-    }
-    const pink = isLight() ? [196, 70, 140] : [240, 146, 206];
-    for (const j of jellies) {
-      const y0 = Math.round(j.y - row0);
-      if (y0 < -3 || y0 > G.rows) continue;
-      const shut = (t + j.ph) % 40 < 9;
-      (shut ? JELLY.shut : JELLY.open).forEach((r, i) => {
-        for (let c = 0; c < r.length; c++) if (r[c] !== " ") G.putRgb(j.x + c, y0 + i, i === 2 && (t + c) % 8 < 4 ? (r[c] === "|" ? ":" : r[c]) : r[c], mix(bg, pink, i === 2 ? 0.5 : 0.85));
-      });
-    }
     if (fy - 8 > G.rows) return;
-    const at = (rows, x, base, c) => rows.forEach((r, i) => { for (let j = 0; j < r.length; j++) if (r[j] !== " ") G.putRgb(x + j, base - rows.length + 1 + i, r[j], c); });
     for (const b of floorBits) {
       const f = FLOOR[b.kind], c = mix(bg, f.c, 0.8);
-      at(f.rows, b.x, f.sand ? fy - 3 : fy - 4, c);
+      stamp(f.rows, b.x, f.sand ? fy - 3 : fy - 4, c);
     }
-    at(ANCHOR, Math.round(G.cols * 0.16), fy - 4, mix(bg, [150, 160, 168], 0.7));
-    at([CRAB[crab.rest ? 0 : Math.floor(t / 3) % 2]], Math.round(crab.x), fy - 4, mix(bg, [236, 96, 76], 0.9));
+    stamp(ANCHOR, Math.round(G.cols * 0.16), fy - 4, mix(bg, [150, 160, 168], 0.7));
+    stamp([KRABBY[crab.rest ? 0 : Math.floor(t / 3) % 2]], Math.round(crab.x), fy - 4, mix(bg, [236, 96, 76], 0.9));
+  }
+
+  /* ---------- The reef: rock walls up both sides through the twilight, stepping out into
+     ledges, with coral on the ledges and kelp swaying up off them. Some of the kelp is in
+     front of the Pokémon, so they weave through it ---------- */
+  let reef = null;
+  // How far the rock reaches in from one side (0 left, 1 right) at a row of the dive
+  const reefAt = (wy, side) => { if (!reef) return 0; const i = Math.round(wy) - reef.r0; return i >= 0 && i < reef.w[side].length ? reef.w[side][i] : 0; };
+  function buildReef() {
+    const rows = section.offsetHeight / G.ch, r0 = Math.round(rows * 0.27), r1 = Math.round(rows * 0.66), most = G.cols * (G.W < 760 ? 0.1 : 0.13);
+    const w = [[], []], ledges = [], kelps = [];
+    for (const side of [0, 1]) {
+      // (terraces: a shelf holds its width for a stretch, then the rock steps out into a
+      // ledge or slopes back in, with a little roughness all the way down)
+      let shelf = 2, cur = 2, next = rnd(4, 10);
+      for (let wy = r0; wy < r1; wy++) {
+        const edge = Math.min(1, (wy - r0) / 12, (r1 - wy) / 16), cap = Math.max(2, most * edge);
+        if (--next <= 0) { shelf = Math.max(2, Math.min(cap, cap * (0.3 + Math.random() * 0.7))); next = rnd(10, 22); }
+        const was = cur;
+        cur = shelf > cur ? shelf : Math.max(shelf, cur - 1.4);
+        cur = Math.min(cap, cur);
+        const now = Math.max(1, Math.round(cur + (Math.random() < 0.3 ? rnd(-1, 1) : 0)));
+        if (now - Math.round(was) >= 3) ledges.push({ side, wy, from: Math.round(was), to: now });
+        w[side].push(now);
+      }
+    }
+    // (seaweed beds on the widest ledges: at least three of them)
+    const wide = ledges.filter((l) => l.to - l.from >= 7).sort(() => Math.random() - 0.5);
+    beds = [];
+    wide.forEach((l, i) => {
+      if (i >= 3 && Math.random() < 0.4) return;
+      l.bed = true;
+      const span = l.to - l.from - 2, x0 = l.side ? G.cols - l.to + 1 : l.from + 1;
+      beds.push(makeBed(x0, span, l.wy - 1));
+    });
+    beds.push(makeBed(Math.round(G.cols * 0.55), Math.max(10, Math.round(G.cols * 0.05)), Math.round(rows) - 4));
+    for (const l of ledges) {
+      if (l.bed) continue;
+      const n = Math.random() < 0.55 ? 1 : Math.random() < 0.5 ? 2 : 0, span = l.to - l.from;
+      for (let i = 0; i < n; i++) {
+        const off = l.from + 1 + Math.floor(Math.random() * Math.max(1, span - 2));
+        kelps.push({ x: l.side ? G.cols - 1 - off : off, wy: l.wy - 1, h: rnd(14, 34), ph: Math.random() * 6, front: Math.random() < 0.4 });
+      }
+      l.coral = Math.random() < 0.7 ? ["fan", "tube", "weed"][rnd(0, 2)] : null;
+      l.cx = l.from + Math.floor(Math.random() * Math.max(1, span - 5));
+    }
+    reef = { r0, w, ledges, kelps };
+  }
+  function drawReef(row0, t) {
+    if (!reef) return;
+    const day = isLight(), rock = day ? [84, 100, 108] : [104, 124, 134];
+    for (let y = 0; y < G.rows; y++) {
+      const wy = Math.round(row0 + y), i = wy - reef.r0;
+      if (i < 0 || i >= reef.w[0].length) continue;
+      for (const side of [0, 1]) {
+        const ww = reef.w[side][i], below = reef.w[side][i + 1] ?? 0;
+        if (!ww) continue;
+        for (let k2 = 0; k2 < ww; k2++) {
+          const x = side ? G.cols - 1 - k2 : k2;
+          if (k2 === ww - 1) {
+            // (the rock face: leaning the way the wall goes)
+            const d = below - ww, g = d > 0 ? (side ? "/" : "\\") : d < 0 ? (side ? "\\" : "/") : "|";
+            G.putRgb(x, y, g, mix(bg, rock, 0.7));
+          } else {
+            // (solid rock: speckled, darker further in)
+            const h = (Math.imul(x, 2654435761) ^ Math.imul(wy, 40503)) >>> 0, deep = Math.min(1, (ww - 1 - k2) / 6);
+            G.putRgb(x, y, "#%=:-.".charAt(h % 6), mix(bg, rock, 0.34 - deep * 0.16));
+          }
+        }
+      }
+    }
+    // Ledge tops, and the coral on them
+    for (const l of reef.ledges) {
+      const y = Math.round(l.wy - 1 - row0);
+      if (y < -4 || y > G.rows) continue;
+      for (let k2 = l.from; k2 < l.to; k2++) G.putRgb(l.side ? G.cols - 1 - k2 : k2, y, "_", mix(bg, rock, 0.6));
+      if (l.coral && !l.bed) { const f = FLOOR[l.coral]; stamp(f.rows, l.side ? G.cols - 1 - l.cx - f.rows[0].length : l.cx, y, mix(bg, f.c, 0.7)); }
+    }
+    drawKelp(row0, t, false);
+  }
+  function drawKelp(row0, t, front) {
+    if (!reef) return;
+    const { INK } = G;
+    for (const kp of reef.kelps) {
+      if (kp.front !== front) continue;
+      const base = Math.round(kp.wy - row0);
+      if (base - kp.h > G.rows || base < 0) continue;
+      for (let j = 1; j <= kp.h; j++) {
+        const sway = Math.round(Math.sin(t * 0.07 + kp.ph + j * 0.3) * (j / kp.h) * 3);
+        const leaf = j % 5 === 2 ? (j % 10 === 2 ? "~(" : ")~") : null;
+        G.put(kp.x + sway, base - j, j === kp.h ? "'" : (j + Math.floor(t / 7)) % 2 ? "(" : ")", j > kp.h - 4 ? INK.leaf : INK.grass);
+        if (leaf) G.put(kp.x + sway + (leaf[0] === "~" ? -1 : 1), base - j, "~", INK.leaf);
+      }
+    }
+  }
+
+  /* ---------- Under the surface: the Pokémon near the top mirrored upside down on the
+     underside of the water, and ripples of light wobbling over everything up there ---------- */
+  const FLIP = { "/": "\\", "\\": "/", "^": "v", v: "^", _: "-", "'": ",", ",": "'", "`": ",", "(": "(", ")": ")" };
+  function reflectSurface(row0, t) {
+    const sy = Math.round(1 - row0), band = G.W < 760 ? 5 : 7;
+    if (sy + band < 0) return;
+    for (let r = 0; r < band; r++) {
+      const y = sy + 1 + r;
+      if (y < 0 || y >= G.rows) continue;
+      const src = sy + 1 + band + (band - 1 - r) * 3;
+      for (let x = 0; x < G.cols; x++) {
+        if ((x + r * 3 + Math.floor(t / 2)) % 9 === 0) continue; // (gaps where the surface moves)
+        const sx = Math.round(x + Math.sin(r * 0.9 + t * 0.15 + x * 0.05)), p = G.peek(sx, src);
+        if (!p || !p.direct || p.c === 32 || ".:'".includes(String.fromCharCode(p.c))) continue;
+        const ch = String.fromCharCode(p.c);
+        G.putRgb(x, y, FLIP[ch] || ch, mix(bg, unpack(p.n), 0.42 - r * 0.03));
+      }
+    }
+  }
+  const unpack = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  function shimmer(row0, floor, t, sl) {
+    if (sl.s < 0.04) return;
+    const end = floor * 0.42;
+    for (let y = 0; y < G.rows; y++) {
+      const wy = row0 + y;
+      if (wy > end) break;
+      const fade = (1 - wy / end) * sl.s;
+      for (let x = 0; x < G.cols; x++) {
+        const q = Math.sin(x * 0.21 + wy * 0.37 + t * 0.12) + Math.sin(x * 0.11 - wy * 0.29 - t * 0.09) + Math.sin((x + wy) * 0.07 + t * 0.05);
+        if (q < 1.3) continue;
+        const p = G.peek(x, y);
+        if (!p || p.c === 32) continue;
+        G.putRgb(x, y, String.fromCharCode(p.c), mix(unpack(p.n), isLight() ? [255, 252, 240] : sl.c, Math.min(0.65, (q - 1.3) * 0.7) * fade));
+      }
+    }
+  }
+
+  /* ---------- Seaweed: the tall grass of the sea. Beds of it grow on the reef's ledges (and
+     one on the sand); brushing through a bed rustles it, and sometimes a wild Pokémon pops
+     out, like in the games: mostly CLAMPERL, often CORSOLA, now and then a rare RELICANTH ---------- */
+  const WILD = [[CLAMPERL, "CLAMPERL", 60, 58], [CORSOLA, "CORSOLA", 32, 66], [RELICANTH, "RELICANTH", 8, 96]];
+  const WILD_LINE = {
+    CLAMPERL: "A wild CLAMPERL appeared! It's peeking out of its shell.",
+    CORSOLA: "A wild CORSOLA appeared!",
+    RELICANTH: "Whoa! A wild RELICANTH appeared! It's said to have stayed the same for a hundred million years.",
+  };
+  let beds = [], wild = [];
+  function makeBed(x0, w, wy) {
+    return { x0, w, wy, rustle: 0, cool: 0, blades: Array.from({ length: w }, () => ({ h: rnd(3, 6), ph: Math.random() * 6 })) };
+  }
+  const bedTop = (b) => b.wy - 7;
+  function stepSeaweed(top) {
+    for (const b of beds) {
+      if (b.rustle) b.rustle--;
+      if (b.cool) b.cool--;
+      if (!ptr || !ptr.fresh) continue;
+      const px = ptr.x / G.cw, py = (top + ptr.y) / G.ch;
+      if (px < b.x0 - 1 || px > b.x0 + b.w + 1 || py < bedTop(b) || py > b.wy + 1) continue;
+      if (!b.rustle) sfx("splash", 2);
+      b.rustle = 14;
+      if (b.cool) continue;
+      b.cool = 50;
+      if (wild.length < 2 && !wild.some((m) => m.bed === b) && Math.random() < 0.38) meetWild(b, top);
+    }
+    for (const m of wild) {
+      m.t++;
+      if (m.emote && --m.emote.t <= 0) m.emote = null;
+      if (m.flee) { m.x += m.dir * 7 * k; continue; }
+      if (m.t < 12) m.y -= m.rise / 12; // (popping up out of the seaweed)
+      else if (m.name === "CLAMPERL") { if (m.t > 110) m.y += 2.2 * k; }
+      else { m.x += m.dir * (m.name === "RELICANTH" ? 0.55 : 0.8) * k; m.y += Math.sin(m.t * 0.05) * 0.4; }
+    }
+    // (gone once it's off screen, or back in the seaweed)
+    wild = wild.filter((m) => m.x > -m.w - 60 && m.x < G.W + 60 && !(m.name === "CLAMPERL" && m.t > 140));
+  }
+  function meetWild(b, top) {
+    let roll = Math.random() * 100, pick = WILD[0];
+    for (const w of WILD) { if (roll < w[2]) { pick = w; break; } roll -= w[2]; }
+    const [def, name, , px] = pick, wpx = Math.max(0.8, k) * px * (G.W < 760 ? 0.8 : 1), s = wpx / def.w;
+    const cx = (b.x0 + b.w / 2) * G.cw, dir = cx < G.W / 2 ? 1 : -1;
+    wild.push({ def, name, bed: b, s, w: wpx, h: def.h * s, x: cx - wpx / 2, y: b.wy * G.ch - def.h * s * 0.35, rise: def.h * s * 0.55, dir, t: 0, emote: { mark: "!", t: 16 }, flee: false });
+    say(WILD_LINE[name], 4200);
+    sfx("bite");
+  }
+  function drawWild(top, t) {
+    for (const m of wild) {
+      const flip = m.def.faces ? m.dir < 0 : m.dir > 0;
+      m.box = G.actor(m.def, m.x, m.y - top + Math.sin(t * 0.12 + m.w) * 2, m.s, { t }, { flip, rot: Math.sin(t * 0.08) * 0.04 });
+    }
+  }
+  function drawSeaweed(row0, t) {
+    const day = isLight(), stem = day ? [40, 110, 84] : [54, 140, 110], tip = day ? [60, 150, 110] : [120, 210, 168];
+    for (const b of beds) {
+      const base = Math.round(b.wy - row0);
+      if (base < -2 || base - 8 > G.rows) continue;
+      b.blades.forEach((bl, c) => {
+        const shake = b.rustle ? 1 + b.rustle / 6 : 1;
+        for (let j = 0; j <= bl.h; j++) {
+          const sway = Math.round(Math.sin(t * (b.rustle ? 0.5 : 0.09) + bl.ph + j * 0.5) * (j / bl.h) * shake);
+          const g = j === bl.h ? (b.rustle && (t + c) % 3 === 0 ? "*" : "~") : (j + c) % 2 ? "}" : "{";
+          G.putRgb(b.x0 + c + sway, base - j, g, mix(bg, j >= bl.h - 1 ? tip : stem, b.rustle ? 0.95 : 0.78));
+        }
+      });
+    }
+  }
+
+  /* ---------- WISHIWASHI: a few tiny ones drift around the reef. Hold still near them (or tap
+     close by on a phone) and they swim together into their School form, like in the games;
+     after a while, or a second click, the school breaks up again ---------- */
+  const fishy = { solos: [], school: null, still: 0, at: null, gather: null };
+  const soloW = () => 50 * Math.max(0.8, k);
+  function makeSolos(n, cx, cy, spread) {
+    return Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2 + Math.random();
+      return { x: cx + Math.cos(a) * spread, y: cy + Math.sin(a) * spread * 0.5, vx: Math.cos(a) * 3 * k, vy: Math.sin(a) * 1.5 * k, ph: Math.random() * 6 };
+    });
+  }
+  function placeFishy() {
+    const H = section.offsetHeight;
+    if (fishy.home && fishy.home.H === H) return;
+    fishy.home = { x: G.W * (0.3 + Math.random() * 0.4), y: H * (0.38 + Math.random() * 0.12), H };
+    fishy.school = null; fishy.gather = null;
+    fishy.solos = makeSolos(G.W < 520 ? 4 : 6, fishy.home.x, fishy.home.y, 60 * k);
+  }
+  const near = (p, top) => fishy.solos.filter((f) => Math.hypot(f.x + soloW() / 2 - p.x, f.y - (top + p.y)) < 120 * Math.max(0.8, k)).length;
+  function gatherFishy(p, top) {
+    if (fishy.school || fishy.gather || fishy.solos.length < 3) return;
+    fishy.gather = { x: p.x, y: top + p.y, t: 0 };
+    // (with motion reduced nothing swims over, so the school just forms)
+    if (reduceMotion.matches) { formSchool(fishy.gather); return; }
+    say("The WISHIWASHI are gathering...", 2000);
+  }
+  function stepFishy(top) {
+    const S = fishy.school;
+    if (S) {
+      S.t++;
+      if (S.emote && --S.emote.t <= 0) S.emote = null;
+      // Swimming in surges with each beat of the tail, rising and dipping as it goes; at the
+      // edge (or now and then, on a whim) it squashes round to face the other way
+      if (S.turn) { if (--S.turn === 6) S.dir *= -1; }
+      else {
+        S.x += S.dir * (0.8 + Math.max(0, Math.sin(S.t * 0.22)) * 2.6) * k;
+        const edge = (S.dir < 0 && S.x < 10) || (S.dir > 0 && S.x + S.w > G.W - 10);
+        if (edge || (S.t > 30 && Math.random() < 0.008)) S.turn = 12;
+      }
+      S.vy = Math.sin(S.t * 0.07) * 1.4 * k;
+      S.y += S.vy;
+      for (const f of S.ring) f.a += f.v;
+      if (S.t % 6 === 0) bubbles.push({ x: (S.x + S.w * (S.dir > 0 ? 0.1 : 0.9)) / G.cw, y: (S.y + S.h * 0.45) / G.ch, v: 0.45, life: 22 });
+      if (S.t > 150) scatterFishy();
+      return;
+    }
+    // (holding still beside them: a second and a half, then they come)
+    if (ptr && performance.now() - ptr.t < 4000 && near(ptr, top) >= 3) {
+      fishy.still = fishy.at && Math.hypot(ptr.x - fishy.at.x, ptr.y - fishy.at.y) < 6 ? fishy.still + 1 : 0;
+      fishy.at = { x: ptr.x, y: ptr.y };
+      if (fishy.still >= 18) gatherFishy(ptr, top);
+    } else fishy.still = 0;
+    const g = fishy.gather, home = fishy.home;
+    if (g) g.t++;
+    home.x += Math.sin(tick * 0.004) * 0.6 * k;
+    home.x = Math.max(G.W * 0.1, Math.min(G.W * 0.9, home.x));
+    for (const f of fishy.solos) {
+      const tx = g ? g.x : home.x + Math.sin(tick * 0.02 + f.ph) * 70 * k, ty = g ? g.y : home.y + Math.cos(tick * 0.017 + f.ph * 2) * 30 * k;
+      const pull = g ? 0.06 : 0.008;
+      f.vx = f.vx * 0.94 + (tx - f.x) * pull;
+      f.vy = f.vy * 0.94 + (ty - f.y) * pull;
+      f.x += f.vx; f.y += f.vy;
+    }
+    if (g && (g.t > 30 || fishy.solos.every((f) => Math.hypot(f.x - g.x, f.y - g.y) < 24 * k))) formSchool(g);
+  }
+  function formSchool(g) {
+    const def = WISHIWASHI_SCHOOL, w = Math.min(G.W * 0.45, 300 * Math.max(0.8, k)), s = w / def.w, h = def.h * s;
+    fishy.gather = null;
+    fishy.solos = [];
+    // (and a few stragglers keep circling it, in front and behind)
+    const ring = Array.from({ length: G.W < 520 ? 5 : 8 }, (_, i) => ({ a: (i / (G.W < 520 ? 5 : 8)) * Math.PI * 2, v: (0.05 + Math.random() * 0.03) * (i % 3 ? 1 : -1), r: 0.9 + Math.random() * 0.25 }));
+    fishy.school = { x: Math.max(10, Math.min(G.W - w - 10, g.x - w / 2)), y: g.y - h / 2, w, h, s, dir: g.x < G.W / 2 ? 1 : -1, t: 0, vy: 0, turn: 0, ring, hits: 0, emote: reduceMotion.matches ? null : { mark: "!", t: 18 } };
+    say("The WISHIWASHI formed a school!", 3600);
+    sfx("cry", "wishiwashi");
+    burst([fishy.school.x, g.y - depthAt().top - h / 2, w, h], 14, depthAt().top);
+  }
+  function scatterFishy() {
+    const S = fishy.school;
+    fishy.school = null;
+    fishy.solos = makeSolos(G.W < 520 ? 4 : 6, S.x + S.w / 2, S.y + S.h / 2, 30 * k);
+    for (const f of fishy.solos) { f.vx *= 3; f.vy *= 3; }
+    fishy.home.x = S.x + S.w / 2; fishy.home.y = S.y + S.h / 2;
+    say("The school scattered!");
+    sfx("bubble");
+  }
+  // A real Pokédex entry, once per click (not again for clicks while it's still on its way)
+  const dexBusy = new Set();
+  function dexSay(id, name) {
+    if (dexBusy.has(id)) return;
+    dexBusy.add(id);
+    dexEntry(id).then((t) => { dexBusy.delete(id); say(name + ": " + t, 5200); });
+  }
+  function clickFishy() {
+    if (fishy.school && ++fishy.school.hits >= 2) { scatterFishy(); return; }
+    dexSay(746, "WISHIWASHI");
+  }
+  function drawFishy(top, t) {
+    const S = fishy.school;
+    if (S) {
+      const y = S.y - top;
+      // (breathing in and out; squashed thin halfway through a turn)
+      const breathe = Math.sin(t * 0.18) * 0.04, turn = S.turn ? Math.max(0.08, Math.abs(Math.cos((Math.PI * (12 - S.turn)) / 12))) : 1;
+      const rot = Math.max(-0.12, Math.min(0.12, S.vy * 0.06)) * (S.dir > 0 ? 1 : -1);
+      S.box = G.actor(WISHIWASHI_SCHOOL, S.x, y, S.s, { t }, { flip: S.dir > 0, rot, sx: (1 - breathe * 0.6) * turn, sy: 1 + breathe });
+    }
+  }
+  // The little ones are typed straight into the grid, after the puppets are shaded, so they
+  // stay crisp: a round body, the big shining eye, and a tail that flicks
+  const SOLO = [" .--.  ", "(@  )><", " `--'  "], MINI = ["<@)><"];
+  const MIRROR = { "(": ")", ")": "(", "<": ">", ">": "<", "`": "'", "'": "`", "/": "\\", "\\": "/" };
+  function typeFish(rows, cx, cy, right, wag, skip) {
+    const day = isLight(), body = day ? [36, 98, 160] : [106, 168, 224], tail = day ? [70, 130, 186] : [168, 208, 240], eye = day ? [20, 40, 70] : [244, 250, 255];
+    const w = rows[0].length, x0 = Math.round(cx / G.cw - w / 2), y0 = Math.round(cy / G.ch - rows.length / 2);
+    rows.forEach((r, j) => {
+      // (the inside of the body is cleared, so nothing behind shows through)
+      const a = r.search(/\S/), z = r.trimEnd().length - 1;
+      for (let i = 0; i < w; i++) {
+        let ch = r[i];
+        if (ch === " " && (i < a || i > z)) continue;
+        const isTail = i >= w - 2 && j === (rows.length >> 1);
+        if (isTail && wag && ch === ">") ch = "~";
+        if (right) ch = MIRROR[ch] || ch;
+        const x = right ? x0 + w - 1 - i : x0 + i, y = y0 + j;
+        if (skip && skip(x, y)) continue;
+        G.putRgb(x, y, ch, ch === "@" ? (day ? 0x14284a : 0xf4faff) : (isTail ? tail : body).reduce((n, v) => (n << 8) | v, 0));
+      }
+    });
+    return [x0 * G.cw, y0 * G.ch, w * G.cw, rows.length * G.ch];
+  }
+  function typeFishy(top, t) {
+    const S = fishy.school, flick = (ph) => Math.sin(t * 0.5 + ph) > 0.4;
+    if (S && S.box) {
+      const y = S.y - top, cx = S.x + S.w / 2, cy = y + S.h / 2, b = S.box;
+      const behind = (x, yy) => x * G.cw >= b[0] && x * G.cw <= b[0] + b[2] && yy * G.ch >= b[1] && yy * G.ch <= b[1] + b[3];
+      for (const f of S.ring) {
+        const back = Math.sin(f.a) < 0;
+        typeFish(MINI, cx + Math.cos(f.a) * S.w * 0.55 * f.r, cy + Math.sin(f.a) * S.h * 0.5 * f.r, -Math.sin(f.a) * f.v > 0, flick(f.a * 3), back ? behind : null);
+      }
+      return;
+    }
+    if (S) return;
+    for (const f of fishy.solos) {
+      const y = f.y - top;
+      if (y < -40 || y > G.H + 40) { f.box = null; continue; }
+      f.box = typeFish(SOLO, f.x + soloW() / 2, y + Math.sin(t * 0.2 + f.ph) * 1.5, f.vx > 0, flick(f.ph));
+    }
+  }
+  const fishyAt = (p) => [fishy.school, ...fishy.solos].find((f) => f && f.box && p.x >= f.box[0] && p.x <= f.box[0] + f.box[2] && p.y >= f.box[1] && p.y <= f.box[1] + f.box[3]);
+
+  /* ---------- Sunken ruins, down in the abyss: an old stone chamber that only shows where
+     LANTURN's light falls, with a message carved into its wall in braille dots ---------- */
+  const RUIN_MSG = "HELLO DIVER";
+  // (each braille cell is 2 dots wide and 3 tall: dots 1-3 down the left, 4-6 down the right)
+  const BRAILLE = { A: "1", B: "12", C: "14", D: "145", E: "15", F: "124", G: "1245", H: "125", I: "24", J: "245", K: "13", L: "123", M: "134", N: "1345", O: "135", P: "1234", Q: "12345", R: "1235", S: "234", T: "2345", U: "136", V: "1236", W: "2456", X: "1346", Y: "13456", Z: "1356" };
+  function braille(msg) {
+    const rows = ["", "", ""];
+    for (const ch of msg) {
+      const dots = BRAILLE[ch] || "";
+      for (let r = 0; r < 3; r++) rows[r] += (dots.includes(String(r + 1)) ? "o" : " ") + (dots.includes(String(r + 4)) ? "o" : " ") + " ";
+    }
+    return rows.map((r) => r.trimEnd().padEnd(msg.length * 3 - 1));
+  }
+  const ruins = { depth: 0.875, seen: false, rows: null, x: 0 };
+  function buildRuins() {
+    const b = braille(RUIN_MSG), n = b[0].length, door = Math.floor(n / 2) - 3, side = (s) => " |#|  " + s + "  |#| ";
+    const blank = side(" ".repeat(n)), gap = (a) => " ".repeat(door) + a + " ".repeat(n - door - a.length);
+    const rows = [
+      "  " + "_".repeat(n + 8) + "  ",
+      " /" + "_".repeat(n + 8) + "\\ ",
+      "|" + "=".repeat(n + 10) + "|",
+      blank, side(b[0]), side(b[1]), side(b[2]), blank,
+      side(gap(".----.")), side(gap("|    |")), side(gap("|    |")),
+      "_|#|__" + "_".repeat(door) + "|____|" + "_".repeat(n - door - 6) + "__|#|_",
+    ];
+    // (worn away here and there)
+    const r = mulberry(9);
+    ruins.rows = rows.map((row, i) => [...row].map((c) => (i < 3 && c !== " " && r() < 0.12 ? (r() < 0.5 ? " " : ".") : c)).join(""));
+    ruins.x = Math.max(2, Math.round(G.cols * 0.06));
+  }
+  function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function drawRuins(row0, H) {
+    if (!ruins.rows) return;
+    const y0 = Math.round((ruins.depth * H) / G.ch - row0) - ruins.rows.length;
+    if (y0 > G.rows || y0 + ruins.rows.length < 0) return;
+    const stone = isLight() ? [120, 108, 86] : [176, 160, 130], mark = [232, 204, 120];
+    ruins.rows.forEach((row, i) => {
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === " ") continue;
+        const dot = i >= 4 && i <= 6 && row[c] === "o" && c > 5 && c < row.length - 6;
+        G.putRgb(ruins.x + c, y0 + i, row[c], mix(bg, dot ? mark : stone, dot ? 0.95 : 0.7));
+      }
+    });
+    // (fallen blocks on the sand beside it)
+    G.putRgb(ruins.x - 2, y0 + ruins.rows.length - 1, "[", mix(bg, stone, 0.6));
+    G.putRgb(ruins.x - 1, y0 + ruins.rows.length - 1, "]", mix(bg, stone, 0.6));
+    const end = ruins.x + ruins.rows[0].length + 1;
+    for (const [dx, g] of [[0, "["], [1, "_"], [2, "]"]]) G.putRgb(end + dx, y0 + ruins.rows.length - 1, g, mix(bg, stone, 0.6));
+    ruins.box = [ruins.x * G.cw, y0 * G.ch, ruins.rows[0].length * G.cw, ruins.rows.length * G.ch];
+  }
+  function checkRuins() {
+    if (ruins.seen || !ruins.box || !lan.on) return;
+    const [x, y, w, h] = ruins.box;
+    if (!lit(x + w / 2, y + h * 0.45, 1.25)) return;
+    ruins.seen = true;
+    banner("SUNKEN RUINS");
+    say(`Strange dots are carved into the ancient wall... They read: "${RUIN_MSG}".`, 6500);
+    sfx("hatch");
+  }
+
+  /* ---------- Where you are: a sign slides in with the area's name as you swim into it,
+     the way the games show it, and a dark patch marks where you dove in ---------- */
+  const bannerEl = section.querySelector("[data-banner]");
+  let area = "", areaNext = "", areaT = 0;
+  function banner(name) {
+    if (!bannerEl) return;
+    bannerEl.querySelector("b").textContent = name;
+    bannerEl.classList.remove("is-on");
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add("is-on");
+    clearTimeout(banner.t);
+    banner.t = setTimeout(() => bannerEl.classList.remove("is-on"), 3000);
+  }
+  function stepArea(top, H, p, now) {
+    const f = (top + G.H / 2) / H;
+    const name = p > 0.97 ? "THE DAYCARE" : f < 0.27 ? "WOOPER POND" : f < 0.62 ? "SEAWEED REEF" : "THE ABYSS";
+    if (name !== areaNext) { areaNext = name; areaT = 0; }
+    if (name !== area && (now || ++areaT > 6)) { area = name; banner(name); }
+  }
+  function drawDiveSpot(sy, t) {
+    if (sy < -3) return;
+    const cx = G.cols / 2, half = Math.max(9, G.cols * 0.08), deep = isLight() ? [36, 70, 120] : [44, 84, 160];
+    for (let r = 0; r < 3; r++) for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+      const e = Math.abs(x - cx) / half + r * 0.28;
+      if (e > 1 || Math.sin(x * 0.5 + t * 0.13 + r * 1.7) < -0.4) continue;
+      G.putRgb(x, sy + r, r ? "-" : "~", mix(bg, deep, (1 - e) * 0.6 + 0.3));
+    }
   }
 
   /* ---------- The depth gauge: meters at the middle of the view, and which zone that is ---------- */
@@ -486,7 +924,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const was = G.W;
     G.resize();
     // (what's placed in pixels keeps its place across the new width)
-    if (was) { lan.x *= G.W / was; lan.aim = null; if (whale.x != null) whale.x *= G.W / was; }
+    if (was) { lan.x *= G.W / was; lan.aim = null; if (whale.x != null) whale.x *= G.W / was; kyo.x *= G.W / was; kyo.v *= G.W / was; }
     shade.width = canvas.width; shade.height = canvas.height;
     k = G.W < 760 ? G.W / 620 : Math.min(1.25, G.W / 1440);
     swimmers.forEach((m, i) => { if (m.x == null) m.x = G.W * (0.15 + 0.22 * i); m.ph = i * 1.7; });
@@ -495,9 +933,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     readBg();
     const rows = section.offsetHeight / G.ch, n = Math.max(3, Math.round(G.cols / 45));
     beams = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.2 + Math.random() * 0.6) / n) * G.cols * 1.2 - G.cols * 0.1 - shaft() * rows * 0.054, w: 2.5 + Math.random() * 4, ph: Math.random() * 6 }));
-    plankton = Array.from({ length: Math.round(G.cols * rows * 0.62 * (G.W < 760 ? 0.045 : 0.035)) }, () => ({ x: Math.random() * G.cols, y: rows * (0.32 + Math.random() * 0.62), g: 0, ph: Math.random() * 6 }));
-    schools = Array.from({ length: Math.max(2, Math.round(G.cols / 80)) }, () => newSchool(true));
-    jellies = Array.from({ length: Math.max(2, Math.round(G.cols / 90)) }, () => newJelly());
+    plankton = Array.from({ length: Math.round(G.cols * rows * 0.62 * (G.W < 760 ? 0.045 : 0.035)) }, () => ({ x: Math.random() * G.cols, y: rows * (0.32 + Math.random() * 0.62), g: 0, ph: Math.random() * 6, a: Math.random() < 0.5 ? 0.2 + Math.random() * 0.3 : 0 }));
+    buildReef();
+    buildRuins();
+    placeFishy();
     const kinds = ["fan", "tube", "weed", "star", "shell", "fan", "star", "weed"];
     floorBits = Array.from({ length: Math.max(5, Math.round(G.cols / 16)) }, () => ({ kind: kinds[rnd(0, kinds.length - 1)], x: rnd(1, G.cols - 6) }));
     if (crab.x == null || crab.x > G.cols - 15) crab.x = G.cols * 0.4;
@@ -537,7 +976,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
   canvas.addEventListener("pointerdown", (e) => {
     const p = at(e);
-    ptr = { ...p, fresh: true };
+    if (reduceMotion.matches) redraw(); // (no ticking then, so whatever this click changes shows now)
+    ptr = { ...p, fresh: true, t: performance.now() };
+    // (a wild one, startled off)
+    const inBox = (b) => b && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3];
+    const wm = wild.find((o) => !o.flee && inBox(o.box));
+    if (wm) { wm.flee = true; wm.dir = p.x < wm.box[0] + wm.box[2] / 2 ? 1 : -1; say(`The wild ${wm.name} fled!`); sfx("bubble"); burst(wm.box, 8, depthAt().top); return; }
+    const fw = fishyAt(p);
+    if (fw) { clickFishy(); return; }
+    if (inBox(kyo.box) && !inBox(chest.box)) { dexSay(382, "KYOGRE"); return; }
+    if ((reduceMotion.matches || e.pointerType !== "mouse") && near(p, depthAt().top) >= 3) gatherFishy(p, depthAt().top);
     const m = whoAt(p);
     // (in the dark, a tap sends LANTURN over there; the chest only opens where it's lit)
     if (!m && lan.on) {
@@ -551,7 +999,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   });
   canvas.addEventListener("pointermove", (e) => {
     const p = at(e);
-    ptr = { ...p, fresh: true };
+    ptr = { ...p, fresh: true, t: performance.now() };
     if (press && !held && !reduceMotion.matches && Math.hypot(p.x - press.x, p.y - press.y) > 6) {
       const m = press.m;
       held = m;
@@ -605,7 +1053,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function step() {
     const { top, H } = depthAt();
     stepAbyss(top, H);
+    stepKyogre(top, H);
     stepCritters(top);
+    stepSeaweed(top);
+    stepFishy(top);
+    stepArea(top, H, depthAt().p);
+    checkRuins();
     stepPlankton(top);
     if (meet) stepMeet(H);
     else if (--nextMeet <= 0) startMeet();
@@ -639,7 +1092,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         if (Math.abs(d) < 0.001) { if (Math.random() < 0.006) m.goal = m.range[0] + Math.random() * (m.range[1] - m.range[0]); }
         else m.depth += Math.sign(d) * Math.min(Math.abs(d), 0.0005);
       }
-      if (!busy || m.dash) m.x += m.dir * m.speed * k * (m.dash > 0 ? 6 : 1);
+      // HORSEA swims in little darts, the way a seahorse does: a quick push up and ahead, then a
+      // slow sink back while its fin keeps fluttering; now and then it squirts water on its own
+      if (m.def === HORSEA) {
+        m.hopT = ((m.hopT || 0) + 1) % 46;
+        m.surge = m.hopT < 8 ? Math.sin((m.hopT / 8) * Math.PI) : 0;
+        m.hopY = m.surge ? (m.hopY || 0) - m.surge * 4.5 * Math.max(0.8, k) : (m.hopY || 0) * 0.95;
+        if (!busy && !m.jet && Math.random() < 0.003) m.jet = 18;
+      }
+      if (!busy || m.dash) m.x += m.dir * m.speed * k * (m.dash > 0 ? 6 : 1) * (1 + (m.surge || 0) * 6);
       if (m.dash > 0) m.dash--;
       m.ph += 0.05;
       for (const f of ["loop", "jet", "puff", "strobe", "glint"]) if (m[f] > 0) m[f]--;
@@ -666,7 +1127,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
 
   function draw() {
     const { INK } = G, t = tick, { top, H } = depthAt();
-    if (reduceMotion.matches) stepAbyss(top, H); // (no ticking then, so it keeps up here)
+    if (reduceMotion.matches) { stepAbyss(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); } // (no ticking then, so it keeps up here)
     G.clear();
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
     drawBeams(row0, floor, t, sl);
@@ -684,6 +1145,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // Where it dove in: the surface overhead
     const sy = 1 - row0;
     if (sy > -1) for (let x = 0; x < G.cols; x++) G.put(x, sy + (Math.sin(x * 0.25 + t * 0.3) > 0.4 ? -1 : 0), "~", INK.foam);
+    drawDiveSpot(Math.round(sy) + 1, t);
     // The bottom: sand, pebbles and kelp, and the daycare just past it
     const fy = floor - row0;
     if (fy - 26 < G.rows) {
@@ -700,8 +1162,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         G.put(kp.x + sway, fy - 3 - j, j === kp.h ? "'" : (j + Math.floor(t / 6)) % 2 ? "(" : ")", j > kp.h - 3 ? INK.leaf : INK.grass);
       }
     }
+    drawReef(row0, t);
     drawCritters(row0, fy, t);
+    drawRuins(row0, H);
     drawWhale(top, H);
+    drawKyogre(top, H);
     // The Pokémon, drifting by
     for (const m of swimmers) {
       const s = m.size * k, h = m.def.h * s, bob = Math.sin(m.ph) * m.bob * k;
@@ -710,7 +1175,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         m.x = m.hold.x - m.hold.ox;
         m.off = Math.max(-h * 0.5, Math.min(G.H - h * 0.5, m.hold.y - m.hold.oy)) - (m.depth * H - top - h / 2 + bob);
       }
-      const y = m.depth * H + m.off - top - h / 2 + bob;
+      const y = m.depth * H + m.off - top - h / 2 + bob + (m.hopY || 0);
       if (y > G.H + 20 || y + h < -20) { m.box = null; continue; }
       const flap = m.def === MANTINE ? 1 + Math.sin(m.ph * (m.loop || m.hold ? 9 : 3)) * 0.08 : m.def === WAILMER ? 1 + Math.sin(m.ph * 2) * 0.03 : 1;
       const puff = m.puff ? 1 + Math.sin((m.puff / 30) * Math.PI) * 0.22 : 1;
@@ -719,11 +1184,18 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       if (!m.spin) m.tumble += (Math.round(m.tumble / (Math.PI * 2)) * Math.PI * 2 - m.tumble) * 0.3;
       const sway = m.hold ? Math.max(-0.5, Math.min(0.5, (m.hold.vx / k) * 0.03)) + Math.sin(tick * 1.3) * 0.08 : 0;
       const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(m.ph * 1.3) * 0.05 + sway + m.tumble;
-      m.box = G.actor(m.def, m.x, y, s, { t }, { flip: m.dir > 0, rot, sy: flap * puff, sx: (m.def === WAILMER ? 2 - flap : 1) * puff });
+      m.box = G.actor(m.def, m.x, y, s, { t, surge: m.surge || 0 }, { flip: m.dir > 0, rot, sy: flap * puff, sx: (m.def === WAILMER ? 2 - flap : 1) * puff });
     }
+    drawFishy(top, t);
+    drawWild(top, t);
     drawChest(row0, H);
     drawLanturn();
     G.sample();
+    typeFishy(top, t);
+    drawKelp(row0, t, true);
+    drawSeaweed(row0, t);
+    reflectSurface(row0, t);
+    shimmer(row0, floor, t, sl);
     // CHINCHOU's lures glow, brighter and dimmer (lime when it's shiny), and flash when it's excited
     const c = swimmers[3], chinGlow = [];
     if (c.box) for (const [lx, ly] of CHINCHOU.lures) {
@@ -744,7 +1216,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       for (let i = 1; i <= n; i++) G.put(x0 + fwd * i, y0 + Math.round(Math.sin(i * 0.8 + t) * 0.4), i > n - 2 ? "o" : (i + t) % 3 ? "~" : "-", i > n - 3 ? INK.white : INK.foam);
     }
     // "!" and "♪" over their heads, and shiny glints
-    for (const m of swimmers) if (m.box && m.emote) {
+    for (const m of [...swimmers, ...wild, ...(fishy.school ? [fishy.school] : [])]) if (m.box && m.emote) {
       const x = Math.round((m.box[0] + m.box[2] / 2) / G.cw) - 2, y = Math.round(m.box[1] / G.ch) - 3;
       G.text(x, y, ".---.", INK.white); G.text(x, y + 1, `| ${m.emote.mark} |`, INK.white); G.text(x, y + 2, "'-.-'", INK.white);
     }
@@ -755,6 +1227,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     drawShafts(top, H, t, sl);
     drawDark(top, H);
     drawPlankton(top, H);
+    glowKyogre(top, H);
     // (down in the dark, CHINCHOU's lures still glow)
     for (const l of chinGlow) {
       const d = darkAt(l.y, top, H);
@@ -792,7 +1265,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
 
-  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD])]).then(() => {
+  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
     G.readPalette();
     layout();
     shine();

@@ -1,7 +1,7 @@
 // The hatchery: every finished project hatched a baby Pokémon that sits beside its entry.
 // Hovering the entry makes it hop up, wave and say something about it; clicking it opens
-// the project's Pokédex entry. A new project's baby is still an egg the first time someone
-// visits: it wobbles now and then, and clicking it (or opening its entry) makes it wobble,
+// the project's Pokédex entry. Every baby starts each visit in its egg (a reload brings the
+// eggs back): it wobbles now and then, and clicking it (or opening its entry) makes it wobble,
 // crack and pop out, landing on the grass. A hatched baby can be picked up and carried
 // about the page; let go, it hops back to its spot.
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast } from "./cast.js";
@@ -14,15 +14,6 @@ const TICK_MS = 1000 / 12;
 const HOP = [0, -5, -8, -9, -9, -8, -5, 0];
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
-// Which babies this visitor has already seen hatch (kept apart from the pond's save)
-const hatched = (() => { try { return JSON.parse(localStorage.getItem("hatched")) || []; } catch { return []; } })();
-// (?eggs in the address shows every baby back in its egg, without touching that save)
-const eggsAgain = new URLSearchParams(location.search).has("eggs");
-function remember(id) {
-  if (eggsAgain) return;
-  if (!hatched.includes(id)) hatched.push(id);
-  try { localStorage.setItem("hatched", JSON.stringify(hatched)); } catch { /* storage blocked */ }
-}
 // The egg, on the same grid as the hatchery egg ("o" and "." mark its spots)
 const EGG = [
   "      .-\"\"\"\"\"-.      ",
@@ -43,16 +34,21 @@ const MID = 6; // (the row it cracks along)
 const CRACK_AT = 6, HATCH_AT = 13; // a quick wobble, the crack runs across, then it bursts
 const LAND = 9; // ticks from popping out to landing
 
+// In the Pokédex view (js/pokedex.js, which runs first) each baby sits in the list beside its
+// project's name, and choosing the project there is what hatches it
+const dexMode = !!document.querySelector(".projects.is-dex");
 const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) => {
   const def = KINDS[el.dataset.hatchling];
   if (!def) return [];
   const canvas = el.querySelector("canvas");
   const say = el.querySelector(".hatchling__say");
+  // (in the Pokédex view the baby sits in the list, apart from its entry)
+  const row = el.closest(".project") || document.getElementById(el.dataset.for);
   return [{
-    el, def, say, line: say.textContent.trim(), row: el.closest(".project"),
+    el, def, say, line: say.textContent.trim(), row,
     G: createGrid(canvas, ["text", "mud", "grass", "line", "cream", "leaf"], { fontSize: (w) => (w < 140 ? 4.5 : 5) }),
     face: -1, hop: 0, blink: 0, perk: 0, wait: rnd(30, 90), shown: 0, talking: false, bits: [],
-    egg: el.closest(".project").id && (eggsAgain || !hatched.includes(el.closest(".project").id)) && !reduceMotion.matches ? { t: -1 } : null,
+    egg: row.id && !reduceMotion.matches ? { t: -1 } : null,
   }];
 });
 babies.forEach((b) => { b.say.textContent = ""; b.el.classList.toggle("is-egg", !!b.egg); });
@@ -70,6 +66,9 @@ function hatch(b) { if (b.egg && b.egg.t < 0) b.egg.t = 0; }
 
 let tick = 0, rafId = 0, last = 0, acc = 0;
 
+// (an open entry keeps its baby talking, except in the Pokédex, where one is always open)
+const keepsTalking = (b) => b.hover || (!dexMode && b.row.classList.contains("is-open"));
+
 /* ---------- Perking up when someone looks its way ---------- */
 function perk(b) {
   if (b.egg) return;
@@ -77,18 +76,36 @@ function perk(b) {
   b.talking = true;
   b.el.classList.add("is-talking");
   // Turning toward its speech bubble (on its left, or its right on a phone)
-  if (reduceMotion.matches) { b.shown = b.line.length; b.say.textContent = b.line; draw(b); }
+  if (reduceMotion.matches) { b.shown = b.line.length; b.say.textContent = b.line; if (b.G.W) draw(b); }
 }
 function settle(b) {
   b.talking = false;
   b.el.classList.remove("is-talking");
-  if (reduceMotion.matches) { b.shown = 0; b.say.textContent = ""; draw(b); }
+  if (reduceMotion.matches) { b.shown = 0; b.say.textContent = ""; if (b.G.W) draw(b); }
+}
+
+// (chosen while its egg is off screen, as when a link on a phone lands on the entry below
+// the list, it waits to hatch until someone can see it)
+function hatchWhenSeen(b) {
+  // (on arrival, after the browser has jumped to the linked entry)
+  if (document.readyState !== "complete") { addEventListener("load", () => requestAnimationFrame(() => hatchWhenSeen(b)), { once: true }); return; }
+  const r = b.el.getBoundingClientRect();
+  if (!b.egg || (r.bottom > 0 && r.top < innerHeight) || !("IntersectionObserver" in window)) { hatch(b); return; }
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); hatch(b); } }, { threshold: 0.6 });
+  io.observe(b.el);
 }
 
 for (const b of babies) {
-  b.row.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { b.hover = true; perk(b); } });
+  const hoverOn = (dexMode && b.el.closest(".dexlist__row")) || b.row;
+  hoverOn.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { b.hover = true; perk(b); } });
   b.el.addEventListener("pointerenter", () => { if (b.egg && b.egg.t < 0) b.egg.idle = 7; });
-  b.row.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { b.hover = false; if (!b.row.classList.contains("is-open")) settle(b); } });
+  hoverOn.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { b.hover = false; if (!keepsTalking(b)) settle(b); } });
+  // Its project chosen in the Pokédex: it hatches, or hops up and says its line for a while
+  b.row.addEventListener("dex:select", (e) => {
+    if (e.detail && e.detail.chosen) hatchWhenSeen(b);
+    if (!b.egg) { perk(b); say(b, b.line, 60); }
+  });
+  b.row.addEventListener("dex:deselect", () => { if (!b.hover && !b.carry) settle(b); });
   b.el.addEventListener("pointerdown", (e) => {
     if (b.egg || b.land > 0 || b.back || e.button > 0) return;
     b.press = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -103,6 +120,12 @@ for (const b of babies) {
   b.el.addEventListener("pointerup", drop);
   b.el.addEventListener("pointercancel", drop);
   b.el.addEventListener("click", () => {
+    // (in the Pokédex, clicking it chooses its project, which hatches it)
+    if (dexMode) {
+      if (b.dragged) { b.dragged = false; return; }
+      b.row.dispatchEvent(new CustomEvent("dex:choose"));
+      return;
+    }
     // (an egg hatches when it's clicked; only that one)
     if (b.egg) { hatch(b); return; }
     // (the click that ends a carry doesn't count)
@@ -120,6 +143,15 @@ function say(b, line, hold) {
   b.hatchSay = hold;
   // (with reduced motion nothing types it out, so it's shown whole)
   if (!running()) { b.shown = line.length; b.say.textContent = line; }
+  // (with reduced motion nothing counts the hold down, so a timer ends it)
+  clearTimeout(b.sayTimer);
+  if (!running() && hold !== Infinity) {
+    b.sayTimer = setTimeout(() => {
+      if (!(b.hatchSay > 0) || running()) return;
+      b.hatchSay = 0; b.line = b.saved;
+      if (!keepsTalking(b)) settle(b);
+    }, hold * TICK_MS);
+  }
 }
 function pickUp(b, e) {
   b.carry = { x: 0, y: 0, vx: 0, t: 0 };
@@ -146,7 +178,7 @@ function letGo(b) {
   if (!running()) {
     b.el.classList.remove("is-carried");
     b.hatchSay = 0; b.line = b.saved; b.el.style.translate = "";
-    if (b.hover || b.row.classList.contains("is-open")) { b.shown = b.line.length; b.say.textContent = b.line; } else settle(b);
+    if (keepsTalking(b)) { b.shown = b.line.length; b.say.textContent = b.line; } else settle(b);
     draw(b);
     return;
   }
@@ -167,7 +199,8 @@ function toggleEntry(row, open = !row.classList.contains("is-open"), quiet = fal
   // (so the entry can be linked to)
   if (!quiet) history.replaceState(null, "", open ? "#" + row.id : location.pathname + location.search);
 }
-for (const row of document.querySelectorAll(".project")) {
+// (the Pokédex view has no open/close buttons and keeps the address itself)
+if (!dexMode) for (const row of document.querySelectorAll(".project")) {
   const btn = row.querySelector(".project__open");
   if (btn) btn.addEventListener("click", () => toggleEntry(row));
 }
@@ -176,8 +209,10 @@ function openFromHash() {
   const row = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (row && row.classList.contains("project")) toggleEntry(row, true, true);
 }
-openFromHash();
-window.addEventListener("hashchange", openFromHash);
+if (!dexMode) {
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
+}
 
 /* ---------- Hatching ---------- */
 // Wobbling, cracking, then the shell bursts and the baby pops out
@@ -201,7 +236,6 @@ function stepEgg(b) {
     }
     b.egg = null; b.hop = 0; b.perk = 14; b.land = LAND;
     b.el.classList.remove("is-egg");
-    remember(b.row.id);
     // Saying so in its bubble for a little while
     const name = b.el.dataset.hatchling.toUpperCase();
     sfx("hatch");
@@ -217,7 +251,7 @@ function step(b) {
   b.bits = b.bits.filter((p) => p.age < p.life);
   if (b.hatchSay > 0 && --b.hatchSay === 0) {
     b.line = b.saved; b.shown = 0;
-    if (!b.hover && !b.row.classList.contains("is-open")) settle(b);
+    if (!keepsTalking(b)) settle(b);
   }
   if (b.carry) b.carry.t++;
   if (b.back) {

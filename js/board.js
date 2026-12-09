@@ -24,6 +24,7 @@ let layer = "top", spot = null;
 function setLayer(name) {
   layer = name;
   box.dataset.showing = name;
+  box.dispatchEvent(new CustomEvent("boardlayer", { bubbles: true, detail: { layer: name, src: LAYERS[name].src } }));
   img.src = LAYERS[name].src;
   img.alt = LAYERS[name].alt;
   for (const b of box.querySelectorAll("[data-layer]")) b.setAttribute("aria-pressed", String(b.dataset.layer === name));

@@ -3,7 +3,8 @@ import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunPhase, sunTimes } from "./weather.js";
 import { sunAt, moonAt, moonCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
-import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
+import { dexEntry } from "./dex.js";
+import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
 const canvas = document.querySelector("[data-pond]");
 const hero = canvas.parentElement;
@@ -1332,17 +1333,18 @@ function snatch() {
   if (ev) { ev.stage = "chase"; ev.n = 0; }
 }
 
-/* ---------- Rare visitors: ARTICUNO, or (rarer still) LUGIA ---------- */
+/* ---------- Rare visitors: ARTICUNO, LUGIA or SUICUNE ---------- */
 // Once in a long while one passes over: ARTICUNO glides through and freezes the top of the
-// pond, LUGIA swoops down and skims the water. They aren't in the Pokédex and leave the save alone
-// (?legend=articuno or ?legend=lugia in the address brings one right away)
-const LEGENDS = { articuno: ARTICUNO, lugia: LUGIA };
-// A legendary passes over about every 5 minutes (4 to 6, at 12 ticks a second), either one as likely
+// pond, LUGIA swoops down and skims the water, SUICUNE runs straight across its surface.
+// They aren't in the Pokédex and leave the save alone (?legend=articuno, lugia or suicune
+// in the address brings one right away)
+const LEGENDS = { articuno: ARTICUNO, lugia: LUGIA, suicune: SUICUNE };
+// One passes about every 5 minutes (4 to 6, at 12 ticks a second), each as likely
 const LEGEND_WAIT = () => rnd(2880, 4320);
 const legend = { wait: LEGEND_WAIT(), on: null, box: null, ice: 0, snow: [] };
 const ICE_T = 230;
-function callLegend(who = Math.random() < 0.5 ? "lugia" : "articuno") {
-  if (legend.on || legend.coming) return;
+function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.random() * 3)]) {
+  if (legend.on || legend.coming || document.documentElement.dataset.pelipper === "flying") return;
   const def = LEGENDS[who];
   legend.coming = true;
   // (its art only loads the first time it comes)
@@ -1350,16 +1352,22 @@ function callLegend(who = Math.random() < 0.5 ? "lugia" : "articuno") {
     legend.coming = false;
     if (allShiny) makeShiny(def);
     def.shiny = allShiny;
-    const big = who === "lugia", s = (L.narrow ? (big ? 0.4 : 0.34) : big ? 0.62 : 0.5) * L.k;
-    legend.on = { who, def, s, w: def.w * s, h: def.h * s, dir: Math.random() < 0.5 ? -1 : 1, n: 0, dur: big ? 130 : 180, ph: 0 };
-    say((big ? "Whoa! LUGIA appeared!" : "Huh? A wild ARTICUNO appeared!") + (allShiny ? " It's shiny!" : ""), true);
-    sfx("cry", big ? "lugia" : "articuno");
+    const big = who === "lugia", run = who === "suicune";
+    const s = (L.narrow ? (big ? 0.4 : run ? 0.26 : 0.34) : big ? 0.62 : run ? 0.36 : 0.5) * L.k;
+    legend.on = { who, def, s, w: def.w * s, h: def.h * s, dir: Math.random() < 0.5 ? -1 : 1, n: 0, dur: big ? 130 : run ? 84 : 180, ph: 0 };
+    say((big ? "Whoa! LUGIA appeared!" : run ? "A wild SUICUNE dashed across the pond!" : "Huh? A wild ARTICUNO appeared!") + (allShiny && def.shinyHue != null ? " It's shiny!" : ""), true);
+    sfx("cry", who);
   });
 }
 // Where it is a share p of the way along: in from the top and back out, dipping lowest over
 // the pond (on a phone, straight across under the intro). Also says how far into the dip it is
 function legendAt(o, p) {
   const big = o.who === "lugia", { w, h } = o;
+  // (SUICUNE runs flat out along the water, bounding a little with each stride)
+  if (o.who === "suicune") {
+    const a = o.dir > 0 ? -w - 20 : W + 20, b = o.dir > 0 ? W + 20 : -w - 20;
+    return [a + (b - a) * p, L.waterY - h * 0.94 - Math.abs(Math.sin(o.n * 0.45)) * 7 * L.k, p];
+  }
   const low = big ? L.waterY - h * 0.78 : null;
   let x0, x1, y0, y1;
   if (L.narrow) {
@@ -1390,7 +1398,7 @@ function stepLegend(t) {
   // Gliding through the low part, beating its wings the rest of the way
   o.amp = (o.amp ?? 1) + ((mid ? (big ? 0.25 : 0.4) : 1) - (o.amp ?? 1)) * 0.15;
   o.ph += big ? 0.24 : 0.3;
-  const rot = Math.max(-0.3, Math.min(0.3, o.dir * Math.atan2(y - py, Math.abs(x - px) || 1) * 0.6));
+  const rot = o.who === "suicune" ? 0 : Math.max(-0.3, Math.min(0.3, o.dir * Math.atan2(y - py, Math.abs(x - px) || 1) * 0.6));
   legend.box = actor(o.def, x, y, o.s, { t, ph: o.ph, amp: o.amp, blink: Math.random() < 0.01 }, { flip: o.dir > 0, mid: true, rot });
   const cx = x + o.w / 2, w = L.wooper, q = L.quag, lp = L.lapras;
   // The other birds edge out of its way
@@ -1398,7 +1406,12 @@ function stepLegend(t) {
     if (b.perch || b.on || !b.box || b.box[0] > x + o.w || b.box[0] + b.box[2] < x || b.box[1] > y + o.h || b.box[1] + b.box[3] < y) continue;
     b.vx = (b.vx || 0) + (b.box[0] + b.box[2] / 2 < cx ? -0.5 : 0.5) * L.k;
   }
-  if (!big) {
+  if (o.who === "suicune") {
+    // Ripples where its feet touch the water
+    const fx = x + o.w * (o.dir > 0 ? 0.25 : 0.75);
+    if (n % 2 === 0 && fx > L.bankEnd * cw) L.ripples.push({ x: Math.round(fx / cw), y: L.waterRow + 1, age: 0, life: 22, size: 1.6 });
+    if (n % 9 === 0 && fx > L.bankEnd * cw) splash(fx, 3);
+  } else if (!big) {
     // Snow drifting down from it
     for (let i = 0; i < (L.narrow ? 1 : 2); i++) {
       const fx = (x + o.w * (0.15 + Math.random() * 0.7)) / cw, fy = (y + o.h * (0.3 + Math.random() * 0.5)) / ch;
@@ -1417,7 +1430,9 @@ function stepLegend(t) {
       if (!w.sleep) { w.hop = 1; emote(w, "!", 22); }
     }
     if (q.dive == null) emote(q, "!", 20);
-    if (big) {
+    if (o.who === "suicune") {
+      say("SUICUNE skimmed over the water like the north wind!");
+    } else if (big) {
       say("LUGIA skimmed the pond and whipped up the water!");
       if (q.dive == null && !L.together) { q.dive = 0; q.act = null; sayIdle("QUAGSIRE ducked under the water!"); }
       if (L.showLapras) { emote(lp, "!", 20); lp.byV = 3 * L.k; }
@@ -1431,12 +1446,118 @@ function stepLegend(t) {
     }
   }
   if (n >= o.dur) {
-    say(big ? "LUGIA vanished into the clouds." : "ARTICUNO flew away.");
+    say(big ? "LUGIA vanished into the clouds." : o.who === "suicune" ? "SUICUNE dashed away." : "ARTICUNO flew away.");
     legend.on = null;
     legend.wait = LEGEND_WAIT();
   }
 }
 // ARTICUNO's snow, and the ice it leaves on the pond until it melts
+/* ---------- PELIPPER brings the resume ---------- */
+// Clicking Resume on this page sends PELIPPER over the pond with it: it drops a letter on the
+// bank, and clicking the letter opens the resume in a new tab. Another Resume click while it's
+// on its way, or while the letter waits, just opens the resume
+const RESUME = "assets/nathan-pham-resume.pdf";
+const mail = { fly: null, drop: null, btn: null, from: null };
+const mailState = (s) => { document.documentElement.dataset.pelipper = s; };
+function openResume() {
+  const w = window.open(RESUME, "_blank");
+  if (w) w.opener = null;
+  else location.href = RESUME;
+}
+// The letter: a Harbor Mail (the blue envelope from the games) redrawn in ASCII, in its colors.
+// It rests near the left end of the bank
+const MAIL_ART = [".--------------.", "|`.          .'|", "|  `.      .'  |", "|    `.__.'    |", "| ~~~~~~~~~~~~ |", "'--------------'"];
+const mailSpot = () => [Math.max(3, Math.round(L.bankEnd * 0.2)) * cw, (L.waterRow - MAIL_ART.length) * ch];
+function drawMailArt() {
+  const at = mail.btn ? mailSpot() : mail.drop ? [mail.drop.x, mail.drop.y] : null;
+  if (!at) return;
+  const light = document.documentElement.dataset.theme === "light";
+  const edge = light ? 0x4f86a6 : 0x88c8d8, flap = light ? 0x2f5f78 : 0xe8f8f8, wave = 0x6890a8;
+  const x0 = Math.round(at[0] / cw), y0 = Math.round(at[1] / ch);
+  MAIL_ART.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) putRgb(x0 + i, y0 + j, row[i], row[i] === "~" ? wave : j === 0 || j === MAIL_ART.length - 1 || i === 0 || i === row.length - 1 ? edge : flap);
+  });
+}
+let dexBusy = false; // (SUICUNE's entry, while it's still on its way)
+function callPelipper(from) {
+  mail.from = from;
+  mailState("flying");
+  // (with motion reduced, or the pond paused, the letter is just there: no need to wait for the art)
+  if (reduceMotion.matches || !running) { landMail(); return; }
+  (PELIPPER.base ? Promise.resolve() : loadCast([PELIPPER])).then(() => {
+    if (reduceMotion.matches || !running) { landMail(); return; }
+    const s = (L.narrow ? 0.24 : 0.32) * L.k;
+    mail.fly = { s, w: PELIPPER.w * s, h: PELIPPER.h * s, n: 0, dur: L.narrow ? 120 : 150, dropped: false };
+    sfx("cry", "pelipper");
+    say("PELIPPER is flying over with something!", true);
+  });
+}
+function stepMail(t) {
+  const f = mail.fly;
+  if (f) {
+    // In from the right, high over everyone, letting go of the letter over the bank
+    const n = ++f.n, x = W + 20 - (W + 40 + f.w) * (n / f.dur);
+    const y = H * 0.24 + Math.sin((Math.PI * n) / f.dur) * H * 0.07 + Math.sin(n * 0.25) * 3 * L.k;
+    actor(PELIPPER, x, y, f.s, { t }, { mid: true, rot: Math.sin(n * 0.25) * 0.05 });
+    if (!f.dropped && x + f.w * 0.3 <= mailSpot()[0]) {
+      f.dropped = true;
+      mail.drop = { x: x + f.w * 0.3, y: y + f.h * 0.6, vy: 0, n: 0 };
+    }
+    if (n >= f.dur) mail.fly = null;
+  }
+  const d = mail.drop, [lx, ly] = mailSpot();
+  if (d) {
+    // The letter flutters down onto the bank
+    d.n++;
+    d.vy = Math.min(d.vy + 0.35 * L.k, 6 * L.k);
+    d.y += d.vy;
+    d.x += (lx - d.x) * 0.08 + Math.sin(d.n * 0.3) * 1.5 * L.k;
+    if (d.y >= ly) { mail.drop = null; landMail(); }
+  }
+  if (mail.btn) placeMail();
+}
+// (the button over the letter, at least 44px across so it's easy to tap)
+function placeMail() {
+  const [lx, ly] = mailSpot(), w = MAIL_ART[0].length * cw, h = MAIL_ART.length * ch, bw = Math.max(44, w), bh = Math.max(44, h);
+  const x = lx + (w - bw) / 2, y = ly + (h - bh) / 2, wb = L.wooper.box;
+  // (when WOOPER wanders onto it, clicks there go to him)
+  const onIt = wb && wb[0] < x + bw && wb[0] + wb[2] > x && wb[1] < y + bh && wb[1] + wb[3] > y;
+  Object.assign(mail.btn.style, { left: `${x}px`, top: `${y}px`, width: `${bw}px`, height: `${bh}px`, pointerEvents: onIt ? "none" : "" });
+}
+function landMail() {
+  mailState("letter");
+  const b = mail.btn = document.createElement("button");
+  b.type = "button";
+  b.className = "mail";
+  b.setAttribute("aria-label", "Open resume (new tab)");
+  b.addEventListener("click", () => {
+    openResume();
+    // (focus goes back to the Resume link it came from, not to the top of the page)
+    if (document.activeElement === b && mail.from && mail.from.isConnected) mail.from.focus({ preventScroll: true });
+    b.remove();
+    mail.btn = null;
+    mailState("ready");
+    if (!running) frame();
+  });
+  canvas.parentElement.append(b);
+  placeMail();
+  if (!running) frame();
+  // (focus moves to it only if it's still where the visitor left it)
+  const at = document.activeElement;
+  if (!at || at === document.body || at === mail.from) b.focus({ preventScroll: true });
+  sfx("pop");
+  say("PELIPPER dropped off some mail for you!", true);
+  if (!L.wooper.evolve && !L.wooper.sleep) emote(L.wooper, "!", 20);
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[data-pelipper]");
+  if (!a || !L || !document.documentElement.dataset.pelipper) return;
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (document.documentElement.dataset.pelipper === "ready") callPelipper(a);
+  else openResume();
+});
+
 /* ---------- Fishing ---------- */
 // Clicking open water casts a line. The bobber floats and bobs until something bites (it
 // dips, with a "!"), and clicking in time reels it in: it leaps out of the water and splashes
@@ -2516,6 +2637,7 @@ function paintActors() {
   }
 
   stepLegend(t);
+  stepMail(t);
   stepFish(t);
   stepEcho(t);
 
@@ -2636,7 +2758,7 @@ function showTalk() {
 const STATS = {
   wooper: ["WOOPER", 8], quag: ["QUAGSIRE", 24], lapras: ["LAPRAS", 22],
   swablu: ["SWABLU", 12], gull: ["WINGULL", 14], altaria: ["ALTARIA", 35],
-  articuno: ["ARTICUNO", 50], lugia: ["LUGIA", 70],
+  articuno: ["ARTICUNO", 50], lugia: ["LUGIA", 70], suicune: ["SUICUNE", 40],
 };
 // Now and then one of them is shiny for the whole visit (about 1 visit in 8; ?shiny or
 // ?shiny=quag in the address shows one on purpose)
@@ -2880,6 +3002,7 @@ function compose(a) {
   reflect(tick + a);
   if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; }
+  drawMailArt();
 }
 function frame() { update(); compose(1); render(); }
 
@@ -3001,9 +3124,10 @@ document.addEventListener("pond:cmd", (e) => {
     d.reply = `you poked ${STATS[key][0]}.`;
   } else if (d.cmd === "summon") {
     const who = LEGENDS[d.arg] ? d.arg : undefined;
-    if (d.arg && !who) { d.reply = "summon: only lugia or articuno answer"; return; }
+    if (d.arg && !who) { d.reply = "summon: only lugia, articuno or suicune answer"; return; }
     if (legend.on || legend.coming) { d.reply = "summon: one is already here. Look up!"; return; }
     if (!running) { d.reply = "summon: the pond is paused"; return; }
+    if (document.documentElement.dataset.pelipper === "flying") { d.reply = "summon: PELIPPER is flying over with mail. Try again in a moment"; return; }
     callLegend(who);
     d.reply = "something is coming...";
   } else if (d.cmd === "shiny") {
@@ -3043,7 +3167,8 @@ function poke(e) {
   if (fish && fish.state === "bite") { hook(); if (!running) frame(); return; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   if (legend.on && hit(legend.box, p)) {
-    say(legend.on.who === "lugia" ? "LUGIA let out a mighty cry!" : "ARTICUNO is too high up to reach.", true);
+    if (legend.on.who === "suicune" && !dexBusy) { dexBusy = true; dexEntry(245).then((t) => { dexBusy = false; say("SUICUNE: " + t, true); }); }
+    else say(legend.on.who === "lugia" ? "LUGIA let out a mighty cry!" : "ARTICUNO is too high up to reach.", true);
   }
   else if (hit(L.wooper.box, p)) {
     if (L.wooper.evolve) return;
@@ -3187,6 +3312,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   if (asked === "berry") startBerry();
   const lg = new URLSearchParams(location.search).get("legend");
   if (lg != null) callLegend(LEGENDS[lg] ? lg : undefined);
+  mailState("ready");
   if (new URLSearchParams(location.search).has("evolve")) startEvolving(true);
   let arrived = false;
   try { arrived = !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }

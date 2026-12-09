@@ -48,7 +48,7 @@ let projects = null;
 function getProjects() {
   if (projects) return Promise.resolve(projects);
   const from = document.querySelector(".projects") ? Promise.resolve(document) : fetch("projects.html").then((r) => r.text()).then((t) => new DOMParser().parseFromString(t, "text/html"));
-  return from.then((doc) => (projects = [...doc.querySelectorAll(".project[id]")].map((li) => {
+  return from.then((doc) => (projects = [...doc.querySelectorAll(".project[id]:not(.project--soon)")].map((li) => {
     const h = li.querySelector("h2"), org = h.querySelector(".project__org");
     return { id: li.id, name: h.firstChild.textContent.trim(), org: org ? org.textContent.trim() : "" };
   }))).catch(() => (projects = []));
@@ -86,7 +86,7 @@ const COMMANDS = {
   weather: { about: "the weather in Ann Arbor right now", run: () => annArbor().then((wx) => wx ? `ann arbor, michigan: ${wx.temp}°F, ${WORDS[wx.kind]}` : "weather: couldn't reach the forecast") },
   dex: { about: "the pond's POKéDEX", run: () => pond("dex") || offHome },
   poke: { about: "poke one of them", args: () => ["wooper", "quagsire", "lapras", "swablu", "wingull", "altaria"], run: ([who]) => pond("poke", who) || offHome },
-  summon: { about: "call a legend (lugia or articuno)", args: () => ["lugia", "articuno"], run: ([who]) => pond("summon", who) || offHome },
+  summon: { about: "call a legend (lugia, articuno or suicune)", args: () => ["lugia", "articuno", "suicune"], run: ([who]) => pond("summon", who) || offHome },
   shiny: { about: "turn everyone shiny (or back)", run: () => pond("shiny") || offHome },
   rain: { about: "start a shower", run: () => pond("rain") || offHome },
   arrival: { about: "replay WOOPER's entrance", run: () => { const r = pond("arrival"); if (r && !r.startsWith("arrival:")) box.close(); return r || offHome; } },
