@@ -90,7 +90,15 @@ export function createShader() {
         const c0 = cov[i];
         if (c0 < 0.14) continue;
         let r = cr[i], g = cg[i], b = cb[i];
-        const L = lum[i];
+        const L = lum[i], tint = out.tint;
+        if (tint) {
+          const a = 4 * ((y + oy) * stride + x + ox);
+          const m = (r + g + b) / 3;
+          tint[a] = m + (r - m) * 1.7;
+          tint[a + 1] = m + (g - m) * 1.7;
+          tint[a + 2] = m + (b - m) * 1.7;
+          tint[a + 3] = c0 * (light ? 108 : 76);
+        }
         const nx = Bv(x - 1, y) - Bv(x + 1, y), ny = Bv(x, y - 1) - Bv(x, y + 1);
         const lit = Math.max(0, Math.min(1, 0.6 - (nx * 0.55 + ny * 0.8) * 2.2 + (blurA[i] - 0.75) * 0.35));
         let glyph, f;
@@ -154,7 +162,24 @@ export function createShader() {
           }
         }
         if (glyph === " ") continue;
-        if (light) {
+        if (out.mask) {
+          // Use tonal ink inside solid areas so long runs of # never obscure the art.
+          out.mask[(y + oy) * stride + x + ox] = 1;
+          if (c0 > .78 && !outside) {
+            f = .75;
+            if (L > .8) glyph = ".";
+          } else f = .42;
+        } else if (tint) {
+          const low = Math.min(r,g,b), high = Math.max(r,g,b), m = (r+g+b)/3;
+          const sat = 1 + Math.min(1.18, (high-low)/42);
+          const scale = light ? Math.min(1, 112 / Math.max(1, L * 255)) : Math.min(2.2, 260 / Math.max(1,high));
+          const lift = light ? 0 : Math.max(0, 71 - m * scale);
+          const k = light ? 0.78 + lit * 0.12 : 0.98 + lit * 0.11;
+          r = (m + (r-m)*sat)*scale*k + lift;
+          g = (m + (g-m)*sat)*scale*k + lift;
+          b = (m + (b-m)*sat)*scale*k + lift;
+          f = f <= 0.5 ? (light ? 0.44 : 0.74) : 1;
+        } else if (light) {
           // Richer and darker, so it reads on paper
           const m = (r + g + b) / 3;
           r = m + (r - m) * 1.25; g = m + (g - m) * 1.25; b = m + (b - m) * 1.25;

@@ -28,13 +28,30 @@ function equatorial(lon, lat, d) {
   return [ra, dec];
 }
 
-const TIMES = { dawn: 2, day: 40, dusk: 0, night: -30 };
+const TIMES = { dawn: 2, morning: 2, day: 40, dusk: 0, evening: 0, night: -30 };
+const ASKED = { dawn: "morning", morning: "morning", day: "day", dusk: "evening", evening: "evening", night: "night" };
 export function sunAt(now = Date.now()) {
-  // (az: east of south is negative, so a faked dawn is a morning sun and a faked dusk an evening one)
+  // (az: east of south is negative, so a faked morning is a morning sun and a faked evening an evening one)
   if (num("sun") != null) return { alt: num("sun"), az: num("sun") < 15 && new Date(now).getHours() < 12 ? -90 : 90 };
-  if (TIMES[ask.get("time")] != null) return { alt: TIMES[ask.get("time")], az: ask.get("time") === "dawn" ? -90 : 90 };
+  if (TIMES[ask.get("time")] != null) return { alt: TIMES[ask.get("time")], az: ASKED[ask.get("time")] === "morning" ? -90 : 90 };
   const d = (now - J2000) / DAY, g = (357.529 + 0.98560028 * d) * RAD, q = 280.459 + 0.98564736 * d;
   return place(...equatorial(q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g), 0, d), d);
+}
+
+// The time of day in Ann Arbor, the one clock the theme, the pond and the button all go by:
+// night once the sun is 6° below the horizon (the end of twilight), morning until two hours
+// after sunrise, evening from two hours before sunset, day between. wx is annArbor()'s answer
+// or null; without its sunrise and sunset, the sun's height alone decides (low and rising is
+// morning, low and setting is evening). (?time=morning in the address picks one)
+const HOUR = 3600000;
+export function timeOfDay(wx, now = Date.now()) {
+  if (ASKED[ask.get("time")]) return ASKED[ask.get("time")];
+  const alt = sunAt(now).alt;
+  if (alt < -6) return "night";
+  const pair = wx && Array.isArray(wx.sun) ? wx.sun.find(([rise, set]) => now >= rise - 6 * HOUR && now < set + 6 * HOUR) : null;
+  if (pair) return now < pair[0] + 2 * HOUR ? "morning" : now >= pair[1] - 2 * HOUR ? "evening" : "day";
+  if (alt < 15) return sunAt(now + 600000).alt > alt ? "morning" : "evening";
+  return "day";
 }
 
 const NAMES = ["new moon", "waxing crescent", "first quarter", "waxing gibbous", "full moon", "waning gibbous", "last quarter", "waning crescent"];
@@ -66,6 +83,26 @@ export function moonCells(r, age) {
       for (const [x, y, k] of SEAS) if ((u - x) ** 2 + (v - y) ** 2 < k * k) b *= 0.74;
       out.push([dx, dy, RAMP[Math.min(RAMP.length - 1, Math.floor(b * RAMP.length))], b]);
     }
+  }
+  return out;
+}
+
+// The sun as characters, the same shape as moonCells: a disc twice as wide as tall, brightest
+// in the middle, with short rays around it once it's two rows or more
+const SUN_RAMP = "+*%@";
+export function sunCells(r) {
+  const out = [];
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -2 * r - 1; dx <= 2 * r + 1; dx++) {
+      const u = (dx + 0.5 * Math.sign(dx)) / (2 * r + 0.5), v = dy / (r + 0.35), rr = u * u + v * v;
+      if (rr > 1) continue;
+      const b = 0.7 + 0.3 * Math.sqrt(1 - rr);
+      out.push([dx, dy, SUN_RAMP[Math.min(SUN_RAMP.length - 1, Math.floor(((b - 0.7) / 0.3) * SUN_RAMP.length))], b]);
+    }
+  }
+  if (r >= 2) {
+    const w = 2 * r + 2, h = r + 1;
+    for (const [dx, dy, g] of [[0, -h, "|"], [0, h, "|"], [-w - 1, 0, "-"], [w + 1, 0, "-"], [-w + 1, -h, "\\"], [w - 1, -h, "/"], [-w + 1, h, "/"], [w - 1, h, "\\"]]) out.push([dx, dy, g, 0.6]);
   }
   return out;
 }

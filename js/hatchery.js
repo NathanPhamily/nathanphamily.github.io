@@ -1,3 +1,4 @@
+import {nursery} from './nursery.js';
 // The hatchery: every finished project hatched a baby Pokémon that sits beside its entry.
 // Hovering the entry makes it hop up, wave and say something about it; clicking it opens
 // the project's Pokédex entry. Every baby starts each visit in its egg (a reload brings the
@@ -46,7 +47,7 @@ const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) =
   const row = el.closest(".project") || document.getElementById(el.dataset.for);
   return [{
     el, def, say, line: say.textContent.trim(), row,
-    G: createGrid(canvas, ["text", "mud", "grass", "line", "cream", "leaf"], { fontSize: (w) => (w < 140 ? 4.5 : 5) }),
+    G: createGrid(canvas, ["text", "mud", "grass", "line", "cream", "leaf"], { crisp: true, fontSize: (w) => (w < 65 ? 3.3 : w < 140 ? 4.5 : 5) }),
     face: -1, hop: 0, blink: 0, perk: 0, wait: rnd(30, 90), shown: 0, talking: false, bits: [],
     egg: row.id && !reduceMotion.matches ? { t: -1 } : null,
   }];
@@ -369,7 +370,253 @@ reduceMotion.addEventListener("change", start);
 if (babies.length) {
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(babies.map((b) => b.def))]).then(() => {
     for (const b of babies) b.G.readPalette();
+    setupYard();
     layout();
     start();
   });
+}
+
+// The yard shares the eggs and rigged artwork with the project entries.
+function setupYard(){
+  const yard=document.querySelector('#daycare');
+  if(!yard||!babies.length)return;
+  yard.hidden=false;
+  const residents=yard.querySelector('.residents');
+  const scenery=nursery(yard.querySelector('.landscape'));
+  const G=createGrid(residents,['text'],{crisp:true,fontSize:w=>w<450?4.5:6});
+  const status=yard.querySelector('[role=status]'),count=yard.querySelector('[data-count]');
+  const name=b=>b.el.dataset.hatchling.replace(/^./,s=>s.toUpperCase());
+  const tools=[...yard.querySelectorAll('[data-play]')];
+  const actions=tools.map(btn=>btn.dataset.play);
+  const names=['Coral','Honey','Sky'];
+  const states=babies.map(b=>({egg:!!b.egg,activity:'',start:0,litAt:-Infinity}));
+  const care=babies.map(()=>new Set());
+  const lit=()=>care.map(done=>done.size===actions.length);
+  const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Detroit',year:'numeric',month:'2-digit',day:'2-digit'});
+  const storageKey='lantern-cove-care-v1';
+  let today=calendar.format(new Date());
+  let selected=0,visible=false,quiet=false,animation=0,elapsed=0,previous=0;
+  const still=()=>quiet||reduceMotion.matches;
+  // Save just the checks, not the eggs or transient poses. Progress follows Ann Arbor time.
+  function restore(){
+    let record;
+    try{record=JSON.parse(localStorage.getItem(storageKey))}catch{}
+    if(record?.date!==today)return;
+    babies.forEach((b,i)=>{
+      const checked=record.tasks?.[b.el.dataset.hatchling];
+      if(Array.isArray(checked))for(const action of actions)if(checked.includes(action))care[i].add(action);
+    });
+  }
+  function save(){
+    const tasks=Object.fromEntries(babies.map((b,i)=>[b.el.dataset.hatchling,[...care[i]]]));
+    try{localStorage.setItem(storageKey,JSON.stringify({date:today,tasks}))}catch{}
+  }
+  function dayChanged(){
+    const date=calendar.format(new Date());
+    if(today===date)return;
+    today=date;
+    care.forEach(tasks=>tasks.clear());
+    restore();update();
+    status.textContent='A new day at the cove. Light the lanterns again!';
+    if(visible)paint();
+  }
+  restore();
+  const buttons=babies.map((b,i)=>{
+    const key=document.createElement('button');
+    key.type='button';
+    key.innerHTML='<span></span>';
+    yard.querySelector('.yard-babies').append(key);
+    key.onclick=()=>{
+      dayChanged();
+      selected=i;
+      if(b.egg){
+        hatch(b);
+        status.textContent='The '+names[i].toLowerCase()+' egg is rocking…';
+        if(still())finishHatch(b);
+      }else{
+        act(i,'wave');
+        status.textContent=care[i].size===actions.length?name(b)+'’s lantern is lit. Play again anytime.':name(b)+' is ready to play.';
+      }
+      update();paint();
+    };
+    key.onkeydown=e=>{
+      const end=babies.length-1;
+      const next={ArrowLeft:i===0?end:i-1,ArrowRight:i===end?0:i+1,Home:0,End:end}[e.key];
+      if(next===undefined)return;
+      e.preventDefault();buttons[next].focus();
+    };
+    return key;
+  });
+  function act(i,activity){
+    states[i].activity=activity;
+    states[i].start=elapsed-(still()?({wave:450,nap:1600,snack:1150,ball:890}[activity]||0):0);
+  }
+  function finishHatch(b){
+    b.egg.t=HATCH_AT-1;
+    stepEgg(b);
+    if(b.G.W)draw(b);
+  }
+  function update(){
+    const total=babies.filter(b=>!b.egg).length;
+    count.textContent=total+' / '+babies.length+' hatched';
+    const lanterns=lit();
+    buttons.forEach((key,i)=>{
+      const baby=babies[i], state=states[i];
+      if(state.egg&&!baby.egg){
+        act(i,'wave');
+        if(i===selected)status.textContent=name(baby)+(lanterns[i]?' hatched! Your lantern is still glowing.':' hatched! Choose a treat, a game or a nap.');
+      }
+      state.egg=!!baby.egg;
+      const label=baby.egg?names[i]+' egg':name(baby);
+      key.firstElementChild.textContent=label+(lanterns[i]?' ★':'');
+      key.setAttribute('aria-pressed',String(selected===i));
+      key.setAttribute('aria-label',(baby.egg?'Hatch ':'Choose ')+label+(lanterns[i]?', lantern lit':''));
+    });
+    const b=babies[selected];
+    yard.querySelector('[data-name]').textContent=b.egg?names[selected]+' egg':name(b);
+    yard.querySelector('[data-care]').textContent=care[selected].size+' / 3 activities';
+    const n=lanterns.filter(Boolean).length;
+    yard.querySelector('[data-goal]').textContent=n===3?'All three lanterns are glowing! Come back tomorrow.':n+' / 3 lanterns today · Try all three activities with each hatchling.';
+    for(const btn of tools){
+      btn.disabled=!!b.egg;
+      const done=care[selected].has(btn.dataset.play);
+      btn.classList.toggle('done',done);
+      btn.setAttribute('aria-label',btn.textContent.trim()+(done?', completed today':''));
+    }
+  }
+  const answers={
+    snack:[' loved the berry!',' saved a berry for later.'],
+    ball:[' bounced the ball back!',' caught the ball again!'],
+    nap:[' settled in for a nap.',' is dreaming by the lake.']
+  };
+  const iconMotion={
+    snack:['none','scale(.82)','scale(1.22) rotate(-12deg)','none'],
+    ball:['none','translateY(-9px) rotate(60deg)','scaleY(.86)','translateY(-4px) rotate(24deg)','none'],
+    nap:['none','rotate(-24deg)','rotate(12deg)','rotate(-6deg)','none']
+  };
+  for(const btn of tools)btn.onclick=()=>{
+    const b=babies[selected];
+    if(b.egg)return;
+    dayChanged();
+    const action=btn.dataset.play;
+    const done=care[selected],replay=done.has(action);
+    act(selected,action);
+    if(!still()){
+      const icon=btn.querySelector('svg');
+      icon.getAnimations().forEach(a=>a.cancel());
+      icon.animate({transform:iconMotion[action]},{duration:action==='nap'?900:500,easing:'ease-in-out'});
+    }
+    done.add(action);
+    const unlocked=!replay&&done.size===actions.length;
+    if(unlocked){states[selected].litAt=still()?-Infinity:elapsed;sfx('stamp')}
+    if(!replay)save();
+    update();
+    status.textContent=name(b)+answers[action][Number(replay)]+(unlocked?' A lantern lit up!':'');
+    paint();
+  };
+  const toggle=yard.querySelector('[data-night]');
+  toggle.hidden=reduceMotion.matches;
+  toggle.onclick=()=>{
+    quiet=!quiet;
+    toggle.setAttribute('aria-pressed',String(quiet));
+    toggle.textContent=quiet?'Resume motion':'Pause motion';
+    syncMotion();
+  };
+  // Each nest keeps its own action timeline. Changing selection never cancels a toss or a nap.
+  function paint(){
+    const {W,H,cw,ch,cols,rows}=G;
+    if(!W)return;
+    const paused=still(), T=elapsed*.001;
+    scenery(W,H,T,lit());
+    const gr=Math.floor(rows*.79),span=W/babies.length;
+    const mark=(x,y,c,color)=>G.putRgb(x,y,c,color);
+    G.clear();
+    const tag=span*(selected+.5)/cw;
+    const caret=gr-(babies[selected].egg?EGG.length:Math.ceil(H*.4/ch))-4+Math.round(Math.sin(T*3));
+    for(let j=0;j<3;j++)for(let k=j-2;k<=2-j;k++)mark(tag+k,caret+j,'#',0xffe392);
+    babies.forEach((b,i)=>{
+      const x=span*(i+.5),cx=Math.round(x/cw),d=b.def;
+      const s=Math.min(span*.74/d.w,H*.395/d.h),h=s*d.h;
+      const {start,activity,litAt}=states[i];
+      const duration=activity==='wave'?900:activity==='nap'?3200:activity==='snack'?1550:1780;
+      const u=Math.min(1,(elapsed-start)/duration);
+      const active=u<1?activity:'',pulse=Math.sin(u*Math.PI);
+      const flash=(elapsed-litAt)/1450;
+      if(flash<1){
+        for(let j=0;j<10;j++){
+          const a=j*Math.PI*.2;
+          const radius=(.16+flash*.22)*span;
+          mark(cx+Math.cos(a)*radius/cw,rows*.09+Math.sin(a)*radius*.35/ch,flash<.45?'+':'.',j%2?0xffdc7d:0xfff1cc);
+        }
+      }
+      if(b.egg){
+        const dx=paused?0:b.egg.dx||0;
+        for(let k=-14;k<=14;k++){
+          const h=gr-Math.floor(k*k/90);
+          mark(cx+k,h,'=',0xd99554);mark(cx+k,h+1,k%2?'/':'\\',0xf2c178);
+        }
+        for(let j=0;j<EGG.length;j++){
+          const edge=EGG[j].search(/\S/);
+          for(let k=edge;k<EGG[j].trimEnd().length;k++){
+            const col=k>13||j>8?0xbaad8a:0xffefc4;
+            mark(cx-10+dx+k,gr-EGG.length+j,k<8?'#':'+',col);
+          }
+        }
+        EGG.forEach((line,y)=>[...(y===MID&&b.egg.t>=CRACK_AT?CRACK:line)].forEach((c,k)=>{
+          if(c==='o')for(let h=-1;h<=1;h++)mark(cx-10+dx+k+h,gr-EGG.length+y,'@',[0xff6048,0xffc730,0x24c4ff][i]);else if(c!==' ')mark(cx-10+dx+k,gr-EGG.length+y,c,c==='o'?[0xff6048,0xffc730,0x24c4ff][i]:0xffffff);
+        }));
+        return;
+      }
+      const sleeping=active==='nap';
+      const jump=active==='ball'?Math.max(0,1-((u-.5)/.18)**2):active==='wave'?pulse:0;
+      const y=gr*ch-h-jump*h*.17;
+      G.actor(d,x-d.w*s/2,y,s,{t:T*12,blink:sleeping||b.blink>0,wave:active==='wave',startle:jump>.6},{rot:sleeping?-.26*pulse:active==='snack'?.17*Math.sin(u*20)*pulse:0,sy:1-(sleeping?.19*pulse:0)+.024*Math.sin(T*3+i)});
+      if(sleeping)for(let j=0;j<3;j++){
+        const drift=(u*1.6+j/3)%1;
+        mark(cx+5+6*drift+Math.sin(drift*6),y/ch+1-8*drift,drift>.52?'Z':'z',0xffeda6);
+      }
+      if(active==='ball'||active==='snack'){
+        const ball=active==='ball',v=ball?Math.abs(u*2-1):Math.max(0,1-u*1.7);
+        const px=cx+(i===0?1:-1)*(.05+.37*v)*span/cw;
+        const py=ball?gr-(h*(1.22-.54*v)+H*.22*4*v*(1-v))/ch:gr-(h*.63+H*.21*v)/ch;
+        if(ball||u<.58){for(let j=-2;j<=2;j++)for(let k=-4;k<=4;k++)if(j*j*4+k*k<=16)mark(px+k,py+j,'#',ball?(j===0?0xff694d:0xffedb1):0xff77a0);}
+        else ['** **','*****',' *** ','  *'].forEach((l,j)=>[...l].forEach((c,k)=>{if(c==='*')mark(cx+k-2,y/ch-2+j-9*(u-.58),c,0xff8eb4)}));
+      }
+    });
+    G.sample();G.render();
+  }
+
+  function animate(now){
+    if(!visible||still()||document.hidden)return;
+    if(now-previous>=40){
+      elapsed+=Math.min(120,now-previous);
+      previous=now;
+      if(states.some((state,i)=>state.egg!==!!babies[i].egg))update();
+      paint();
+    }
+    animation=requestAnimationFrame(animate);
+  }
+  function syncMotion(){
+    cancelAnimationFrame(animation);
+    if(still())for(const btn of tools)btn.querySelector('svg').getAnimations().forEach(a=>a.cancel());
+    if(still())for(const b of babies)if(b.egg?.t>=0)finishHatch(b);
+    if(!visible||document.hidden)return;
+    previous=performance.now();
+    dayChanged();update();paint();
+    if(!still())animation=requestAnimationFrame(animate);
+  }
+  status.textContent=babies.some(b=>b.egg)?'Tap an egg to hatch it, then choose an activity.':'Choose a baby and an activity.';
+  G.readPalette();update();
+  new ResizeObserver(()=>{G.resize();paint()}).observe(residents);
+  new IntersectionObserver(([e])=>{visible=e.isIntersecting;syncMotion()}).observe(yard);
+  yard.addEventListener('change',e=>{if(e.target.matches('[data-sky]'))requestAnimationFrame(paint)});
+  document.addEventListener('visibilitychange',syncMotion);
+  document.addEventListener('themechange',()=>{G.readPalette();if(visible)paint()});
+  reduceMotion.addEventListener('change',()=>{toggle.hidden=reduceMotion.matches;syncMotion()});
+  window.addEventListener('storage',e=>{
+    if(e.key!==storageKey)return;
+    restore();update();if(visible)paint();
+  });
+  setInterval(()=>{if(visible&&!document.hidden)dayChanged()},30000);
+  if(location.hash==='#daycare')requestAnimationFrame(()=>yard.scrollIntoView({block:'start'}));
 }

@@ -1,0 +1,109 @@
+#pond-tip{position:fixed;z-index:80;pointer-events:none;background:#0a2c43;color:#fffdee;max-width:calc(100vw - 18px);padding:11px 15px;border-radius:9px;border:1px solid #54718a;box-shadow:0 5px 16px #04182733;font:12px/1.55 var(--mono);transform-origin:var(--stem) top}
+#pond-tip strong{color:#ffda72;display:block;font-weight:600}
+#pond-tip small:not(:empty){white-space:pre-line;display:block;color:#c2e3ef;font-size:11px;margin-top:3px}
+#pond-tip::after{content:'';position:absolute;top:-5px;left:var(--stem);width:9px;height:9px;transform:translateX(-50%) rotate(45deg);background:#0a2c43}
+#pond-tip.above::after{top:auto;bottom:-5px}
+#pond-tip.above{transform-origin:var(--stem) bottom}
+.icon-btn:is(:hover,:focus-visible){background:color-mix(in srgb,var(--bg) 65%,transparent);border-radius:8px}
+.mail,.airmail{position:absolute;z-index:3;display:grid;align-items:center;justify-items:center;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ #pond-tip:not([hidden]){animation:hint-in .21s cubic-bezier(.2,.86,.35,1.35)}
+ @keyframes hint-in{from{transform:scale(.86);opacity:0}}
+ .icon-btn svg{transition:transform .22s ease}
+ .icon-btn:is(:hover,:focus-visible) svg{transform:translateY(-2px) scale(1.1)}
+ .icon-btn[data-theme-toggle]:hover svg{transform:rotate(15deg) scale(1.1)}
+ .mail .fold{animation:mail-in .34s ease-out}
+ @keyframes mail-in{0%{transform:translateY(-6px)}40%{transform:scale(1.07,.91)}76%{transform:translateY(-3px)}}
+}
+.atlas .walker{stroke:none;pointer-events:none}
+.atlas .map-side{gap:11px;padding-block:14px}
+.atlas .caption p{margin:8px 0 12px;min-height:0}
+.atlas .stampbook{font:500 .8rem/1.4 var(--mono);padding-block:10px;border-block:1px dashed #95a898}
+.stampbook>span{float:right}
+.stampbook div{display:flex;gap:6px;margin-top:7px}
+.atlas .stampbook button{flex:1;min-height:38px;border:1px dashed #698078;border-radius:5px;background:#f2eedf;color:#344e51;font-size:.78rem}
+.atlas .stampbook button::before{content:'◇ ';font-size:15px}
+.atlas .stampbook .earned{border:2px solid #257254;color:#155638;background:#e0f1da}
+.atlas .stampbook .earned::before{content:'✓ '}
+.atlas .stampbook button:hover{border-color:#143a4a;background:#fce39f}
+.atlas .map-side footer{padding-top:8px}
+.atlas .map-side .forecasts a{min-height:32px}
+.earnedNotice{position:fixed;z-index:55;bottom:5rem;left:50%;translate:-50% 0;max-width:94vw;width:max-content;cursor:pointer;font:500 13px/1.5 var(--mono);color:#ffdf78;background:#0b334c;padding:12px 16px;border:2px solid #f9d272;border-radius:8px;box-shadow:0 4px 12px #19262f33}
+@media(max-width:760px){
+ .hero~.delivery{bottom:8.8rem;right:12px;font-size:.72rem;padding:.55rem .8rem}
+ .earnedNotice{bottom:9rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ .earnedNotice{animation:stamp-in .32s ease-out}
+ @keyframes stamp-in{from{transform:translateY(8px) scale(.94);opacity:0}}
+ .atlas .pin:hover b{display:block;pointer-events:none;animation:hint-in .15s ease-out}
+}
+.airmail{top:0;left:0;will-change:transform}
+@media(max-width:760px){.delivery:not([hidden]){bottom:8.9rem;right:12px}}
+@media(max-width:520px){.atlas .map-side .caption a{min-height:44px}}
+#pond-tip{inset:auto;margin:0;overflow:visible;max-width:min(320px,calc(100vw - 16px));padding:12px 14px 12px 73px;min-height:66px;box-sizing:border-box;white-space:normal;text-align:left}
+#pond-tip canvas{position:absolute;left:11px;top:50%;translate:0 -50%;width:50px;height:42px;display:block;background:none;border:none;margin:0}
+#pond-tip strong{display:block}
+#pond-tip span:empty,#pond-tip small:empty{display:none}
+#pond-tip small:not(:empty){line-height:1.5}
+@media(prefers-reduced-motion:reduce){#pond-tip{animation:none}}
+#links .cue-toggle{display:block;cursor:pointer;width:100%;padding:.85rem .7rem;text-align:left;border:0;border-top:1px solid var(--rule);font:inherit;color:var(--text);background:none}
+#links .cue-toggle:hover{background:var(--rule)}
+#links{max-height:calc(100dvh - 5.25rem);overflow:auto}
+#pond-tip{box-shadow:0 5px 15px #00182924;border:1px solid #457083;background:#0b2c43;color:#f1f7ef;padding:10px 14px 10px 63px;min-height:54px;line-height:1.45}
+#pond-tip canvas{width:42px;height:35px}
+#pond-tip::after{background:#0b2c43}
+#pond-tip span{color:#d5e6e8;font-size:11px}
+#pond-tip strong{font-weight:500;line-height:1.6}
+@media(prefers-reduced-motion:no-preference){
+ #pond-tip:not([hidden]){animation:float-tip .17s cubic-bezier(.2,.77,.34,1)}
+ @keyframes float-tip{from{opacity:0;translate:0 3px}}
+ .icon-btn:is(:hover,:focus-visible) svg,.icon-btn[data-theme-toggle]:hover svg{transform:translateY(-1px)}
+}
+.story-tag{font:600 .69rem/1.5 var(--mono);letter-spacing:.055em;text-transform:uppercase;color:#326755}
+.atlas .pin.collected span:after{content:"✓";position:absolute;top:0;right:0;display:grid;place-items:center;color:white;background:#196049;width:16px;height:16px;border-radius:100%;border:1px solid white;font:600 11px var(--mono)}
+.atlas .caption p{font-size:1.04rem}
+.atlas .map-side{gap:10px}
+@media(min-width:851px) and (max-height:820px){.atlas .map-side{gap:7px}.atlas .caption p{margin:5px 0 9px}.atlas .stampbook{padding-block:5px}}
+
+/* The delivery unfolds without delaying the PDF link. */
+.mail,.airmail{container-type:inline-size}
+:is(.mail,.airmail) .fold,.mail .paper{position:relative;background:#fff4d1;color:#103954;white-space:pre;text-align:center;box-shadow:0 3px 0 #0c263333}
+:is(.mail,.airmail) .fold{font:800 14.5cqw/.92 var(--mono);letter-spacing:0;font-variant-ligatures:none;background:#ffdf88}
+.fold b{background:#103954;color:#ffda4a}
+.mail .paper{position:absolute;bottom:82%;font:700 11px/1.35 var(--mono);padding:6px 6px 12px;transform-origin:bottom}
+.mail:is(:hover,:focus-visible) .paper{background:#fff9e7}
+@media(prefers-reduced-motion:no-preference){
+ .mail .paper{animation:unfold-note .46s ease-out;transition:translate .18s}
+ .mail:is(:hover,:focus-visible) .paper{translate:0 -4px}
+ @keyframes unfold-note{from{transform:perspective(160px) translateY(12px) rotateX(-83deg);opacity:0}60%{opacity:1}}
+}
+.vote-live{display:grid;grid-template-columns:auto 1fr;gap:1rem;align-items:center}
+.vote-live .sensor-vote__inputs{display:grid;gap:0}
+.vote-map{display:grid;grid-template-columns:minmax(56px,1fr) auto minmax(68px,1fr);grid-template-rows:repeat(3,44px);align-items:center;font:600 13px var(--mono);color:var(--muted)}
+.wire{display:flex;align-items:center;grid-column:1}
+.wire:after,.signal:before{content:"";height:2px;background:currentColor;flex:1}
+.wire b{padding:4px 7px;border:1px solid;border-radius:4px;white-space:nowrap}
+.vote-map .active,.signal.brake{color:var(--text)}
+.vote-map .active b,.signal.brake{color:#122a40;background:#ffd478}
+.gate{grid-column:2;grid-row:1/4;display:grid;place-items:center;align-self:stretch;margin:10px 0;padding:6px;border:2px solid var(--link);border-radius:5px 50% 50% 5px;color:var(--text)}
+.signal{grid-column:3;grid-row:2;display:flex;align-items:center;padding:5px 4px 5px 0;gap:5px}
+.pcb-tour{margin:1rem 0;border-block:1px solid var(--rule);padding-block:.45rem}
+.pcb-tour summary{font:600 .95rem/44px var(--mono);cursor:pointer;color:var(--link)}
+.pcb-strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-color:var(--link) var(--rule)}
+.pcb-strip figure{flex:0 0 100%;margin:0;scroll-snap-align:start;display:grid;grid-template-columns:48% 1fr;gap:1rem;align-items:center;padding:0 0 1rem}
+.pcb-strip figure div{background-repeat:no-repeat;border-radius:6px}
+.pcb-strip figcaption{font:1rem/1.55 var(--serif,serif)}
+.pcb-strip strong{display:block;font:600 .8rem var(--mono);color:var(--link);margin-bottom:.6rem}
+@media(prefers-reduced-motion:no-preference){.pcb-strip{scroll-behavior:smooth}.wire b,.signal{transition:background-color .16s,color .16s}}
+@media(max-width:570px){
+ .vote-live,.pcb-strip figure{grid-template-columns:1fr}
+ .vote-live .sensor-vote__inputs{display:flex;justify-content:space-between}
+ .vote-live label{font-size:.82rem}
+ .pcb-strip figure{align-content:start}
+}
+.pcb-stops{display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0 1rem}
+.pcb-stops button{min-height:44px;border:1px solid var(--rule);border-radius:5px;padding-inline:.7rem}
+.pcb-stops button:is(:hover,:focus-visible){background:var(--text);color:var(--bg)}
+.sensor-vote__pairs .is-active{background:var(--text);color:var(--bg)}
+@media(max-width:400px){.pcb-stops button{padding-inline:.45rem;font-size:.75rem}}

@@ -39,6 +39,12 @@ function pick(name) {
   for (const b of box.querySelectorAll("[data-spot]")) b.setAttribute("aria-pressed", String(b.dataset.spot === name));
   box.classList.toggle("has-spot", !!name);
   show();
+  if (name && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    frame.animate(
+      { outlineOffset: ["5px", "0px"], outlineColor: ["#fff8ce", "var(--ink-gold)"] },
+      { duration: 320, easing: "ease-out" }
+    );
+  }
 }
 
 function show() {
@@ -48,15 +54,44 @@ function show() {
   Object.assign(frame.style, { left: pc(x), top: pc(y), width: pc(w), height: pc(h) });
   frame.hidden = false;
   // The close-up: the same image, scaled so the spot fills the box
-  Object.assign(zoom.style, {
+  frameSpot(zoom, spot);
+  zoom.hidden = false;
+  note.textContent = say;
+}
+
+function frameSpot(target, key) {
+  const { at: [x, y, w, h], layer } = SPOTS[key];
+  Object.assign(target.style, {
     aspectRatio: `${w} / ${h}`,
     backgroundImage: `url("${LAYERS[layer].src}")`,
     backgroundSize: `${(SIZE / w) * 100}% auto`,
     backgroundPosition: `${(x / (SIZE - w)) * 100}% ${(y / (SIZE - h)) * 100}%`,
   });
-  zoom.hidden = false;
-  note.textContent = say;
 }
+
+const strip = box.querySelector(".pcb-strip");
+for (const [key, detail] of Object.entries(SPOTS)) {
+  const step = document.createElement("figure");
+  const view = document.createElement("div");
+  const caption = document.createElement("figcaption");
+  const label = document.createElement("strong");
+  frameSpot(view, key);
+  label.textContent = (strip.childElementCount + 1) + " / 3 · " + detail.layer + " copper";
+  caption.append(label, detail.say);
+  step.append(view, caption);
+  const index = strip.childElementCount;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = ["Power", "Capacitors", "Vias"][index];
+  button.addEventListener("click", () => strip.scrollTo({ left: index * strip.clientWidth }));
+  box.querySelector(".pcb-stops").append(button);
+  strip.append(step);
+}
+strip.addEventListener("keydown", event => {
+  if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  strip.scrollBy({ left: strip.clientWidth * (event.key === "ArrowRight" ? 1 : -1) });
+});
 
 box.addEventListener("click", (e) => {
   const b = e.target.closest("button");

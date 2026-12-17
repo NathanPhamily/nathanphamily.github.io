@@ -24,26 +24,37 @@ function sprite(file, crop, extra = {}) {
     draw(g, st) {
       const P = def.pose(st);
       def.last = P;
-      const c = def.sg, pad = def.pad || 0;
+      const pieces = (c) => {
+        for (const p of def.parts) if (p.z === "back") drawPart(def, c, p, P, st);
+        c.drawImage(def.shiny && def.shinyBase ? def.shinyBase : def.base, 0, 0);
+        drawBlinks(def, c, null, st);
+        for (const p of def.parts) if (p.z !== "back") drawPart(def, c, p, P, st);
+      };
+      // Straight onto g, unless it bends: putting it together on a canvas of its own first
+      // and then copying that over costs the drawing twice
+      if (!(P.bend && Math.abs(P.bend.amt) > 0.3)) { g.save(); pieces(g); g.restore(); return; }
+      const c = def.sg, pad = def.pad || 0, W = def.w + 2 * pad, H = def.h + 2 * pad;
+      // Drawn only as fine as it will show (half again finer, for the shading), never finer
+      // than the art itself. (k in steps, so the canvas isn't remade every frame)
+      const t = g.getTransform();
+      const k = Math.min(1, Math.ceil(Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * 1.5 * 20) / 20);
+      const sw = Math.ceil(W * k), sh = Math.ceil(H * k);
+      if (def.scratch.width !== sw || def.scratch.height !== sh) { def.scratch.width = sw; def.scratch.height = sh; }
       // (drawn with a margin, so a wing swung past the art's edge isn't cut off)
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, def.scratch.width, def.scratch.height);
-      c.translate(pad, pad);
-      for (const p of def.parts) if (p.z === "back") drawPart(def, c, p, P, st);
-      c.drawImage(def.shiny && def.shinyBase ? def.shinyBase : def.base, 0, 0);
-      drawBlinks(def, c, null, st);
-      for (const p of def.parts) if (p.z !== "back") drawPart(def, c, p, P, st);
+      c.clearRect(0, 0, sw, sh);
+      c.setTransform(k, 0, 0, k, pad * k, pad * k);
+      pieces(c);
       // A soft bend above a waist line: rows shift a little more the higher they are
       if (P.bend && Math.abs(P.bend.amt) > 0.3) {
         const { y: y0b, amt } = P.bend;
-        const W = def.scratch.width, H = def.scratch.height;
         for (let y = -pad; y < y0b; y += 6) {
           const dx = amt * Math.pow(Math.max(0, y0b - y) / y0b, 1.5);
-          g.drawImage(def.scratch, 0, y + pad, W, 7, dx - pad, y, W, 7);
+          g.drawImage(def.scratch, 0, (y + pad) * k, sw, 7 * k, dx - pad, y, W, 7);
         }
-        g.drawImage(def.scratch, 0, y0b + pad, W, H - y0b - pad, -pad, y0b, W, H - y0b - pad);
+        g.drawImage(def.scratch, 0, (y0b + pad) * k, sw, (H - y0b - pad) * k, -pad, y0b, W, H - y0b - pad);
       } else {
-        g.drawImage(def.scratch, -pad, -pad);
+        g.drawImage(def.scratch, 0, 0, sw, sh, -pad, -pad, W, H);
       }
     },
     // Where a point of the art sits right now, after its part has moved
@@ -331,11 +342,25 @@ export const HORSEA = sprite("horsea.png", [30, 20, 440, 450], {
   },
 });
 export const CHINCHOU = sprite("chinchou.png", [15, 60, 445, 415], { lift: 0.22, lures: [[47, 188], [408, 296]], shinyHue: 38, shinyRange: [20, 100] });
-export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { shinyHue: 0, shinyRange: [180, 300], shinyLift: 0.22, shinySat: 2 });
+export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { art:true,pad:62,
+  parts:[
+    part("farWing","back",[127,270],[[10,210],[110,235],[143,282],[184,311],[0,324]],{patch:[[[114,245],[162,271],[175,307],[127,283]],[153,263]]}),
+    part("nearWing","back",[277,244],[[225,189],[436,112],[459,216],[365,251],[362,317],[303,264],[265,266],[251,213]],{patch:[[[242,203],[275,208],[311,244],[308,268],[253,269]],[245,244]]}),
+    part("tail","back",[292,306],[[294,297],[335,312],[365,315],[459,283],[465,370],[290,365]],{patch:[[[288,301],[303,299],[304,310],[289,311]],[281,301]]})
+  ],
+  pose({t}){return {farWing:{r:-.26*sin(t*.18)},nearWing:{r:.32*sin(t*.18-.38)},tail:{r:.21*sin(t*.18-1.3)}}},
+  shinyHue: 0, shinyRange: [180, 300], shinyLift: 0.22, shinySat: 2 });
 export const WAILMER = sprite("wailmer.png", [15, 105, 465, 395], { shinyHue: 70, shinyRange: [165, 240], shinyLift: 0.28 });
 // Down in the abyss (both face left too): LANTURN's two lures, and WAILORD's eye
-export const LANTURN = sprite("lanturn.png", [18, 106, 456, 367], { lures: [[31, 104], [164, 23]] });
-export const WAILORD = sprite("wailord.png", [18, 114, 456, 360], { eye: [133, 44] });
+export const LANTURN = sprite("lanturn.png", [18, 106, 456, 367], { art:true,pad:22,
+  parts:[part("tail","back",[387,264],[[378,244],[391,161],[455,134],[463,343],[385,339],[376,275]],{patch:[[[372,244],[394,254],[395,274],[374,282]],[360,260]]})],
+  pose({t}){return {tail:{r:.28*sin(t*.33),sx:.89+.11*sin(t*.33+.7)}}},
+  lures: [[31, 104], [164, 23]] });
+export const WAILORD = sprite("wailord.png", [18, 114, 456, 360], { art:true,pad:22,
+  parts:[part("fluke","back",[372,262],[[376,246],[460,236],[460,286],[389,287],[372,271]],{patch:[[[367,251],[385,250],[381,274],[369,270]],[354,261]]}),
+    part("fin","front",[263,228],[[242,224],[278,206],[318,194],[345,193],[334,228],[288,238]],{patch:[[[242,224],[280,203],[320,221],[299,239],[267,240]],[258,218]]})],
+  pose({t}){return {fluke:{r:.29*sin(t*.12)},fin:{r:.19*sin(t*.12-.9)}}},
+  eye: [133, 44] });
 // Wild ones in the seaweed: CLAMPERL (facing out), CORSOLA (facing right), RELICANTH (left)
 export const CLAMPERL = sprite("clamperl.png", [39, 18, 435, 457]);
 export const CORSOLA = sprite("corsola.png", [18, 30, 457, 444], { faces: 1 });
@@ -459,7 +484,7 @@ function rig(d) {
     p.by = Math.max(0, Math.floor(Math.min(...ys)));
     const bw = Math.min(d.w, Math.ceil(Math.max(...xs))) - p.bx, bh = Math.min(d.h, Math.ceil(Math.max(...ys))) - p.by;
     p.canvas = canvasOf(bw, bh);
-    const g = p.canvas.getContext("2d");
+    const g = p.canvas.getContext("2d", { willReadFrequently: true });
     g.translate(-p.bx, -p.by);
     g.drawImage(full, 0, 0);
     g.globalCompositeOperation = "destination-in";
@@ -477,7 +502,7 @@ function rig(d) {
   });
 
   d.base = canvasOf(d.w, d.h);
-  const bg = d.base.getContext("2d");
+  const bg = d.base.getContext("2d", { willReadFrequently: true });
   bg.drawImage(full, 0, 0);
   bg.globalCompositeOperation = "destination-out";
   for (const p of d.parts) if (!p.copy) { trace(bg, p.poly); bg.fill(); }
@@ -499,7 +524,7 @@ function rig(d) {
   }
 
   d.scratch = canvasOf(d.w + 2 * (d.pad || 0), d.h + 2 * (d.pad || 0));
-  d.sg = d.scratch.getContext("2d");
+  d.sg = d.scratch.getContext("2d", { willReadFrequently: true });
 }
 
 // Shiny colors: a copy of the art with its hues turned (grays and whites stay put), made
@@ -553,7 +578,7 @@ export function loadCast(list = ALL) {
     d.img.onload = () => { rig(d); done(); };
     d.img.onerror = () => {
       d.base = d.scratch = canvasOf(d.w, d.h);
-      d.sg = d.scratch.getContext("2d");
+      d.sg = d.scratch.getContext("2d", { willReadFrequently: true });
       d.parts = [];
       done();
     };

@@ -1,14 +1,28 @@
+import { campusTime } from "./campus.js";
+import { director, stagePair, due, reserve } from "./encounters.js";
+import { vivid } from "./colour.js";
 import { SX, SY, DIRECT, createShader } from "./shade.js";
+import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
-import { annArbor, sunPhase, sunTimes } from "./weather.js";
-import { sunAt, moonAt, moonCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
+import { annArbor, sunTimes, fakeNow } from "./weather.js";
+import { buildRoute, routeKey, shoreX, fogFade, MATS } from "./route.js";
+import { huron } from "./river.js";
+import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
 import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
-const canvas = document.querySelector("[data-pond]");
+let canvas = document.querySelector("[data-pond]");
+const LABEL = canvas.getAttribute("aria-label");
 const hero = canvas.parentElement;
-const ctx = canvas.getContext("2d");
+const grid = glGrid(canvas);
+// (a canvas WebGL took but couldn't set up won't draw in 2D, so a fresh one takes its place)
+if (!grid && !canvas.getContext("2d")) { const fresh = canvas.cloneNode(true); canvas.replaceWith(fresh); canvas = fresh; }
+const ctx = grid ? null : canvas.getContext("2d");
+// The route's colour wash, a pixel a cell behind the characters (Ann Arbor time only, see js/route.js)
+const wash = document.querySelector(".pond-wash"), washG = wash && wash.getContext("2d");
+const measure = document.createElement("canvas").getContext("2d");
+const FONT = `"JetBrains Mono", ui-monospace, monospace`;
 const pauseBtn = document.querySelector("[data-pause]");
 const boxLine = document.querySelector("[data-textbox-line]");
 const boxArrow = document.querySelector("[data-textbox-arrow]");
@@ -30,7 +44,7 @@ const pg = paintBig.getContext("2d", { willReadFrequently: true });
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
 let chars, inks, rgb, palette = [], paletteNum = [], light = false;
-let baseChars, baseInks, baseRgb, overChars, overInks; // the scenery, and what's drawn over the Pokémon
+let baseChars, baseInks, baseRgb, overChars, overInks, overRgb; // the scenery, and what's drawn over the Pokémon
 let fogChars; // (fog, filled in around the Pokémon afterwards)
 let drawn = [], drawnBefore = []; // this tick's Pokémon, and last tick's
 let tick = 0, last = 0, acc = 0, running = true, rafId = 0;
@@ -45,7 +59,8 @@ const unpack = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 // Reading theme colors from CSS custom properties
 function readPalette() {
   const css = getComputedStyle(document.documentElement);
-  palette = INKS.map((n) => css.getPropertyValue("--ink-" + n).trim() || "#ccc");
+  // (the water in the time of day's tint, see css/style.css)
+  palette = INKS.map((n) => css.getPropertyValue("--ink-" + (n === "water" || n === "foam" ? "sky-" + n : n)).trim() || "#ccc");
   light = document.documentElement.dataset.theme === "light";
   const hex = (h) => { const v = parseInt(h.replace("#", ""), 16) || 0; return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
   tone.bg = hex(css.getPropertyValue("--bg").trim() || "#0f1513");
@@ -65,18 +80,18 @@ function resize(grown = 0) {
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
   fontSize = W < 520 ? 5 : W < 900 ? 5.5 : W < 1600 ? 6 : 6.5;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.font = `${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-  ctx.textBaseline = "top";
-  cw = ctx.measureText("M").width;
+  measure.font = `${fontSize}px ${FONT}`;
+  cw = measure.measureText("M").width;
   ch = Math.round(fontSize * 1.2);
+  if (grid) grid.resize(FONT, fontSize, cw, ch, dpr);
+  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
   cols = Math.ceil(W / cw);
   rows = Math.ceil(H / ch);
   chars = new Uint16Array(cols * rows);
   inks = new Uint8Array(cols * rows);
   rgb = new Uint32Array(cols * rows);
   baseChars = new Uint16Array(cols * rows); baseInks = new Uint8Array(cols * rows); baseRgb = new Uint32Array(cols * rows);
-  overChars = new Uint16Array(cols * rows); overInks = new Uint8Array(cols * rows); fogChars = new Uint16Array(cols * rows);
+  overChars = new Uint16Array(cols * rows); overInks = new Uint8Array(cols * rows); overRgb = new Uint32Array(cols * rows); fogChars = new Uint16Array(cols * rows);
   drawn = []; drawnBefore = [];
   paintBig.width = cols * SX;
   paintBig.height = rows * SY;
@@ -103,8 +118,14 @@ function buildLayout() {
   const roof = box ? box.getBoundingClientRect().top - cr.top - 22 * k : H;
   const lowest = introBottom + 14 + WOOPER.h * Math.min(wantS, 0.42 * k);
   const wantY = Math.max(lowest, Math.min(roof, H * (narrow ? 0.86 : 0.84), Math.max(baseY, introBottom + 14 + WOOPER.h * wantS * 0.85)));
-  const waterRow = Math.round(wantY / ch);
+  // (the Huron River running high or low lifts or drops the whole pond a row, if there's room)
+  const base = Math.round(wantY / ch);
+  let lift = { high: -1, low: 1 }[river && river.state] || 0;
+  // (as high as Wooper still fits under the intro at its smallest, see woopS; never below the text box)
+  if ((base + lift) * ch < introBottom + 14 + WOOPER.h * 0.28 * k || (base + lift) * ch > roof) lift = 0;
+  const waterRow = base + lift;
   const waterY = waterRow * ch;
+  canvas.setAttribute("data-water-row", waterRow);
   const woopS = Math.max(0.28 * k, Math.min(wantS, (waterY - introBottom - 14) / WOOPER.h));
   const bankEnd = Math.round(cols * (narrow ? 0.5 : 0.36));
   const rand = mulberry(11);
@@ -121,6 +142,7 @@ function buildLayout() {
 
   L = {
     narrow, k, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
+    woopS, // (Wooper's scale before any evolving: the snow is measured on it)
     showLapras: !narrow, // no room for it on a phone
     reeds: [], pads: [],
     introBox,
@@ -160,6 +182,151 @@ function buildLayout() {
   for (let i = 0; i < (narrow ? 2 : 6); i++) {
     L.pads.push({ x: bankEnd + 8 + rand() * (cols - bankEnd - 24), y: waterRow + 4 + Math.floor(rand() * (rows - waterRow - 6)), w: 4 + Math.floor(rand() * 5), flower: rand() < 0.4 });
   }
+  syncRoute();
+}
+
+/* ---------- The route: in Ann Arbor time, a Pokémon route around the pond (js/route.js) ---------- */
+// The scene's cells and colour wash, worked out again only when what it's built from changes
+// (the layout, the season, the light, or the slow weather: snow on the ground, ice, cloud, fog)
+const eventPreview = new URLSearchParams(location.search).get("event");
+let driftInches = 0;
+let route = null, built = null, washed = "";
+// (while the sky is drawn in the route: the sun, moon, stars and clouds only where it's open sky,
+// so they stay behind the trees and the hills)
+let skyOnly = false;
+function syncRoute() {
+  const set = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
+  if (document.documentElement.dataset.mode !== "auto" || !washG) {
+    route = null; patched = []; patchKey = ""; washed = "";
+    for (const n of ["data-route", "data-snow-rows", "data-ice", "data-woop-rows", "data-open", "data-far-fade", "data-puddles", "data-mist", "data-sunny"]) canvas.removeAttribute(n);
+    sayWeather();
+    return;
+  }
+  // (with no numbers, the calm defaults: no snow, no ice, a light sky; ?snow= still lays snow down)
+  const n = (real && real.now) || fakeNow(null, location.search);
+  const groundDepth = real && typeof real.snow === "number" ? Math.round((real.snow / 0.0254) * 100) / 100 : n.depth;
+  const depth = Math.min(200, groundDepth + driftInches);
+  // (the swim lanes stay open water: Quagsire's and Lapras's, or Quagsire's alone on a phone)
+  const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
+  const o = {
+    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: campusTime(),
+    look: document.documentElement.dataset.time || timeOfDay(real), grass: L.grass,
+    woopRows: (WOOPER.h * L.woopS) / ch, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis, rain: n.rain,
+    // (really sunny: by day, cover at most 30%, 500 W/m2 and up, richer the stronger)
+    sunny: (n.day || sky.sun.alt > 0) && n.cloud <= 30 && n.sun >= 500 ? Math.min(1, n.sun / 800) : 0,
+    open: [Math.floor(lanes[0] / cw), Math.ceil(lanes[1] / cw)],
+  };
+  if (!built || built.key !== routeKey(o)) {
+    performance.mark("route-build");
+    built = buildRoute(o);
+    // (the pond's way: a space where nothing is drawn, every drawn cell in its own colour)
+    built.base = built.chars.map((c) => c || 32);
+    built.inks = new Uint8Array(built.chars.length).fill(DIRECT);
+    built.iced = built.ice.reduce((s, v) => s + v, 0);
+    built.far = fogFade(o);
+    dressRoute(built);
+  }
+  route = built;
+  // The wash: a pixel a cell, stretched over exactly the grid's cells
+  if (wash.width !== cols || wash.height !== rows) { wash.width = cols; wash.height = rows; washed = ""; }
+  if (washed !== route.key) {
+    // (with a copy kept to put back what the Pokémon were standing in front of)
+    washBase.width = cols; washBase.height = rows;
+    washBase.getContext("2d").putImageData(new ImageData(route.wash, cols, rows), 0, 0);
+    washG.putImageData(new ImageData(route.wash, cols, rows), 0, 0); washed = route.key; patched = []; patchKey = "";
+  }
+  wash.style.width = cols * cw + "px"; wash.style.height = rows * ch + "px";
+  set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
+  set("data-woop-rows", o.woopRows.toFixed(2)); set("data-open", o.open.join(","));
+  set("data-far-fade", route.far.toFixed(2));
+  set("data-puddles", route.puddles); set("data-mist", route.mist.toFixed(2)); set("data-sunny", route.sunny.toFixed(2));
+  sayWeather();
+}
+// What the pond needs from a new route besides the scene: each row's plain colour (its sky, field,
+// lake or snow away from the trees, whichever there's most of, for the wash under the Pokémon),
+// the far hills' rows (for the heat shimmer) and the grass tips (for frost)
+const M = Object.fromEntries(MATS.map((m, i) => [m, i])), PLAIN = [M.sky, M.field, M.lake, M.drift];
+const TIPS = new Set([..."vw\"',"].map((c) => c.charCodeAt(0)));
+function dressRoute(r) {
+  r.plain = new Int32Array(rows); r.plainStyle = []; r.horizon = [];
+  const tips = [];
+  for (let y = 0; y < rows; y++) {
+    const n = [0, 0, 0, 0];
+    let hills = 0;
+    for (let x = 0, i = y * cols; x < cols; x++, i++) {
+      const m = r.mat[i], k = PLAIN.indexOf(m);
+      if (k >= 0) n[k]++;
+      if (m === M.far || m === M.mid) hills++;
+      if ((m === M.field || m === M.tall || m === M.edge) && TIPS.has(r.chars[i])) tips.push(i);
+    }
+    const best = Math.max(...n), want = best ? PLAIN[n.indexOf(best)] : -1, sum = [0, 0, 0];
+    let c = 0;
+    for (let x = 0, i = y * cols; x < cols; x++, i++) if (want < 0 || r.mat[i] === want) { c++; for (let k = 0; k < 3; k++) sum[k] += r.wash[i * 4 + k]; }
+    r.plain[y] = blend(sum.map((v) => v / c), sum, 0);
+    r.plainStyle[y] = "#" + r.plain[y].toString(16).padStart(6, "0");
+    if (hills > cols / 5) r.horizon.push(y);
+  }
+  r.tips = Int32Array.from(tips);
+  // (the tall grass blades, and the trees' crown edges against the sky, for the wind to lean)
+  const blades = [], edgeR = [], edgeL = [], BLADE = new Set([92, 124, 47]);
+  for (let i = 0; i < r.mat.length; i++) {
+    if (r.mat[i] === M.tall && BLADE.has(r.chars[i])) blades.push(i);
+    if (r.mat[i] !== M.tree) continue;
+    const x = i % cols;
+    if (x < cols - 1 && r.mat[i + 1] === M.sky) edgeR.push(i);
+    if (x > 0 && r.mat[i - 1] === M.sky) edgeL.push(i);
+  }
+  r.blades = Int32Array.from(blades); r.edgeR = Int32Array.from(edgeR); r.edgeL = Int32Array.from(edgeL);
+  r.tipRgb = r.tips.map((i) => blend(unpack(r.rgb[i]), [240, 246, 250], 0.75));
+  r.fadeOn = r.fade.some((k) => k > 0.02);
+}
+// The pond's label: in Ann Arbor time, with the weather there said at the end
+function sayWeather() {
+  const v = eventPreview ? LABEL + " Weather preview." : route && real && FEELS[real.kind] ? `${LABEL} It's ${FEELS[real.kind]} in Ann Arbor right now.` : LABEL;
+  if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
+}
+
+// The wash under the Pokémon: each one's painted rows in the row's plain colour, so they read on
+// it the way they do on a plain page; put back from the base wash once they move on
+const washBase = document.createElement("canvas"), FLIERS = new Set([SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, PELIPPER]);
+let patched = [], patchKey = "", actorSpans = [];
+function patchWash(spans) {
+  const key = spans.map((s) => s[0] + ":" + s[1] + ":" + s[2]).join(",");
+  if (key === patchKey) return;
+  for (const [y, a, b] of patched) washG.drawImage(washBase, a, y, b - a + 1, 1, a, y, b - a + 1, 1);
+  for (const [y, a, b] of spans) { washG.fillStyle = route.plainStyle[y]; washG.fillRect(a, y, b - a + 1, 1); }
+  patched = spans; patchKey = key;
+}
+// The snow on the bank in front of Wooper's feet (and anyone's standing there): the route's
+// snow surface, snowRows deep up from the waterline, laid over the Pokémon after the tall grass
+// (its snow cells only: the wall and the grass in it stay behind)
+function drawDrift() {
+  if (!route || !route.snowRows) return;
+  for (let y = Math.max(0, L.waterRow - route.snowRows); y < L.waterRow; y++) {
+    for (let x = 0; x <= Math.min(L.bankEnd, cols - 1); x++) {
+      const i = y * cols + x;
+      if (!route.snow[i]) continue;
+      chars[i] = route.base[i]; inks[i] = DIRECT; overRgb[i] = route.rgb[i];
+    }
+  }
+}
+// In the route, the Pokémon read solid: across each one's painted cells, row by row, the route's
+// own glyphs showing through are cleared (its wash stays behind them)
+function solidActors(list) {
+  actorSpans = [];
+  for (const d of list) {
+    const [px0, py0, px1, py1] = actorBox(d);
+    const x0 = Math.max(0, Math.floor(px0 / cw)), x1 = Math.min(cols - 1, Math.ceil(px1 / cw));
+    const y0 = Math.max(0, Math.floor(py0 / ch)), y1 = Math.min(rows - 1, Math.ceil(py1 / ch));
+    for (let y = y0; y <= y1; y++) {
+      let a = -1, b = -1;
+      for (let x = x0, i = y * cols + x0; x <= x1; x++, i++) if (chars[i] !== baseChars[i] || rgb[i] !== baseRgb[i]) { if (a < 0) a = x; b = x; }
+      if (a >= 0) actorSpans.push([y, a, b, d.def === SPRITES.wooper, FLIERS.has(d.def)]);
+      for (let x = a + 1, i = y * cols + a + 1; x < b; x++, i++) {
+        if (chars[i] !== 32 && chars[i] === baseChars[i] && rgb[i] === baseRgb[i] && chars[i] === route.base[i] && rgb[i] === route.rgb[i]) chars[i] = 32;
+      }
+    }
+  }
 }
 
 // Seeded random so the scene keeps its shape on resize
@@ -177,6 +344,7 @@ function put(x, y, c, ink) {
   x = Math.round(x); y = Math.round(y);
   if (x < 0 || y < 0 || x >= cols || y >= rows) return;
   const i = y * cols + x;
+  if (skyOnly && !route.sky[i]) return;
   chars[i] = c.charCodeAt(0);
   inks[i] = ink;
 }
@@ -189,10 +357,12 @@ function putRgb(x, y, c, n) {
   x = Math.round(x); y = Math.round(y);
   if (x < 0 || y < 0 || x >= cols || y >= rows) return;
   const i = y * cols + x;
+  if (skyOnly && !route.sky[i]) return;
   chars[i] = c.charCodeAt(0); inks[i] = DIRECT; rgb[i] = n;
 }
 // Open water (not the muddy bank, which slopes out under the surface for a few rows)
-const isWater = (x, y) => y > L.waterRow && (y - L.waterRow >= 5 || x > L.bankEnd - (y - L.waterRow) * 8);
+// (in the route, the bank goes on curving down to the bottom-left: see shoreX in js/route.js)
+const isWater = (x, y) => y > L.waterRow && (route ? x > shoreX(y - L.waterRow, L.bankEnd) : y - L.waterRow >= 5 || x > L.bankEnd - (y - L.waterRow) * 8);
 // Whether a ripple ring is passing over this cell right now (it breaks up reflections)
 function rippled(x, y) {
   for (const r of L.ripples) {
@@ -204,9 +374,14 @@ function rippled(x, y) {
 
 // Water surface pattern
 function waterChar(x, y) {
-  const t = tick * 0.09;
+  const t = tick * 0.09 * FLOW;
   const d = y - L.waterRow;
   const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
+  if (route) {
+    if (!d || x <= shoreX(d - 1, L.bankEnd)) return x % 3 ? 46 : 45;
+    const phase = (x + 17 * d + Math.floor(5 * Math.sin(d * 54 + t))) % 43;
+    return phase < (d % 3 === 0 ? 7 : 3) ? 45 : v > 1.73 ? 126 : 32;
+  }
   const edge = d === 0 ? 0.4 : 0;
   if (v > 1.5 - edge) return 126;
   if (v > 1.3 - edge) return 45;
@@ -221,19 +396,24 @@ function drawWater() {
     const d = (y - L.waterRow) / deep;
     const crest = blend(tone.water, tone.foam, Math.max(0, 0.45 - d * 1.2));
     const body = blend(tone.water, tone.bg, Math.min(0.55, d * 0.7));
+    // (in the route, none on the land or the ice)
+    const land = route ? shoreX(y - L.waterRow, L.bankEnd) : -1;
     for (let x = 0; x < cols; x++) {
       const c = waterChar(x, y);
-      if (c === 32) continue;
+      if (c === 32 || x <= land) continue;
       const i = y * cols + x;
+      if (route && route.ice[i]) continue;
       chars[i] = c; inks[i] = DIRECT;
-      rgb[i] = c === 126 ? crest : body;
+      // (in the route, light ripples on the lake's own colour)
+      if (route) { const j = i * 4, w = [route.wash[j], route.wash[j + 1], route.wash[j + 2]]; rgb[i] = blend(w, [255, 255, 255], c === 126 ? 0.88 : 0.67); }
+      else rgb[i] = c === 126 ? crest : body;
     }
   }
   // Glints drifting on the surface
   for (let k = 0; k < (L.narrow ? 8 : 18); k++) {
     const x = (k * 37 + Math.floor(tick / 7) * 13) % cols, y = L.waterRow + 1 + ((k * 7) % Math.max(1, Math.min(14, rows - L.waterRow - 1)));
     const ph = (tick + k * 5) % 30;
-    if (ph < 9) put(x, y, ph < 3 || ph > 6 ? "'" : "*", INK.foam);
+    if (ph < 9 && !(route && (!isWater(x, y) || route.ice[y * cols + x]))) put(x, y, ph < 3 || ph > 6 ? "'" : "*", INK.foam);
   }
 }
 
@@ -258,10 +438,11 @@ function drawBank() {
 
 function drawReeds() {
   for (const r of L.reeds) {
-    const sway = Math.sin(tick * 0.08 + r.x) > 0.6 ? 1 : 0;
+    // (in Ann Arbor time they lean with the wind, the tops most)
+    const sway = live() && Math.abs(lean) >= 0.2 ? Math.round(bend(r.x, 0) * 2) : Math.sin(tick * 0.08 + r.x) > 0.6 ? 1 : 0;
     for (let k = 1; k <= r.h; k++) {
       const top = k > r.h - 3;
-      put(r.x + (top ? sway : 0), L.waterRow - k, top && r.cat ? (k === r.h ? "'" : "8") : k === r.h ? "'" : "|", top && r.cat && k < r.h ? INK.cattail : INK.reed);
+      put(r.x + (top ? sway : k > r.h / 2 ? Math.trunc(sway / 2) : 0), L.waterRow - k, top && r.cat ? (k === r.h ? "'" : "8") : k === r.h ? "'" : "|", top && r.cat && k < r.h ? INK.cattail : INK.reed);
     }
   }
 }
@@ -288,24 +469,18 @@ function drawPads() {
 }
 
 /* ---------- Ann Arbor's sky, and the odd rain shower ---------- */
-// The time of day follows sunrise and sunset in Ann Arbor (see js/weather.js); until the
-// forecast answers, or if it can't, the visitor's clock: dawn 5-8, day 8-17, dusk 17-20
-// (?time=night in the address picks one)
-function phaseNow(wx) {
-  const asked = new URLSearchParams(location.search).get("time");
-  if (["dawn", "day", "dusk", "night"].includes(asked)) return asked;
-  const sky = sunPhase(wx);
-  if (sky) return sky;
-  const h = new Date().getHours();
-  return h >= 5 && h < 8 ? "dawn" : h < 17 && h >= 8 ? "day" : h >= 17 && h < 20 ? "dusk" : "night";
-}
+// The time of day in Ann Arbor (see timeOfDay in js/sky.js), as the pond's dawn, day, dusk
+// and night (?time=night in the address picks one)
+const PHASES = { morning: "dawn", day: "day", evening: "dusk", night: "night" };
+const phaseNow = (wx) => PHASES[timeOfDay(wx)];
 let phase = phaseNow();
 // winter Dec-Feb, spring Mar-May, summer Jun-Aug, fall Sep-Nov (?season=fall picks one)
 const SEASONS = ["winter", "spring", "summer", "fall"];
 function seasonNow() {
   const asked = new URLSearchParams(location.search).get("season");
   if (SEASONS.includes(asked)) return asked;
-  return SEASONS[Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
+  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:"America/Detroit"}).format(new Date()));
+  return SEASONS[Math.floor((month % 12) / 3)];
 }
 let season = seasonNow();
 const SEASON_LINES = {
@@ -331,6 +506,8 @@ const rain = { on: false, t: 0, amt: 0, snow: false, wait: Math.random() < 1 / 6
 const wet = () => real && ["rain", "snow", "storm"].includes(real.kind);
 // (without the real weather, it snows in winter)
 const snowing = () => (real ? real.kind === "snow" : season === "winter");
+// (snow on the ground: Ann Arbor's real snow depth, a centimetre or more; without it, winter)
+const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter");
 const FEELS = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "raining", snow: "snowing", storm: "storming" };
 function startRain(dur, quiet, snow = snowing()) {
   Object.assign(rain, { on: true, t: dur, snow });
@@ -342,13 +519,44 @@ function stopRain() {
   rain.on = false; rain.wait = rnd(2400, 5000);
   say(rain.snow ? "The snow let up." : phase === "night" || phase === "dusk" ? "The rain stopped. The fireflies are back." : "The rain stopped.");
 }
+// The Huron River in Ann Arbor (js/river.js): the pond sits a row higher and its ripples run
+// faster when the river is high, lower and slower when it's low. A pond Pokémon mentions it
+// once a visit, after the weather
+let river = null, FLOW = 1, weatherSaid = false, riverTold = false;
+const RIVER_LINES = { high: "The Huron River is running high today.", low: "The Huron River is running low and slow today." };
+huron().then((r) => {
+  river = r;
+  FLOW = { high: 1.6, low: 0.6 }[r && r.state] || 1;
+  canvas.setAttribute("data-river", r ? r.state : "");
+  tellRiver();
+  if (L && !running) frame();
+});
+function tellRiver() {
+  if (!weatherSaid || !L || riverTold || !river || !RIVER_LINES[river.state]) return;
+  riverTold = true;
+  try { if (sessionStorage.getItem("huron-told")) return; sessionStorage.setItem("huron-told", "1"); } catch { /* storage blocked: once this page */ }
+  say(RIVER_LINES[river.state]);
+}
+
+document.addEventListener("weatherreading",e=>{
+  if(!L)return;
+  if(e.detail)setReal(e.detail);
+  else {real=null;feel.want=null;if(rain.on)stopRain();syncRoute()}
+  lookUp();
+  if(!running)frame();
+});
 function setReal(wx) {
   if (!wx || !L) return;
   const was = real;
   real = wx;
+  // (the numbers: the first reading as it is, later ones eased into)
+  const first = !feel.want;
+  feel.want = wx.now || null;
+  if (first || reduceMotion.matches) easeFeel(true);
   phase = phaseNow(wx);
+  syncRoute();
   if (was && was.kind === wx.kind) return;
-  if (!was) say(`It's ${wx.temp}°F and ${FEELS[wx.kind]} in Ann Arbor right now.`);
+  if (!was && !eventPreview && !new URLSearchParams(location.search).has("weather")) say(`Ann Arbor · ${wx.temp}°F · ${FEELS[wx.kind]}`);
   if (wet()) {
     if (!rain.on || rain.snow !== snowing()) startRain(Infinity, !was);
     else rain.t = Infinity;
@@ -356,21 +564,222 @@ function setReal(wx) {
   else if (rain.on) rain.t = Math.min(rain.t, 200); // (a made-up shower winds down)
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
 }
+// Snow settles in discrete steps so the terrain cache stays useful.
+let lastDrift = -1;
 function stepWeather() {
-  if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); annArbor().then(setReal); lookUp(); }
+  if (tick - lastDrift >= (eventPreview === "snow" ? 48 : 720) && !reduceMotion.matches) {
+    lastDrift = tick;
+    const next = real?.kind === "snow" ? Math.min(eventPreview === "snow" ? 12 : 4, driftInches + (eventPreview === "snow" ? 2 : .25)) : Math.max(0, driftInches - .5);
+    if (next !== driftInches) { driftInches = next; syncRoute(); }
+  }
+  if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); syncRoute(); annArbor().then(setReal); lookUp(); }
   if (rain.on) {
     if (--rain.t <= 0) stopRain();
-  } else if (running && !real && --rain.wait <= 0) startRain(rnd(300, 560));
+  } else if (running && !real && document.documentElement.dataset.mode!=="auto" && --rain.wait <= 0) startRain(rnd(300, 560));
   // A storm: now and then a flash of lightning, and the thunder after it
-  if (rain.on && real && real.kind === "storm" && !bolt.t && Math.random() < 0.004) Object.assign(bolt, { t: 5, x: 0.2 + Math.random() * 0.75, seed: Math.random() * 1000 });
+  if (!live() && rain.on && real && real.kind === "storm" && !bolt.t && Math.random() < 0.004) Object.assign(bolt, { t: 5, x: 0.2 + Math.random() * 0.75, seed: Math.random() * 1000 });
   if (bolt.t && --bolt.t === 1) { sfx("thunder"); const w = L.wooper; if (!w.sleep && !w.carry) { emote(w, "!", 14); w.hop = 1; } if (Math.random() < 0.5) sayIdle(STORM_LINES[Math.floor(Math.random() * STORM_LINES.length)]); }
   rain.amt += ((rain.on ? 1 : 0) - rain.amt) * 0.03;
+  // (in Ann Arbor time the numbers decide instead, and a newer reading is picked up within a second)
+  if (route && real && tick % 12 === 6) annArbor().then((wx) => { if (wx && wx !== real) setReal(wx); });
+  if (live()) { L.drops.length = 0; weatherTick(); return; }
+  if (L.fall) { L.fall = L.flakes = L.hail = L.blown = null; lean = 0; for (const n of WX) canvas.removeAttribute(n); }
   const want = Math.round(rain.amt * (L.narrow ? 50 : 170));
   while (L.drops.length < want) L.drops.push(newDrop(-Math.random() * L.waterRow));
   if (L.drops.length > want) L.drops.length = want;
 }
 
 const bolt = { t: 0, x: 0, seed: 0 };
+
+// The weather's numbers as the pond shows them in Ann Arbor time: each eases toward the latest
+// reading (about 10 s), or snaps to it under reduced motion
+const feel = { rain: 0, snow: 0, wind: 4, gust: 0, dir: 270, cloud: 20, sun: 0, temp: 50, depth: 0, day: false, code: 0, want: null };
+const live = () => !!(route && feel.want);
+function easeFeel(snap) {
+  const w = feel.want;
+  if (!w) return;
+  for (const k of ["rain", "snow", "wind", "gust", "cloud", "sun", "temp", "depth"]) {
+    const gap = w[k] - feel[k];
+    feel[k] = snap || Math.abs(gap) < 0.0005 ? w[k] : feel[k] + gap / 120;
+  }
+  // (the wind turns the short way round)
+  const turn = ((((w.dir - feel.dir) % 360) + 540) % 360) - 180;
+  feel.dir = snap ? w.dir : (feel.dir + turn / 120 + 360) % 360;
+  feel.day = w.day; feel.code = w.code;
+}
+// Rain, snow and hail by the rate, slanting with the wind and its gusts; the clouds by the cover;
+// thunder by the code; heat shimmer and frost by the temperature
+const WX = ["data-drops", "data-flakes", "data-clouds", "data-slant", "data-bolts", "data-bolt-ticks", "data-hail", "data-shimmer", "data-frost", "data-rays", "data-lean", "data-bits"];
+const gust = { t: 0, wait: 60 }, bolts = { n: 0, ticks: [], last: -999 };
+let slant = 0, lean = 0, leaned = 0;
+const setA = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
+const flagA = (n, on) => (on ? setA(n, "1") : canvas.removeAttribute(n));
+const windX = (w) => (-Math.sin((feel.dir * Math.PI) / 180) * Math.min(w, 40)) / 40;
+function weatherTick() {
+  easeFeel(reduceMotion.matches);
+  const f = feel, few = L.narrow ? 0.3 : 1;
+  if (!L.fall) Object.assign(L, { fall: [], flakes: [], hail: [], blown: [] });
+  // (a gust: every 4-9 s while they run well over the wind, a second at their strength)
+  // (a still frame, under reduced motion or paused and redrawn, rolls for nothing and moves nothing)
+  const go = running && !reduceMotion.matches;
+  if (f.gust - f.wind > 8) { if (!go) gust.t = 0; else if (gust.t > 0) gust.t--; else if (--gust.wait <= 0) { gust.t = 12; gust.wait = rnd(48, 108); } }
+  else gust.t = 0;
+  slant = windX(gust.t ? f.gust : f.wind) * 1.2;
+  const drops = f.rain > 0 ? Math.max(Math.round(12 * few), Math.round(300 * few * Math.min(1, f.rain) ** 0.5)) : 0;
+  const flakes = Math.round(250 * few * Math.min(1, f.snow / 2) ** 0.5);
+  const hail = f.code === 96 || f.code === 99 ? Math.round(30 * few) : 0;
+  for (const [list, n, make] of [[L.fall, drops, () => newFall(false)], [L.flakes, flakes, () => newFall(true)], [L.hail, hail, () => newHail(false)]]) {
+    while (list.length < n) list.push(make());
+    if (list.length > n) list.length = n;
+  }
+  // a bolt now and then in a thunderstorm (twice as often with hail), never two close together
+  const p = f.code >= 95 && f.code <= 99 ? (f.code === 97 || f.code === 99 ? 0.008 : 0.004) : 0;
+  if (p && go && !bolt.t && tick - bolts.last >= 36 && (eventPreview === "storm" ? tick >= 22 && tick - bolts.last >= 108 : Math.random() < p)) {
+    Object.assign(bolt, { t: 5, x: 0.2 + Math.random() * 0.75, seed: Math.random() * 1000 });
+    bolts.n++; bolts.last = tick; bolts.ticks = [...bolts.ticks, tick].slice(-5);
+  }
+  // strong wind: bits blowing through (leaves in fall, grass otherwise), not with snow falling
+  lean = windX(gust.t ? f.gust : f.wind);
+  const w = gust.t ? f.gust : f.wind, bitsN = w > 15 && !flakes ? Math.round(Math.min(60, (w - 15) * 3) * few) : 0;
+  while (L.blown.length < bitsN) L.blown.push(newBit2(false));
+  if (L.blown.length > bitsN) L.blown.length = bitsN;
+  setA("data-lean", lean.toFixed(2)); setA("data-bits", L.blown.length);
+  const s = windX(f.wind);
+  setA("data-drops", L.fall.length); setA("data-flakes", L.flakes.length); setA("data-clouds", liveClouds().n);
+  setA("data-slant", Math.abs(s) < 0.04 ? 0 : Math.sign(s));
+  setA("data-bolts", bolts.n); setA("data-bolt-ticks", bolts.ticks.join(","));
+  flagA("data-hail", hail > 0); flagA("data-shimmer", f.temp >= 85); flagA("data-frost", f.temp <= 32 && f.depth < 1);
+}
+// (one falling thing, from anywhere it could drift into view from; new ones start at the top)
+function newFall(snow, top) {
+  const T = snow ? L.waterRow / 0.5 : rows / 1.6, pad = Math.abs(slant) * T + 2;
+  const x0 = slant > 0 ? -pad : -2, x1 = slant < 0 ? cols + pad : cols + 2;
+  const land = snow ? L.waterRow - 2 + Math.floor(Math.random() * Math.max(1, rows - L.waterRow + 2)) : L.waterRow - 3 + Math.floor(Math.random() * Math.max(1, rows - L.waterRow + 3));
+  return { x: x0 + Math.random() * (x1 - x0), y: top ? -Math.random() * 6 : -2 + Math.random() * land, v: snow ? 0.4 + Math.random() * 0.4 : 1.6 + Math.random() * 0.9, ph: Math.random() * 6.28, pad, land, drawn: false };
+}
+// (a bit of leaf or grass, in from the upwind edge, between the far hills and the bank)
+const LEAVES = [0xc85a28, 0xdc9632, 0xb43c28, 0xc8a03c], GRASS_BITS = [0x3c6e2c, 0x4e7a30, 0x6a8a3a, 0x2f5a26];
+function newBit2(edge) {
+  const top = Math.max(2, (route && route.horizon.length ? route.horizon[0] : Math.round(L.waterRow * 0.5)) - 10);
+  return { x: edge ? (lean > 0 ? -2 : cols + 2) : Math.random() * cols, y: top + Math.random() * Math.max(1, L.waterRow + 2 - top), v: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, k: Math.floor(Math.random() * 4) };
+}
+function newHail(top) {
+  const land = L.waterRow - 2 + Math.floor(Math.random() * Math.max(1, rows - L.waterRow + 2));
+  return { x: Math.random() * cols, y: top ? -Math.random() * 8 : Math.random() * land, vy: 1.8, land, up: false };
+}
+function drawFalls() {
+  const [x0, y0, x1, y1] = L.introBox, g = slant > 0.3 ? "\\" : slant < -0.3 ? "/" : "|";
+  // (in a colour that reads on the wash under it: rain well toward slate blue, snow white, or a
+  // grey-blue where the wash is near white; the fog doesn't hide what's falling close by)
+  const W = route.wash, show = (d, c, snow) => {
+    const x = Math.round(d.x), y = Math.round(d.y);
+    d.drawn = y >= 0 && y < rows && x >= 0 && x < cols && !(x >= x0 && x <= x1 && y >= y0 && y <= y1);
+    if (!d.drawn) return;
+    const j = (y * cols + x) * 4;
+    putRgb(x, y, c, snow ? (W[j] + W[j + 1] + W[j + 2] > 645 ? 0x697d9e : 0xffffff) : (Math.round(W[j] * 0.4 + 27) << 16) | (Math.round(W[j + 1] * 0.4 + 39) << 8) | Math.round(W[j + 2] * 0.4 + 63));
+  };
+  const go = running && !reduceMotion.matches ? 1 : 0;
+  for (const d of L.fall) {
+    d.y += d.v * go; d.x += slant * go;
+    if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) {
+      // (landing: a ring on open water, a splash on the ground in a downpour)
+      const x = Math.round(d.x);
+      if (d.y >= d.land && x >= 0 && x < cols) {
+        if (isWater(x, d.land) && !route.ice[d.land * cols + x]) { if (Math.random() < 0.2) L.ripples.push({ x, y: d.land, age: 2, life: 10, size: 0.5 }); }
+        else if (feel.rain >= 0.5) { const j = (d.land * cols + x) * 4; putRgb(x, d.land, "^", blend([route.wash[j], route.wash[j + 1], route.wash[j + 2]], [255, 255, 255], 0.5)); }
+      }
+      Object.assign(d, newFall(false, true)); continue;
+    }
+    const i = Math.round(d.y) * cols + Math.round(d.x);
+    if (go && d.y >= 0 && d.x >= 0 && d.x < cols && route.puddle[i] && Math.random() < 0.3) { putRgb(Math.round(d.x), Math.round(d.y), "o", blend(unpack(route.rgb[i]), [255, 255, 255], 0.5)); Object.assign(d, newFall(false, true)); continue; }
+    show(d, d.y >= L.waterRow && isWater(Math.round(d.x), Math.round(d.y)) ? "," : g, false);
+  }
+  // blown bits, along with the wind
+  const fall = season === "fall", bob = go ? 1 : 0;
+  for (const b of L.blown) {
+    b.x += (lean * 1.6 + Math.sign(lean) * 0.3) * b.v * bob; b.y += Math.sin(tick * 0.3 + b.ph) * 0.25 * bob;
+    if (b.x < -3 || b.x > cols + 3) { Object.assign(b, newBit2(true)); continue; }
+    const x = Math.round(b.x), y = Math.round(b.y);
+    if (x < 0 || x >= cols || y < 0 || y >= rows || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+    putRgb(x, y, fall ? (b.ph > 3 ? "%" : "~") : b.ph > 3 ? "," : "~", fall ? LEAVES[b.k] : GRASS_BITS[b.k]);
+  }
+  for (const d of L.flakes) {
+    d.y += d.v * go; d.x += (slant + Math.sin(d.y * 0.4 + d.ph) * 0.2) * go;
+    if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) { Object.assign(d, newFall(true, true)); continue; }
+    show(d, Math.abs(slant) > 0.7 ? (d.v > 0.6 ? "-" : slant > 0 ? "\\" : "/") : d.v > 0.65 ? "*" : ".", true);
+  }
+  // hailstones: down fast, one bounce, gone
+  for (const h of L.hail) {
+    if (go) { if (h.up) h.vy += 0.35; h.y += h.vy; }
+    if (h.y >= h.land) { if (h.up) { Object.assign(h, newHail(true)); continue; } h.y = h.land; h.vy = -0.9; h.up = true; }
+    show(h, "o", true);
+  }
+}
+// The clouds by the cover: as many as today's cap allows, a few wisps among them, dark in the rain
+function liveClouds() {
+  const few = L.narrow ? 0.5 : 1, n = Math.round((feel.cloud / 100) * Math.round(9 * few));
+  const wisps = Math.min(n, Math.round((feel.cloud < 50 ? 3 : 2) * few));
+  return { puffs: n - wisps, wisps, heavy: feel.rain > 0.05 || feel.snow > 0.2 || feel.code >= 95, n };
+}
+// The wind leaning the tall grass and the trees' crowns (more in a gust), swaying as it goes
+const bend = (x, y) => lean * (0.75 + 0.25 * Math.sin(tick * 0.35 + x * 0.45 + y * 0.9));
+function windPass() {
+  leaned = 0;
+  if (Math.abs(lean) < 0.2) return;
+  const B = route.blades;
+  for (let k = 0; k < B.length; k++) {
+    const i = B[k], b = bend(i % cols, (i / cols) | 0);
+    if (Math.abs(b) > 0.3) { chars[i] = b > 0 ? 47 : 92; leaned++; }
+  }
+  // (a crown's downwind edge reaches out a cell, its upwind edge thins, row by row)
+  const s = lean > 0 ? 1 : -1, out = s > 0 ? route.edgeR : route.edgeL, back = s > 0 ? route.edgeL : route.edgeR;
+  for (const i of out) if (Math.abs(bend(0, (i / cols) | 0)) > 0.45) { chars[i + s] = chars[i]; rgb[i + s] = rgb[i]; inks[i + s] = DIRECT; leaned++; }
+  for (const i of back) if (Math.abs(bend(0, (i / cols) | 0)) > 0.45) { chars[i] = route.base[i - s]; rgb[i] = route.rgb[i - s]; }
+}
+// Heat shimmer on the far hills, and frost on the grass tips
+function heatAndFrost() {
+  if (feel.temp >= 85) for (const y of route.horizon) {
+    const s = Math.round(Math.sin(tick * 0.4 + y * 1.7) * 1.2);
+    if (!s) continue;
+    for (let x = Math.max(0, s); x < Math.min(cols, cols + s); x++) {
+      const i = y * cols + x, m = route.mat[i], mj = route.mat[i - s];
+      if ((m === M.far || m === M.mid) && (mj === M.far || mj === M.mid)) { chars[i] = route.base[i - s]; rgb[i] = route.rgb[i - s]; }
+    }
+  }
+  if (feel.temp <= 32 && feel.depth < 1) for (let k = 0; k < route.tips.length; k++) rgb[route.tips[k]] = route.tipRgb[k];
+}
+// In fog, what's drawn over the scene each tick fades by its distance too, the way the scene does
+function fadeTick() {
+  const fg = unpack(route.fogG), F = route.fade;
+  for (let i = 0; i < chars.length; i++) {
+    const k = F[i];
+    if (k < 0.02 || chars[i] === 32 || (chars[i] === route.base[i] && inks[i] === DIRECT && rgb[i] === route.rgb[i])) continue;
+    if (k > 0.9) { chars[i] = 32; continue; }
+    rgb[i] = blend(unpack(inks[i] === DIRECT ? rgb[i] : paletteNum[inks[i]]), fg, k * 0.9); inks[i] = DIRECT;
+  }
+}
+// ...and bands of it drifting over the far shore and the water (a thin mist on a calm morning)
+let fogCells = 0;
+function drawFogBands() {
+  fogCells = 0;
+  const sun = sky.sun, mist = route.far < 0.05 && !feel.rain && !feel.snow && sun.az < 0 && sun.alt > -4 && sun.alt < 8;
+  // (and in heavy rain a grey mist low over the field and the water)
+  const rainMist = route.far < 0.05 && route.mist > 0;
+  const s = route.far >= 0.05 ? route.far : rainMist ? route.mist * 2 : mist ? 0.35 : 0;
+  if (!s) return;
+  const top = route.horizon.length ? route.horizon[0] : L.waterRow - 6, low = route.horizon.length ? route.horizon[route.horizon.length - 1] : L.waterRow - 3;
+  const ys = rainMist ? [L.waterRow - 4, L.waterRow - 2, L.waterRow + 1, L.waterRow + 3] : mist ? [L.waterRow + 1, L.waterRow + 3] : [top - 3, top - 1, Math.round((top + low) / 2), low, L.waterRow + 1, L.waterRow + 3, L.waterRow + 5, L.waterRow + 8, L.waterRow + 11];
+  const [x0, y0, x1, y1] = L.introBox;
+  ys.forEach((y, b) => {
+    if (y < 0 || y >= rows) return;
+    for (let x = 0; x < cols; x++) {
+      const v = Math.sin(x * 0.11 + b * 1.7 + tick * 0.02 * (b % 2 ? 1 : -1)) + Math.sin(x * 0.037 - b + tick * 0.013);
+      if (v < 1.5 - s * 1.1 || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+      putRgb(x, y, v > 1.4 ? "=" : v > 1.15 ? "~" : "-", rainMist ? 0xb4bcc6 : route.fogG);
+      fogCells++;
+    }
+  });
+}
 // A jagged bolt from the top of the sky down to the water
 function drawBolt() {
   if (bolt.t < 3) return;
@@ -388,6 +797,7 @@ function drawBolt() {
 let fogOn = false;
 function drawFog() {
   fogChars.fill(0);
+  if (live()) { fogOn = false; drawFogBands(); return; }
   const fog = real && real.kind === "fog", sun = sky.sun;
   const mist = !fog && !rain.on && sun.az < 0 && sun.alt > -4 && sun.alt < 8 && !(real && real.kind === "storm");
   fogOn = fog || mist;
@@ -411,13 +821,48 @@ function lookUp() {
   sky.sun = sunAt(); sky.moon = moonAt();
   spaceWeather().then((sw) => { sky.kp = sw ? sw.kp : null; });
 }
-const clearSky = () => rain.amt < 0.5 && !(real && ["cloudy", "fog"].includes(real.kind));
+// (real rain, snow or a storm hides it at once, the way the Projects sky does, paused or not)
+// (in Ann Arbor time, also by the cover: above 60% it's hidden)
+const clearSky = () => (!live() || feel.cloud <= 60) && (live() || rain.amt < 0.5) && !(real && ["cloudy", "fog", "rain", "snow", "storm"].includes(real.kind));
 const inIntro = (x, y) => { const [x0, y0, x1, y1] = L.introBox; return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
 
 // Stars come out one by one as the sun sinks (most of them by the end of blue hour),
 // twinkling, kept off the intro text
+// Celestial and migration events share the sky mask, pause clock and text exclusion zone.
+function drawPassage() {
+  const night = document.documentElement.dataset.time === "night";
+  const migrant = season === "spring" || season === "fall";
+  const still = reduceMotion.matches;
+  const dot = (x,y,c,col) => { if (!inIntro(x,y)) putRgb(x,y,c,col); };
+  if (eventPreview === "stars" || (!eventPreview && night && !wet() && (real?.now?.cloud ?? 0) < 45)) {
+    const phase = still ? 27 : tick % (eventPreview ? 96 : 2160);
+    if (phase < 92) for (let k=0;k<7;k++) {
+      const age=phase-k*10;
+      if(age<0 || age>29) continue;
+      for(let j=0;j<16;j++) {
+        const u=(age-j*.54)/29;
+        if(u<0)continue;
+        const x=cols*(.97-(k*17%38)/100-u*.29);
+        const y=L.narrow ? L.introBox[3]+2+(k%3)+u*6 : rows*(.06+(k*13%19)/100+u*.25);
+        dot(x,y,j===0?'+':j<6?'/':'.',j===0?0xffefbd:j<6?0xbadfff:0x6686ad);
+      }
+    }
+  }
+  if(eventPreview==="flock" || (!eventPreview && migrant && !night && !wet())) {
+    const age=still ? 70 : (tick+42)%(eventPreview?205:1584);
+    if(age>186)return;
+    const direction=season==="fall"?-1:1;
+    const progress=age/186;
+    const x=direction===1?progress*(cols+62)-31:cols+31-progress*(cols+62);
+    for(let i=-4;i<=4;i++){
+      const bx=x-Math.abs(i)*6*direction, by=(L.narrow ? L.introBox[3]+6+i : rows*.25+i*2)+Math.sin(age*.07+i);
+      const wings=Math.sin(age*.86+i*1.7)>0?"\\_/":"-v-";
+      for(let j=0;j<3;j++)dot(bx+j,by,wings[j],night?0xcce0e8:0x34495a);
+    }
+  }
+}
 function drawSky() {
-  if (light || !clearSky()) return;
+  if (light || !clearSky()) { drawSun(); drawMoon(); return; }
   const alt = sky.sun.alt, out = 1 - Math.min(1, Math.max(0, (alt + 12) / 9));
   drawAurora();
   for (let n = 0; n < L.stars.length; n++) {
@@ -431,6 +876,7 @@ function drawSky() {
     if (tint) putRgb(s.x, s.y, g, blend(tone.bg, tint, 0.45 + 0.5 * Math.max(0, tw)));
     else put(s.x, s.y, g, s.big || tw > 0.85 ? INK.white : INK.line);
   }
+  drawSun();
   drawMoon();
   drawMeteor(out);
 }
@@ -460,6 +906,7 @@ function drawMeteor(out) {
    cloudy, heavy and dark in the rain; lit by the sky, so pink and gold at golden hour ---------- */
 const clouds = [];
 function cloudsWanted() {
+  if (live()) return liveClouds();
   const few = L.narrow ? 0.5 : 1, kind = real ? real.kind : "clear";
   if (kind === "fog") return { puffs: 0, wisps: 0 };
   if (kind === "clear") return { puffs: Math.round(2 * few), wisps: Math.round(3 * few) };
@@ -531,9 +978,12 @@ function drawClouds() {
   let extraP = puffs - want.puffs, extraW = wisps - want.wisps;
   for (const c of clouds) if (!c.gone && (c.wisp ? extraW-- > 0 : extraP-- > 0)) c.gone = true;
   const colors = [cloudColors(false), cloudColors(true)], dim = light ? 1 : 0.55 + 0.45 * (1 - lightOf(sky.sun.alt).night);
+  // (in Ann Arbor time they drift with the wind, at its speed)
+  const drift = live() && (0.02 + Math.min(gust.t ? feel.gust : feel.wind, 60) / 400) * -Math.sin((feel.dir * Math.PI) / 180);
   for (let i = clouds.length - 1; i >= 0; i--) {
     const c = clouds[i];
-    c.x += c.v;
+    c.x += drift === false ? c.v : drift * (c.wisp ? 1.4 : 1);
+    if (drift < 0 && c.x < -c.w - 2) Object.assign(c, newCloud(c.wisp, want.heavy, false), { fade: 1, x: cols + 2 + Math.random() * 40 });
     c.fade = Math.max(0, Math.min(1, c.fade + (c.gone ? -1 : 1) / 48));
     if (c.gone && !c.fade) { clouds.splice(i, 1); continue; }
     if (c.x > cols + 2) Object.assign(c, newCloud(c.wisp, want.heavy, false), { fade: 1 });
@@ -542,7 +992,7 @@ function drawClouds() {
       const x = Math.round(c.x + dx), y = c.y + dy;
       if (x < 0 || x >= cols || y < 0 || y >= L.waterRow - 1) continue;
       const i2 = y * cols + x;
-      if (g === " ") { chars[i2] = 32; continue; } // (the inside hides the stars behind it)
+      if (g === " ") { if (!skyOnly || route.sky[i2]) chars[i2] = 32; continue; } // (the inside hides the stars behind it)
       const a = (c.wisp ? 0.55 : 0.9) * dim * c.fade * (inIntro(x, y) ? 0.45 : 1);
       putRgb(x, y, g, blend(tone.bg, part ? under : top, a));
     }
@@ -564,10 +1014,10 @@ function drawShore() {
   }
 }
 
-// Where the moon sits on screen: across the open sky by its bearing (east on the left,
+// Where the sun or moon sits on screen: across the open sky by its bearing (east on the left,
 // since the pond looks south), up from the waterline by its height. Clear of the intro text
-function moonSpot() {
-  const m = sky.moon, r = L.narrow ? 2 : W < 1100 ? 3 : 4, horizon = L.waterRow - 2, [, , x1, y1] = L.introBox;
+function skySpot(m) {
+  const r = L.narrow ? 2 : W < 1100 ? 3 : 4, horizon = L.waterRow - 2, [, , x1, y1] = L.introBox;
   let left = 2 * r + 3, top = r + 2;
   const right = cols - 2 * r - 4;
   if (cols - x1 > 8 * r + 12) left = Math.max(left, Math.round(x1) + 2 * r + 4);
@@ -578,23 +1028,69 @@ function moonSpot() {
 }
 // (low in the sky it's warmer, the way it rises orange)
 const moonColor = () => { const low = 1 - Math.min(1, Math.max(0, sky.moon.alt / 22)); return [244, 241 - 46 * low, 232 - 112 * low]; };
-const moonUp = () => !light && clearSky() && sky.sun.alt < -2 && sky.moon.alt > -3 && sky.moon.lit > 0.02;
+// (the real sky in any look: the sun whenever it's up, the moon whenever it's up, faint against a light page)
+const moonUp = () => clearSky() && sky.moon.alt > -3 && sky.moon.lit > 0.02;
+const sunUp = () => clearSky() && sky.sun.alt > -1;
+// (the canvas says where each was drawn, for the tests: data-sun, data-moon)
+function mark(name, spot) {
+  const v = spot ? spot.x + "," + spot.y : null;
+  if (canvas.getAttribute(name) !== v) v ? canvas.setAttribute(name, v) : canvas.removeAttribute(name);
+}
 
-// Tonight's moon, as full as it really is, rising out of the pond and setting into it
+// The moon, as full as it really is, rising out of the pond and setting into it
 function drawMoon() {
-  const spot = moonUp() && moonSpot();
+  const spot = moonUp() && skySpot(sky.moon);
+  mark("data-moon", spot);
   if (!spot) return;
-  const c = moonColor();
+  const c = moonColor(), k = light ? 0.55 : 1;
   for (const [dx, dy, g, b] of moonCells(spot.r, sky.moon.age)) {
     const y = spot.y + dy;
     if (y >= L.waterRow) continue;
-    putRgb(spot.x + dx, y, g, blend(tone.bg, c, g === "." && !b ? 0.22 : 0.3 + 0.7 * b));
+    putRgb(spot.x + dx, y, g, blend(tone.bg, c, k * (g === "." && !b ? 0.22 : 0.3 + 0.7 * b)));
+  }
+}
+// The sun, gold, reddening as it gets low
+const SUN = [255, 210, 110], SUN_LOW = [250, 140, 80];
+function drawSun() {
+  const spot = sunUp() && skySpot(sky.sun);
+  mark("data-sun", spot);
+  // (a really sunny day in Ann Arbor time: rays, and a wide glint on the lake)
+  rays = live() && spot && (feel.day || sky.sun.alt > 0) && feel.cloud <= 60 && feel.sun >= 300 ? { spot, k: Math.min(1, feel.sun / 800) } : null;
+  if (live()) flagA("data-rays", rays);
+  if (!spot) return;
+  const g = lightOf(sky.sun.alt).gold, c = SUN.map((v, i) => v + (SUN_LOW[i] - v) * g);
+  for (const [dx, dy, ch, b] of sunCells(spot.r)) {
+    const y = spot.y + dy;
+    if (y >= L.waterRow) continue;
+    putRgb(spot.x + dx, y, ch, blend(tone.bg, c, 0.35 + 0.65 * b));
+  }
+  if (!rays) return;
+  const w = 2 * spot.r + 2, h = spot.r + 1, len = 1 + Math.round(2 * rays.k);
+  for (let k = 1; k <= len; k++) {
+    const a = 0.25 + 0.45 * rays.k * (1 - k / (len + 1)) * (((tick >> 3) + k) % 3 ? 1 : 0.6);
+    for (const [dx, dy, ch] of [[0, -h - k, "|"], [0, h + k, "|"], [-w - 1 - 2 * k, 0, "-"], [w + 1 + 2 * k, 0, "-"], [-w + 1 - 2 * k, -h - k, "\\"], [w - 1 + 2 * k, -h - k, "/"], [-w + 1 - 2 * k, h + k, "/"], [w - 1 + 2 * k, h + k, "\\"]]) {
+      if (spot.y + dy < L.waterRow - 1) putRgb(spot.x + dx, spot.y + dy, ch, blend(tone.bg, c, a));
+    }
+  }
+}
+let rays = null;
+// ...and its glint: a wide, broken path of sparkles on the lake under it
+function drawGlint() {
+  if (!rays) return;
+  const { spot, k: s } = rays, depth = Math.min(rows - L.waterRow - 1, Math.round(6 + 8 * s));
+  for (let k = 1; k <= depth; k++) {
+    const y = L.waterRow + k, half = (3 + 7 * s) * (0.8 + (k / depth) * 0.8);
+    for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
+      const x = spot.x + dx, v = Math.sin(x * 0.9 + k * 2.3 + tick * 0.27) + Math.sin(x * 0.31 - tick * 0.17 + k * 1.1);
+      if (v < 0.6 + (Math.abs(dx) / half) * 1.1 - s * 0.3 || !isWater(x, y) || route.ice[y * cols + x] || rippled(x, y)) continue;
+      putRgb(x, y, v > 1.45 ? "*" : "+", blend(tone.water, [255, 236, 170], 0.45 + 0.45 * s * (1 - k / (depth + 1))));
+    }
   }
 }
 // ...and its light on the water: a path of glints under it, longer when it's low, broken
 // up wherever something swims through
 function drawGlade() {
-  const spot = moonUp() && moonSpot();
+  const spot = !light && sky.sun.alt < -2 && moonUp() && skySpot(sky.moon);
   if (!spot) return;
   const m = sky.moon, c = moonColor(), depth = rows - L.waterRow;
   const len = Math.round(depth * (0.4 + 0.6 * (1 - Math.min(1, Math.max(0, m.alt) / 60))));
@@ -604,7 +1100,7 @@ function drawGlade() {
     for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
       const x = spot.x + dx + sway;
       const v = Math.sin(x * 0.7 + k * 2.1 + tick * 0.21) + Math.sin(x * 0.23 - tick * 0.13 + k);
-      if (v < 0.1 + (Math.abs(dx) / half) * 1.1 || !isWater(x, y) || rippled(x, y)) continue;
+      if (v < 0.1 + (Math.abs(dx) / half) * 1.1 || !isWater(x, y) || (route && route.ice[y * cols + x]) || rippled(x, y)) continue;
       const f = (1 - k / (len + 1)) * (0.45 + 0.55 * m.lit);
       putRgb(x, y, v > 1.3 ? "=" : v > 0.75 ? "~" : "-", blend(tone.water, c, 0.25 + 0.65 * f));
     }
@@ -659,7 +1155,7 @@ function newBit(anywhere) {
 }
 function drawSeason() {
   // (falling snow in winter only while it's really snowing, if the weather is known)
-  const want = Math.round(DRIFT[season] * (L.narrow ? 0.4 : 1) * (season === "winter" ? (real && real.kind !== "snow" ? 0 : 1) : 1 - rain.amt * 0.7));
+  const want = Math.round(DRIFT[season] * (L.narrow ? 0.4 : 1) * (season === "winter" ? (live() || (real && real.kind !== "snow") ? 0 : 1) : 1 - rain.amt * 0.7));
   for (let i = drift.length - 1; i >= 0; i--) if (drift[i].kind !== season) drift.splice(i, 1);
   // (the sky starts full; later ones come in from the top)
   const fresh = !drift.length;
@@ -687,8 +1183,11 @@ function drawSeason() {
     else if (b.kind === "spring") put(b.x, b.y, Math.sin(b.ph) > 0 ? "*" : "'", INK.pink);
     else put(b.x, b.y, ["%", "*", "%", "~"][Math.floor(b.ph) % 4], INK[b.ink]);
   }
-  if (season !== "winter") return;
-  // Winter: snow on the bank, ice along its edge and around the far reeds
+  const ground = covered() ? "snow" : "bare";
+  if (canvas.getAttribute("data-ground") !== ground) canvas.setAttribute("data-ground", ground);
+  // (in the route, the snow on the ground and the ice are the scene's own)
+  if (ground === "bare" || route) return;
+  // Snow on the bank, ice along its edge and around the far reeds
   const { waterRow, bankEnd } = L;
   for (let x = 0; x < bankEnd; x++) if ((x * 5) % 7 < 5) put(x, waterRow, (x * 7) % 11 === 0 ? "." : "_", INK.white);
   for (let k = 0; k < 3 && waterRow + k < rows; k++) {
@@ -1012,8 +1511,9 @@ function together() {
   const w = L.wooper, q = L.quag, gl = L.gull, ev = L.together;
   if (!ev) {
     if (L.entry || !running || w.sleep || w.evolve || w.evolvePending || pointer.active || w.air) return;
-    if (q.dive == null && !q.act && Math.random() < 0.0012) L.together = { name: "five", t: 0, go: -1 };
-    else if (!gl.flee && !gl.skim && !gl.swipe && Math.random() < 0.0008) startBerry();
+    if (!due()) return;
+    if (q.dive == null && !q.act && Math.random() < 0.07) {reserve();L.together = { name: "five", t: 0, go: -1 };}
+    else if (!gl.flee && !gl.skim && !gl.swipe && Math.random() < 0.07) {reserve();startBerry();}
     return;
   }
   ev.t++;
@@ -1464,30 +1964,35 @@ function openResume() {
   if (w) w.opener = null;
   else location.href = RESUME;
 }
-// The letter: a Harbor Mail (the blue envelope from the games) redrawn in ASCII, in its colors.
-// It rests near the left end of the bank
-const MAIL_ART = [".--------------.", "|`.          .'|", "|  `.      .'  |", "|    `.__.'    |", "| ~~~~~~~~~~~~ |", "'--------------'"];
-const mailSpot = () => [Math.max(3, Math.round(L.bankEnd * 0.2)) * cw, (L.waterRow - MAIL_ART.length) * ch];
-function drawMailArt() {
-  const at = mail.btn ? mailSpot() : mail.drop ? [mail.drop.x, mail.drop.y] : null;
-  if (!at) return;
-  const light = document.documentElement.dataset.theme === "light";
-  const edge = light ? 0x4f86a6 : 0x88c8d8, flap = light ? 0x2f5f78 : 0xe8f8f8, wave = 0x6890a8;
-  const x0 = Math.round(at[0] / cw), y0 = Math.round(at[1] / ch);
-  MAIL_ART.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) putRgb(x0 + i, y0 + j, row[i], row[i] === "~" ? wave : j === 0 || j === MAIL_ART.length - 1 || i === 0 || i === row.length - 1 ? edge : flap);
-  });
-}
+// A folded campus letter, with a navy border and a maize wax seal.
+const envelope = String.raw`<span class="fold" aria-hidden="true">.---------.
+|\_     _/|
+|  \<b>(M)</b>/  |
+| /'   '\ |
+|/_______\|</span>`;
+const letter=document.createElement('div');
+letter.className='airmail';
+letter.innerHTML=envelope;
+const mailWidth=()=>Math.max(74,Math.min(92,W*.075));
+const mailSpot=()=>[Math.max(14,L.bankEnd*cw*.18),L.waterRow*ch-mailWidth()*.76];
 let dexBusy = false; // (SUICUNE's entry, while it's still on its way)
+const deliveryReady = loadCast([PELIPPER]);
 function callPelipper(from) {
+  const start = performance.now();
+  const fallback = setTimeout(() => {
+    mail.fly = mail.drop = null;
+    landMail();
+  }, 2820);
+  mail.timer = fallback;
   mail.from = from;
   mailState("flying");
   // (with motion reduced, or the pond paused, the letter is just there: no need to wait for the art)
   if (reduceMotion.matches || !running) { landMail(); return; }
-  (PELIPPER.base ? Promise.resolve() : loadCast([PELIPPER])).then(() => {
+  deliveryReady.then(() => {
+    if (mail.timer !== fallback) return;
     if (reduceMotion.matches || !running) { landMail(); return; }
     const s = (L.narrow ? 0.24 : 0.32) * L.k;
-    mail.fly = { s, w: PELIPPER.w * s, h: PELIPPER.h * s, n: 0, dur: L.narrow ? 120 : 150, dropped: false };
+    mail.fly = { s, w: PELIPPER.w * s, h: PELIPPER.h * s, start, dur: 2180, dropped: false };
     sfx("cry", "pelipper");
     say("PELIPPER is flying over with something!", true);
   });
@@ -1496,39 +2001,46 @@ function stepMail(t) {
   const f = mail.fly;
   if (f) {
     // In from the right, high over everyone, letting go of the letter over the bank
-    const n = ++f.n, x = W + 20 - (W + 40 + f.w) * (n / f.dur);
-    const y = H * 0.24 + Math.sin((Math.PI * n) / f.dur) * H * 0.07 + Math.sin(n * 0.25) * 3 * L.k;
-    actor(PELIPPER, x, y, f.s, { t }, { mid: true, rot: Math.sin(n * 0.25) * 0.05 });
-    if (!f.dropped && x + f.w * 0.3 <= mailSpot()[0]) {
+    const n = Math.min(f.dur,performance.now()-f.start), progress=n/f.dur;
+    const glide=progress+.046*Math.sin(Math.PI*progress);
+    const x=W+20-(W+40+f.w)*glide;
+    const low = Math.min(H*.67,L.waterRow*ch-f.h-38);
+    const y = H*.135+(low-H*.135)*(.5-.5*Math.cos(Math.PI*progress))*.62 + Math.sin(n*.007)*3*L.k;
+    actor(PELIPPER, x, y, f.s, { t }, { mid: true, rot: Math.sin(n * 0.008) * 0.05 });
+    if (!f.dropped && x + f.w * 0.3 <= mailSpot()[0]+mailWidth()*.85) {
       f.dropped = true;
-      mail.drop = { x: x + f.w * 0.3, y: y + f.h * 0.6, vy: 0, n: 0 };
+      letter.style.width=mailWidth()+"px";
+      canvas.parentElement.append(letter);
+      mail.drop = { x0: x + f.w * 0.3-mailWidth()*.5, y0: y + f.h * 0.6, start: performance.now(), end: f.start + 2580 };
     }
     if (n >= f.dur) mail.fly = null;
   }
   const d = mail.drop, [lx, ly] = mailSpot();
   if (d) {
     // The letter flutters down onto the bank
-    d.n++;
-    d.vy = Math.min(d.vy + 0.35 * L.k, 6 * L.k);
-    d.y += d.vy;
-    d.x += (lx - d.x) * 0.08 + Math.sin(d.n * 0.3) * 1.5 * L.k;
-    if (d.y >= ly) { mail.drop = null; landMail(); }
+    const u = Math.min(1,(performance.now()-d.start)/Math.max(1,d.end-d.start));
+    d.y = d.y0 + (ly-d.y0)*u*(.45+.55*u);
+    d.x = d.x0 + (lx-d.x0)*u + Math.sin(u*Math.PI*2)*Math.min(20,12*L.k);
+    letter.style.transform="translate3d("+d.x+"px,"+d.y+"px,0) rotate("+(Math.sin(u*Math.PI*2)*17)+"deg)";
+    if (u >= 1) { mail.drop = null; landMail(); }
   }
   if (mail.btn) placeMail();
 }
 // (the button over the letter, at least 44px across so it's easy to tap)
 function placeMail() {
-  const [lx, ly] = mailSpot(), w = MAIL_ART[0].length * cw, h = MAIL_ART.length * ch, bw = Math.max(44, w), bh = Math.max(44, h);
-  const x = lx + (w - bw) / 2, y = ly + (h - bh) / 2, wb = L.wooper.box;
-  // (when WOOPER wanders onto it, clicks there go to him)
-  const onIt = wb && wb[0] < x + bw && wb[0] + wb[2] > x && wb[1] < y + bh && wb[1] + wb[3] > y;
-  Object.assign(mail.btn.style, { left: `${x}px`, top: `${y}px`, width: `${bw}px`, height: `${bh}px`, pointerEvents: onIt ? "none" : "" });
+  const [x,y]=mailSpot(), w=mailWidth();
+  Object.assign(mail.btn.style,{left:x+"px",top:y+"px",width:w+"px",height:Math.max(44,w*.68)+"px",pointerEvents:"auto"});
 }
 function landMail() {
+  letter.remove();
+  clearTimeout(mail.timer);
+  mail.timer = null;
+  if (mail.btn) return;
   mailState("letter");
   const b = mail.btn = document.createElement("button");
   b.type = "button";
   b.className = "mail";
+  b.innerHTML = `<span class="paper" aria-hidden="true">Nathan Pham<br>Résumé PDF</span>${envelope}`;
   b.setAttribute("aria-label", "Open resume (new tab)");
   b.addEventListener("click", () => {
     openResume();
@@ -1732,6 +2244,7 @@ function keep(r) {
     o: [Math.round(r.x), Math.round(r.y)], rock: [Math.round(rock.x), Math.round(rock.y)], step: +(SONAR * cw).toFixed(2), max: Math.round(r.max),
     body: [Math.round(c.w), Math.round(c.h)], pre: r.pre, path: r.path, hit: r.hit, near: r.near || null, rockAt: r.rockAt,
   };
+  document.dispatchEvent(new Event("sonarrecord"));
   try { localStorage.setItem("echo", JSON.stringify(rec)); } catch { /* storage blocked */ }
 }
 
@@ -2657,10 +3170,40 @@ function paintActors() {
 // Sampling the painting into colored characters (see shade.js), only around the Pokémon:
 // each one's patch of the grid (merged where they overlap) is read and shaded on its own
 const shade = createShader();
+// Keep the painted edges and facial details underneath the ASCII texture.
+if (vivid) {
+  paintBig.style.cssText = "position:absolute;inset:0;pointer-events:none;filter:saturate(1.2) contrast(1.05)";
+  paintBig.setAttribute("aria-hidden","true");
+  canvas.before(paintBig);
+}
+// Where an actor's painting can reach: its art and margin, turned and stretched the way
+// paintActor draws it (the corners of that box, put through the same steps)
+function actorBox(d) {
+  const { def, s } = d, opt = d.opt || {}, pad = def.pad || 0, W = def.w * s, H = def.h * s;
+  let m = new DOMMatrix().translateSelf(d.x, d.y);
+  if (opt.rot) { const py = opt.mid ? H / 2 : H; m.translateSelf(W / 2, py).rotateSelf((opt.rot * 180) / Math.PI).translateSelf(-W / 2, -py); }
+  if (opt.sx != null || opt.sy != null) { const ay = opt.mid ? H / 2 : H; m.translateSelf(W / 2, ay).scaleSelf(opt.sx ?? 1, opt.sy ?? 1).translateSelf(-W / 2, -ay); }
+  m.scaleSelf(opt.flip ? -s : s, s);
+  if (opt.flip) m.translateSelf(-def.w, 0);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [px, py] of [[-pad, -pad], [def.w + pad, -pad], [-pad, def.h + pad], [def.w + pad, def.h + pad]]) {
+    const p = m.transformPoint({ x: px, y: py });
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  return [x0, y0, x1, y1];
+}
+let pigment;
 function sampleActors(list) {
+  if (vivid) {
+    if (pigment?.length !== cols * rows) pigment = new Uint8Array(cols * rows);
+    pigment.fill(0);
+    paintBig.style.width = cols * cw + "px";
+    paintBig.style.height = rows * ch + "px";
+  }
   let rects = list.map((d) => {
-    const w = d.def.w * d.s, h = d.def.h * d.s, m = Math.max(w, h) * 0.3 + (d.def.pad || 0) * d.s + 2 * cw;
-    return [Math.floor((d.x - m) / cw), Math.floor((d.y - m) / ch), Math.ceil((d.x + w + m) / cw), Math.ceil((d.y + h + m) / ch)];
+    // (with a cell more than the softening in shade.js reaches, so it comes out the same)
+    const [x0, y0, x1, y1] = actorBox(d), rx = Math.max(2, Math.round((6 / cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
+    return [Math.floor(x0 / cw) - rx, Math.floor(y0 / ch) - ry, Math.ceil(x1 / cw) + rx, Math.ceil(y1 / ch) + ry];
   }).map(([a, b, c, e]) => [Math.max(0, a), Math.max(0, b), Math.min(cols, c), Math.min(rows, e)]).filter(([a, b, c, e]) => c > a && e > b);
   for (let merged = true; merged;) {
     merged = false;
@@ -2681,7 +3224,7 @@ function sampleActors(list) {
   const ux1 = Math.max(...rects.map((r) => r[2])), uy1 = Math.max(...rects.map((r) => r[3]));
   const data = pg.getImageData(ux0 * SX, uy0 * SY, (ux1 - ux0) * SX, (uy1 - uy0) * SY).data;
   for (const [x0, y0, x1, y1] of rects) {
-    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb },
+    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment },
       { ox: x0, oy: y0, stride: cols, dx: x0 - ux0, dy: y0 - uy0, dataCols: ux1 - ux0 });
   }
 }
@@ -2698,7 +3241,7 @@ function drawTallGrass() {
     }
     for (let x = x0; x <= x1; x++) {
       const shake = inside && Math.abs(x - wc) < 9 && tick % 2 ? (x % 2 ? 1 : -1) : 0;
-      const pat = "\\|/"[x % 3];
+      const b = live() ? bend(x, 0) : 0, pat = Math.abs(b) > 0.3 ? (b > 0 ? "/" : "\\") : "\\|/"[x % 3];
       put(x, L.waterRow - 1, pat, INK.reed);
       if (x > x0 && x < x1) put(x + shake, L.waterRow - 2, pat, INK.grass);
       if (x > x0 + 1 && x < x1 - 1 && x % 3 !== 0) put(x + shake, L.waterRow - 3, x % 3 === 1 ? "/" : "\\", INK.leaf);
@@ -2730,7 +3273,7 @@ function stepTalk() {
   if (talk.queue.length) { talk.line = talk.queue.shift(); talk.shown = 0; talk.hold = 46; showTalk(); return; }
   if (--talk.idle <= 0) {
     const lines = (rain.on ? (rain.snow ? SNOW_LINES : real && real.kind === "storm" ? RAIN_LINES.concat(STORM_LINES) : RAIN_LINES) : PHASE_LINES[phase])
-      .concat(SEASON_LINES[season].filter((l) => snowing() || !/snow/i.test(l)), IDLE);
+      .concat(SEASON_LINES[season].filter((l) => (snowing() || !/snow/i.test(l)) && (covered() || !/froze/.test(l))), IDLE);
     let k;
     do k = Math.floor(Math.random() * lines.length); while (lines[k] === talk.lastIdle);
     talk.lastIdle = lines[k];
@@ -2948,20 +3491,28 @@ function row(x, y, s) {
 /* ---------- Frame ---------- */
 // One tick: the scenery, where everyone is, and what's drawn over them
 function update() {
-  chars.fill(32);
+  // (in Ann Arbor time, the route's scene underneath everything)
+  if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); }
+  else chars.fill(32);
   stepWeather();
+  if (live()) { heatAndFrost(); windPass(); }
+  skyOnly = !!route;
   drawSky();
-  drawShore();
+  if (!route) drawShore(); // (the route has its own far shore)
   drawClouds();
+  drawPassage();
+  skyOnly = false;
   drawFlies();
   drawWater();
   drawGlade();
+  drawGlint();
   drawPads();
-  drawBank();
+  if (!route) drawBank();
   drawReeds();
   drawRipples();
   drawSurf();
-  drawRain();
+  if (route && route.fadeOn) fadeTick();
+  if (live()) drawFalls(); else drawRain();
   drawFog();
   drawBolt();
   drawSeason();
@@ -2975,10 +3526,42 @@ function update() {
   chars = overChars; inks = overInks;
   overChars.fill(0);
   drawTallGrass();
+  drawDrift();
   drawOverlays();
   chars = c; inks = k;
   stepTalk();
   updateTag();
+}
+
+const pondDirector = director("Pond");
+const neighbors = [WOOPER,QUAGSIRE,LAPRAS,SWABLU,WINGULL,ALTARIA];
+function playPondPair(list, time) {
+  const points = [], actors = [];
+  for (const d of list) {
+    const i = neighbors.indexOf(d.def);
+    if (i===0 && (L.entry || L.together || L.wooper.evolve || L.wooper.sleep)) continue;
+    if (i===1 && (L.entry || L.together || L.quag.dive != null)) continue;
+    if (i < 0) continue;
+    const x = d.x + d.def.w*d.s/2, y = d.y + d.def.h*d.s*.24;
+    if (x < 0 || x > W || y < 0 || y > L.waterY + ch) continue;
+    points[i]={x,y:d.y+d.def.h*d.s*.5,w:d.def.w*d.s,h:d.def.h*d.s};
+    actors[i] = d;
+  }
+  const {e,t} = pondDirector(time,points,!!(grip || reduceMotion.matches));
+  if (!e) return;
+  const action=stagePair(e,t,points,{W,H,cw,ch,light});
+  for(const id of [e.a,e.b]){
+    const d=actors[id],pose=action.poses[id],power=pose.power;
+    const opt={...d.opt,rot:(d.opt.rot||0)+pose.r,sy:(d.opt.sy??1)*(1+pose.s),sx:(d.opt.sx??1)*(1-pose.s*.45)};
+    if(opt.wet!=null)opt.wet-=pose.y/d.s;
+    const st={...d.st};
+    if(id===0){st.lift=power*.48;st.tilt=pose.r*.66;if(power>.5)st.mood='happy'}
+    if(id===1){st.up=Math.max(st.up||0,power);st.reach=pose.r*2}
+    if(id>=3)st.amp=((st.amp??.7)+power*.4)*(1-(pose.fold||0));
+    if(pose.fold)st.fold=pose.fold;
+    list[list.indexOf(d)]={...d,x:d.x+pose.x,y:d.y+pose.y,st,opt};
+  }
+  return action;
 }
 
 // One frame, a of the way from last tick to this one
@@ -2997,14 +3580,33 @@ function compose(a) {
       d.opt = { ...d.opt, wet: wet != null && wet < d.def.h ? wet : undefined };
     }
   }
+  const action=playPondPair(now,tick+a);
   for (const d of now) paintActor(d.def, d.x, d.y, d.s, d.st, d.opt);
   sampleActors(now);
+  // (only for those on the ground or the water: the birds keep the scene behind them)
+  if (route) { solidActors(now); patchWash(actorSpans.filter((s) => !s[4])); }
+  if (peeking) peeking.actors = { chars: chars.slice(), rgb: rgb.slice(), boxes: now.map((d) => ({ wooper: d.def === SPRITES.wooper, box: actorBox(d) })) };
+  action?.paint((x,y,c,n)=>{if(!inIntro(x,y))putRgb(x,y,c,n)});
   reflect(tick + a);
   if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
-  for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; }
-  drawMailArt();
+  for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; if (route && inks[i] === DIRECT) rgb[i] = overRgb[i]; }
+
 }
 function frame() { update(); compose(1); render(); }
+// (for the tests: this tick's cells at each step, and the route's, as copies)
+let peeking = null;
+export function peek() {
+  if (!L) return null;
+  peeking = {};
+  compose(1);
+  const out = { ...peeking, cols, rows, cw, ch, waterRow: L.waterRow, bankEnd: L.bankEnd, base: { chars: baseChars.slice(), rgb: baseRgb.slice() },
+    over: { chars: overChars.slice(), inks: overInks.slice() }, frame: { chars: chars.slice(), rgb: rgb.slice() }, DIRECT,
+    route: route && { chars: route.base.slice(), rgb: route.rgb.slice(), sky: route.sky.slice(), snow: route.snow.slice(), snowRows: route.snowRows, ice: route.ice.slice(), wash: route.wash.slice() },
+    spans: { wooper: actorSpans.filter((s) => s[3]).map((s) => s.slice(0, 3)), fliers: actorSpans.filter((s) => s[4]).map((s) => s.slice(0, 3)), ground: actorSpans.filter((s) => !s[4]).map((s) => s.slice(0, 3)) }, plain: route && Array.from(route.plain),
+    drops: (L.fall || []).map((d) => [d.x, d.y, d.drawn ? 1 : 0]), fogBands: fogCells, leaned, feel: { ...feel, want: undefined } };
+  peeking = null;
+  return out;
+}
 
 // Everyone above the water shows in it, faint, upside down and broken up by the waves. Near
 // the surface it's a true mirror; further down, more and more of the sky above is squeezed
@@ -3020,7 +3622,7 @@ function reflect(t) {
     const fade = 0.42 + 0.4 * f, wob = Math.round(Math.sin(k * 0.8 + t * 0.3) * (0.6 + f * 1.6));
     for (let x = 0; x < cols; x++) {
       const i = y * cols + x, sx = x + wob;
-      if (sx < 0 || sx >= cols || !isWater(x, y) || chars[i] !== baseChars[i] || inks[i] !== baseInks[i]) continue;
+      if (sx < 0 || sx >= cols || !isWater(x, y) || (route && route.ice[i]) || chars[i] !== baseChars[i] || inks[i] !== baseInks[i]) continue;
       const j = src * cols + sx, c = chars[j];
       if (c === 32 || (c === baseChars[j] && inks[j] === baseInks[j])) continue; // (only the Pokémon)
       if (Math.sin(x * 0.45 + k * 1.9 + t * 0.25) > 0.5 - f * 0.45 || rippled(x, y)) continue;
@@ -3042,20 +3644,25 @@ function styleFor(i) {
 
 // Painting runs of same-colored characters
 function render() {
+  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT, bolt.t >= 3 ? (light ? [1, 1, 1, 0.35] : [200 / 255, 220 / 255, 1, 0.07]) : null, pigment); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (bolt.t >= 3) { ctx.fillStyle = light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)"; ctx.fillRect(0, 0, W, H); }
-  let current = "";
+  let current = "", heavy = false;
+  ctx.font = measure.font;
   for (let y = 0; y < rows; y++) {
     const base = y * cols;
     let x = 0;
     while (x < cols) {
       const i = base + x;
       if (chars[i] === 32) { x++; continue; }
+      const bold = !!pigment?.[i];
+      if (heavy !== bold) { ctx.font = bold ? "800 " + measure.font : measure.font; heavy = bold; }
       const style = styleFor(i);
       let s = "", end = x;
       while (end < cols) {
         const j = base + end;
+        if (!!pigment?.[j] !== bold) break;
         if (chars[j] === 32) {
           if (end + 1 >= cols || chars[j + 1] === 32 || styleFor(j + 1) !== style) break;
         } else if (styleFor(j) !== style) break;
@@ -3076,17 +3683,22 @@ function loop(now) {
   if (acc > 500) acc = TICK_MS;
   let stepped = false;
   while (acc >= TICK_MS) { tick++; acc -= TICK_MS; stepped = true; }
-  if (stepped) update();
+  let spent = 0;
+  if (stepped) { const t = performance.now(); update(); spent = performance.now() - t; }
   const sub = Math.min(SUB - 1, Math.floor((acc / TICK_MS) * SUB));
   if (stepped || sub !== lastSub) {
     lastSub = sub;
     const t0 = performance.now();
     compose(sub / SUB); render();
     frameMs += (performance.now() - t0 - frameMs) * 0.05;
-    SUB = frameMs > 14 ? 1 : frameMs > 8 ? 2 : 3;
+    timed.ms += spent + performance.now() - t0; timed.up += spent; timed.n++;
+    SUB = frameMs > 14 ? 1 : frameMs > 8 ? 2 : frameMs > 5 ? 3 : 4;
   }
 }
 let lastSub = -1;
+// (for the tests: the average time a frame took, update + compose + render, since the last ask)
+let timed = { ms: 0, up: 0, n: 0 };
+export function frameTime() { const out = { ms: timed.n ? timed.ms / timed.n : 0, up: timed.n ? timed.up / timed.n : 0, n: timed.n }; timed = { ms: 0, up: 0, n: 0 }; return out; }
 
 /* ---------- Controls ---------- */
 function setRunning(on) {
@@ -3160,11 +3772,21 @@ document.addEventListener("pond:cmd", (e) => {
   }
 });
 
+function tapGlint(x, y) {
+  if (!running || reduceMotion.matches) return;
+  shine(x, y);
+  sparkle(x - 3 * cw, y - ch);
+  sparkle(x + 2 * cw, y - 2 * ch);
+  if (y >= L.waterY - ch) {
+    L.ripples.push({ x: Math.round(x / cw), y: Math.max(L.waterRow, Math.round(y / ch)), age: 0, life: 12, size: 0.7 });
+  }
+}
+
 // Poking a Pokémon makes it react; poking open water casts a line (see Fishing)
 function poke(e) {
   const p = local(e);
   // (when something's biting, a click anywhere reels it in)
-  if (fish && fish.state === "bite") { hook(); if (!running) frame(); return; }
+  if (fish && fish.state === "bite") { tapGlint(fish.x, L.waterY); hook(); if (!running) frame(); return; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   if (legend.on && hit(legend.box, p)) {
     if (legend.on.who === "suicune" && !dexBusy) { dexBusy = true; dexEntry(245).then((t) => { dexBusy = false; say("SUICUNE: " + t, true); }); }
@@ -3210,7 +3832,11 @@ function poke(e) {
       if (fish && fish.state === "wait") hook();
       else if (!fish && p.x > L.bankEnd * cw) cast(p.x);
     }
+    if (!running) frame();
+    return;
   }
+  else return;
+  tapGlint(p.x, p.y);
   if (!running) frame();
 }
 
@@ -3286,10 +3912,10 @@ if (sonarBtn) {
 pauseBtn.addEventListener("click", () => setRunning(!running));
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { resize(); sonar.aim = null; placeAim(); frame(); });
-document.addEventListener("themechange", () => { if (!L) return; readPalette(); frame(); });
+document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up
-Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast()]).then(() => {
+Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(), Promise.race([huron(), new Promise((r) => setTimeout(r, 600))])]).then(() => {
   readPalette();
   resize();
   if (SHINY === "lapras" && !L.showLapras) SHINY = "quag"; // (Lapras stays home on phones)
@@ -3317,7 +3943,9 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   let arrived = false;
   try { arrived = !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
-  if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); }
-  else annArbor().then(setReal);
+  const weatherDone = () => { weatherSaid = true; tellRiver(); };
+  if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }
+  // (paused, the pond still shows the weather once it's known)
+  else annArbor().then((wx) => { setReal(wx); weatherDone(); if (!running) frame(); });
   frame();
 });

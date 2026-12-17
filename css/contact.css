@@ -1,0 +1,36 @@
+.gear .gear__phone { width: min(29rem, 100%); min-width: 0; padding-bottom: .5rem; }
+.gear__top { font-weight: 700; flex-wrap: wrap; gap: .5rem; padding-bottom: 1rem; }
+.gear__clock { font-weight: 400; }
+.postmark { float: right; width: 18%; max-width: 64px; transform: rotate(6deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .postmark { transition: transform .22s ease-out; }
+  .gear__screen:is(:hover,:focus-within) .postmark { transform: rotate(-3deg) translateY(-3px); }
+}
+.gear__screen { padding: 1.5rem 1.25rem .65rem; }
+.gear__screen h1 { font-size: clamp(1.45rem, 6.7vw, 2rem); text-wrap: balance; }
+.gear__screen .gear__mail { font-size: clamp(1rem, 4vw, 1.18rem); }
+.gear__actions { margin-top: 1.35rem; flex-wrap: wrap; }
+.gear__btn { flex: 1 0 auto; justify-content: center; padding-inline: .6rem; }
+.gear__btn[hidden] { display: none; }
+.gear__actions a { background: var(--text); color: var(--bg); }
+.gear__actions a:hover { background: var(--link); }
+.gear__said { padding: .45rem 0; min-height: 2.35rem; }
+.gear__links { border-top: 1px solid var(--rule); margin: 0; justify-content: space-between; flex-wrap: wrap; gap: 0 .7rem; }
+.gear__links a, .gear__save { display: inline-flex; align-items: center; min-height: 44px; }
+.gear__save { display: flex; justify-content: center; margin-top: .35rem; font-size: .82rem; color: var(--text); text-underline-offset: .22em; }
+@media (max-width: 400px) {
+  .gear__screen { padding-inline: .75rem; }
+  .gear__links, .gear__save, .gear__btn { font-size: .77rem; }
+}
+.sky-band { overflow: clip; }
+.gear.page{width:min(65rem,100%);gap:clamp(1.5rem,5vw,4rem);align-items:start}
+.compose{width:min(29rem,100%);min-width:0}
+.compose h2{font:400 2rem/1.2 var(--serif-display);margin:0}
+.compose p{font-size:1rem;line-height:1.45;margin:.6rem 0;color:var(--text)}
+.compose label{display:block;margin:1rem 0;font:.86rem var(--mono)}
+.compose :is(input,textarea){display:block;width:100%;min-height:44px;resize:vertical;margin-top:.4rem;background:var(--bg);color:var(--text);border:1px solid var(--muted);border-radius:5px;padding:.65rem;font:1rem/1.4 system-ui}
+.compose :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+.compose :is(input,textarea):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.compose button{padding-inline:1rem;min-height:44px;font:.88rem var(--mono)}
+@media(min-width:880px){.gear.page:has(.compose:not([hidden])){grid-template-columns:1fr 1fr}}
+@media(max-width:879px){.gear.page{padding-top:1.2rem}}
