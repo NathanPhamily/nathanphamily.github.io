@@ -3,6 +3,8 @@
 let ac = null, out = null, noise = null;
 let on = false;
 try { on = localStorage.getItem("sound") === "on"; } catch { /* storage blocked */ }
+let cues=true;
+try { cues=localStorage.getItem('pond-ui-sounds')!=='off' } catch {}
 const last = {};
 
 function wake() {
@@ -85,6 +87,9 @@ function realCry(key) {
 }
 
 const SOUNDS = {
+  button:()=>tone(590,0,.065,{type:'sine',vol:.23,to:790}),
+  trail:()=>run([523,784],.065,{type:'triangle',vol:.25}),
+  stamp:()=>run([659,830,988,1318],.10,{type:'triangle',vol:.42}),
   text: () => tone(1180, 0, 0.03, { vol: 0.12 }),
   splash: (n = 6) => hiss(0, 0.18 + Math.min(n, 26) * 0.012, 2600, 260, 0.25 + Math.min(n, 26) * 0.012),
   bubble: () => tone(380, 0, 0.09, { type: "sine", vol: 0.5, to: 950 }),
@@ -105,10 +110,11 @@ const SOUNDS = {
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)
-const GAP = { text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
+const GAP = { button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
 
 // (nothing until a click or key press has started the sound; until then ac is null)
 export function sfx(name, arg) {
+  if(!cues && ['button','stamp','trail'].includes(name))return;
   if (!on || !ac || document.hidden || !SOUNDS[name]) return;
   const now = performance.now();
   if (now - (last[name] || 0) < (GAP[name] || 0)) return;
@@ -119,6 +125,7 @@ export const soundOn = () => on;
 export function setSound(next) {
   on = !!next;
   try { on ? localStorage.setItem("sound", "on") : localStorage.removeItem("sound"); } catch { /* storage blocked */ }
+  if(out)out.gain.value=on ? .16 : 0;
   if (on && wake()) sfx("pop");
   label();
   document.dispatchEvent(new Event("soundchange"));
@@ -131,3 +138,21 @@ function label() {
 }
 for (const b of document.querySelectorAll("[data-sound]")) b.addEventListener("click", () => setSound(!on));
 label();
+
+const options=document.getElementById('links');
+if(options){
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='cue-toggle';
+ const describe=()=>{
+  button.setAttribute('aria-pressed',String(cues));
+  button.textContent='Button sounds · '+(cues?'On':'Off');
+ };
+ button.onclick=()=>{
+  cues=!cues;
+  try{localStorage.setItem('pond-ui-sounds',cues?'on':'off')}catch{}
+  describe();
+ };
+ describe();
+ options.append(button);
+}

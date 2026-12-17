@@ -1,3 +1,5 @@
+import { director, stagePair, due, reserve } from "./encounters.js";
+import { seabed } from "./reef.js?v=route28-clean2";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the daycare at the bottom.
@@ -17,15 +19,16 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 if (section && document.documentElement.classList.contains("deep-in")) {
   section.hidden = false;
   const canvas = section.querySelector("canvas"), hint = section.querySelector(".deep__hint"), up = section.querySelector(".deep__up");
-  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
+  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
+
   // Who swims where: depth is a share of the whole dive, speed in pixels a tick. Each starts
   // at its own depth and wanders up and down its range, so neighbors' waters overlap
   // (CHINCHOU even goes down into the dark, lures and all)
   const swimmers = [
-    { name: "MANTINE", def: MANTINE, depth: 0.14, range: [0.08, 0.34], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
-    { name: "HORSEA", def: HORSEA, depth: 0.28, range: [0.17, 0.46], size: 0.5, speed: 0.5, bob: 16, dir: 1 },
-    { name: "WAILMER", def: WAILMER, depth: 0.415, range: [0.3, 0.64], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
-    { name: "CHINCHOU", def: CHINCHOU, depth: 0.55, range: [0.42, 0.86], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
+    { name: "MANTINE", def: MANTINE, depth: 0.065, range: [0.045, 0.20], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
+    { name: "HORSEA", def: HORSEA, depth: 0.214, range: [0.15, 0.4], size: 0.5, speed: 0.5, bob: 16, dir: 1 },
+    { name: "WAILMER", def: WAILMER, depth: 0.36, range: [0.28, 0.56], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
+    { name: "CHINCHOU", def: CHINCHOU, depth: 0.59, range: [0.46, 0.74], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
   ];
   for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
@@ -40,25 +43,30 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   /* ---------- The abyss: past CHINCHOU it gets dark. LANTURN swims after your pointer (on a
      phone it wanders, and goes where you tap), and only what its light reaches shows:
      something enormous drifting by, and a chest on a ledge with the resume inside ---------- */
+  const reefDirector=director("Reef"), abyssDirector=director("Abyss");
+  let sub=0, deepPair={}, deepPoints=[], whalePose=null, lanPoseOffset=null;
+  const blendPose=(m,key)=>m.prev && !m.hold && Math.abs(m[key]-m.prev[key])<G.W*.45
+    ? m.prev[key]+(m[key]-m.prev[key])*sub : m[key];
   const DARK = [0.6, 0.7], LIFT = [0.95, 1]; // (where it gets dark, and light again by the daycare)
   const ctx = canvas.getContext("2d"), shade = document.createElement("canvas"), sg = shade.getContext("2d");
   const lan = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, on: false, aim: null, aimT: 0, met: false };
-  const whale = { depth: 0.775, x: null, dir: 1, met: false };
-  // WAILORD: wider than the screen, but kept inside the darkest part of the dive
+  const whale = { depth: 0.83, x: null, dir: 1, met: false };
+  // WAILORD: leave room for the tail and escort in the abyss
   function whaleBox(top, H) {
-    const s = Math.min((1.4 * G.W) / WAILORD.w, (0.15 * H) / WAILORD.h), w = WAILORD.w * s, h = WAILORD.h * s;
-    return [whale.x ?? 0, whale.depth * H - top - h / 2, w, h];
+    const s = Math.min((0.87 * G.W) / WAILORD.w, (0.65 * G.H) / WAILORD.h), w = WAILORD.w * s, h = WAILORD.h * s;
+    const bob=reduceMotion.matches?0:Math.sin((tick+sub)*.047)*h*.054;
+    return [(whale.x ?? 0)+(whalePose?.x||0), whale.depth*H-top-h/2+bob+(whalePose?.y||0),w,h];
   }
-  const chest = { depth: 0.895, open: false, box: null, press: false };
+  const chest = { depth: 0.935, open: false, box: null, press: false };
   const RESUME = "assets/nathan-pham-resume.pdf";
   const band = (top, H) => ({ a0: DARK[0] * H - top, a1: DARK[1] * H - top, b0: LIFT[0] * H - top, b1: LIFT[1] * H - top });
-  const lightR = () => Math.max(90, Math.min(170, G.W * 0.13)) * (1 + Math.sin(tick * 0.4) * 0.02);
+  const lightR = () => Math.max(90, Math.min(170, G.W * 0.155)) * (1 + Math.sin(tick * 0.19) * 0.04 + (lanPoseOffset?.power||0)*.32);
   // LANTURN is placed so the middle of its two lures sits at lan.x, lan.y, tipping its nose
   // the way it's swimming; this is where it and its lures are drawn right now
   function lanPose() {
     const s = Math.max(96, 0.16 * Math.min(G.W, 900)) / LANTURN.w, flip = lan.dir > 0, [[ax, ay], [bx, by]] = LANTURN.lures;
     const fx = (x) => (flip ? LANTURN.w - x : x);
-    const x0 = lan.x - ((fx(ax) + fx(bx)) / 2) * s, y0 = lan.y - ((ay + by) / 2) * s;
+    const x0 = (lan.prev?blendPose(lan,"x"):lan.x)+(lanPoseOffset?.x||0) - ((fx(ax) + fx(bx)) / 2) * s, y0 = (lan.prev?blendPose(lan,"y"):lan.y)+(lanPoseOffset?.y||0) - ((ay + by) / 2) * s;
     const rot = reduceMotion.matches ? 0 : lan.dir * Math.max(-0.18, Math.min(0.18, lan.vy * 0.03));
     const px = x0 + (LANTURN.w * s) / 2, py = y0 + LANTURN.h * s, cos = Math.cos(rot), sin = Math.sin(rot);
     const lures = LANTURN.lures.map(([x, y]) => {
@@ -76,6 +84,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const was = lan.on;
     lan.on = a1 < G.H * 0.85 && b0 > G.H * 0.15;
     if (!lan.on) return;
+    if (!was) lan.prev=null;
     const lo = Math.max(a0 + 30 * k, 40), hi = Math.min(b1 - 40 * k, G.H - 50);
     if (!was) {
       Object.assign(lan, { x: G.W * 0.5, y: Math.min(G.H + 40, hi + 80), vx: 0, vy: 0 });
@@ -84,7 +93,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // Following the pointer, or wandering about on its own
     let tx, ty;
     if (lan.aim && (lan.aimT === Infinity || lan.aimT-- > 0)) { tx = lan.aim.x; ty = lan.aim.y; }
-    else { lan.aim = null; tx = G.W * (0.5 + 0.3 * Math.sin(tick * 0.011)); ty = (lo + hi) / 2 + (hi - lo) * 0.35 * Math.sin(tick * 0.017); }
+    else { lan.aim = null; tx=G.W*(.54+.25*Math.sin(tick*.023)); ty=whale.depth*H-top+(hi-lo)*.24*Math.sin(tick*.031); }
     ty = Math.max(lo, Math.min(Math.max(lo, hi), ty));
     if (reduceMotion.matches) { if (Math.abs(tx - lan.x) > 2) lan.dir = tx > lan.x ? 1 : -1; lan.x = tx; lan.y = ty; }
     else {
@@ -95,10 +104,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (Math.abs(lan.vx) > 0.6) lan.dir = lan.vx > 0 ? 1 : -1;
     if (!reduceMotion.matches && tick % 9 === 0) bubbles.push({ x: lan.x / G.cw + lan.dir * 3, y: (top + lan.y) / G.ch + 2, v: 0.3, life: 30 });
     // Something enormous, drifting across
-    if (whale.x == null) whale.x = G.W * 0.2;
-    if (!reduceMotion.matches && !kyo.on) whale.x += whale.dir * 0.6 * k; // (it waits while KYOGRE passes)
+    const span=whaleBox(top,H)[2];
+    if (whale.x == null) whale.x = (G.W-span)*.42;
+    // Keep the eye and most of the body in the lightable part of the viewport.
+    if (!reduceMotion.matches && !kyo.on) whale.x += ((G.W-span)*.5+G.W*.21*Math.sin(tick*.012)-whale.x)*.045; // (it waits while KYOGRE passes)
     const [wx, wy, ww, wh] = whaleBox(top, H), l = lure();
-    if (wx > G.W + 20) whale.x = -ww - 20;
+
     if (!whale.met && ((l.x - wx - ww / 2) / (ww * 0.45)) ** 2 + ((l.y - wy - wh / 2) / (wh * 0.4)) ** 2 < 1) {
       whale.met = true; say("Something enormous is drifting by in the dark...", 4500); sfx("whale");
     }
@@ -109,7 +120,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (whale.x == null) return;
     const [x, y, w, h] = whaleBox(top, H);
     if (y > G.H || y + h < 0) return;
-    G.actor(WAILORD, x, y, w / WAILORD.w, { t: tick }, { flip: whale.dir > 0 });
+    const phase=reduceMotion.matches?0:tick+sub;
+    G.actor(WAILORD,x,y,w/WAILORD.w,{t:phase},{flip:whale.dir>0,
+      rot:.021*Math.sin(phase*.033)+(whalePose?.r||0)*.45, sy:1+.018*Math.sin(phase*.055)+(whalePose?.s||0)});
+    if (!reduceMotion.matches) for(let j=0;j<8;j++){
+      const a=(phase/47+j*.125)%1;
+      G.put((x+w*.62+Math.sin(j*19+a*5)*a*30)/G.cw,(y+.13*h-a*h*.68)/G.ch,a<.45?"o":".",G.INK.foam);
+    }
   }
   // KYOGRE: now and then (always with ?legend=kyogre) it passes once through the deep, under
   // WAILORD, its markings glowing faintly in the dark
@@ -152,47 +169,55 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     return { x: x + (whale.dir > 0 ? WAILORD.w - ex : ex) * s, y: y + ey * s };
   };
   // The chest on its ledge (open once found): drawn over whatever swims behind it, edged in gold
-  const CHEST = {
-    shut: [" .--------. ", "/__________\\", "|====[]====|", "|::::::::::|", "'----------'"],
-    open: [" .--------. ", " |~~~~~~~~| ", "/**********\\", "|****[]****|", "'----------'"],
+  const treasure=document.createElement("button"),prize=document.createElement("a"),door=document.createElement("a");
+  treasure.className="treasure";
+  treasure.setAttribute("aria-label","Open treasure chest");
+  treasure.setAttribute("aria-expanded","false");
+  prize.className="prize";prize.textContent="Résumé ↗";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
+  door.className="daydoor";door.textContent="Lantern Cove ↓";door.href="#daycare";
+  for(const item of [treasure,prize,door]){item.hidden=true;view.append(item)}
+  treasure.onclick=()=>{
+    chest.open=!chest.open;
+    prize.hidden = !chest.open;
+    treasure.setAttribute("aria-expanded",String(chest.open));
+    treasure.setAttribute("aria-label",chest.open?"Close treasure chest":"Open treasure chest");
+    if(chest.open){sfx("caught");say("You found my résumé!",2600)}
+    redraw();
   };
-  const ROCK = ["   .-'''''''''''-.", " .'  .   ,    .   '.", "/  ,    .   '    ,  \\"];
-  function drawChest(row0, H) {
-    const { INK } = G, cy = Math.round((chest.depth * H) / G.ch - row0), cx = Math.round(G.cols * 0.74);
-    chest.box = null;
-    if (cy < -8 || cy > G.rows + 8) return;
-    // (a pillar of rock under it, down to the sand)
-    const sand = Math.round(H / G.ch - row0) - 3;
-    for (let y = cy + 3; y < sand && y < G.rows; y++) {
-      const j = y - cy, wob = Math.round(Math.sin(j * 0.7) * 0.8);
-      G.row(cx - 4 + wob, y, "|" + " ".repeat(19 - 2 * wob) + "|", INK.water);
-      if (j % 3 === 0) G.put(cx + 2 + ((j * 5) % 11), y, (j * 7) % 2 ? "." : ",", INK.water);
+  function drawChest(row0,H){
+    const cy=Math.round(chest.depth*H/G.ch-row0),cx=Math.round(G.cols*.68);
+    const x=cx*G.cw,y=cy*G.ch;
+    const bottom=H-row0*G.ch;
+    door.hidden=bottom>G.H+18;
+    door.style.top=(bottom-G.ch*(7+Math.min(38,G.cols*.215)*.55))+"px";
+    treasure.hidden=y<42||y>G.H+8;
+    prize.hidden=treasure.hidden||!chest.open;
+    chest.box=null;
+    if(cy< -10||cy>G.rows+12)return;
+    treasure.style.left=prize.style.left=x+"px";
+    treasure.style.top=y+"px";prize.style.top=(y-62)+"px";
+    chest.box=[x-38,y-50,76,50];
+    for(let i=-12;i<=13;i++){
+      const ht=roundHeight(i);
+      for(let j=0;j<ht;j++){
+        const k=cy+j+Math.floor(Math.abs(i)*.14);
+        G.putRgb(cx+i,k,j?"#%:."[(i+12+j*3)%4]:"=",j?0x467790:0x84cdc4);
+      }
     }
-    ROCK.forEach((r, i) => { const lead = r.search(/\S/); G.row(cx - 4 + lead, cy + i, r.slice(lead), INK.water); });
-    const rows = chest.open ? CHEST.open : CHEST.shut, y0 = cy - rows.length;
-    rows.forEach((r, i) => {
-      const lead = r.search(/\S/), body = r.trim();
-      G.row(cx + lead, y0 + i, body, chest.open && (i === 2 || i === 3) ? INK.gold : INK.mud);
-      // (the outline, and the lock)
-      if (i === 0 || i === rows.length - 1) G.text(cx + lead, y0 + i, body, INK.gold);
-      else { G.put(cx + lead, y0 + i, body[0], INK.gold); G.put(cx + lead + body.length - 1, y0 + i, body.at(-1), INK.gold); }
-      const lock = r.indexOf("[]");
-      if (lock >= 0) G.text(cx + lock, y0 + i, "[]", INK.gold);
-    });
-    chest.box = [cx * G.cw, y0 * G.ch, 12 * G.cw, rows.length * G.ch];
-    if (chest.open && tick % 4 === 0) sparks.push({ x: cx + 2 + Math.random() * 8, y: row0 + y0, age: 0 });
+    function roundHeight(i){return Math.round((1-Math.abs(i)/14)*(H/G.ch-row0-cy-3))}
+    if(chest.open&&tick%5===0&&chest.lastSpark!==tick){chest.lastSpark=tick;sparks.push({x:cx+Math.random()*12-6,y:row0+cy-5,age:0})}
   }
   function drawLanturn() {
     if (!lan.on) return;
     const P = lanPose();
-    G.actor(LANTURN, P.x0, P.y0, P.s, { t: tick }, { flip: P.flip, rot: P.rot });
+    G.actor(LANTURN, P.x0, P.y0, P.s, { t: tick+sub }, { flip: P.flip, rot: P.rot+(lanPoseOffset?.r||0)*.6 });
   }
   // The dark itself: a layer over everything below CHINCHOU with a hole where the light is
   function drawDark(top, H) {
     const { a0, a1, b0, b1 } = band(top, H);
     if (a0 > G.H || b1 < 0) return;
     const light = document.documentElement.dataset.theme === "light";
-    const ink = light ? "14, 28, 38" : "3, 6, 5", most = 0.95;
+    const ink = light ? "6, 29, 59" : "3, 10, 34", most = light ? 0.75 : 0.55;
     sg.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     sg.globalCompositeOperation = "source-over";
     sg.clearRect(0, 0, G.W, G.H);
@@ -203,6 +228,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     gr.addColorStop(1, `rgba(${ink}, 0)`);
     sg.fillStyle = gr;
     sg.fillRect(0, 0, G.W, G.H);
+    if (whale.x != null) {
+      const [wx,wy,ww,wh]=whaleBox(top,H);
+      sg.save(); sg.globalCompositeOperation="destination-out";
+      sg.translate(wx+ww*.51,wy+wh*.48); sg.scale(ww*.68,wh*.94);
+      const rim=sg.createRadialGradient(0,0,0,0,0,1);
+      rim.addColorStop(0,"rgba(0,0,0,.66)");rim.addColorStop(.58,"rgba(0,0,0,.58)");rim.addColorStop(1,"transparent");
+      sg.fillStyle=rim;sg.fillRect(-1,-1,2,2);sg.restore();
+    }
     if (lan.on) {
       const { x, y } = lure(), R = lightR();
       sg.globalCompositeOperation = "destination-out";
@@ -724,7 +757,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     return rows.map((r) => r.trimEnd().padEnd(msg.length * 3 - 1));
   }
-  const ruins = { depth: 0.875, seen: false, rows: null, x: 0 };
+  const ruins = { depth: 0.716, seen: false, rows: null, x: 0 };
   function buildRuins() {
     const b = braille(RUIN_MSG), n = b[0].length, door = Math.floor(n / 2) - 3, side = (s) => " |#|  " + s + "  |#| ";
     const blank = side(" ".repeat(n)), gap = (a) => " ".repeat(door) + a + " ".repeat(n - door - a.length);
@@ -743,6 +776,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function drawRuins(row0, H) {
+    ruins.box = null;
     if (!ruins.rows) return;
     const y0 = Math.round((ruins.depth * H) / G.ch - row0) - ruins.rows.length;
     if (y0 > G.rows || y0 + ruins.rows.length < 0) return;
@@ -774,9 +808,40 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   /* ---------- Where you are: a sign slides in with the area's name as you swim into it,
      the way the games show it, and a dark patch marks where you dove in ---------- */
   const bannerEl = section.querySelector("[data-banner]");
+  // Route 28 nods to the class of 2028. Boundaries use the same world grid as reef.js.
+  const habitats = [
+    [0, "Sunlit Shallows", .053, "Swim down through seven habitats, or choose a stop above."],
+    [.13, "Fan Reef", .21, "Look for bubble trails rising through the coral."],
+    [.30, "Kelp Forest", .40, "Brush the kelp to stir up a wild encounter."],
+    [.48, "Sunken Arch", .555, "Look for the broken arch and the sunken clock tower."],
+    [.62, "Glow Vents", .67, "Trail your pointer or tap to light the plankton."],
+    [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
+    [.92, "Lantern Cove", .95, "Open the golden chest, then visit the lakeside daycare."]
+  ];
+  const nav = document.createElement("nav");
+  nav.className = "dive-nav";
+  nav.setAttribute("aria-label", "Underwater route 28");
+  const picker = document.createElement("select");
+  picker.setAttribute("aria-label", "Choose a dive stop");
+  habitats.forEach(([, name], i) => picker.add(new Option("0" + (i + 1) + "  " + name, i)));
+  const projects = document.createElement("a");
+  projects.href = "projects.html";
+  projects.textContent = "Projects →";
+  if (up) { up.textContent = "↑ Pond"; up.className = "back-pond"; nav.append(up); }
+  nav.append(picker, projects);
+  view.append(nav);
+  picker.addEventListener("change", () => {
+    const {H} = depthAt(), height = G.H || view.clientHeight;
+    const destination = Math.max(0, Math.min(H-height, +picker.value === 0 ? 0 : habitats[+picker.value][2]*H-height/2));
+    window.scrollTo({top: section.offsetTop + destination, behavior: reduceMotion.matches ? "instant" : "smooth"});
+  });
+  const habitatAt = f => Math.max(0, habitats.findLastIndex(([limit]) => f >= limit));
+  let currentStop = -1;
+  if(hint) hint.textContent = habitats[0][3];
   let area = "", areaNext = "", areaT = 0;
-  function banner(name) {
+  function banner(name,stop=currentStop) {
     if (!bannerEl) return;
+    bannerEl.querySelector("small").textContent = "ROUTE 28   /   " + (stop + 1) + " OF 7";
     bannerEl.querySelector("b").textContent = name;
     bannerEl.classList.remove("is-on");
     void bannerEl.offsetWidth;
@@ -786,9 +851,31 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function stepArea(top, H, p, now) {
     const f = (top + G.H / 2) / H;
-    const name = p > 0.97 ? "THE DAYCARE" : f < 0.27 ? "WOOPER POND" : f < 0.62 ? "SEAWEED REEF" : "THE ABYSS";
-    if (name !== areaNext) { areaNext = name; areaT = 0; }
-    if (name !== area && (now || ++areaT > 6)) { area = name; banner(name); }
+    const name = habitats[habitatAt(f)][1].toUpperCase();
+    if (name !== areaNext) { areaNext = name; areaT = 0; bannerEl?.classList.remove("is-on"); }
+    if (name !== area && (now || ++areaT >= 2)) { area = name; banner(name,habitatAt(f)); }
+  }
+  // Mooring lights and reed knots mark the path down.
+  function drawTrail(row0, H, t) {
+    const count = G.cols;
+    const paint = (x, y, str, color) => {
+      for(let j=0; j<str.length; j++) if(str[j]!==" ") G.putRgb(x+j,y,str[j],color);
+    };
+    const phase = reduceMotion.matches ? 0 : t;
+    for (const [i,[at]] of habitats.entries()) {
+      const y = Math.round((at + (i ? .012 : .04))*H/G.ch - row0);
+      if (y < -22 || y > G.rows+6) continue;
+      const x = Math.round(count*(i%2 ? .74 : .23));
+      const sway = Math.sin(phase*.064 + i)*1.3;
+      const pulse = Math.sin(phase*.09 + i);
+      const lamp = pulse > .4 ? 0xffffb6 : 0xf6b458;
+      for (let j=0; j<14; j++) G.putRgb(x+sway*(1-j/14), y+j, j%4 ? "|" : "o", 0x80aabc);
+      paint(x-2+sway, y-1, "[0"+(i+1)+"]", 0xffd57b);
+      paint(x-2+sway, y-2, "====", 0x305476);
+      paint(x-1+sway, y-3, "/\\", lamp);
+      paint(x+sway, y-4, pulse > .65 ? "+" : "o", lamp);
+      paint(x-2,y+14,"_#%#_",0x4e7d88);
+    }
   }
   function drawDiveSpot(sy, t) {
     if (sy < -3) return;
@@ -801,28 +888,35 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
 
   /* ---------- The depth gauge: meters at the middle of the view, and which zone that is ---------- */
-  const ZONES = [["sunlight zone", 0], ["twilight zone", 0.3], ["midnight zone", 0.6], ["the abyss", 0.72]];
-  let zoneSeen = 0;
+  const ZONES = habitats.map(([at, name]) => [name, at]);
   function meters(f, f0, f1) {
     const at = [f0, 0.3, 0.6, 0.72, Math.max(0.73, f1)], m = [0, 200, 1000, 4000, 5000];
     for (let i = 1; i < at.length; i++) if (f <= at[i]) return m[i - 1] + (m[i] - m[i - 1]) * Math.max(0, (f - at[i - 1]) / (at[i] - at[i - 1]));
     return m.at(-1);
   }
+  let lastGauge = "";
   function drawGauge(top, H, p) {
     if (!gauge) return;
-    const f0 = G.H / 2 / H, f = (top + G.H / 2) / H, z = ZONES.findLastIndex(([, at]) => f >= at);
+    const f0 = G.H / 2 / H, f = (top + G.H / 2) / H, z = habitatAt(f);
+    const gaugeKey = [top, H, G.H, isLight()].join("/");
+    if(lastGauge === gaugeKey) return;
+    lastGauge = gaugeKey;
+    if(z !== currentStop) {
+      if (currentStop >= 0) {
+        clearTimeout(say.t);
+        say.until = 0;
+      }
+      currentStop = z;
+      picker.value = z;
+      if(hint && !(say.until > performance.now())) hint.textContent = habitats[z][3];
+    }
     const m = Math.round(meters(f, f0, 1 - f0) / 10) * 10;
     gauge.style.setProperty("--p", p.toFixed(4));
     gauge.querySelector("b").textContent = `${m.toLocaleString()} m`;
-    gauge.querySelector("i").textContent = p > 0.97 ? "the daycare" : ZONES[Math.max(0, z)][0];
-    if (z === 1 && zoneSeen < 1) {
-      zoneSeen = 1;
-      say(`200 m down: the twilight zone. ${matchMedia("(hover: none)").matches ? "Tap" : "Swish through"} the water and the plankton lights up.`, 5500);
-    }
+    gauge.querySelector("i").textContent = "0" + (z+1) + " / 07";
     // (the water gets bluer the deeper it goes, then lets up by the daycare)
-    const tint = (y) => { const d = y / H; return Math.min(1, d / 0.7) * (1 - Math.min(1, Math.max(0, (d - 0.93) / 0.07))); };
-    const c = isLight() ? "40, 110, 150" : "16, 52, 86", most = isLight() ? 0.12 : 0.26;
-    view.style.background = `linear-gradient(to bottom, rgba(${c}, ${(tint(top) * most).toFixed(3)}), rgba(${c}, ${(tint(top + G.H) * most).toFixed(3)}))`;
+    const colors=isLight()?"#cbfff0,#70c5ce 22%,#367799 49%,#102e50 68%,#081937 86%,#205560":"#12616b,#093747 21%,#142d52 48%,#091938 67%,#040f24 86%,#103442";
+    view.style.background="linear-gradient("+colors+") 0 "+(-top)+"px / 100% "+H+"px no-repeat";
   }
   function placeTicks(H) {
     if (!gauge) return;
@@ -842,7 +936,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const lucky = Math.random() < 1 / 3 ? swimmers[rnd(0, swimmers.length - 1)] : null;
   let allShiny = new URLSearchParams(location.search).has("shiny");
   try { allShiny ||= !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
-  const hintLine = hint ? hint.innerHTML : "";
+
   function shine() {
     for (const m of swimmers) {
       m.def.shiny = allShiny || m === lucky;
@@ -854,7 +948,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     say.until = performance.now() + ms;
     hint.textContent = line;
     clearTimeout(say.t);
-    say.t = setTimeout(() => { hint.innerHTML = hintLine; }, ms);
+    say.t = setTimeout(() => { hint.textContent = habitats[Math.max(0,currentStop)][3]; }, ms);
   }
   const CODE = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
   let typed = [];
@@ -872,7 +966,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   /* ---------- Meeting up: now and then one swims over to a neighbor. They notice each other,
      then each does its own thing (MANTINE loops, HORSEA squirts water, WAILMER puffs up and
      spouts bubbles, CHINCHOU flashes its lures), and both go back to their own depths ---------- */
-  let meet = null, nextMeet = rnd(40, 90);
+  let exchanging = false, meet = null, nextMeet = rnd(40, 90);
   function startMeet() {
     const pairs = [];
     for (let i = 0; i < swimmers.length - 1; i++) {
@@ -928,7 +1022,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     shade.width = canvas.width; shade.height = canvas.height;
     k = G.W < 760 ? G.W / 620 : Math.min(1.25, G.W / 1440);
     swimmers.forEach((m, i) => { if (m.x == null) m.x = G.W * (0.15 + 0.22 * i); m.ph = i * 1.7; });
-    bubbles = Array.from({ length: Math.round(G.cols / 6) }, () => ({ x: Math.random() * G.cols, y: Math.random() * (section.offsetHeight / G.ch), v: 0.15 + Math.random() * 0.35 }));
+    bubbles = Array.from({ length: Math.round(G.cols / 2) }, () => ({ x: Math.random() * G.cols, y: Math.random() * (section.offsetHeight / G.ch), v: 0.15 + Math.random() * 0.35 }));
     kelp = Array.from({ length: Math.max(4, Math.round(G.cols / 22)) }, (_, i) => ({ x: Math.round((i + 0.3 + Math.random() * 0.4) * (G.cols / Math.max(4, Math.round(G.cols / 22)))), h: 8 + Math.floor(Math.random() * 14), ph: Math.random() * 6 }));
     readBg();
     const rows = section.offsetHeight / G.ch, n = Math.max(3, Math.round(G.cols / 45));
@@ -974,8 +1068,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const whoAt = (p) => swimmers.find((m) => m.box && p.x >= m.box[0] && p.x <= m.box[0] + m.box[2] && p.y >= m.box[1] && p.y <= m.box[1] + m.box[3]);
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
+  let pulse = null, wakeTick = -1;
   canvas.addEventListener("pointerdown", (e) => {
     const p = at(e);
+    if (!reduceMotion.matches) {
+      const top = depthAt().top;
+      pulse = { x: p.x, y: top + p.y, start: tick + sub };
+      burst([p.x - 12, p.y - 5, 24, 10], 5, top);
+    }
     if (reduceMotion.matches) redraw(); // (no ticking then, so whatever this click changes shows now)
     ptr = { ...p, fresh: true, t: performance.now() };
     // (a wild one, startled off)
@@ -987,18 +1087,17 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (inBox(kyo.box) && !inBox(chest.box)) { dexSay(382, "KYOGRE"); return; }
     if ((reduceMotion.matches || e.pointerType !== "mouse") && near(p, depthAt().top) >= 3) gatherFishy(p, depthAt().top);
     const m = whoAt(p);
-    // (in the dark, a tap sends LANTURN over there; the chest only opens where it's lit)
-    if (!m && lan.on) {
-      const b = chest.box;
-      if (b && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3] && lit(b[0] + b[2] / 2, b[1] + b[3] / 2, 1.15)) chest.press = true;
-      else if (e.pointerType !== "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = 50; if (reduceMotion.matches) redraw(); }
-    }
+    if(!m&&lan.on&&e.pointerType!=="mouse"){lan.aim={x:p.x,y:p.y};lan.aimT=50;if(reduceMotion.matches)redraw()}
     if (!m) return;
     press = { m, x: p.x, y: p.y };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
   });
   canvas.addEventListener("pointermove", (e) => {
     const p = at(e);
+    if (!reduceMotion.matches && ptr && wakeTick !== tick && Math.hypot(p.x - ptr.x, p.y - ptr.y) > 2) {
+      wakeTick = tick;
+      bubbles.push({ x: p.x / G.cw, y: (depthAt().top + p.y) / G.ch, v: tick % 3 ? .28 : .45, life: 11 });
+    }
     ptr = { ...p, fresh: true, t: performance.now() };
     if (press && !held && !reduceMotion.matches && Math.hypot(p.x - press.x, p.y - press.y) > 6) {
       const m = press.m;
@@ -1034,17 +1133,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   canvas.addEventListener("pointerup", () => {
     if (press && !held) dart(press.m);
-    if (chest.press) openChest();
+
     letGo();
   });
-  function openChest() {
-    chest.press = false;
-    if (!chest.open) { chest.open = true; sfx("caught"); }
-    say("You found the RESUME in the chest! It's opening in a new tab.", 4000);
-    window.open(RESUME, "_blank", "noopener");
-    if (reduceMotion.matches) redraw();
-  }
-
   canvas.addEventListener("pointercancel", letGo);
   canvas.addEventListener("lostpointercapture", letGo);
   // (a touch that starts on one carries it instead of scrolling the page)
@@ -1052,6 +1143,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
 
   function step() {
     const { top, H } = depthAt();
+    for (const m of swimmers) {
+      m.prev={x:m.x,off:m.off,ph:m.ph,depth:m.depth,hopY:m.hopY||0};
+      m.tumble=(m.tumble||0)+m.spin;
+      if(!m.spin)m.tumble+=(Math.round(m.tumble/(2*Math.PI))*2*Math.PI-m.tumble)*.3;
+    }
+    lan.prev={x:lan.x,y:lan.y};
     stepAbyss(top, H);
     stepKyogre(top, H);
     stepCritters(top);
@@ -1061,7 +1158,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     checkRuins();
     stepPlankton(top);
     if (meet) stepMeet(H);
-    else if (--nextMeet <= 0) startMeet();
+    else if (!exchanging && --nextMeet <= 0 && due() && Math.random()<.12) {startMeet();if(meet)reserve();}
     for (const m of swimmers) {
       const busy = meet && (meet.v === m || meet.h === m) && meet.phase !== "part";
       const w = width(m);
@@ -1162,35 +1259,64 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         G.put(kp.x + sway, fy - 3 - j, j === kp.h ? "'" : (j + Math.floor(t / 6)) % 2 ? "(" : ")", j > kp.h - 3 ? INK.leaf : INK.grass);
       }
     }
+    seabed(G,top,H,t+sub,isLight());
     drawReef(row0, t);
     drawCritters(row0, fy, t);
     drawRuins(row0, H);
+    drawTrail(row0,H,t+sub);
+    const now=tick+sub;
+    const points=[];
+    swimmers.forEach((m,i)=>{
+      const cx=m.x+width(m)*.5, cy=m.depth*H+m.off-top;
+      if(!m.hold && !m.dash && cx>0 && cx<G.W && cy>0 && cy<G.H)points[i+6]={x:cx,y:cy+Math.sin(blendPose(m,"ph"))*m.bob*k,w:width(m),h:m.def.h*m.size*k};
+    });
+    const pair=reefDirector(now,points,!!(meet||held||reduceMotion.matches));
+    exchanging=!!pair.e;
+    const stage={W:G.W,H:G.H,cw:G.cw,ch:G.ch,light:false};
+    const acts=stagePair(pair.e,pair.t,points,stage);
+    whalePose=lanPoseOffset=null;
+    deepPoints=[];
+    if(lan.on&&whale.x!=null){
+      const eye=whaleEye(top,H);
+      if(eye.y>0&&eye.y<G.H){
+        const [x,y,w,h]=whaleBox(top,H);
+        deepPoints[10]={x:x+w*.5,y:y+h*.5,w,h};
+        const P=lanPose();
+        deepPoints[11]={x:P.x0+P.s*LANTURN.w*.5,y:P.y0+P.s*LANTURN.h*.5,w:P.s*LANTURN.w,h:P.s*LANTURN.h};
+      }
+    }
+    deepPair=abyssDirector(now,deepPoints,!!(kyo.on||reduceMotion.matches));
+    const abyss=stagePair(deepPair.e,deepPair.t,deepPoints,stage);
+    whalePose=abyss?.poses[10];lanPoseOffset=abyss?.poses[11];
     drawWhale(top, H);
     drawKyogre(top, H);
     // The Pokémon, drifting by
     for (const m of swimmers) {
-      const s = m.size * k, h = m.def.h * s, bob = Math.sin(m.ph) * m.bob * k;
+      const s = m.size * k, h = m.def.h * s, phase=blendPose(m,"ph"), bob = Math.sin(phase) * m.bob * k;
       if (m.hold) {
         // (kept on screen, and its depth kept in step so it carries on from here when let go)
         m.x = m.hold.x - m.hold.ox;
         m.off = Math.max(-h * 0.5, Math.min(G.H - h * 0.5, m.hold.y - m.hold.oy)) - (m.depth * H - top - h / 2 + bob);
       }
-      const y = m.depth * H + m.off - top - h / 2 + bob + (m.hopY || 0);
+      const id=swimmers.indexOf(m)+6;
+      let px=blendPose(m,"x"), y=blendPose(m,"depth")*H+blendPose(m,"off")-top-h/2+bob+(blendPose(m,"hopY")||0);
+      const act=acts?.poses[id];
+      if(act){px+=act.x;y+=act.y}
       if (y > G.H + 20 || y + h < -20) { m.box = null; continue; }
-      const flap = m.def === MANTINE ? 1 + Math.sin(m.ph * (m.loop || m.hold ? 9 : 3)) * 0.08 : m.def === WAILMER ? 1 + Math.sin(m.ph * 2) * 0.03 : 1;
+      const flap = m.def === MANTINE ? 1 + Math.sin(phase * (m.loop || m.hold ? 9 : 3)) * 0.08 : m.def === WAILMER ? 1 + Math.sin(phase * 2) * 0.03 : 1;
       const puff = m.puff ? 1 + Math.sin((m.puff / 30) * Math.PI) * 0.22 : 1;
       // (tumbling while it spins, then turning upright the short way round)
-      m.tumble = (m.tumble || 0) + m.spin;
-      if (!m.spin) m.tumble += (Math.round(m.tumble / (Math.PI * 2)) * Math.PI * 2 - m.tumble) * 0.3;
       const sway = m.hold ? Math.max(-0.5, Math.min(0.5, (m.hold.vx / k) * 0.03)) + Math.sin(tick * 1.3) * 0.08 : 0;
-      const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(m.ph * 1.3) * 0.05 + sway + m.tumble;
-      m.box = G.actor(m.def, m.x, y, s, { t, surge: m.surge || 0 }, { flip: m.dir > 0, rot, sy: flap * puff, sx: (m.def === WAILMER ? 2 - flap : 1) * puff });
+      const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(phase * 1.3) * 0.05 + sway + (m.tumble||0);
+      m.box = G.actor(m.def, px, y, s, { t:now, surge: m.surge || 0 }, { flip: m.dir > 0, rot:rot+(act?.r||0)*.6, sy: flap * puff*(1+(act?.s||0)), sx: (m.def === WAILMER ? 2 - flap : 1) * puff*(1+(act?.s||0)*.46) });
     }
     drawFishy(top, t);
     drawWild(top, t);
-    drawChest(row0, H);
+
     drawLanturn();
     G.sample();
+    acts?.paint(G.putRgb);
+    abyss?.paint(G.putRgb);
     typeFishy(top, t);
     drawKelp(row0, t, true);
     drawSeaweed(row0, t);
@@ -1223,10 +1349,29 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const s of sparks) shineAt(G.put, Math.round(s.x), Math.round(s.y - row0), s.age >> 1, INK.white, INK.gold);
     // Bubbles over everything
     for (const b of bubbles) { const y = b.y - row0; if (y >= 0 && y < G.rows) G.put(b.x, y, b.v > 0.4 ? "o" : ".", INK.foam); }
+
+    drawChest(row0,H);
     G.render();
     drawShafts(top, H, t, sl);
     drawDark(top, H);
     drawPlankton(top, H);
+    if (pulse && !reduceMotion.matches) {
+      const f = (tick + sub - pulse.start) / 12;
+      if (f >= 1) pulse = null;
+      else {
+        ctx.save();
+        ctx.strokeStyle = isLight() && darkAt(pulse.y - top, top, H) < .4 ? "#167779" : "#91f8ef";
+        ctx.setLineDash([3, 5]);
+        for (const age of [f, f - .22]) {
+          if (age <= 0) continue;
+          ctx.globalAlpha = .8 * (1 - age) ** 2;
+          ctx.beginPath();
+          ctx.arc(pulse.x, pulse.y - top, 8 + 94 * age, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     glowKyogre(top, H);
     // (down in the dark, CHINCHOU's lures still glow)
     for (const l of chinGlow) {
@@ -1240,34 +1385,44 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     const p = depthAt().p;
     drawGauge(top, H, p);
-    if (hint) hint.style.opacity = p > 0.97 && !(performance.now() < (say.until || 0)) ? "0" : "1";
-    if (up) { up.style.opacity = p > 0.06 ? "0" : "1"; up.style.pointerEvents = p > 0.06 ? "none" : ""; }
+    if (hint) hint.style.opacity = p > 0.97 ? "0" : "1";
+
   }
 
+  let initialized=false;
+  let lastPaint=0,paintCost=0;
   function loop(now) {
     rafId = requestAnimationFrame(loop);
     acc += now - last; last = now;
     if (acc > 500) acc = TICK_MS;
     let stepped = false;
     while (acc >= TICK_MS) { tick++; step(); acc -= TICK_MS; stepped = true; }
-    if (stepped) draw();
+    if(stepped || now-lastPaint>=Math.max(1000/48,paintCost*1.15)){
+      sub=acc/TICK_MS;
+      const begin=performance.now();
+      draw();
+      lastPaint=now;paintCost=.85*paintCost+.15*(performance.now()-begin);
+    }
   }
   function start() {
     cancelAnimationFrame(rafId);
-    if (reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
+    if (!initialized || reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
     last = performance.now();
     rafId = requestAnimationFrame(loop);
   }
   // Only running while any of it is on screen
   new IntersectionObserver(([e]) => { if (e.isIntersecting) start(); else cancelAnimationFrame(rafId); }).observe(section);
-  window.addEventListener("scroll", () => { if (reduceMotion.matches) draw(); }, { passive: true });
-  window.addEventListener("resize", () => { letGo(); layout(); draw(); });
+  window.addEventListener("scroll", () => { if (initialized && reduceMotion.matches) draw(); }, { passive: true });
+  window.addEventListener("resize", () => { if(initialized){letGo(); layout(); draw();} });
   document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
     G.readPalette();
     layout();
+    initialized=true;
+    const startAt=Number(new URLSearchParams(location.search).get("depth"));
+    if(startAt>0)window.scrollTo(0,Math.min(1,startAt)*(section.offsetHeight-G.H));
     shine();
     if (lucky && !allShiny) say(`Huh? A shiny ${lucky.name} is down here!`, 5000);
     draw();

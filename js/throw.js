@@ -1,6 +1,5 @@
 // Clicking an outside link (or Contact) throws a Poké Ball from it: it arcs out, wobbles once
-// and clicks shut in a burst of stars, then the link opens. It's over in well under a second,
-// because browsers only let a page open a new tab just after a click
+// and clicks shut in a burst of stars. Contact opens once it lands; outside links open at once
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const THROW = 620;
 let pending = null;
@@ -41,13 +40,7 @@ export function throwBall(from, landed) {
   setTimeout(() => { if (landed) landed(); setTimeout(() => ball.remove(), 400); }, THROW);
 }
 
-// Opening it: outside links in a new tab (in this one if the new tab is blocked), Contact here
-function go(a) {
-  if (a.target !== "_blank") { location.href = a.href; return; }
-  const w = window.open(a.href, "_blank");
-  if (w) w.opener = null;
-  else location.href = a.href;
-}
+const go = (a) => { location.href = a.href; };
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[href]");
@@ -55,6 +48,9 @@ document.addEventListener("click", (e) => {
   if (a.target !== "_blank" && !a.hasAttribute("data-throw")) return;
   if (a.hasAttribute("data-pelipper") && document.documentElement.dataset.pelipper) return;
   if (reduce.matches) return;
+  // (an outside link opens right away, inside the click: a tab opened after the throw is
+  // blocked as a pop-up on iPhones and in-app browsers. The ball is thrown alongside it)
+  if (a.target === "_blank") { throwBall(a); return; }
   e.preventDefault();
   // (another click while a ball is in the air opens straight away)
   if (pending) { pending = null; go(a); return; }

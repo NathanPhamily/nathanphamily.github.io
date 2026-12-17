@@ -1,7 +1,8 @@
-// Three looks for the pond: day, dusk, and Ann Arbor time (day while the sun is up in Ann
-// Arbor, dusk after it sets; the visitor's clock until the forecast answers). Ann Arbor time is
-// the default; a choice of day or dusk is kept in localStorage ("theme")
-import { annArbor, daylight } from "./weather.js";
+// Three looks for the pond: day, dusk, and Ann Arbor time. Ann Arbor time follows the real
+// sky there, a morning, day, evening or night look (see timeOfDay in js/sky.js), and is the
+// default; a choice of day or dusk is kept in localStorage ("theme")
+import { annArbor } from "./weather.js";
+import { timeOfDay, moonAt } from "./sky.js";
 
 const root = document.documentElement;
 const toggle = document.querySelector("[data-theme-toggle]");
@@ -9,20 +10,48 @@ const NEXT = { light: "dark", dark: "auto", auto: "light" };
 const NAMES = { light: "day", dark: "dusk", auto: "Ann Arbor time" };
 
 let mode = (() => {
+  if(new URLSearchParams(location.search).has("event")) return "auto";
   const asked = new URLSearchParams(location.search).get("theme");
   if (asked === "light" || asked === "dark") return asked;
   try { const saved = localStorage.getItem("theme"); return saved === "light" || saved === "dark" ? saved : "auto"; } catch { return "auto"; }
 })();
-let sky = null; // (true while the sun's up in Ann Arbor; null until the forecast answers)
-const clock = () => { const h = new Date().getHours(); return h >= 7 && h < 19; };
+let time = timeOfDay(null); // (from the sun's height until the forecast answers)
+
+// The button's picture in Ann Arbor time: the sky there right now. A sun coming up over the
+// horizon, a full sun, a sun going down, or the moon as full as it really is (its lit side
+// bounded by the edge on one side and the shadow's curve on the other)
+const icon = toggle.querySelector(".icon-time");
+const GOLD = `fill="#f2c14e" stroke="currentColor" stroke-width="1.4"`, LINE = `fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"`;
+const ART = {
+  morning: `<path d="M6.5 17a5.5 5.5 0 0 1 11 0Z" ${GOLD}/><path d="M12 6.5v2M6.2 9.6l1.3 1.3M17.8 9.6l-1.3 1.3M3 17h18M8 20.5h8" ${LINE}/>`,
+  day: `<circle cx="12" cy="12" r="4.5" ${GOLD}/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" ${LINE}/>`,
+  evening: `<path d="M7.5 15a4.5 4.5 0 0 1 9 0Z" fill="#f0925a" stroke="currentColor" stroke-width="1.4"/><path d="M3 15h18M6 18.5h12M9 21.5h6" ${LINE}/>`,
+};
+function moonArt({ lit, waxing }) {
+  const r = 7, rx = (r * Math.abs(1 - 2 * lit)).toFixed(2);
+  const outer = waxing ? 1 : 0, inner = (lit < 0.5) === waxing ? 0 : 1;
+  return `<circle cx="12" cy="12" r="${r}" fill="none" stroke="currentColor" stroke-width="1.4"/>` +
+    `<path d="M12 ${12 - r}A${r} ${r} 0 0 ${outer} 12 ${12 + r}A${rx} ${r} 0 0 ${inner} 12 ${12 - r}Z" fill="#efe6c8" stroke="currentColor" stroke-width="0.8"/>`;
+}
+function drawIcon() {
+  if (!icon) return;
+  const moon = time === "night" ? moonAt() : null, lit = moon && moon.lit.toFixed(2);
+  if (icon.dataset.shows === time && (icon.dataset.lit ?? null) === lit) return;
+  icon.dataset.shows = time;
+  if (moon) icon.dataset.lit = lit; else delete icon.dataset.lit;
+  icon.innerHTML = moon ? moonArt(moon) : ART[time];
+}
 
 function apply() {
-  const light = mode === "auto" ? (sky ?? clock()) : mode === "light";
+  const auto = mode === "auto";
   root.dataset.mode = mode;
-  toggle.setAttribute("aria-label", `Theme: ${NAMES[mode]}${mode === "auto" ? `, ${light ? "day" : "dusk"} right now` : ""}. Switch to ${NAMES[NEXT[mode]]}`);
-  const theme = light ? "light" : "dark";
-  if (root.dataset.theme === theme) return;
+  drawIcon();
+  toggle.setAttribute("aria-label", `Theme: ${NAMES[mode]}${auto ? `, ${time} right now` : ""}. Switch to ${NAMES[NEXT[mode]]}`);
+  const theme = (auto ? time !== "night" : mode === "light") ? "light" : "dark";
+  const now = auto ? time : undefined;
+  if (root.dataset.theme === theme && root.dataset.time === now) return;
   root.dataset.theme = theme;
+  if (now) root.dataset.time = now; else delete root.dataset.time;
   document.dispatchEvent(new Event("themechange"));
 }
 
@@ -33,7 +62,9 @@ toggle.addEventListener("click", () => {
 });
 
 // Checking Ann Arbor's sky when the forecast answers, then every minute
-function look() { annArbor().then((wx) => { sky = daylight(wx); apply(); }); }
+function look() { annArbor().then((wx) => { time = timeOfDay(wx); apply(); }); }
 apply();
 look();
-setInterval(look, 60 * 1000);
+setInterval(look, 30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});
+document.addEventListener('weatherreading',look);

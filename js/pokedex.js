@@ -4,10 +4,9 @@
 import { showSprite, stopSprites } from "./dex-sprite.js";
 
 const list = document.querySelector("ul.projects");
-const lede = document.querySelector(".page__lede");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const narrow = window.matchMedia("(max-width: 720px)");
-const LEDE = "Projects I've worked on, with a team and on my own, logged like Pokédex entries. Every finished one has a baby Pokémon: choose a project to hatch its egg and see what I built. The ??? entry is what I'm building next.";
+const horizontal = window.matchMedia("(min-width: 721px) and (max-width: 1020px)");
 
 // Each entry's picture: what it's drawn from, and what it's called for screen readers
 const board = document.querySelector("[data-board]");
@@ -48,7 +47,9 @@ function build() {
   const items = read();
   const tablist = el("div", "dexlist");
   tablist.setAttribute("role", "tablist");
-  tablist.setAttribute("aria-orientation", "vertical");
+  const orient = () => tablist.setAttribute("aria-orientation", horizontal.matches ? "horizontal" : "vertical");
+  orient();
+  horizontal.addEventListener("change", orient);
   tablist.setAttribute("aria-label", "Projects");
   const head = el("p", "dexlist__head", `POKÉDEX · ${items.filter((i) => !i.soon).length} seen`);
   head.setAttribute("aria-hidden", "true");
@@ -127,8 +128,6 @@ function build() {
       const dex = li.querySelector(".dex");
       if (dex) { const was = dex.inert; dex.inert = false; undo.push(() => { dex.inert = was; }); }
     }
-    const was = lede ? lede.textContent : null;
-    if (lede) { lede.textContent = LEDE; undo.push(() => { lede.textContent = was; }); }
     // (its items are tab panels now, so it isn't read out as a list)
     list.setAttribute("role", "none");
     undo.push(() => list.removeAttribute("role"));
@@ -194,7 +193,8 @@ if (list) {
       const at = items.findIndex((i) => i.tab === document.activeElement);
       if (at < 0) return;
       const n = items.length;
-      const to = { ArrowDown: (at + 1) % n, ArrowUp: (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+      const [next, previous] = horizontal.matches ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];
+      const to = { [next]: (at + 1) % n, [previous]: (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       select(items[to], { focus: true });

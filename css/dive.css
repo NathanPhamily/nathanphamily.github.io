@@ -1,0 +1,24 @@
+/* A single world 9½ viewports deep, anchored to the small viewport on mobile. */
+.deep[data-deep]{height:950vh;height:950svh;--dive-glass:rgba(5,33,55,.9);--dive-text:#effff8;--dive-maize:#ffde7e}
+.dive-nav{position:absolute;top:max(env(safe-area-inset-top),.8rem);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 1rem);padding:.16rem;border:1px solid #b2f4eb57;box-shadow:0 2px 10px #021e322c;background:var(--dive-glass);color:var(--dive-text);border-radius:10px;font:500 clamp(.64rem,1.15vw,.8rem)/1 var(--mono);z-index:4}
+.dive-nav a,.dive-nav select{color:inherit;min-height:42px;font:inherit;border-radius:6px}
+.dive-nav a{display:flex;align-items:center;white-space:nowrap;text-decoration:none;padding:0 clamp(.38rem,1.5vw,1rem)}
+.dive-nav select{min-width:0;background:#113e58;color:var(--dive-maize);cursor:pointer;border:0;padding:0 .3rem}
+.dive-nav :is(a,select):hover{background:#215973}
+.dive-nav :focus-visible{outline:2px solid var(--dive-maize);outline-offset:1px}
+.deep .deep__hint{bottom:max(env(safe-area-inset-bottom),1rem);font-size:clamp(.72rem,1vw,.83rem);background:var(--dive-glass);color:var(--dive-text);border:1px solid #becfd456;border-radius:7px;padding:.55rem .85rem;line-height:1.5}
+.deep .deep__banner{top:.9rem;min-width:0;z-index:2;background:var(--dive-glass);border:1px solid var(--dive-maize);box-shadow:inset 0 0 0 3px #0e3b51,inset 0 0 0 4px #96ddd957;color:var(--dive-text);padding:.55rem 1rem .65rem}
+.deep .deep__banner small{color:var(--dive-maize);margin-bottom:3px}
+.deep .deep__banner b{font-size:.84rem}
+.deep__track::after{position:absolute;content:"";inset:0 0 auto;width:2px;height:calc(var(--p) * 100%);background:var(--dive-maize)}
+.deep .deep__mark{gap:.15rem}
+.deep .deep__mark b,.deep .deep__mark i{font-size:.72rem;border-radius:3px;color:var(--dive-text);background:var(--dive-glass);padding:.25rem .35rem}
+.deep .deep__mark i{color:var(--dive-maize)}
+.deep .deep__mark::before{background:var(--dive-maize);margin-left:.2rem}
+@media(max-width:850px){
+  .deep .deep__banner{top:4.2rem;translate:0 -180%;transition:opacity .23s,translate .3s;opacity:0}
+  .deep .deep__banner.is-on{translate:0 0;opacity:1}
+  .deep .deep__mark i{display:none}
+  .deep .deep__mark b{font-size:.65rem}
+}
+@media(prefers-reduced-motion:reduce){.deep .deep__banner,.deep .deep__hint{transition:none}}

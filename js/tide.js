@@ -3,7 +3,7 @@
 // Scrolling past the bottom of the pond dives in too, and past the top of the daycare back up
 const root = document.documentElement;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const RISE_MS = 800, DRAIN_MS = 900;
+const RISE_MS = 390, DRAIN_MS = 420;
 const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 let going = false;
 
@@ -66,7 +66,7 @@ function dive(href) {
   setTimeout(() => play(true, () => {
     try { sessionStorage.setItem("tide", "1"); } catch { /* storage blocked */ }
     location.href = href;
-  }), 260);
+  }), 55);
 }
 
 // Arriving through the water: it drains off the page (on Projects, js/deep.js takes over:
@@ -88,7 +88,7 @@ window.addEventListener("pageshow", (e) => {
 });
 
 document.addEventListener("click", (e) => {
-  const a = e.target.closest(".nav__pages a:not([aria-current]), [data-tide]");
+  const a = e.target.closest("[data-surface], [data-tide]");
   if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   dive(a.getAttribute("href"));
@@ -99,7 +99,7 @@ document.addEventListener("click", (e) => {
 // It only counts if it starts at the edge, so a fling that just reaches it doesn't
 function edge(link, down) {
   const href = link.getAttribute("href");
-  const at = () => (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
+  const at = () => !document.querySelector("dialog[open]") && (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
   let pull = 0, armed = false, lastWheel = 0, touchY = null, touchT = 0, touchAt = false;
   window.addEventListener("wheel", (e) => {
     const now = performance.now();
@@ -112,7 +112,7 @@ function edge(link, down) {
   // (not a touch that picked up a Pokémon, see js/pond.js)
   window.addEventListener("touchstart", (e) => { if (e.defaultPrevented) { touchY = null; return; } touchY = e.touches[0].clientY; touchT = performance.now(); touchAt = at(); }, { passive: true });
   window.addEventListener("touchend", (e) => {
-    if (touchY == null) return;
+    if (touchY == null || document.querySelector("dialog[open]")) return;
     const dy = (touchY - e.changedTouches[0].clientY) * (down ? 1 : -1);
     if (dy > 110 && performance.now() - touchT < 700 && touchAt && at()) dive(href);
     touchY = null;

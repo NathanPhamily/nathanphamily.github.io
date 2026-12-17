@@ -1,3 +1,4 @@
+import { tintLayer } from "./colour.js";
 // A small ASCII stage: puppets from cast.js are painted at a few pixels per character,
 // then sampled into shaded characters the same way the pond does it
 import { SX, SY, DIRECT, createShader } from "./shade.js";
@@ -9,8 +10,8 @@ export function createGrid(canvas, inkNames, opts = {}) {
   const INK = Object.fromEntries(inkNames.map((n, i) => [n, i]));
   const styleCache = new Map();
   let palette = [], light = false;
-  const shade = createShader();
-  let chars, inks, rgb;
+  const shade = createShader(), tint = opts.crisp ? null : tintLayer();
+  let chars, inks, rgb, mask, font;
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0 };
 
   // Reading theme colors from CSS custom properties
@@ -30,6 +31,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     canvas.height = Math.round(G.H * dpr);
     const fontSize = opts.fontSize ? opts.fontSize(G.W) : G.W < 520 ? 5 : G.W < 900 ? 5.5 : G.W < 1600 ? 6.5 : 7;
     ctx.font = `${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    font = ctx.font;
     ctx.textBaseline = "top";
     // (no ligatures: in this font ">=" would join into one sign and break the art)
     if ("textRendering" in ctx) ctx.textRendering = "optimizeSpeed";
@@ -38,6 +40,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.cols = Math.ceil(G.W / G.cw);
     G.rows = Math.ceil(G.H / G.ch);
     const n = G.cols * G.rows;
+    if (opts.crisp) mask = new Uint8Array(n);
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
     paint.width = G.cols * SX;
     paint.height = G.rows * SY;
@@ -45,6 +48,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
 
   G.clear = () => {
     chars.fill(32);
+    mask?.fill(0);
     pg.setTransform(1, 0, 0, 1, 0, 0);
     pg.clearRect(0, 0, paint.width, paint.height);
     pg.setTransform(SX / G.cw, 0, 0, SY / G.ch, 0, 0);
@@ -106,7 +110,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // Turning the painted puppets into shaded characters (see shade.js)
   G.sample = () => {
     const data = pg.getImageData(0, 0, paint.width, paint.height).data;
-    shade(data, G.cols, G.rows, G.cw, G.ch, light, { chars, inks, rgb });
+    shade(data, G.cols, G.rows, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tint?.begin(G.cols,G.rows) });
   };
 
   function styleFor(i) {
@@ -122,16 +126,26 @@ export function createGrid(canvas, inkNames, opts = {}) {
     const { cols, rows, cw, ch } = G;
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     ctx.clearRect(0, 0, G.W, G.H);
-    let current = "";
+    // Keep the original colours under the pond's heavier character texture.
+    if (mask) {
+      ctx.drawImage(paint, 0, 0, cols * cw, rows * ch);
+      ctx.font = font;
+    } else tint.draw(ctx,cols*cw,rows*ch);
+    let current = "", bold = false;
     for (let y = 0; y < rows; y++) {
       const base = y * cols;
       let x = 0;
       while (x < cols) {
         if (chars[base + x] === 32) { x++; continue; }
         const style = styleFor(base + x);
+        if (mask && bold !== !!mask[base + x]) {
+          bold = !!mask[base + x];
+          ctx.font = bold ? "800 " + font : font;
+        }
         let s = "", end = x;
         while (end < cols) {
           const j = base + end;
+          if (mask && !!mask[j] !== bold) break;
           if (chars[j] === 32) {
             if (end + 1 >= cols || chars[j + 1] === 32 || styleFor(j + 1) !== style) break;
           } else if (styleFor(j) !== style) break;

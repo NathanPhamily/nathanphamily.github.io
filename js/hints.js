@@ -1,0 +1,51 @@
+import {bindHints} from './previews.js';
+import {annArbor,michiganTime,WORDS} from './weather.js';
+const query=new URLSearchParams(location.search);
+const preview=['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));
+const tip=document.createElement('div');
+tip.id='pond-tip';
+tip.role='tooltip';
+tip.innerHTML='<strong></strong><span></span><small></small>';
+tip.hidden=true;
+document.body.append(tip);
+let reading;
+const root=document.documentElement;
+function details(el){
+ const on=el.getAttribute('aria-pressed')==='true';
+ if(el.matches('[data-theme-toggle],[data-weather]')){
+  const theme=el.hasAttribute('data-theme-toggle');
+  const mode=theme?root.dataset.mode:'auto';
+  const next={auto:'Day',light:'Dusk',dark:'Ann Arbor time'};
+  const now=mode==='auto'?(preview?'Preview':'Ann Arbor time')+' · '+michiganTime():mode==='light'?'Day · fixed light':'Dusk · fixed light';
+  const conditions=reading?reading.temp+'°F · '+WORDS[reading.kind]:'Weather unavailable';
+  const age=reading?.observed?reading.source+' · '+Math.max(0,Math.round((Date.now()-reading.observed)/60000))+' min ago':'';
+  return [now,preview?'Simulated conditions':conditions, [preview?'':age,theme?'Next · '+next[mode]:''].filter(Boolean).join('\n')];
+ }
+ if(el.hasAttribute('data-sound'))return ['Sound · '+(on?'on':'off'),on?'Mute pond sounds':'Hear splashes and calls'];
+ if(el.hasAttribute('data-talk-toggle'))return ['Pond dialogue · '+(on?'on':'off'),on?'Hide the text box':'Show the text box'];
+ if(el.hasAttribute('data-pause'))return [on?'Pond paused':'Pond in motion',on?'Resume animation':'Pause animation'];
+ if(el.hasAttribute('data-term-open'))return ['Pond terminal','Press / to open commands'];
+ if(el.hasAttribute('data-card-open'))return ['Trainer card','Education, tools and badges'];
+ if(el.hasAttribute('data-pelipper')){
+  if(root.dataset.pelipper==='letter')return ['Open résumé','Your letter has arrived'];
+  if(root.dataset.pelipper==='flying')return ['Open résumé now','Skip the delivery'];
+  return ['Résumé delivery','Click again to skip the flight'];
+ }
+ if(el.matches('.atlas-open'))return ['My Michigan','Explore my campus and projects'];
+ if(el.matches('.menuKey'))return ['Menu','Projects, contact and links'];
+}
+const render=bindHints(tip,details);
+const station=document.querySelector('[data-weather]');
+function clock(){
+ if(station&&!preview)station.textContent='Ann Arbor · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+WORDS[reading.kind]:' · offline');
+ render();
+}
+function update(wx){reading=wx;clock()}
+annArbor().then(update);
+document.addEventListener('weatherreading',e=>update(e.detail));
+let lastMinute=Math.floor(Date.now()/60000);
+setInterval(()=>{
+ const minute=Math.floor(Date.now()/60000);
+ if(!document.hidden&&minute!==lastMinute){lastMinute=minute;clock()}
+},1000);
+document.addEventListener('visibilitychange',clock);
