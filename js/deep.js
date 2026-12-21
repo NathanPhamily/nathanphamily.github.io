@@ -289,18 +289,20 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     return { c: c.map((v) => (v / (sum || 1)) * (isLight() ? 0.6 : 1)), s: (s / (sum || 1)) * dull };
   }
   const shaft = () => (sun.az < 0 ? 0.3 : -0.3);
+  // Refraction shifts the focus of each shaft as the surface rolls.
+  const focusAt = (b, t) => .83 + .17 * Math.sin(b.ph * 3 + t * .065);
   function drawBeams(row0, floor, t, sl) {
     if (sl.s < 0.04) return;
     const end = floor * 0.36, slope = shaft();
     for (const b of beams) for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y;
       if (wy < 2 || wy > end) continue;
-      const fade = (1 - wy / end) ** 1.4 * sl.s, cx = b.x + slope * wy + Math.sin(t * 0.025 + b.ph) * 2 * (wy / end);
+      const fade = (1 - wy / end) ** 1.4 * sl.s * focusAt(b, t), cx = b.x + slope * wy + Math.sin(t * 0.025 + b.ph) * 2 * (wy / end);
       for (let x = Math.floor(cx - b.w); x <= cx + b.w; x++) {
         const v = fade * (1 - Math.abs(x - cx) / (b.w + 0.5));
-        // (motes in the light, shimmering)
-        const h = (Math.imul(x, 73856093) ^ Math.imul(Math.floor(wy), 19349663) ^ Math.imul(Math.floor(t / 3 + b.ph * 10), 83492791)) >>> 0;
-        if ((h % 1000) / 1000 > 0.15 + v * 1.1) continue;
+        // Keep each mote anchored in the water as its brightness rises and falls.
+        const seed = (Math.imul(x, 73856093) ^ Math.imul(Math.floor(wy), 19349663)) >>> 0;
+        if (seed % 1000 > 100 + 700 * v || Math.sin(t * .075 + seed % 47) < -.45) continue;
         G.putRgb(x, y, v > 0.5 ? ":" : v > 0.22 ? "'" : ".", mix(bg, sl.c, 0.25 + 0.65 * v));
       }
     }
@@ -315,9 +317,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const bm of beams) {
       const sway = Math.sin(t * 0.025 + bm.ph) * 2, x0 = (bm.x + slope) * G.cw, x1 = (bm.x + slope * endRow + sway) * G.cw, w0 = bm.w * G.cw * 0.6, w1 = bm.w * G.cw * 1.6;
       const gr = ctx.createLinearGradient(0, y0, 0, endY);
-      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? 0.45 : 0.13) * sl.s).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? .14 : .05) * sl.s * focusAt(bm, t)).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.moveTo(x0 - w0, y0); ctx.lineTo(x0 + w0, y0); ctx.lineTo(x1 + w1, endY); ctx.lineTo(x1 - w1, endY); ctx.closePath(); ctx.fill();
+      for (const width of [.55, 1.15, 2]) {
+        ctx.beginPath();
+        ctx.moveTo(x0 - width * w0, y0); ctx.lineTo(x0 + width * w0, y0);
+        ctx.lineTo(x1 + width * w1, endY); ctx.lineTo(x1 - width * w1, endY);
+        ctx.closePath(); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -828,7 +835,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   projects.href = "projects.html";
   projects.textContent = "Projects →";
   if (up) { up.textContent = "↑ Pond"; up.className = "back-pond"; nav.append(up); }
-  nav.append(picker, projects);
+  const resume = document.createElement("a");
+  resume.href = RESUME;
+  resume.textContent = "Résumé ↗";
+  resume.target = "_blank";
+  resume.rel = "noopener";
+  resume.setAttribute("aria-label", "Résumé (PDF, opens in a new tab)");
+  nav.append(picker, projects, resume);
   view.append(nav);
   picker.addEventListener("change", () => {
     const {H} = depthAt(), height = G.H || view.clientHeight;
@@ -1227,16 +1240,18 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (reduceMotion.matches) { stepAbyss(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); } // (no ticking then, so it keeps up here)
     G.clear();
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
+    const tide = reduceMotion.matches ? 0 : tick + sub;
     drawBeams(row0, floor, t, sl);
     // The water: lit and busy near the surface, darker and stiller further down
     for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y, d = wy / floor;
       if (wy < 2) continue;
+      const drift = (3 - 2 * d) * Math.sin(wy * .16 + tide * .031);
       for (let x = 0; x < G.cols; x++) {
         const v = Math.sin(x * 0.11 + wy * 0.9 + t * 0.06) + Math.sin(x * 0.037 - wy * 1.3 - t * 0.04) * 0.8;
         if (v > 1.3 + d * 0.35) G.put(x, y, v > 1.55 ? "~" : "-", d < 0.2 ? INK.foam : d < 0.5 ? INK.water : INK.line);
-        else if (d < 0.18 && Math.floor(wy) % 3 === 0 && (x + wy * 0.55 + t * 0.1) % 90 < 1 && Math.random() > d * 4) G.put(x, y, "'", INK.foam); // light coming down
-        else if (d > DARK[0] && (x * 13 + Math.floor(wy) * 7 + Math.floor(t / 8)) % 97 === 0) G.put(x, y, ".", INK.white); // (bits drifting in the dark)
+        else if (d < 0.18 && Math.floor(wy) % 3 === 0 && (x + wy * 0.55 + t * 0.1) % 90 < 1 && Math.sin(x + tide * .08) > d * 4) G.put(x, y, "'", INK.foam); // light coming down
+        else if (d > DARK[0] && (x * 13 + Math.floor(wy) * 7) % 97 === 0) G.put(x + drift, y, ".", INK.white); // (bits drifting in the dark)
       }
     }
     // Where it dove in: the surface overhead
@@ -1348,7 +1363,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     for (const s of sparks) shineAt(G.put, Math.round(s.x), Math.round(s.y - row0), s.age >> 1, INK.white, INK.gold);
     // Bubbles over everything
-    for (const b of bubbles) { const y = b.y - row0; if (y >= 0 && y < G.rows) G.put(b.x, y, b.v > 0.4 ? "o" : ".", INK.foam); }
+    for (const b of bubbles) {
+      const y = b.y - row0 - (reduceMotion.matches ? 0 : b.v * sub);
+      if (y < 0 || y >= G.rows) continue;
+      // Keep short-lived bursts close to their source.
+      const sway = b.life ? .6 : 3 - 2 * b.y / floor;
+      const x = b.x + sway * Math.sin(b.y * .16 + tide * .031) + .7 * Math.sin(b.x + tide * .14);
+      G.put(x, y, b.v > .4 ? "o" : b.v > .28 ? "'" : ".", INK.foam);
+    }
 
     drawChest(row0,H);
     G.render();
@@ -1416,6 +1438,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   window.addEventListener("resize", () => { if(initialized){letGo(); layout(); draw();} });
   document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
+  reduceMotion.addEventListener("change", () => {
+    start();
+    if (initialized && reduceMotion.matches) {
+      sub = 0;
+      pulse = null;
+      draw();
+    }
+  });
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
     G.readPalette();

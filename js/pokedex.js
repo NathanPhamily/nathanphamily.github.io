@@ -12,7 +12,7 @@ const horizontal = window.matchMedia("(min-width: 721px) and (max-width: 1020px)
 const board = document.querySelector("[data-board]");
 const boardLayer = () => (board && board.dataset.showing) || "top";
 const SPRITES = {
-  caleb: () => ({ kind: "photo", src: "assets/caleb-photo.webp", fit: "cover", label: "The CALEB build: breadboards, an Arduino and ultrasonic sensors." }),
+  caleb: () => ({ kind: "photo", src: "assets/caleb-photo.webp", label: "The CALEB build: breadboards, an Arduino and ultrasonic sensors." }),
   thermistordaq: () => ({ kind: "photo", src: `assets/thermistordaq-${boardLayer()}.webp`, label: `The ThermistorDAQ board's ${boardLayer()} copper.` }),
   "this-pond": () => ({ kind: "pond", label: "WOOPER in a small pond, drawn live by the same ASCII renderer as the homepage." }),
 };
@@ -86,6 +86,19 @@ function build() {
           const photo = el("img");
           photo.decoding = "async";
           stage.append(photo);
+          if (i.key === "caleb") {
+            const labels = el("div", "signal-path");
+            labels.setAttribute("aria-hidden", "true");
+            for (const [step, part] of [["Sense", "Sensors"], ["Board", "Arduino"], ["Vote", "Logic"]]) {
+              const label = el("span", null, part);
+              label.append(el("strong", null, step));
+              labels.append(label);
+            }
+            const description = el("span", "sr-only", "Right to left: ultrasonic sensors, Arduino board, and breadboard logic for comparison and voting.");
+            description.id = "caleb-components";
+            photo.setAttribute("aria-describedby", description.id);
+            stage.append(labels, description);
+          }
         } else {
           const canvas = el("canvas");
           stage.setAttribute("role", "img");
@@ -103,7 +116,7 @@ function build() {
           for (const dd of results.querySelectorAll("dd")) {
             const fig = el("span", "dexfig");
             fig.append(...dd.childNodes);
-            const pct = /%\s*$/.test(fig.textContent) ? parseFloat(fig.textContent) : NaN;
+            const pct = parseFloat(fig.textContent.match(/^\s*\d+(?:\.\d+)?%/)?.[0]);
             if (pct >= 0) {
               const bar = el("span", "dexbar"), fill = el("i");
               bar.setAttribute("aria-hidden", "true");
@@ -186,7 +199,14 @@ if (list) {
   try {
     items = build();
     for (const i of items) {
-      i.tab.addEventListener("click", () => select(i, { chosen: true, scroll: true }));
+      i.tab.addEventListener("click", (event) => {
+        select(i, { chosen: true, scroll: true });
+        if (narrow.matches && event.detail === 0) {
+          const heading = i.li.querySelector("h2");
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
+      });
       i.li.addEventListener("dex:choose", () => select(i, { chosen: true, scroll: true }));
     }
     items[0].tab.closest("[role=tablist]").addEventListener("keydown", (e) => {

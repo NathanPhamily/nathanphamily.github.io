@@ -62,7 +62,7 @@
   --ink-red: #e8604f;
   --ink-wing: #b9dbd3;
   --ink-feature: #f6f3e8;
-  /* (the water as the two skies draw it, tinted by the time of day below; the PokÃ©dex keeps --ink-water) */
+  /* (the water as the two skies draw it, tinted by the time of day below; the Pokédex keeps --ink-water) */
   --ink-sky-water: var(--ink-water);
   --ink-sky-foam: var(--ink-foam);
 
@@ -254,7 +254,7 @@ a:hover { color: var(--link); }
 .icon-btn:hover { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
 .icon-btn svg { width: 1.2rem; height: 1.2rem; }
 :root[data-theme="light"] .icon-sun, :root:not([data-theme="light"]) .icon-moon { display: none; }
-/* (with three looks, day and dusk show the next one: day â†’ dusk â†’ Ann Arbor time; Ann Arbor
+/* (with three looks, day and dusk show the next one: day → dusk → Ann Arbor time; Ann Arbor
    time shows its sky right now, the sun or the moon, see js/theme.js) */
 :root[data-mode] .icon-sun, :root[data-mode] .icon-moon, .icon-clock, .icon-time { display: none; }
 :root[data-mode="light"] .icon-moon, :root[data-mode="dark"] .icon-clock, :root[data-mode="auto"] .icon-time { display: block; }
@@ -326,7 +326,7 @@ a:hover { color: var(--link); }
   padding-left: clamp(1.25rem, 9vw, 9rem);
 }
 .intro a { pointer-events: auto; }
-/* A soft halo in the page color, so the text stays readable when a PokÃ©mon wanders behind it */
+/* A soft halo in the page color, so the text stays readable when a Pokémon wanders behind it */
 .intro h1, .intro p { text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg); }
 
 .intro h1 {
@@ -655,7 +655,7 @@ a:hover { color: var(--link); }
   max-width: 14rem;
   white-space: nowrap;
 }
-/* Type badges, colored like PokÃ©mon types */
+/* Type badges, colored like Pokémon types */
 .type {
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
@@ -674,7 +674,7 @@ a:hover { color: var(--link); }
 .project--soon h2, .project--soon p { color: var(--muted); }
 .project--soon p, .project:has(.hatchling) p { grid-column: 2; }
 
-/* The egg in the "Next project" row: a cream PokÃ©mon egg with green spots. It wobbles,
+/* The egg in the "Next project" row: a cream Pokémon egg with green spots. It wobbles,
    and sometimes someone peeks out */
 .egg {
   grid-column: 3; grid-row: 2 / span 2;
@@ -702,7 +702,7 @@ a:hover { color: var(--link); }
 
 /* The hatchery: each finished project's baby sits under its type badges, and says
    something about the project when the row is hovered (or the baby is tapped) */
-/* ---------- Projects as a PokÃ©dex (js/pokedex.js): the list down one side, the chosen entry beside it ---------- */
+/* ---------- Projects as a Pokédex (js/pokedex.js): the list down one side, the chosen entry beside it ---------- */
 .dexscreen {
   display: grid;
   grid-template-columns: 17.5rem minmax(0, 1fr);
@@ -835,7 +835,7 @@ a:hover { color: var(--link); }
   font: 0.68rem/1 var(--mono); color: var(--muted); text-align: center; letter-spacing: 0.02em;
 }
 
-/* Opening an entry: the row unfolds into its PokÃ©dex page (what was built, the role,
+/* Opening an entry: the row unfolds into its Pokédex page (what was built, the role,
    the tools, links), from the button or by clicking the baby */
 .project__open {
   grid-column: 2; justify-self: start;
@@ -866,7 +866,7 @@ a:hover { color: var(--link); }
 .project.is-open .dex__inner { opacity: 1; transform: none; }
 .dex__inner > * { grid-column: 2; }
 .dex__inner > :first-child { margin-top: 1.75rem; }
-/* Its PokÃ©dex line, in the game's text box */
+/* Its Pokédex line, in the game's text box */
 .project .dex .dex__flavor {
   max-width: 60ch;
   margin: 0 0 1.5rem;
@@ -915,8 +915,8 @@ a:hover { color: var(--link); }
   background: var(--ink-wooper); box-shadow: 0 0 0 2px var(--bg);
 }
 .flow li:not(:last-child)::after {
-  content: "â†’"; position: absolute; right: 0.2rem; top: -0.5rem;
-  font: 0.9rem/1 var(--mono); color: var(--ink-wooper);
+  content: "→"; position: absolute; right: 0.2rem; top: -0.5rem;
+  font: 1rem/1 var(--mono); color: var(--text);
   background: var(--bg); padding: 0 0.15rem;
 }
 .flow__step { font: 400 1.05rem/1.2 var(--serif-display); }
@@ -1000,7 +1000,7 @@ a:hover { color: var(--link); }
   .project__results dd { font-size: 2.25rem; }
   .flow { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
   .flow li { padding-right: 0; }
-  .flow li:not(:last-child)::after { content: "â†“"; right: auto; left: -0.05rem; top: auto; bottom: -1.35rem; padding: 0; }
+  .flow li:not(:last-child)::after { content: "↓"; right: auto; left: -0.05rem; top: auto; bottom: -1.12rem; padding: 0; }
   .meter { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.45rem; }
   .meter__bar { grid-column: 1 / -1; grid-row: 2; }
   .meter__tip { left: 0; bottom: calc(100% - 0.2rem); }
@@ -1081,7 +1081,7 @@ a:hover { color: var(--link); }
 .echo--echo { color: var(--ink-foam); font-weight: 700; }
 .echo--you { color: var(--text); font-weight: 700; }
 
-/* the PokÃ© Ball thrown from a clicked link (js/throw.js) */
+/* the Poké Ball thrown from a clicked link (js/throw.js) */
 .ball, .ball__star {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
   font: 700 0.85rem/1 var(--mono); white-space: pre;
@@ -1092,7 +1092,7 @@ a:hover { color: var(--link); }
 .ball.is-shut i:nth-child(2) { color: var(--ink-gold); }
 .ball__star { color: var(--ink-gold); }
 
-/* ---------- Contact page: a PokÃ©gear, the phone from Gold and Silver ---------- */
+/* ---------- Contact page: a Pokégear, the phone from Gold and Silver ---------- */
 .gear { display: grid; justify-items: center; }
 .gear__phone {
   width: min(25rem, 100%);
@@ -1110,7 +1110,7 @@ a:hover { color: var(--link); }
   border-block: 1px solid var(--rule); font-size: 0.7rem; letter-spacing: 0.06em; color: var(--muted);
 }
 .gear__tabs b { color: var(--text); }
-.gear__tabs b::before { content: "â–¶"; margin-right: 0.3em; color: var(--ink-red); }
+.gear__tabs b::before { content: "▶"; margin-right: 0.3em; color: var(--ink-red); }
 .gear__screen {
   padding: 0.9rem 1rem 1rem; border-radius: 10px;
   background: color-mix(in oklab, var(--ink-wooper) 14%, var(--bg));
@@ -1150,7 +1150,7 @@ a:hover { color: var(--link); }
 .treasure{width:72px;height:52px;cursor:pointer;background:transparent;border:none;filter:drop-shadow(0 0 9px #ffbb4277)}
 .treasure::before,.treasure::after{content:"";position:absolute;left:7px;width:54px;border:2px solid #ffd475;background:linear-gradient(90deg,#884331 9%,#f1ad46 9% 17%,#923a21 17% 83%,#f1ad46 83% 91%,#713120 91%);box-shadow:inset 0 -5px #401f2a88}
 .treasure::before{height:17px;bottom:23px;border-radius:10px 10px 0 0;transform-origin:bottom;transition:transform .28s}
-.treasure::after{content:"â—†";color:#ffe78c;bottom:0;height:20px;line-height:15px;text-shadow:0 2px #421f11}
+.treasure::after{content:"◆";color:#ffe78c;bottom:0;height:20px;line-height:15px;text-shadow:0 2px #421f11}
 .treasure[aria-expanded=true]::before{transform:translateY(-10px) rotate(-8deg);box-shadow:0 9px 9px #ffe671}
 .treasure:hover,.treasure:focus-visible{filter:drop-shadow(0 0 14px #ffc744)}
 .prize,.daydoor{background:#09192eeb;padding:7px 10px;border:1px solid currentColor;white-space:nowrap;text-decoration:none;border-radius:4px}
@@ -1295,4 +1295,19 @@ body:has(.loghead) .sky-band{height:18rem;opacity:.46}
 @media(max-width:370px){
  .hero .intro .trainerLink svg,#tour img{display:none}
  .hero .intro .atlas-open{margin-right:.5em}
+}
+
+:is(a,button,select,input,[tabindex]):focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.project__org,.dexlist__head,.dexlist__line,.dex__stats dt,.flow code,.echo__key,.echo__label,.echo output,.meter__name,.meter__fig { font-size: .84rem; }
+.flow code { color: var(--text); }
+.sensor-vote label,.sensor-vote button,.echo button,.board button:not(.board__mark) { min-height:44px; }
+.sensor-vote label { display:inline-flex; align-items:center; gap:.4rem; cursor:pointer; }
+.project__meta .type { font-size: .78rem; letter-spacing: .02em; }
+.project__meta { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
 }
