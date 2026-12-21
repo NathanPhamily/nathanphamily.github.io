@@ -409,10 +409,21 @@ function drawWater() {
       else rgb[i] = c === 126 ? crest : body;
     }
   }
+  // A little wave travels along the sloping bank, except where the lake is frozen.
+  for (let k = 1; k < deep; k++) {
+    const x = (route ? shoreX(k, L.bankEnd) : L.bankEnd - k * 8) + 1;
+    if (x <= 0) break;
+    const y = L.waterRow + k, lap = Math.sin(tick * .12 - k * .8);
+    if (route && route.ice[y * cols + x] || rippled(x, y)) continue;
+    put(x, y, lap > .55 ? "~" : "-", INK.foam);
+    if (lap > .3 && !(route && route.ice[y * cols + x + 1])) put(x + 1, y, ".", INK.foam);
+  }
   // Glints drifting on the surface
   for (let k = 0; k < (L.narrow ? 8 : 18); k++) {
-    const x = (k * 37 + Math.floor(tick / 7) * 13) % cols, y = L.waterRow + 1 + ((k * 7) % Math.max(1, Math.min(14, rows - L.waterRow - 1)));
     const ph = (tick + k * 5) % 30;
+    // Move a glint one cell during its flash and relocate it while dark.
+    const drift = Math.floor((tick + k * 5) / 30) * 13 + Math.floor(ph / 5);
+    const x = (k * 37 + drift) % cols, y = L.waterRow + 1 + ((k * 7) % Math.max(1, Math.min(14, rows - L.waterRow - 1)));
     if (ph < 9 && !(route && (!isWater(x, y) || route.ice[y * cols + x]))) put(x, y, ph < 3 || ph > 6 ? "'" : "*", INK.foam);
   }
 }
@@ -432,7 +443,9 @@ function drawBank() {
     }
   }
   for (let x = 1; x < bankEnd - 2; x++) {
-    if ((x * 31) % 17 < 3) put(x, waterRow - 1, (x + Math.floor(tick / 10)) % 5 === 0 ? "/" : ",", INK.grass);
+    if ((x * 31) % 17 >= 3) continue;
+    const breeze = Math.sin(tick * 0.08 - x * 0.12);
+    put(x, waterRow - 1, breeze > 0.7 ? "/" : breeze < -0.7 ? "\\" : ",", INK.grass);
   }
 }
 
@@ -1166,7 +1179,7 @@ function drawSeason() {
     b.ph += 0.12;
     if (b.float > 0) {
       // Floating on the water, bobbing along until it drifts off
-      b.x += 0.06; b.float--;
+      b.x += .06 + .04 * Math.sin(tick * .14 + b.y); b.float--;
       if (b.float === 0 || b.x > cols) Object.assign(b, newBit());
       else put(b.x, b.y, b.kind === "fall" ? "%" : "'", INK[b.kind === "fall" ? b.ink : "pink"]);
       continue;
@@ -1174,7 +1187,11 @@ function drawSeason() {
     b.x += b.vx + Math.sin(b.ph) * (b.kind === "fall" ? 0.3 : 0.15); b.y += b.vy;
     const ground = b.x < L.bankEnd ? L.waterRow - 1 : b.land;
     if (b.y >= ground || b.x > cols + 2 || b.x < -22) {
-      if (b.kind !== "winter" && b.y >= ground && b.x >= L.bankEnd) { b.y = b.land; b.float = rnd(60, 160); }
+      if (b.kind !== "winter" && b.y >= ground && b.x >= L.bankEnd) {
+        b.y = b.land; b.float = rnd(60, 160);
+        if (b.x < cols && isWater(b.x, b.y) && !(route && route.ice[b.y * cols + Math.round(b.x)]))
+          L.ripples.push({x:b.x, y:b.y, age:5, life:14, size:.26});
+      }
       else Object.assign(b, newBit());
       continue;
     }
@@ -1203,10 +1220,14 @@ function drawFlies() {
   // (twice as many all summer, fewer in winter)
   const many = { summer: 1, winter: 0.25 }[season] ?? 0.5;
   const n = Math.round(L.flies.length * many * { night: 1, dusk: 0.7, dawn: 0.3, day: 0.25 }[phase] * (1 - rain.amt));
-  for (const f of L.flies.slice(0, n)) {
+  for (let j = 0; j < n; j++) {
+    const f = L.flies[j];
     f.ph += f.sp;
     const glow = Math.sin(f.ph * 3);
-    if (glow > 0.3) put(f.x + Math.sin(f.ph) * 4, f.y + Math.cos(f.ph * 0.7) * 1.5, glow > 0.8 ? "*" : ".", INK.firefly);
+    if (glow <= .3) continue;
+    const x = f.x + Math.sin(f.ph) * 4 + Math.sin(f.ph * .37) * 2;
+    const y = f.y + Math.cos(f.ph * .7) * 1.5 + Math.sin(f.ph * 1.8) * .6;
+    if (!inIntro(x, y)) put(x, y, glow > .86 ? "*" : ".", INK.firefly);
   }
 }
 
@@ -3496,6 +3517,12 @@ function update() {
   else chars.fill(32);
   stepWeather();
   if (live()) { heatAndFrost(); windPass(); }
+  else if (route && !covered()) {
+    for (const cell of route.blades) {
+      const sway = Math.sin(tick * .08 - (cell % cols) * .12);
+      if (Math.abs(sway) > .74) chars[cell] = sway > 0 ? 47 : 92;
+    }
+  }
   skyOnly = !!route;
   drawSky();
   if (!route) drawShore(); // (the route has its own far shore)
@@ -3910,6 +3937,9 @@ if (sonarBtn) {
   });
 }
 pauseBtn.addEventListener("click", () => setRunning(!running));
+reduceMotion.addEventListener("change", e => {
+  if (e.matches && running) setRunning(false);
+});
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { resize(); sonar.aim = null; placeAim(); frame(); });
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });

@@ -50,11 +50,27 @@
     // (arriving through the water: the page starts deep under it, see js/tide.js and js/deep.js)
     try { if (new URLSearchParams(location.search).has("dive") || sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in", "deep-in"); } catch {}
   </script>
+  <script>
+    // Recover dropped stylesheet requests in place, preserving cascade order and page state.
+    document.addEventListener("error", event => {
+      const link = event.target;
+      if (!(link instanceof HTMLLinkElement) || link.rel !== "stylesheet") return;
+      const attempt = Number(link.dataset.retry || 0);
+      if (attempt >= 2) return;
+      link.dataset.retry = String(attempt + 1);
+      setTimeout(() => {
+        const url = new URL(link.href);
+        url.searchParams.set("retry", attempt + 1);
+        link.href = url.href;
+      }, attempt === 0 ? 150 : 600);
+    }, true);
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/atlas.css">
   <link rel="stylesheet" href="css/dive.css">
   <link rel="stylesheet" href="css/details.css">
   <link rel="stylesheet" href="css/nursery.css">
+  <link rel="stylesheet" href="css/evidence.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -133,12 +149,12 @@
       <li class="project project--case" id="caleb">
         <span class="project__no">No.001</span>
         <h2>CALEB <span class="project__org">Collision prediction · Digital logic</span></h2>
-        <p class="project__summary">I designed the <strong>9-bit comparison logic</strong> and <strong>two-of-three sensor vote</strong> for our braking prototype. In tabletop tests, it detected a rolling pencil in <strong>19 of 20 trials</strong> at a 0.1 s threshold and <strong>20 of 20</strong> at 0.5 s.</p>
+        <p class="project__summary">I designed the <strong>9-bit 74HC85 comparison logic</strong> and <strong>two-of-three sensor vote</strong> for our team’s braking prototype. The vote prevents one false alarm from triggering a brake request.</p>
         <span class="project__meta"><span class="type type--electric">Arduino</span><span class="type type--steel">Digital Logic</span><span class="type type--psychic">Ultrasonic</span></span>
         <dl class="project__results" aria-label="Test results">
-          <div><dt>0.1 s detection</dt><dd>95<span>%</span></dd></div>
-          <div><dt>0.5 s detection</dt><dd>100<span>%</span></dd></div>
-          <div><dt>Ramp trials</dt><dd>40</dd></div>
+          <div><dt>Detected at 0.1 s</dt><dd>95<span>%</span> <small>19/20</small></dd></div>
+          <div><dt>Detected at 0.5 s</dt><dd>100<span>%</span> <small>20/20</small></dd></div>
+          <div><dt>Test trials · tabletop pencil ramp</dt><dd>40</dd></div>
         </dl>
         <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-caleb"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
         <div class="hatchling" data-hatchling="togepi" aria-hidden="true">
@@ -147,7 +163,7 @@
         </div>
         <div class="dex" id="dex-caleb" inert>
           <div class="dex__inner">
-            <p class="dex__flavor">What happens if one sensor raises a false alarm? The circuit waits for a second sensor to agree before it requests braking.</p>
+            <p class="dex__flavor">Our prototype predicted collisions from successive distance readings. We tested detection with a rolling pencil on a tabletop ramp.</p>
             <dl class="dex__stats">
               <div><dt>Name</dt><dd>Compact Automatic Low-Latency Emergency Braking</dd></div>
               <div><dt>Course</dt><dd>ENGR 100, Fall 2026 (team project)</dd></div>
@@ -210,7 +226,7 @@
       <li class="project" id="thermistordaq">
         <span class="project__no">No.002</span>
         <h2>ThermistorDAQ <span class="project__org">PCB layout · Michigan Supermileage</span></h2>
-        <p class="project__summary">I laid out a <strong>two-layer temperature acquisition board</strong> in Altium Designer for Michigan Supermileage. I placed the components and routed the traces for an STM32-based thermistor circuit.</p>
+        <p class="project__summary">Michigan Supermileage needed an STM32 board to collect thermistor readings. I handled the <strong>two-layer PCB layout</strong> in Altium Designer, from component placement to trace routing.</p>
         <span class="project__meta"><span class="type type--steel">Altium Designer</span><span class="type type--fire">PCB Design</span><span class="type type--electric">STM32</span></span>
         <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-thermistordaq"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
         <div class="hatchling" data-hatchling="pichu" aria-hidden="true">
@@ -260,7 +276,7 @@
       <li class="project" id="this-pond">
         <span class="project__no">No.003</span>
         <h2>This Pond <span class="project__org">ASCII rendering · JavaScript</span></h2>
-        <p class="project__summary">I built this portfolio around a <strong>Canvas renderer</strong> that turns each frame into colored text. Echo Pond brings the idea behind CALEB’s ultrasonic sensors into the water.</p>
+        <p class="project__summary">I built a <strong>Canvas renderer</strong> that turns each frame into colored text. To show how CALEB senses distance, I built Echo Pond, where you can send a ping and replay its path.</p>
         <span class="project__meta"><span class="type type--water">HTML</span><span class="type type--grass">Canvas</span><span class="type type--electric">JavaScript</span></span>
         <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-this-pond"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
         <div class="hatchling" data-hatchling="azurill" aria-hidden="true">
@@ -289,7 +305,7 @@
               <output aria-live="polite"></output>
               <button type="button">Replay my ping</button>
             </section>
-            <p class="dex__links"><a href="index.html" data-tide>Visit the pond</a><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub</a></p>
+            <p class="dex__links"><a href="index.html" data-tide><span class="pond-cast" aria-hidden="true"></span>Visit the pond</a><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub</a></p>
           </div>
         </div>
       </li>
@@ -316,5 +332,17 @@
   <script type="module" src="js/weather.js"></script>
   <script type="module" src="js/skyband.js"></script>
   <script type="module" src="js/throw.js"></script>
-<script type="module" src="js/refine.js"></script></body>
+<script type="module" src="js/refine.js"></script>  <script type="module">
+    import { portrait } from './js/pond-portrait.js';
+    const sample = document.querySelector('.pond-cast');
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      for (const name of ['Wooper', 'Lapras', 'Quagsire']) {
+        portrait(sample.appendChild(document.createElement('canvas')), name, true);
+      }
+    });
+    observer.observe(sample);
+  </script>
+</body>
 </html>

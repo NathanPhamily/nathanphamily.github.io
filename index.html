@@ -53,6 +53,21 @@
     // (arriving through the water: the page starts under it, see js/tide.js)
     try { if (sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in"); } catch {}
   </script>
+  <script>
+    // Recover dropped stylesheet requests in place, preserving cascade order and page state.
+    document.addEventListener("error", event => {
+      const link = event.target;
+      if (!(link instanceof HTMLLinkElement) || link.rel !== "stylesheet") return;
+      const attempt = Number(link.dataset.retry || 0);
+      if (attempt >= 2) return;
+      link.dataset.retry = String(attempt + 1);
+      setTimeout(() => {
+        const url = new URL(link.href);
+        url.searchParams.set("retry", attempt + 1);
+        link.href = url.href;
+      }, attempt === 0 ? 150 : 600);
+    }, true);
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/atlas.css">
   <link rel="stylesheet" href="css/details.css">
