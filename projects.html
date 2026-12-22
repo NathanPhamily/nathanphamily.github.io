@@ -49,28 +49,39 @@
     try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
     // (arriving through the water: the page starts deep under it, see js/tide.js and js/deep.js)
     try { if (new URLSearchParams(location.search).has("dive") || sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in", "deep-in"); } catch {}
+    // (arriving by a page's own way in: covered until js/ways.js clears it)
+    try { if (sessionStorage.getItem("way")) document.documentElement.classList.add("way-in"); } catch {}
   </script>
   <script>
-    // Recover dropped stylesheet requests in place, preserving cascade order and page state.
-    document.addEventListener("error", event => {
-      const link = event.target;
-      if (!(link instanceof HTMLLinkElement) || link.rel !== "stylesheet") return;
-      const attempt = Number(link.dataset.retry || 0);
-      if (attempt >= 2) return;
-      link.dataset.retry = String(attempt + 1);
+    // A stylesheet or script that doesn't arrive (a dropped connection) is asked for again, up to
+    // twice. A stylesheet keeps its place in the order; once it's in, everything drawn to fit the
+    // page measures it again and rereads its colors
+    addEventListener("error", (e) => {
+      const el = e.target, css = el instanceof HTMLLinkElement && el.rel === "stylesheet";
+      const n = Number(el.dataset?.retry || 0) + 1;
+      if (n > 2 || !css && !(el instanceof HTMLScriptElement)) return;
+      const again = (at) => { const url = new URL(at); url.searchParams.set("retry", n); return url.href; };
       setTimeout(() => {
-        const url = new URL(link.href);
-        url.searchParams.set("retry", attempt + 1);
-        link.href = url.href;
-      }, attempt === 0 ? 150 : 600);
+        if (css) {
+          el.dataset.retry = n;
+          el.addEventListener("load", () => { dispatchEvent(new Event("resize")); document.dispatchEvent(new Event("themechange")); }, { once: true });
+          el.href = again(el.href);
+          return;
+        }
+        const s = document.createElement("script");
+        s.type = el.type; s.dataset.retry = n;
+        if (el.src) s.src = again(el.src); else s.textContent = el.textContent;
+        el.replaceWith(s);
+      }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/atlas.css">
-  <link rel="stylesheet" href="css/dive.css">
-  <link rel="stylesheet" href="css/details.css">
-  <link rel="stylesheet" href="css/nursery.css">
-  <link rel="stylesheet" href="css/evidence.css">
+  <link rel="stylesheet" href="css/style.css?v=1222">
+  <link rel="stylesheet" href="css/atlas.css?v=1222">
+  <link rel="stylesheet" href="css/dive.css?v=1222">
+  <link rel="stylesheet" href="css/details.css?v=1222">
+  <link rel="stylesheet" href="css/nursery.css?v=1222">
+  <link rel="stylesheet" href="css/evidence.css?v=1222">
+  <script src="js/ways.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -109,7 +120,7 @@
       <a href="contact.html" data-throw>Contact</a>
     </nav>
     <div class="nav__social"><button class="menuKey" popovertarget="links">Menu ≡</button>
- <nav id="links" popover aria-label="Portfolio links"><a href="index.html">Pond</a>
+ <nav id="links" popover aria-label="Portfolio links"><a href="index.html" data-tide>Pond</a>
  <a href="projects.html">Projects</a>
         <a class="cove-link" href="projects.html#daycare">Lantern Cove</a>
       <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
@@ -121,6 +132,7 @@
 
   <main id="main" class="page">
     <section id="daycare" hidden aria-label="Pond daycare">
+      <a class="cove-under" href="projects.html?dive=combined&amp;depth=1" data-tide data-under>↑ Back underwater</a>
       <div class="yard-title"><div><small>ROUTE 28 &nbsp; / &nbsp; LAKESHORE</small><h2>Lantern Cove Daycare</h2></div><div class="cove-meta"><span data-count></span><select data-sky aria-label="Cove lighting"><option value="evening">Sunset</option><option value="day">Daylight</option><option value="night">Moonlight</option><option value="auto">Ann Arbor time</option></select></div></div>
       <div class="yard-field"><canvas class="landscape" aria-hidden="true"></canvas><canvas class="residents" aria-hidden="true"></canvas><div class="yard-babies"></div></div>
       <div class="yard-panel">
@@ -133,9 +145,9 @@
         </div>
         <div class="yard-goal"><span data-goal></span><button type="button" data-night aria-pressed="false">Pause motion</button></div>
       </div>
-      <nav class="cove-routes" aria-label="Paths from Lantern Cove"><a href="projects.html?dive=combined&amp;depth=1">↑ Route 28</a><a href="index.html#map">My Michigan →</a></nav>
+      <nav class="cove-routes" aria-label="Paths from Lantern Cove"><a href="projects.html?dive=combined&amp;depth=1" data-tide data-under>↑ Back underwater</a><a href="index.html#map">My Michigan →</a></nav>
     </section>
-    <div class="loghead">
+    <div class="loghead" id="projects">
  <h1>Projects</h1>
  <div class="pdf"><a target="_blank" rel="noopener" href="assets/nathan-pham-resume.pdf">Résumé ↗</a><a download href="assets/nathan-pham-resume.pdf" aria-label="Download résumé PDF">↓ PDF</a></div>
  </div>
@@ -319,7 +331,7 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/deep.js?v=route28-clean2"></script>
+  <script type="module" src="js/deep.js?v=1222"></script>
   <script type="module" src="js/pokedex.js"></script>
   <script>
     if (!document.documentElement.classList.contains('deep-in') && location.hash !== '#daycare')

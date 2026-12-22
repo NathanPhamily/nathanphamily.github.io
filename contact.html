@@ -46,9 +46,35 @@
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
     try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
   </script>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/atlas.css">
-  <link rel="stylesheet" href="css/details.css">
+  <script>
+    // (arriving by a page's own way in: covered until js/ways.js clears it)
+    try { if (sessionStorage.getItem("way")) document.documentElement.classList.add("way-in"); } catch {}
+    // A stylesheet or script that doesn't arrive (a dropped connection) is asked for again, up to
+    // twice. A stylesheet keeps its place in the order; once it's in, everything drawn to fit the
+    // page measures it again and rereads its colors
+    addEventListener("error", (e) => {
+      const el = e.target, css = el instanceof HTMLLinkElement && el.rel === "stylesheet";
+      const n = Number(el.dataset?.retry || 0) + 1;
+      if (n > 2 || !css && !(el instanceof HTMLScriptElement)) return;
+      const again = (at) => { const url = new URL(at); url.searchParams.set("retry", n); return url.href; };
+      setTimeout(() => {
+        if (css) {
+          el.dataset.retry = n;
+          el.addEventListener("load", () => { dispatchEvent(new Event("resize")); document.dispatchEvent(new Event("themechange")); }, { once: true });
+          el.href = again(el.href);
+          return;
+        }
+        const s = document.createElement("script");
+        s.type = el.type; s.dataset.retry = n;
+        if (el.src) s.src = again(el.src); else s.textContent = el.textContent;
+        el.replaceWith(s);
+      }, n === 1 ? 150 : 600);
+    }, true);
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=1222">
+  <link rel="stylesheet" href="css/atlas.css?v=1222">
+  <link rel="stylesheet" href="css/details.css?v=1222">
+  <script src="js/ways.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -69,12 +95,12 @@
         </button>
     </div>
     <nav class="nav__pages" aria-label="Pages">
-      <a href="index.html">Home</a>
+      <a href="index.html" data-tide>Home</a>
       <a href="projects.html">Projects</a>
       <a href="contact.html" aria-current="page">Contact</a>
     </nav>
     <div class="nav__social"><button class="menuKey" popovertarget="links">Menu ≡</button>
- <nav id="links" popover aria-label="Portfolio links"><a href="index.html">Pond</a>
+ <nav id="links" popover aria-label="Portfolio links"><a href="index.html" data-tide>Pond</a>
  <a href="projects.html">Projects</a>
         <a class="cove-link" href="projects.html#daycare">Lantern Cove</a>
       <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
@@ -85,7 +111,7 @@
   </header>
 
   <main id="main" class="page gear">
-    <link rel="stylesheet" href="css/contact.css">
+    <link rel="stylesheet" href="css/contact.css?v=1222">
     <section class="gear__phone" aria-labelledby="gear-title">
       <header class="gear__top">
         <span>Pokégear</span>
@@ -134,5 +160,6 @@
   <script type="module" src="js/pokegear.js"></script>
   <script type="module" src="js/skyband.js"></script>
   <script type="module" src="js/throw.js"></script>
+  <script type="module" src="js/tide.js"></script>
 <script type="module" src="js/refine.js"></script></body>
 </html>

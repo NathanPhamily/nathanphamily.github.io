@@ -38,7 +38,33 @@
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
     try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
   </script>
-  <link rel="stylesheet" href="/css/style.css">
+  <script>
+    // (arriving by a page's own way in: covered until js/ways.js clears it)
+    try { if (sessionStorage.getItem("way")) document.documentElement.classList.add("way-in"); } catch {}
+    // A stylesheet or script that doesn't arrive (a dropped connection) is asked for again, up to
+    // twice. A stylesheet keeps its place in the order; once it's in, everything drawn to fit the
+    // page measures it again and rereads its colors
+    addEventListener("error", (e) => {
+      const el = e.target, css = el instanceof HTMLLinkElement && el.rel === "stylesheet";
+      const n = Number(el.dataset?.retry || 0) + 1;
+      if (n > 2 || !css && !(el instanceof HTMLScriptElement)) return;
+      const again = (at) => { const url = new URL(at); url.searchParams.set("retry", n); return url.href; };
+      setTimeout(() => {
+        if (css) {
+          el.dataset.retry = n;
+          el.addEventListener("load", () => { dispatchEvent(new Event("resize")); document.dispatchEvent(new Event("themechange")); }, { once: true });
+          el.href = again(el.href);
+          return;
+        }
+        const s = document.createElement("script");
+        s.type = el.type; s.dataset.retry = n;
+        if (el.src) s.src = again(el.src); else s.textContent = el.textContent;
+        el.replaceWith(s);
+      }, n === 1 ? 150 : 600);
+    }, true);
+  </script>
+  <link rel="stylesheet" href="/css/style.css?v=1222">
+  <script src="/js/ways.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,7 +81,7 @@
       </button>
     </div>
     <nav class="nav__pages" aria-label="Pages">
-      <a href="/">Home</a>
+      <a href="/" data-tide>Home</a>
       <a href="/projects.html">Projects</a>
     </nav>
     <div class="nav__social">
@@ -70,12 +96,13 @@
     <canvas class="lost__wooper" aria-hidden="true"></canvas>
     <h1>This page fled!</h1>
     <p>Nothing lives at this address. WOOPER looked everywhere and only found mud.</p>
-    <p><a href="/">Back to the pond</a> or <a href="/projects.html#daycare">visit the daycare</a>.</p>
+    <p><a href="/" data-tide>Back to the pond</a> or <a href="/projects.html#daycare">visit the daycare</a>.</p>
   </main>
 
   <script type="module" src="/js/theme.js"></script>
   <script type="module" src="/js/lost.js"></script>
   <script type="module" src="/js/skyband.js"></script>
   <script type="module" src="/js/throw.js"></script>
+  <script type="module" src="/js/tide.js"></script>
 </body>
 </html>

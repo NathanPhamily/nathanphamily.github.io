@@ -27,3 +27,28 @@
   .deep .deep__mark b{font-size:.65rem}
 }
 @media(prefers-reduced-motion:reduce){.deep .deep__banner,.deep .deep__hint{transition:none}}
+/* The seabed is the bottom of the dive: the page below it is only there once you've left the water
+   (by the cove's door or a link, see js/deep.js). The menu can still be opened with its keys */
+.deep-in .deep:not([hidden])~:is(.sky-band,main,.footer){display:none}
+.deep-in .deep:not([hidden])~.nav{position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none}
+.deep-in .deep:not([hidden])~.nav #links:popover-open{visibility:visible;pointer-events:auto}
+.daydoor.is-asked{animation:asked .7s ease-out}
+@keyframes asked{0%,100%{box-shadow:0 0 0 0 #ffde7e00}25%{box-shadow:0 0 0 5px #ffde7ecc;scale:1.12}60%{box-shadow:0 0 0 14px #ffde7e00}}
+/* The scene between the seabed and the cove (js/cove.js) */
+.cove-scene{position:fixed;inset:0;z-index:80;overflow:hidden;cursor:pointer}
+.cove-scene canvas{display:block;width:100%;height:100%;opacity:0}
+.cove-scene i{position:absolute;inset:0 0 auto;height:7vh;background:#030b1c;transform:translateY(-101%);transition:transform .3s ease}
+.cove-scene i+i{inset:auto 0 0;transform:translateY(101%)}
+.cove-scene.is-on i{transform:none}
+.cove-scene p{position:absolute;left:50%;top:74%;margin:0;transform:translate(-50%,14px);opacity:0;transition:opacity .28s,transform .4s;text-align:center;white-space:nowrap;color:#fff6dc;text-shadow:0 2px 10px #06223c,0 0 2px #06223c}
+.cove-scene.is-title p{opacity:1;transform:translate(-50%,0)}
+.cove-scene small{display:block;font:600 .74rem var(--mono);letter-spacing:.16em;color:#ffe08f}
+.cove-scene b{font-size:clamp(2rem,6vw,4rem);line-height:1.15}
+.cove-scene button{position:absolute;right:max(1rem,env(safe-area-inset-right));bottom:calc(7vh + .8rem);min-height:44px;padding:0 1rem;border:1px solid #ffffff70;border-radius:8px;background:#051f37d9;color:#fff;font:600 .82rem var(--mono);cursor:pointer}
+.cove-scene:not(.is-on) button{opacity:0}
+.to-projects{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;min-height:48px;padding:0 1.4rem;border-radius:999px;background:#ffd36f;color:#13242c;font:700 .95rem var(--mono);text-decoration:none;white-space:nowrap;box-shadow:0 6px 22px #0008}
+.to-projects[hidden]{display:none}
+.to-projects:hover{background:#ffe3a1}
+.to-projects:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#projects{scroll-margin-top:1.5rem}
+#daycare:focus,#projects:focus{outline:none}

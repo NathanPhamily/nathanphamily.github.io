@@ -72,6 +72,8 @@ export function glGrid(canvas) {
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; });
   canvas.addEventListener("webglcontextrestored", () => { lost = !setup(); });
 
+  // (where the plain characters are, for looking them up quickly)
+  const quick = new Int16Array(256).fill(-1);
   // A character's place on the sheet, drawing it there the first time it's asked for
   function glyph(code, bold) {
     // Cache both weights in the same atlas, keyed above the 16-bit character range.
@@ -90,6 +92,7 @@ export function glGrid(canvas) {
     sg.font = bold ? "800 " + font : font;
     sg.fillText(String.fromCharCode(code), x + PAD, y + PAD);
     glyphs.set(key, g);
+    if (key < 256) quick[key] = g;
     sheetDirty = true;
     return g;
   }
@@ -106,14 +109,14 @@ export function glGrid(canvas) {
         perRow = Math.floor(SHEET_W / box[0]);
         sheet.width = SHEET_W; sheet.height = box[1] * 8;
         pen();
-        glyphs = new Map();
+        glyphs = new Map(); quick.fill(-1);
         sheetDirty = true;
       }
     },
     // Every non-space cell of a grid cols wide, in its ink: palette[inks[i]], or rgb[i] where the ink is direct.
     // flash: [r, g, b, a] (0-1) laid over everything first, or null
     draw(chars, cols, inks, rgb, palette, direct, flash, pigment) {
-      if (lost) return;
+      if (lost) return false;
       const n = chars.length;
       if (data.byteLength < n * 12) { data = new ArrayBuffer(n * 12); u16 = new Uint16Array(data); u8 = new Uint8Array(data); }
       let k = 0;
@@ -122,7 +125,7 @@ export function glGrid(canvas) {
         if (c === 32 || c === 0) continue;
         const v = inks[i] === direct ? rgb[i] : palette[inks[i]];
         const o = k * 6, b = k * 12 + 8;
-        u16[o] = i % cols; u16[o + 1] = (i / cols) | 0; u16[o + 2] = glyph(c, pigment?.[i]);
+        u16[o] = i % cols; u16[o + 1] = (i / cols) | 0; u16[o + 2] = c < 256 && quick[c] >= 0 && !(pigment && pigment[i]) ? quick[c] : glyph(c, pigment?.[i]);
         u8[b] = (v >> 16) & 255; u8[b + 1] = (v >> 8) & 255; u8[b + 2] = v & 255; u8[b + 3] = 255;
         k++;
       }
@@ -130,7 +133,7 @@ export function glGrid(canvas) {
       if (flash) gl.clearColor(flash[0] * flash[3], flash[1] * flash[3], flash[2] * flash[3], flash[3]);
       else gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!k) return;
+      if (!k) return true;
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -144,6 +147,7 @@ export function glGrid(canvas) {
       gl.uniform1f(u.perRow, perRow);
       gl.uniform2f(u.sheet, sheet.width, sheet.height);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
+      return true;
     },
   };
 }

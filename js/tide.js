@@ -63,10 +63,48 @@ function dive(href) {
   going = true;
   if (reduceMotion.matches) { location.href = href; return; }
   document.dispatchEvent(new Event("dive"));
-  setTimeout(() => play(true, () => {
+  // The next page opens when the water's up, or shortly after it should have been: a page that's
+  // stopped animating (a busy or hidden tab) still goes where it was told
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
     try { sessionStorage.setItem("tide", "1"); } catch { /* storage blocked */ }
     location.href = href;
-  }), 55);
+    // (still here seconds later, the connection must have dropped: the water drains so the page can be used)
+    setTimeout(surface, 8000);
+  };
+  setTimeout(() => play(true, go), 55);
+  setTimeout(go, 55 + RISE_MS + 700);
+}
+
+// Back into the dive this page came out of: it's still there (see `ashore` in js/deep.js), so the water
+// rises, the seabed is put back under it, and it drains off again. No loading
+function under() {
+  if (going) return;
+  going = true;
+  let there = false;
+  const back = () => { if (!there) { there = true; document.dispatchEvent(new Event("underwater")); } };
+  // (the scroll that brought it here, and what's left of it, isn't carried on into the dive)
+  let pushed = performance.now();
+  const hold = (e) => { e.preventDefault(); pushed = performance.now(); }, t0 = pushed;
+  for (const t of ["wheel", "touchmove"]) window.addEventListener(t, hold, { passive: false });
+  const letGo = setInterval(() => {
+    const now = performance.now();
+    if (now - t0 < 2500 && (now - t0 < RISE_MS + DRAIN_MS || now - pushed < 140)) return;
+    clearInterval(letGo);
+    for (const t of ["wheel", "touchmove"]) window.removeEventListener(t, hold);
+  }, 60);
+  if (reduceMotion.matches) { back(); going = false; return; }
+  play(true, (c) => { back(); play(false, surface); c.remove(); });
+  setTimeout(() => { back(); surface(); }, RISE_MS + DRAIN_MS + 900); // (a page that's stopped animating still gets there)
+}
+const ashore = () => root.classList.contains("deep-in") && !!document.querySelector("[data-deep][hidden]");
+
+function surface() {
+  going = false;
+  root.classList.remove("tide-in");
+  document.querySelectorAll(".tide").forEach((c) => c.remove());
 }
 
 // Arriving through the water: it drains off the page (on Projects, js/deep.js takes over:
@@ -81,24 +119,22 @@ if (root.classList.contains("tide-in")) {
 }
 // (coming back with the browser's back button shows the page, not the water)
 window.addEventListener("pageshow", (e) => {
-  if (!e.persisted) return;
-  going = false;
-  root.classList.remove("tide-in");
-  document.querySelectorAll(".tide").forEach((c) => c.remove());
+  if (e.persisted) surface();
 });
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-surface], [data-tide]");
   if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  dive(a.getAttribute("href"));
+  if (a.matches("[data-under]") && ashore()) under();
+  else dive(a.getAttribute("href"));
 });
 
 // Past the end of a page, a firm scroll or a swipe goes through the water: down past the
 // bottom of the pond to the daycare, up past the top of the daycare back to the pond.
 // It only counts if it starts at the edge, so a fling that just reaches it doesn't
 function edge(link, down) {
-  const href = link.getAttribute("href");
+  const href = link.getAttribute("href"), leave = () => (!down && ashore() ? under() : dive(href)); // (up from the cove is the dive, if that's the way it was reached)
   const at = () => !document.querySelector("dialog[open]") && (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
   let pull = 0, armed = false, lastWheel = 0, touchY = null, touchT = 0, touchAt = false;
   window.addEventListener("wheel", (e) => {
@@ -107,14 +143,14 @@ function edge(link, down) {
     lastWheel = now;
     const d = (e.deltaMode ? 30 : 1) * (down ? e.deltaY : -e.deltaY);
     if (d <= 0 || !at()) { pull = 0; armed = false; return; }
-    if (armed && (pull += d) > 260) dive(href);
+    if (armed && (pull += d) > 260) { pull = 0; armed = false; leave(); }
   }, { passive: true });
   // (not a touch that picked up a Pokémon, see js/pond.js)
   window.addEventListener("touchstart", (e) => { if (e.defaultPrevented) { touchY = null; return; } touchY = e.touches[0].clientY; touchT = performance.now(); touchAt = at(); }, { passive: true });
   window.addEventListener("touchend", (e) => {
     if (touchY == null || document.querySelector("dialog[open]")) return;
     const dy = (touchY - e.changedTouches[0].clientY) * (down ? 1 : -1);
-    if (dy > 110 && performance.now() - touchT < 700 && touchAt && at()) dive(href);
+    if (dy > 110 && performance.now() - touchT < 700 && touchAt && at()) leave();
     touchY = null;
   }, { passive: true });
 }

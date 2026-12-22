@@ -248,3 +248,56 @@ export function seabed(G,top,H,t,day){
   house.forEach((s,i)=>text(cx-7,ground-5+i,s,i<3?0xff926c:0xffdf97));
   for(let i=-r;i<=r;i++)put(cx+i,ground+1,'=',0x7bb8ad);
 }
+
+// Far off in the haze, reef towers stand in the open middle of the trench. They follow only part of the
+// scroll, so they hang behind everybody: how deep the top is, where across, how wide, how tall, what grows on it
+const TOWERS=[
+  [.05,.52,.055,34,'fan'],[.085,.7,.08,44,'fan'],[.125,.4,.07,40,'fan'],[.165,.62,.095,50,'fan'],[.215,.45,.075,42,'fan'],[.255,.66,.07,44,'fan'],
+  [.3,.42,.085,48,'kelp'],[.35,.6,.075,46,'kelp'],[.4,.38,.07,44,'kelp'],[.445,.64,.09,50,'kelp'],[.5,.46,.07,44,'stone'],
+  [.56,.5,.07,46,'stone'],[.62,.44,.085,50,'stone'],[.675,.52,.075,46,'glow'],[.73,.42,.08,48,'glow'],[.785,.6,.075,46,'glow'],[.84,.45,.08,46,'glow'],
+];
+// (the water's own color every .15 of the way down, by day and by night: far things fade towards it)
+const WATER=[[[182,241,232],[126,206,211],[90,168,186],[61,129,160],[34,81,115],[14,41,74],[15,42,67]],[[16,87,98],[10,60,75],[13,51,75],[19,46,81],[13,33,67],[7,22,50],[7,26,45]]];
+const ROCK={fan:[[24,100,122],[70,150,160]],kelp:[[20,74,100],[52,132,138]],stone:[[96,140,164],[104,148,176]],glow:[[52,104,142],[60,118,158]]};
+export function towers(G,top,H,t,day){
+  const {cols:C,rows:R,ch,putRgb:put}=G,{sin,round,abs,min,max}=Math,view=G.H;
+  for(const [n,[f,fx,fw,tall,kind]] of TOWERS.entries()){
+    const y0=round(((f*H-top-view/2)*.72+view/2)/ch),cx=round(C*fx);
+    const [r0,g0,b0]=WATER[day?0:1][min(6,round(f/.15+.3))],tint=(c,v)=>(round(r0+(c[0]-r0)*v)<<16)|(round(g0+(c[1]-g0)*v)<<8)|round(b0+(c[2]-b0)*v);
+    if(y0>R+14||y0+tall<0)continue;
+    const w=max(5,C*fw),rock=ROCK[kind][day?0:1],seed=n*37;
+    const edge=(j,s)=>w*(.34+.66*min(1,(j/tall)*1.5))+1.8*sin(j*.31+s*2+n)+1.3*sin(j*.83+s+n*3)+(j%11<2?2.5:0);
+    for(let j=max(0,-y0);j<tall&&y0+j<R;j++){
+      const a=-edge(j,-1),b=edge(j,1),haze=(1-j/tall)**.7,ledge=j%11===0;
+      for(let i=round(a);i<=b;i++){
+        const h=((i+90)*47+j*31+(i+90)*j*3+seed)%29,u=(i-a)/(b-a);
+        const rim=j===0||i-a<1.2||b-i<1.2;
+        // (thinning out towards its foot, which is lost in the haze)
+        if(!rim&&!ledge&&h>21*haze+3)continue;
+        if(rim&&h>26*haze+5)continue;
+        const lit=.36+(rim?.24:0)+(ledge?.14:0)+.2*(1-u);
+        put(cx+i,y0+j,j===0||ledge?'_':i-a<1.2?'/':b-i<1.2?'\\':u<.35?'.:;'[h%3]:u<.7?':+='[h%3]:'#%='[h%3],tint(rock,lit*(.35+.65*haze)));
+      }
+      if(!ledge||j>tall*.7)continue;
+      // What grows along its ledges
+      for(let i=round(a)+1;i<b;i+=3){
+        const h=(i*13+j*7+seed+990)%11;
+        if(h>6)continue;
+        const x=cx+i,y=y0+j-1,fade=.35+.4*haze;
+        if(kind==='fan'){
+          const c=tint(h%2?[206,96,92]:[214,140,86],fade);
+          put(x,y,'|',c);put(x,y-1,'Y',c);
+          if(h<4){put(x-1,y-2,'\\',c);put(x+1,y-2,'/',c);put(x,y-2,'|',c);if(h<2){put(x-2,y-3,'v',c);put(x+2,y-3,'v',c);put(x,y-3,'Y',c)}}
+        }else if(kind==='kelp'){
+          const len=5+h*2,c=tint([58,142,98],fade);
+          for(let k=0;k<len;k++){const s=sin(t*.05-k*.3+i)*k*.14;put(x+round(s),y-k,k===len-1?"'":k%4===2?(k%8===2?'\\':'/'):s>0?')':'(',c)}
+        }else if(kind==='stone'){
+          if(h<3)for(let k=0;k<4+h*2;k++)put(x,y-k,k===3+h*2?'=':k%3?'|':'H',tint(rock,fade*.8));
+        }else{
+          const on=.5+.5*sin(t*.07+i+n);
+          put(x,y,'|',tint([70,150,170],fade));put(x,y-1,h%2?'*':'o',tint(h%2?[120,250,240]:[255,214,130],.35+.5*on*haze));
+        }
+      }
+    }
+  }
+}

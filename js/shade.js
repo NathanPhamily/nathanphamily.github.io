@@ -6,8 +6,11 @@ export const SX = 2, SY = 4;
 export const DIRECT = 255;
 // A short ramp of glyphs, thinnest to thickest: fewer kinds of glyph read calmer
 const RAMP = " .:-+*#@";
+const LETTERS = ".:-=+*%#@";
 const N = SX * SY;
-const q = (c) => Math.max(0, Math.min(255, Math.round(c / 12) * 12));
+const q = (c) => { const v = Math.round(c / 12) * 12; return v < 0 ? 0 : v > 255 ? 255 : v; };
+// (this runs for every cell of every Pokémon on every frame, so what can be looked up is)
+const PART = Float64Array.from({ length: 256 }, (_, i) => i / 255), KX = Uint8Array.from({ length: N }, (_, k) => k % SX), KY = Uint8Array.from({ length: N }, (_, k) => (k / SX) | 0);
 const pack = (r, g, b) => (q(r) << 16) | (q(g) << 8) | q(b);
 const lumOf = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
@@ -21,6 +24,8 @@ function lineGlyph(ang, pos) {
 
 export function createShader() {
   let n = 0, cov, cr, cg, cb, lum, blurA, tmp;
+  const sa = new Float32Array(N), sl = new Float32Array(N);
+  const sr = new Float32Array(N), sg = new Float32Array(N), sb = new Float32Array(N);
 
   function ensure(cells) {
     if (cells <= n) return;
@@ -56,18 +61,20 @@ export function createShader() {
     const { ox = 0, oy = 0, stride = cols, dx: px = 0, dy: py = 0, dataCols = cols } = at;
     ensure(cols * rows);
     const bw = dataCols * SX;
-    const sa = new Float32Array(N), sl = new Float32Array(N);
-    const sr = new Float32Array(N), sg = new Float32Array(N), sb = new Float32Array(N);
     const top = RAMP.length - 1;
+    const px32 = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
+    const at4 = Int32Array.from({ length: N }, (_, k) => (KY[k] * bw + KX[k]) * 4); // (each pixel of a cell from its first)
 
     // Pass 1: coverage and color of each cell
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const i = y * cols + x;
+        // (most cells have nothing painted in them: a look at their pixels whole says so)
+        const p = (y + py) * SY * bw + (x + px) * SX;
+        if (!(px32[p] | px32[p + 1] | px32[p + bw] | px32[p + bw + 1] | px32[p + 2 * bw] | px32[p + 2 * bw + 1] | px32[p + 3 * bw] | px32[p + 3 * bw + 1])) { cov[i] = 0; continue; }
         let a = 0, r = 0, g = 0, b = 0;
         for (let k = 0; k < N; k++) {
-          const o = (((y + py) * SY + ((k / SX) | 0)) * bw + (x + px) * SX + (k % SX)) * 4;
-          const pa = data[o + 3] / 255;
+          const o = p * 4 + at4[k], pa = PART[data[o + 3]];
           a += pa; r += data[o] * pa; g += data[o + 1] * pa; b += data[o + 2] * pa;
         }
         cov[i] = a / N;
@@ -80,8 +87,6 @@ export function createShader() {
     // A rounded "height" from the silhouette, for a soft light from the upper left
     const R = Math.max(2, Math.round((6 / cw) * 2));
     blur(cols, rows, R, Math.max(1, Math.round(R / 2)));
-    const C = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? 0 : cov[y * cols + x]);
-    const Bv = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? 0 : blurA[y * cols + x]);
 
     // Pass 2: a glyph and color for each covered cell
     for (let y = 0; y < rows; y++) {
@@ -99,27 +104,29 @@ export function createShader() {
           tint[a + 2] = m + (b - m) * 1.7;
           tint[a + 3] = c0 * (light ? 108 : 76);
         }
-        const nx = Bv(x - 1, y) - Bv(x + 1, y), ny = Bv(x, y - 1) - Bv(x, y + 1);
+        const west = x > 0, east = x < cols - 1, north = y > 0, south = y < rows - 1;
+        const nx = (west ? blurA[i - 1] : 0) - (east ? blurA[i + 1] : 0), ny = (north ? blurA[i - cols] : 0) - (south ? blurA[i + cols] : 0);
         const lit = Math.max(0, Math.min(1, 0.6 - (nx * 0.55 + ny * 0.8) * 2.2 + (blurA[i] - 0.75) * 0.35));
         let glyph, f;
 
         // Reading the cell's 2x4 pixels again for its shape
         let mx = 0, my = 0, lmax = 0, amax = 0;
+        const p4 = ((y + py) * SY * bw + (x + px) * SX) * 4;
         for (let k = 0; k < N; k++) {
-          const o = (((y + py) * SY + ((k / SX) | 0)) * bw + (x + px) * SX + (k % SX)) * 4;
-          sa[k] = data[o + 3] / 255;
+          const o = p4 + at4[k];
+          sa[k] = PART[data[o + 3]];
           sr[k] = data[o]; sg[k] = data[o + 1]; sb[k] = data[o + 2];
           sl[k] = sa[k] > 0.4 ? lumOf(sr[k], sg[k], sb[k]) : -1;
           if (sl[k] > lmax) lmax = sl[k];
           if (sa[k] > amax) amax = sa[k];
         }
-        const outside = Math.min(C(x + 1, y), C(x - 1, y), C(x, y + 1), C(x, y - 1)) < 0.1;
+        const cE = east ? cov[i + 1] : 0, cW = west ? cov[i - 1] : 0, cS = south ? cov[i + cols] : 0, cN = north ? cov[i - cols] : 0, outside = cE < 0.1 || cW < 0.1 || cS < 0.1 || cN < 0.1;
 
         // (a faded cell, like a body under the water, is see-through all over, not an edge)
         if (c0 < 0.78 && outside && amax > 0.7) {
           // Silhouette: where the covered part of the cell sits says which way the edge runs
-          for (let k = 0; k < N; k++) { mx += sa[k] * ((k % SX) - 0.5); my += sa[k] * (((k / SX) | 0) - 1.5) / 1.5; }
-          const gx = (C(x + 1, y) - C(x - 1, y)) * 0.5 + mx / N, gy = (C(x, y + 1) - C(x, y - 1)) * 0.5 + my / N;
+          for (let k = 0; k < N; k++) { mx += sa[k] * (KX[k] - 0.5); my += sa[k] * (KY[k] - 1.5) / 1.5; }
+          const gx = (cE - cW) * 0.5 + mx / N, gy = (cS - cN) * 0.5 + my / N;
           // The edge runs across the direction the cover grows in (scaled to pixels)
           const px = gx / cw, py = gy / ch;
           const ang = Math.atan2(py, px) + Math.PI / 2;
@@ -132,13 +139,13 @@ export function createShader() {
           // Dark strokes in the art (eye rims, mouths): the dark pixels' own line
           let dn = 0, dx = 0, dy = 0;
           const dark = Math.min(0.18, lmax * 0.4);
-          for (let k = 0; k < N; k++) if (sl[k] >= 0 && sl[k] < dark) { dn++; dx += k % SX; dy += (k / SX) | 0; }
+          for (let k = 0; k < N; k++) if (sl[k] >= 0 && sl[k] < dark) { dn++; dx += KX[k]; dy += KY[k]; }
           if (dn >= 2 && dn <= N - 2 && lmax > 0.3) {
             dx /= dn; dy /= dn;
             let sxx = 0, syy = 0, sxy = 0;
             for (let k = 0; k < N; k++) {
               if (!(sl[k] >= 0 && sl[k] < dark)) continue;
-              const ex = ((k % SX) - dx) * cw / SX, ey = (((k / SX) | 0) - dy) * ch / SY;
+              const ex = (KX[k] - dx) * cw / SX, ey = (KY[k] - dy) * ch / SY;
               sxx += ex * ex; syy += ey * ey; sxy += ex * ey;
             }
             const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
@@ -161,11 +168,20 @@ export function createShader() {
             f = light ? 0.5 + 0.12 * lit : 0.82 + 0.3 * lit;
           }
         }
-        if (glyph === " ") continue;
+        if (glyph === " ") {
+          // (a black part still hides what's behind it)
+          if (out.letters) out.chars[(y + oy) * stride + x + ox] = 32;
+          continue;
+        }
         if (out.mask) {
           // Use tonal ink inside solid areas so long runs of # never obscure the art.
           out.mask[(y + oy) * stride + x + ox] = 1;
-          if (c0 > .78 && !outside) {
+          if (c0 > .78 && !outside && out.letters) {
+            // Letters you can see: brighter than the body where the light falls, darker in its shade
+            const v = L * .55 + lit * .45;
+            if (f > .5 || L > .5) glyph = LETTERS[Math.max(1, Math.min(8, Math.floor((x + y) % 2 ? v * 9 : v * 7.5)))];
+            f = L > .72 ? .66 : v > .56 ? 1.28 : v > .4 ? .62 : .5;
+          } else if (c0 > .78 && !outside) {
             f = .75;
             if (L > .8) glyph = ".";
           } else f = .42;
