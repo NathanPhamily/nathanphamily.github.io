@@ -44,6 +44,9 @@
 #daycare .residents{filter:drop-shadow(0 1px 1px #06161edb) contrast(1.08)}
 #daycare .cove-meta{display:flex;align-items:center;gap:1rem}
 #daycare select[data-sky]{appearance:auto;cursor:pointer;font:12px var(--mono);color:#ffe49d;background:#193e48;border:1px solid #457278;padding:.6rem .55rem;border-radius:7px;min-height:42px}
+.cove-under{display:flex;align-items:center;justify-content:center;min-height:46px;background:linear-gradient(#0f5670,#0b3b52);color:#e6fffa;font:600 .9rem var(--mono);text-decoration:none}
+.cove-under:hover{background:#13708f;color:#fff}
+.cove-under:focus-visible{outline:3px solid #ffdf90;outline-offset:-4px}
 .cove-routes{display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#0b202b;border-top:1px solid #294654}
 .cove-routes a{font:500 .79rem var(--mono);display:inline-flex;align-items:center;color:#a8ded4;text-decoration:none;min-height:44px}
 .cove-routes a:hover{color:#ffdf90;text-decoration:underline;text-underline-offset:.3rem}
@@ -52,7 +55,7 @@
 #daycare .yard-panel{padding-bottom:4px}
 @media(max-width:760px){
  #daycare .cove-meta{width:100%;justify-content:space-between;gap:.3rem}
- #daycare select[data-sky]{font-size:11px;padding:.4rem .5rem;min-height:36px}
+ #daycare select[data-sky]{font-size:11px;padding:.4rem .5rem;min-height:44px}
  #daycare [data-count]{font-size:11px}
  #daycare .yard-title{padding-bottom:8px}
  #daycare .cove-routes{padding:0 14px}

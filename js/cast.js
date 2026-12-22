@@ -45,17 +45,17 @@ function sprite(file, crop, extra = {}) {
       c.clearRect(0, 0, sw, sh);
       c.setTransform(k, 0, 0, k, pad * k, pad * k);
       pieces(c);
-      // A soft bend above a waist line: rows shift a little more the higher they are
-      if (P.bend && Math.abs(P.bend.amt) > 0.3) {
-        const { y: y0b, amt } = P.bend;
-        for (let y = -pad; y < y0b; y += 6) {
-          const dx = amt * Math.pow(Math.max(0, y0b - y) / y0b, 1.5);
-          g.drawImage(def.scratch, 0, (y + pad) * k, sw, 7 * k, dx - pad, y, W, 7);
-        }
-        g.drawImage(def.scratch, 0, (y0b + pad) * k, sw, (H - y0b - pad) * k, -pad, y0b, W, H - y0b - pad);
-      } else {
-        g.drawImage(def.scratch, 0, 0, sw, sh, -pad, -pad, W, H);
+      // A soft bend above a waist line: rows shift a little more the higher they are. Two slanted
+      // pieces follow that curve to a fraction of a pixel, for far fewer copies than thin strips
+      const { y: y0b, amt } = P.bend, bow = (y) => amt * Math.pow((y0b - y) / y0b, 1.5);
+      for (const [y, end] of [[-pad, y0b * 0.4], [y0b * 0.4, y0b]]) {
+        const slant = (bow(end) - bow(y)) / (end - y), tall = end - y + 2;
+        g.save();
+        g.transform(1, 0, slant, 1, bow(y) - slant * y, 0);
+        g.drawImage(def.scratch, 0, (y + pad) * k, sw, tall * k, -pad, y, W, tall);
+        g.restore();
       }
+      g.drawImage(def.scratch, 0, (y0b + pad) * k, sw, (H - y0b - pad) * k, -pad, y0b, W, H - y0b - pad);
     },
     // Where a point of the art sits right now, after its part has moved
     point(x, y, partName) {
@@ -378,6 +378,21 @@ export const MAGIKARP = sprite("magikarp.png", [34, 12, 440, 462], { shinyHue: 3
 export const REMORAID = sprite("remoraid.png", [51, 12, 423, 462], { shinyHue: 125, shinyRange: [120, 185] });
 export const FEEBAS = sprite("feebas.png", [69, 12, 405, 462], { shinyHue: 245, shinyRange: [22, 55] });
 
+// What the ones in the dive grow into, and the Mega Evolutions (all face left). Mega Evolved
+// they're puppets of one piece: the scene's light and movement do the rest
+export const GYARADOS = sprite("gyarados.png", [60, 22, 414, 453], { shinyHue: 155, shinyRange: [170, 235] });
+export const SEADRA = sprite("seadra.png", [22, 51, 453, 424]);
+export const KINGDRA = sprite("kingdra.png", [43, 22, 432, 453]);
+export const MILOTIC = sprite("milotic.png", [30, 22, 445, 453]);
+export const OCTILLERY = sprite("octillery.png", [22, 53, 453, 421]);
+export const HUNTAIL = sprite("huntail.png", [22, 62, 453, 413]);
+export const GOREBYSS = sprite("gorebyss.png", [22, 75, 453, 399]);
+export const SHARPEDO = sprite("sharpedo.png", [61, 22, 414, 453], { lift: 0.08 });
+export const MEGA_GYARADOS = sprite("gyarados-mega.png", [23, 45, 453, 430], { lift: 0.08, shinyHue: 155, shinyRange: [170, 235] });
+export const MEGA_SHARPEDO = sprite("sharpedo-mega.png", [17, 5, 459, 469]);
+export const MEGA_ALTARIA = sprite("altaria-mega.png", [32, 6, 444, 469], { pad: 12 });
+export const PRIMAL_KYOGRE = sprite("kyogre-primal.png", [5, 59, 469, 417], { lift: 0.12, marks: [[95, 115], [269, 260], [153, 199], [293, 57], [373, 105]] });
+
 /* ---------- Baby Pokémon for the Projects page: they toddle, startle and wave ---------- */
 // One pose for all of them: feet step, arms swing, the waving arm goes up and waves,
 // and when startled both arms fly up
@@ -572,9 +587,48 @@ export function makeShiny(d) {
   });
 }
 
+// A body that swims: the art is drawn in slices along it (or, `up`, from its head down), each
+// slanted to meet the next, so a wave runs through it and grows toward the tail
+// (small ones are drawn from a copy at half size, and in fewer slices: it looks the same, for less)
+const halves = new WeakMap();
+function halfOf(img) {
+  let c = halves.get(img);
+  if (!c) {
+    c = canvasOf(img.width / 2, img.height / 2);
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, img.width / 2, img.height / 2);
+    halves.set(img, c);
+  }
+  return c;
+}
+export function drawSwimming(g, img, W, H, { amt, ph, up }) {
+  const t = g.getTransform(), fine = Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)), q = fine < 0.4 ? 0.5 : 1;
+  if (q < 1) img = halfOf(img);
+  const L = up ? H : W, N = Math.max(4, Math.min(8, Math.round((L * (up ? Math.hypot(t.c, t.d) : Math.hypot(t.a, t.b))) / 9))), at = (v) => amt * Math.pow(v / L, 1.4) * Math.sin(ph - (v / L) * 3.4);
+  for (let i = 0; i < N; i++) {
+    const a = (i * L) / N, b = ((i + 1) * L) / N, slant = (at(b) - at(a)) / (b - a), more = i < N - 1 ? 1 : 0;
+    g.save();
+    if (up) { g.transform(1, 0, slant, 1, at(a) - slant * a, 0); g.drawImage(img, 0, a * q, W * q, (b - a + more) * q, 0, a, W, b - a + more); }
+    else { g.transform(1, slant, 0, 1, 0, at(a) - slant * a); g.drawImage(img, a * q, 0, (b - a + more) * q, H * q, a, 0, b - a + more, H); }
+    g.restore();
+  }
+}
+
+// The same shape in plain white, for the light of an evolution
+export function whiteOf(d) {
+  if (d.white) return d.white;
+  const c = canvasOf(d.w, d.h), g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(d.img, d.crop[0], d.crop[1], d.w, d.h, 0, 0, d.w, d.h);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#fbffff"; g.fillRect(0, 0, d.w, d.h);
+  return (d.white = c);
+}
+
 // Loading every sprite, then rigging it
 export function loadCast(list = ALL) {
-  return Promise.all(list.map((d) => new Promise((done) => {
+  // (asked for twice while it's on its way, both get the same one)
+  return Promise.all(list.map((d) => (d.coming ||= new Promise((done) => {
     d.img.onload = () => { rig(d); done(); };
     d.img.onerror = () => {
       d.base = d.scratch = canvasOf(d.w, d.h);
@@ -583,5 +637,5 @@ export function loadCast(list = ALL) {
       done();
     };
     d.img.src = d.src;
-  })));
+  }).finally(() => { d.coming = null; }))));
 }

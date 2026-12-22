@@ -10,7 +10,8 @@ import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
-import { WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
+import { megaLight, megaAura, megaStone, glowAt, changed, MEGA } from "./mega.js";
+import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
 const LABEL = canvas.getAttribute("aria-label");
@@ -33,9 +34,12 @@ const tagBar = document.querySelector("[data-tag-bar]");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const TICK_MS = 1000 / 12;
-// Frames drawn per tick: the scene thinks 12 times a second, and the frames in between
-// slide everyone smoothly from where they were to where they are now (fewer on a slow device)
-let SUB = 3, frameMs = 0;
+// The scene thinks 12 times a second, and the frames in between slide everyone smoothly from
+// where they were to where they are now: on an even beat, every 60 Hz refresh while a frame is
+// quick to draw and fewer as it takes longer (frameMs), so there's always time left for the page:
+// a slow device draws once a tick
+let frameMs = 0, lastPaint = 0;
+const beat60 = () => Math.min(TICK_MS, Math.max(13, frameMs * 1.8));
 const INKS = ["text", "water", "foam", "mud", "grass", "reed", "cattail", "firefly", "line", "red", "leaf", "white", "feature", "pink", "orange", "gold"];
 const INK = Object.fromEntries(INKS.map((n, i) => [n, i]));
 
@@ -110,6 +114,8 @@ function buildLayout() {
   const introBottom = intro ? Math.max(0, intro.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 0;
   const introTop = intro ? Math.max(0, intro.getBoundingClientRect().top - canvas.getBoundingClientRect().top) : 0;
   const ir = intro && intro.getBoundingClientRect(), cr = canvas.getBoundingClientRect();
+  // On a phone the birds keep below the words (they may rise 20 above this)
+  const flyTop = Math.max(H * 0.42, introBottom + 24 * k);
   const introBox = ir ? [(ir.left - cr.left) / cw - 2, introTop / ch - 1, (ir.right - cr.left) / cw + 2, introBottom / ch + 1] : [0, 0, -1, -1];
   const wantS = (narrow ? 0.32 : 0.5) * k;
   const baseY = rows * ch * (narrow ? 0.8 : 0.74);
@@ -145,7 +151,7 @@ function buildLayout() {
     woopS, // (Wooper's scale before any evolving: the snow is measured on it)
     showLapras: !narrow, // no room for it on a phone
     reeds: [], pads: [],
-    introBox,
+    introBox, flyTop,
     stars: Array.from({ length: narrow ? 16 : 46 }, () => ({ x: Math.floor(rand() * cols), y: 1 + Math.floor(rand() * waterRow * 0.62), ph: rand() * 6.28, big: rand() < 0.2 })),
     drops: [],
     flies: Array.from({ length: narrow ? 16 : 36 }, () => ({ x: rand() * cols, y: 3 + rand() * waterRow * 0.85, ph: rand() * 6.28, sp: 0.03 + rand() * 0.05 })),
@@ -158,9 +164,9 @@ function buildLayout() {
       s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps,
       minX: swimL, maxX: swimR - lw, face: -1, sing: 0, blink: 0,
     },
-    swablu: { s: (narrow ? 0.22 : 0.3) * k, x: W * 0.56, y: H * (narrow ? 0.48 : 0.2), vx: 0, vy: 0, tx: W * 0.56, ty: H * 0.2, wander: 60, face: -1 },
+    swablu: { s: (narrow ? 0.22 : 0.3) * k, x: W * 0.56, y: narrow ? Math.max(H * 0.48, flyTop) : H * 0.2, vx: 0, vy: 0, tx: W * 0.56, ty: H * 0.2, wander: 60, face: -1 },
     gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: H * (narrow ? 0.52 : 0.1), vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
-    altaria: { s: (narrow ? 0.28 : 0.42) * k, x: W * 0.78, y: H * (narrow ? 0.44 : 0.2), vx: -1.2 * k, vy: 0, tx: W * 0.7, ty: H * 0.2, wander: 60, face: -1, sing: 0 },
+    altaria: { s: (narrow ? 0.28 : 0.42) * k, x: W * 0.78, y: narrow ? Math.max(H * 0.44, flyTop) : H * 0.2, vx: -1.2 * k, vy: 0, tx: W * 0.7, ty: H * 0.2, wander: 60, face: -1, sing: 0 },
     ripples: [],
     prints: [],
     bits: [],
@@ -288,7 +294,7 @@ function sayWeather() {
 
 // The wash under the Pokémon: each one's painted rows in the row's plain colour, so they read on
 // it the way they do on a plain page; put back from the base wash once they move on
-const washBase = document.createElement("canvas"), FLIERS = new Set([SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, PELIPPER]);
+const washBase = document.createElement("canvas"), FLIERS = new Set([SWABLU, WINGULL, ALTARIA, MEGA_ALTARIA, ARTICUNO, LUGIA, PELIPPER]);
 let patched = [], patchKey = "", actorSpans = [];
 function patchWash(spans) {
   const key = spans.map((s) => s[0] + ":" + s[1] + ":" + s[2]).join(",");
@@ -372,17 +378,26 @@ function rippled(x, y) {
   return false;
 }
 
+// The breeze over the pond at a column, about -1 to 1: gusts that build, cross from left to right
+// and die away. The grass, the reeds and the water all take it from here, so they move together
+// (in Ann Arbor time, with the forecast in, the plants follow its real wind instead: see bend)
+function breeze(x) {
+  const gusty = 0.5 + 0.5 * Math.sin(tick * 0.017 - x * 0.011) * Math.sin(tick * 0.0071 + 1.3);
+  return Math.sin(tick * 0.062 - x * 0.05) * (0.25 + 0.75 * gusty) + 0.18 * Math.sin(tick * 0.17 + x * 0.9);
+}
+
 // Water surface pattern
-function waterChar(x, y) {
+function waterChar(x, y, air) {
   const t = tick * 0.09 * FLOW;
   const d = y - L.waterRow;
   const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
   if (route) {
     if (!d || x <= shoreX(d - 1, L.bankEnd)) return x % 3 ? 46 : 45;
     const phase = (x + 17 * d + Math.floor(5 * Math.sin(d * 54 + t))) % 43;
-    return phase < (d % 3 === 0 ? 7 : 3) ? 45 : v > 1.73 ? 126 : 32;
+    return phase < (d % 3 === 0 ? 7 : 3) + 2 * air ? 45 : v > 1.73 ? 126 : 32;
   }
-  const edge = d === 0 ? 0.4 : 0;
+  // (a gust roughens the water it crosses, and leaves it smoother behind)
+  const edge = (d === 0 ? 0.4 : 0) + 0.1 * air;
   if (v > 1.5 - edge) return 126;
   if (v > 1.3 - edge) return 45;
   if (v > 1.18) return 46;
@@ -390,7 +405,7 @@ function waterChar(x, y) {
 }
 
 function drawWater() {
-  const deep = Math.max(1, rows - L.waterRow);
+  const deep = Math.max(1, rows - L.waterRow), air = Array.from({ length: cols }, (_, x) => breeze(x));
   for (let y = L.waterRow; y < rows; y++) {
     // Brighter near the surface, fading into the dark further down
     const d = (y - L.waterRow) / deep;
@@ -399,7 +414,7 @@ function drawWater() {
     // (in the route, none on the land or the ice)
     const land = route ? shoreX(y - L.waterRow, L.bankEnd) : -1;
     for (let x = 0; x < cols; x++) {
-      const c = waterChar(x, y);
+      const c = waterChar(x, y, air[x]);
       if (c === 32 || x <= land) continue;
       const i = y * cols + x;
       if (route && route.ice[i]) continue;
@@ -452,7 +467,7 @@ function drawBank() {
 function drawReeds() {
   for (const r of L.reeds) {
     // (in Ann Arbor time they lean with the wind, the tops most)
-    const sway = live() && Math.abs(lean) >= 0.2 ? Math.round(bend(r.x, 0) * 2) : Math.sin(tick * 0.08 + r.x) > 0.6 ? 1 : 0;
+    const sway = live() && Math.abs(lean) >= 0.2 ? Math.round(bend(r.x, 0) * 2) : Math.round(breeze(r.x) * 1.7);
     for (let k = 1; k <= r.h; k++) {
       const top = k > r.h - 3;
       put(r.x + (top ? sway : k > r.h / 2 ? Math.trunc(sway / 2) : 0), L.waterRow - k, top && r.cat ? (k === r.h ? "'" : "8") : k === r.h ? "'" : "|", top && r.cat && k < r.h ? INK.cattail : INK.reed);
@@ -1298,19 +1313,20 @@ function paintActor(def, x, y, s, st, opt) {
   pg.restore();
   // Fading and tinting the part below its waterline
   if (opt.wet != null) {
-    const top = y + opt.wet * s, wide = def.w * s + 80;
+    // (no further than the art goes: these fills were most of what someone in the water cost)
+    const top = y + opt.wet * s, wide = def.w * s + 80, tall = Math.min(H, y + (def.h + (def.pad || 0)) * s + 12) - top;
     const fadeGrad = pg.createLinearGradient(0, top, 0, top + 34 * L.k);
     fadeGrad.addColorStop(0, "rgba(0,0,0,0.78)");
     fadeGrad.addColorStop(1, "rgba(0,0,0,1)");
     pg.save();
     pg.globalCompositeOperation = "destination-out";
     pg.fillStyle = fadeGrad;
-    pg.fillRect(x - 40, top, wide, def.h * s + 200);
+    pg.fillRect(x - 40, top, wide, tall);
     pg.restore();
     pg.save();
     pg.globalCompositeOperation = "source-atop";
     pg.fillStyle = light ? "rgba(150, 196, 190, 0.8)" : "rgba(40, 110, 104, 0.8)";
-    pg.fillRect(x - 40, top, wide, def.h * s + 200);
+    pg.fillRect(x - 40, top, wide, tall);
     pg.restore();
   }
 }
@@ -1687,7 +1703,7 @@ function stepEntry() {
   }
   if (t === e.land) L.wake = Math.round((e.qx + e.qw * 0.8) / cw);
   // Arriving on the wake
-  const top = L.narrow ? H * 0.42 : 60, al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu;
+  const top = L.narrow ? L.flyTop : 60, al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu;
   if (t === 34 && al.away) {
     Object.assign(al, { away: false, inbound: true, x: W + 10, y: top + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
       tx: W * (L.narrow ? 0.4 : 0.62), ty: top + 10 * L.k, wander: 150 });
@@ -2939,7 +2955,7 @@ function paintActors() {
   }
 
   // The sky: where the birds may fly
-  const top = L.narrow ? H * 0.42 : 60;
+  const top = L.narrow ? L.flyTop : 60;
   const heads = [L.waterY - 150 * L.k, L.quag.y - 8 * L.k];
   if (L.showLapras) heads.push(L.lapras.y - 8 * L.k);
   const floor = Math.max(top + 20, Math.min(...heads));
@@ -3044,6 +3060,7 @@ function paintActors() {
       sb.vx = (sb.vx + (sb.tx - sb.x) * pull) * 0.92;
       sb.vy = (sb.vy + (0.16 - lift * (0.92 + climb * 2.6)) * L.k + (sb.mode === "perch" ? (sb.ty - sb.y) * 0.004 : 0)) * 0.9;
       sb.x += sb.vx; sb.y += sb.vy;
+      if (L.narrow && sb.y < top - 10 * L.k) { sb.y = top - 10 * L.k; sb.vy = Math.max(0, sb.vy); }
       if (sb.mode !== "perch" && sb.y > bottom + 20 * L.k) { sb.y = bottom + 20 * L.k; sb.vy = Math.min(0, sb.vy); }
     }
     if (Math.abs(sb.vx) > 0.4 && !(sb.trick && sb.trick.name === "loop")) sb.face = sb.vx > 0 ? 1 : -1;
@@ -3166,9 +3183,13 @@ function paintActors() {
       if (Math.abs(al.vx) > 0.25 * L.k) al.face = Math.sign(al.vx);
       alRot = Math.max(-0.14, Math.min(0.14, al.vx * 0.04 + al.vy * 0.05 * al.face));
     }
-    al.box = actor(ALTARIA, al.x, al.y, al.s, { t, ph: al.ph, amp: al.amp, sing: al.sing > 0, blink: Math.random() < 0.015 },
-      { flip: al.face > 0, mid: true, rot: alRot, sx: alT ? alT.sx : 1, sy: alT ? alT.sy : 1 });
+    const big = gem.n >= 0 ? changed(gem.n) !== gem.on : gem.on, def = big && MEGA_ALTARIA.base ? MEGA_ALTARIA : ALTARIA, als = al.s * (def === ALTARIA ? 1 : 1.16);
+    const puff = def === ALTARIA ? 0 : stroke(al.ph || 0) * 0.035;
+    al.box = actor(def, al.x - (def.w * als - alw) / 2, al.y - (def.h * als - alh) / 2, als, { t, ph: al.ph, amp: al.amp, sing: al.sing > 0, blink: Math.random() < 0.015 },
+      { flip: al.face > 0, mid: true, rot: alRot, sx: (alT ? alT.sx : 1) * (1 - puff), sy: (alT ? alT.sy : 1) * (1 + puff), glow: gem.n >= 0 ? glowAt(gem.n) * 0.92 : 0 });
+    if (gem.on && gem.n < 0 && tick % 5 === 0) sparkle(al.box[0] + al.box[2] * Math.random(), al.box[1] + al.box[3] * Math.random());
   }
+  stepGem();
 
   stepLegend(t);
   stepMail(t);
@@ -3262,7 +3283,7 @@ function drawTallGrass() {
     }
     for (let x = x0; x <= x1; x++) {
       const shake = inside && Math.abs(x - wc) < 9 && tick % 2 ? (x % 2 ? 1 : -1) : 0;
-      const b = live() ? bend(x, 0) : 0, pat = Math.abs(b) > 0.3 ? (b > 0 ? "/" : "\\") : "\\|/"[x % 3];
+      const b = live() ? bend(x, 0) : breeze(x) * 0.7, pat = Math.abs(b) > 0.3 ? (b > 0 ? "/" : "\\") : "\\|/"[x % 3];
       put(x, L.waterRow - 1, pat, INK.reed);
       if (x > x0 && x < x1) put(x + shake, L.waterRow - 2, pat, INK.grass);
       if (x > x0 + 1 && x < x1 - 1 && x % 3 !== 0) put(x + shake, L.waterRow - 3, x % 3 === 1 ? "/" : "\\", INK.leaf);
@@ -3435,6 +3456,45 @@ function updateTag() {
   tagEl.hidden = false;
 }
 
+/* ---------- The Mega Stone over the water: clicking it (or, now and then, luck) turns ALTARIA
+   into MEGA ALTARIA for half a minute ---------- */
+const gem = { n: -1, on: false, left: 0, wait: 900, box: null };
+function gemAt() { return [W * (L.narrow ? 0.92 : 0.565), L.waterY - (L.narrow ? 3.4 : 4.2) * ch + Math.sin(tick * 0.07) * 4 * L.k]; }
+function megaEvolve() {
+  if (gem.n >= 0 || gem.on) return;
+  const al = L.altaria;
+  if (al.away || !al.box || (grip && grip.key === "altaria")) { say("The Mega Stone is glowing, but ALTARIA is busy.", true); return; }
+  gem.n = 0; gem.wait = Infinity;
+  (MEGA_ALTARIA.base ? Promise.resolve() : loadCast([MEGA_ALTARIA])).then(() => {
+    // (its art didn't load: nothing happens after all)
+    if (!MEGA_ALTARIA.img.naturalWidth) { gem.n = -1; gem.on = false; return; }
+    if (!running) { gem.n = -1; gem.on = true; gem.left = 380; say("ALTARIA Mega Evolved into MEGA ALTARIA!", true); frame(); }
+  });
+  al.trick = null; al.sing = 0;
+  say("ALTARIA is reacting to the Mega Stone!", true); sfx("mega");
+}
+function stepGem() {
+  if (gem.n >= 0) {
+    // (waiting inside the light until its art has arrived)
+    if (gem.n === 38 && !gem.on && !MEGA_ALTARIA.base) return;
+    gem.n++;
+    if (gem.n === 40) {
+      STATS.altaria = [gem.on ? "ALTARIA" : "MEGA ALTARIA", STATS.altaria[1]];
+      say(gem.on ? "MEGA ALTARIA turned back into ALTARIA." : "ALTARIA Mega Evolved into MEGA ALTARIA!", true);
+    }
+    if (gem.n >= MEGA) { gem.n = -1; gem.on = !gem.on; gem.left = 380; }
+  } else if (gem.on) { if (--gem.left <= 0) gem.n = 8; }
+  else if (--gem.wait <= 0 && !L.entry && !L.together && !L.wooper.evolve && !L.altaria.away && Math.random() < 0.004) megaEvolve();
+}
+function drawGem(a) {
+  if (L.entry) { gem.box = null; return; }
+  const [x, y] = gemAt(), al = L.altaria.box, still = 1 - a, put = (u, v, c, n) => { if (!inIntro(Math.round(u), Math.round(v))) putRgb(u, v, c, n); };
+  gem.box = [x - 34, y - 34, 68, 68];
+  megaStone(tick - still, x / cw, y / ch, put, light, gem.on || gem.n >= 0);
+  if (gem.n >= 0 && al) megaLight(gem.n - still, (al[0] + al[2] / 2) / cw, (al[1] + al[3] / 2) / ch, al[2] * 0.56 / cw, al[3] * 0.56 / ch, gem.on ? null : { x: x / cw, y: y / ch }, put, light);
+  else if (gem.on && al) megaAura(tick - still, (al[0] + al[2] / 2) / cw, (al[1] + al[3] / 2) / ch, al[2] * 0.42 / cw, al[3] * 0.42 / ch, L.altaria.face || -1, put, light);
+}
+
 /* ---------- Overlays: fishing line, speech ---------- */
 function drawOverlays() {
   // Bubbles rising where Quagsire went under
@@ -3519,8 +3579,8 @@ function update() {
   if (live()) { heatAndFrost(); windPass(); }
   else if (route && !covered()) {
     for (const cell of route.blades) {
-      const sway = Math.sin(tick * .08 - (cell % cols) * .12);
-      if (Math.abs(sway) > .74) chars[cell] = sway > 0 ? 47 : 92;
+      const sway = breeze(cell % cols);
+      if (Math.abs(sway) > .5) chars[cell] = sway > 0 ? 47 : 92;
     }
   }
   skyOnly = !!route;
@@ -3565,7 +3625,8 @@ const neighbors = [WOOPER,QUAGSIRE,LAPRAS,SWABLU,WINGULL,ALTARIA];
 function playPondPair(list, time) {
   const points = [], actors = [];
   for (const d of list) {
-    const i = neighbors.indexOf(d.def);
+    const i = d.def === MEGA_ALTARIA ? 5 : neighbors.indexOf(d.def);
+    if (i===5 && gem.n >= 0) continue;
     if (i===0 && (L.entry || L.together || L.wooper.evolve || L.wooper.sleep)) continue;
     if (i===1 && (L.entry || L.together || L.quag.dive != null)) continue;
     if (i < 0) continue;
@@ -3614,6 +3675,7 @@ function compose(a) {
   if (route) { solidActors(now); patchWash(actorSpans.filter((s) => !s[4])); }
   if (peeking) peeking.actors = { chars: chars.slice(), rgb: rgb.slice(), boxes: now.map((d) => ({ wooper: d.def === SPRITES.wooper, box: actorBox(d) })) };
   action?.paint((x,y,c,n)=>{if(!inIntro(x,y))putRgb(x,y,c,n)});
+  drawGem(a);
   reflect(tick + a);
   if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; if (route && inks[i] === DIRECT) rgb[i] = overRgb[i]; }
@@ -3710,19 +3772,15 @@ function loop(now) {
   if (acc > 500) acc = TICK_MS;
   let stepped = false;
   while (acc >= TICK_MS) { tick++; acc -= TICK_MS; stepped = true; }
-  let spent = 0;
-  if (stepped) { const t = performance.now(); update(); spent = performance.now() - t; }
-  const sub = Math.min(SUB - 1, Math.floor((acc / TICK_MS) * SUB));
-  if (stepped || sub !== lastSub) {
-    lastSub = sub;
-    const t0 = performance.now();
-    compose(sub / SUB); render();
-    frameMs += (performance.now() - t0 - frameMs) * 0.05;
-    timed.ms += spent + performance.now() - t0; timed.up += spent; timed.n++;
-    SUB = frameMs > 14 ? 1 : frameMs > 8 ? 2 : frameMs > 5 ? 3 : 4;
-  }
+  if (stepped) { const t = performance.now(); update(); timed.up += performance.now() - t; timed.ms += performance.now() - t; }
+  if (now - lastPaint < beat60()) return;
+  lastPaint = now;
+  const t0 = performance.now();
+  compose(acc / TICK_MS); render();
+  const took = performance.now() - t0;
+  frameMs += (took - frameMs) * 0.05;
+  timed.ms += took; timed.n++;
 }
-let lastSub = -1;
 // (for the tests: the average time a frame took, update + compose + render, since the last ask)
 let timed = { ms: 0, up: 0, n: 0 };
 export function frameTime() { const out = { ms: timed.n ? timed.ms / timed.n : 0, up: timed.n ? timed.up / timed.n : 0, n: timed.n }; timed = { ms: 0, up: 0, n: 0 }; return out; }
@@ -3734,7 +3792,7 @@ function setRunning(on) {
   pauseBtn.setAttribute("aria-label", on ? "Pause animation" : "Play animation");
   pauseBtn.dataset.state = on ? "playing" : "paused";
   cancelAnimationFrame(rafId);
-  if (on && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); }
+  if (on && L && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); }
 }
 
 function local(e) {
@@ -3830,8 +3888,9 @@ function poke(e) {
   else if (hit(L.altaria.box, p)) {
     const al = L.altaria;
     if (!al.trick || al.trick.name !== "loop") { startTrick(al, "loop", 36, 70 * L.k); al.sing = 0; }
-    say("ALTARIA used DRAGON DANCE!", true); meet("altaria");
+    say(`${STATS.altaria[0]} used DRAGON DANCE!`, true); meet("altaria");
   }
+  else if (hit(gem.box, p)) { if (gem.on || gem.n >= 0) say("The Mega Stone has gone quiet for now.", true); else megaEvolve(); }
   else if (hit(L.gull.box, p)) {
     L.gull.flee = 40; L.gull.flap = 30; L.gull.skim = 0;
     say("The wild WINGULL flew away!", true); meet("gull");
@@ -3887,7 +3946,7 @@ canvas.addEventListener("pointermove", (e) => {
     grip.vx += (((p.x - grip.px) / dt) * TICK_MS - grip.vx) * 0.5;
     grip.vy += (((p.y - grip.py) / dt) * TICK_MS - grip.vy) * 0.5;
     Object.assign(grip, { px: p.x, py: p.y, pt: now });
-  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : !fish && p.y >= L.waterY && p.x >= shallows() ? "crosshair" : "";
+  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : hit(gem.box, p) ? "pointer" : !fish && p.y >= L.waterY && p.x >= shallows() ? "crosshair" : "";
   if (!running) updateTag();
 });
 function release() { if (grip) letGo(); press = null; }
@@ -3941,7 +4000,7 @@ reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
-window.addEventListener("resize", () => { resize(); sonar.aim = null; placeAim(); frame(); });
+window.addEventListener("resize", () => { if (!L) return; resize(); sonar.aim = null; placeAim(); frame(); });
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up
@@ -3970,6 +4029,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   if (lg != null) callLegend(LEGENDS[lg] ? lg : undefined);
   mailState("ready");
   if (new URLSearchParams(location.search).has("evolve")) startEvolving(true);
+  if (new URLSearchParams(location.search).has("mega")) setTimeout(megaEvolve, 1500);
   let arrived = false;
   try { arrived = !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();

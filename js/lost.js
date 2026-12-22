@@ -37,6 +37,6 @@ if (canvas) {
     G.readPalette(); G.resize(); draw();
     if (!reduceMotion.matches) requestAnimationFrame(loop);
   });
-  window.addEventListener("resize", () => { G.resize(); draw(); });
+  window.addEventListener("resize", () => { if (WOOPER.base) { G.resize(); draw(); } }); // (not before its art is in)
   document.addEventListener("themechange", () => { G.readPalette(); if (G.W) draw(); });
 }

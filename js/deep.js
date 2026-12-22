@@ -1,12 +1,20 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { seabed } from "./reef.js?v=route28-clean2";
+import { seabed, towers } from "./reef.js?v=1222";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the daycare at the bottom.
 // Arriving any other way skips it
-import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, loadCast, makeShiny } from "./cast.js";
+import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
+import { createShoals } from "./shoals.js?v=1222";
+import { onBody, frontmost } from "./grab.js";
+import { createCove } from "./cove.js?v=1222";
+import { MOVES, playMove } from "./moves.js";
+import { createSecrets, GATE } from "./secrets.js?v=1222";
+import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
+import { keepApart, nudge, clear } from "./space.js";
+import { createWater } from "./water.js";
 import { sfx } from "./sound.js";
 import { sunAt, moonAt, lightOf } from "./sky.js";
 import { annArbor } from "./weather.js";
@@ -18,8 +26,11 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 if (section && document.documentElement.classList.contains("deep-in")) {
   section.hidden = false;
+  // (?depth in the address starts partway down: at once, not when everybody's art is in)
+  const startAt = Number(new URLSearchParams(location.search).get("depth"));
+  if (startAt > 0) scrollTo({ top: section.offsetTop + Math.min(1, startAt) * (section.offsetHeight - section.querySelector(".deep__view").clientHeight), behavior: "instant" });
   const canvas = section.querySelector("canvas"), hint = section.querySelector(".deep__hint"), up = section.querySelector(".deep__up");
-  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
+  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, letters: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
 
   // Who swims where: depth is a share of the whole dive, speed in pixels a tick. Each starts
   // at its own depth and wanders up and down its range, so neighbors' waters overlap
@@ -30,9 +41,40 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     { name: "WAILMER", def: WAILMER, depth: 0.36, range: [0.28, 0.56], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
     { name: "CHINCHOU", def: CHINCHOU, depth: 0.59, range: [0.46, 0.74], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
   ];
-  for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false });
+  for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false, gone: 0, v: null, turn: m.dir, pitch: 0 });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
+  let waves = [], snow = []; // (the water's sines along a row, and the marine snow, see drawWater)
+  const water = createWater(G);
+  let around = []; // (who was just drawn, by their middles, and the way they're going)
   let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
+  const shoals = createShoals(G, { others: () => swimmers.map((m) => m.box).filter(Boolean), say: (...a) => say(...a), quiet: () => performance.now() < (say.until || 0), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }) }); // (everyone else who lives down here, in groups)
+  // What's hidden down here (js/secrets.js), and the jolt when something big happens: the view
+  // shakes, and rings run out through the water
+  let quake = 0, shocks = [];
+  const secrets = createSecrets(G, { say: (...a) => say(...a), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }), shoals, bg: () => bg, shiny: () => allShiny, wall: (wy, side) => reefAt(wy, side),
+    scare() { for (const m of swimmers) if (m.box && !m.hold) { emote(m, "!", 16); m.dash = 18; m.dir = m.box[0] + m.box[2] / 2 < G.W / 2 ? -1 : 1; } } });
+  function drawShocks(top) {
+    for (const s of shocks) {
+      const n = tick + sub - s.t, life = 10 + s.power * 0.7, f = n / life;
+      if (f <= 0 || f >= 1) continue;
+      for (let r = 0; r < 2; r++) {
+        const R = (1 - (1 - f) ** 2.2) * s.power * 3.4 - r * 4, count = Math.round(R * 5);
+        if (R <= 1) continue;
+        for (let i = 0; i < count; i++) {
+          if ((i * 7 + r * 5) % 11 < f * 12) continue;
+          const a = (i / count) * Math.PI * 2;
+          G.putRgb(s.x / G.cw + Math.cos(a) * R * 1.8, (s.wy - top) / G.ch + Math.sin(a) * R, f < 0.4 ? "=" : f < 0.7 ? "~" : "-", mix(bg, r ? [120, 200, 255] : isLight() ? [255, 255, 255] : [240, 252, 255], 1 - f * 0.7));
+        }
+      }
+    }
+  }
+  // While something evolves, the water around it goes dim
+  function drawSpot(s) {
+    if (!s || s.p < 0.02) return;
+    const ink = isLight() ? "6, 29, 59" : "2, 6, 22", g = ctx.createRadialGradient(s.x, s.y, s.r * 0.7, s.x, s.y, s.r * 2.1);
+    g.addColorStop(0, `rgba(${ink}, 0)`); g.addColorStop(1, `rgba(${ink}, ${s.p.toFixed(2)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, G.W, G.H);
+  }
   const crab = { x: null, dir: 1, rest: 0, scare: 0 };
   const view = section.querySelector(".deep__view"), gauge = section.querySelector("[data-gauge]");
   // The real sky over Ann Arbor, for the light coming down through the water
@@ -55,7 +97,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function whaleBox(top, H) {
     const s = Math.min((0.87 * G.W) / WAILORD.w, (0.65 * G.H) / WAILORD.h), w = WAILORD.w * s, h = WAILORD.h * s;
     const bob=reduceMotion.matches?0:Math.sin((tick+sub)*.047)*h*.054;
-    return [(whale.x ?? 0)+(whalePose?.x||0), whale.depth*H-top-h/2+bob+(whalePose?.y||0),w,h];
+    const x = whale.from != null ? whale.from + (whale.x - whale.from) * sub : whale.x ?? 0;
+    return [x+(whalePose?.x||0), whale.depth*H-top-h/2+bob+(whalePose?.y||0),w,h];
   }
   const chest = { depth: 0.935, open: false, box: null, press: false };
   const RESUME = "assets/nathan-pham-resume.pdf";
@@ -83,7 +126,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const { a0, a1, b0, b1 } = band(top, H);
     const was = lan.on;
     lan.on = a1 < G.H * 0.85 && b0 > G.H * 0.15;
-    if (!lan.on) return;
+    if (!lan.on) { whale.from = null; return; }
     if (!was) lan.prev=null;
     const lo = Math.max(a0 + 30 * k, 40), hi = Math.min(b1 - 40 * k, G.H - 50);
     if (!was) {
@@ -106,11 +149,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // Something enormous, drifting across
     const span=whaleBox(top,H)[2];
     if (whale.x == null) whale.x = (G.W-span)*.42;
+    whale.from = whale.x;
     // Keep the eye and most of the body in the lightable part of the viewport.
     if (!reduceMotion.matches && !kyo.on) whale.x += ((G.W-span)*.5+G.W*.21*Math.sin(tick*.012)-whale.x)*.045; // (it waits while KYOGRE passes)
     const [wx, wy, ww, wh] = whaleBox(top, H), l = lure();
 
-    if (!whale.met && ((l.x - wx - ww / 2) / (ww * 0.45)) ** 2 + ((l.y - wy - wh / 2) / (wh * 0.4)) ** 2 < 1) {
+    if (!whale.met && ((l.x - wx - ww / 2) / (ww * 0.45 + lightR() * 0.6)) ** 2 + ((l.y - wy - wh / 2) / (wh * 0.4 + lightR() * 0.6)) ** 2 < 1) {
       whale.met = true; say("Something enormous is drifting by in the dark...", 4500); sfx("whale");
     }
   }
@@ -130,7 +174,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   // KYOGRE: now and then (always with ?legend=kyogre) it passes once through the deep, under
   // WAILORD, its markings glowing faintly in the dark
-  const kyo = { due: Math.random() < 1 / 6 || new URLSearchParams(location.search).get("legend") === "kyogre", on: false, done: false, x: 0, v: 0, box: null };
+  const kyo = { due: Math.random() < 1 / 6 || new URLSearchParams(location.search).get("legend") === "kyogre", on: false, done: false, x: 0, v: 0, box: null, turn: -1, primal: Math.random() < 0.5 };
+  // Its Primal Reversion: clicking it brings it on, and half the time it happens by itself
+  function revert() {
+    if (kyo.turn >= 0) return false;
+    kyo.turn = 0; kyo.primal = false;
+    (PRIMAL_KYOGRE.base ? Promise.resolve() : loadCast([PRIMAL_KYOGRE])).then(() => { if (allShiny) makeShiny(PRIMAL_KYOGRE); });
+    say("KYOGRE's Primal Reversion!", 3500); sfx("mega");
+    return true;
+  }
   const kyoSize = (H) => Math.min((0.6 * G.W) / KYOGRE.w, (0.085 * H) / KYOGRE.h);
   function stepKyogre(top, H) {
     if (!kyo.due || kyo.done || reduceMotion.matches) return;
@@ -142,24 +194,34 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       say("Huh? KYOGRE is passing through the deep!", 4500); sfx("cry", "kyogre");
       return;
     }
-    kyo.x -= kyo.v;
+    if (kyo.turn >= 0) { if (++kyo.turn === MEGA - 6) say("KYOGRE reverted to its primal form!", 4500); }
+    else if (kyo.primal && kyo.x < G.W * 0.62) revert();
+    kyo.x -= kyo.v * (kyo.turn >= 0 && kyo.turn < MEGA ? 0.35 : 1);
     if (kyo.x < -w - 10) Object.assign(kyo, { on: false, done: true, box: null });
   }
   function drawKyogre(top, H) {
     kyo.box = null;
     if (!kyo.on) return;
-    const s = kyoSize(H), h = KYOGRE.h * s, y = 0.905 * H - top - h / 2 + Math.sin(tick * 0.08) * 4 * k;
+    const old = kyo.turn < 0 || !changed(kyo.turn) || !PRIMAL_KYOGRE.img.naturalWidth || !PRIMAL_KYOGRE.base, def = old ? KYOGRE : PRIMAL_KYOGRE;
+    const s = kyoSize(H) * (old ? 1 : (KYOGRE.w / PRIMAL_KYOGRE.w) * 1.12), h = def.h * s, y = 0.905 * H - top - h / 2 + Math.sin((tick + sub) * 0.08) * 4 * k;
     if (y > G.H || y + h < 0) return;
-    kyo.box = G.actor(KYOGRE, kyo.x, y, s, { t: tick });
+    kyo.def = def;
+    kyo.box = G.actor(def, kyo.x + kyo.v * (1 - sub), y, s, { t: tick + sub }, { glow: kyo.turn >= 0 ? glowAt(kyo.turn + sub) * 0.9 : 0 });
   }
   function glowKyogre(top, H) {
     if (!kyo.box) return;
-    const [bx, by, bw] = kyo.box, s = bw / KYOGRE.w, pulse = 0.75 + Math.sin(tick * 0.1) * 0.25;
-    for (const [mx, my] of KYOGRE.marks) {
+    const [bx, by, bw, bh] = kyo.box, s = bw / kyo.def.w, pulse = 0.75 + Math.sin(tick * 0.1) * 0.25, hue = kyo.def === KYOGRE ? "255, 90, 80" : "255, 214, 110";
+    const flare = kyo.turn >= 0 ? glowAt(kyo.turn + sub) : 0;
+    if (flare > 0.02) {
+      const x = bx + bw / 2, y = by + bh / 2, r = bw * 0.62, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255, 232, 170, ${(0.6 * flare).toFixed(2)})`); g.addColorStop(1, "rgba(255, 190, 90, 0)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (const [mx, my] of kyo.def.marks) {
       const x = bx + mx * s, y = by + my * s, d = darkAt(y, top, H) * pulse;
       if (d < 0.15) continue;
-      const r = G.cw * 3, g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(255, 90, 80, ${(0.35 * d).toFixed(2)})`); g.addColorStop(1, "rgba(255, 90, 80, 0)");
+      const r = G.cw * (kyo.def === KYOGRE ? 3 : 7), g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${hue}, ${(0.35 * d).toFixed(2)})`); g.addColorStop(1, `rgba(${hue}, 0)`);
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
   }
@@ -174,6 +236,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   treasure.setAttribute("aria-label","Open treasure chest");
   treasure.setAttribute("aria-expanded","false");
   prize.className="prize";prize.textContent="Résumé ↗";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
+  const cove=createCove(section);
+  door.onclick=(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();cove.play(document.querySelector("#daycare"))};
   door.className="daydoor";door.textContent="Lantern Cove ↓";door.href="#daycare";
   for(const item of [treasure,prize,door]){item.hidden=true;view.append(item)}
   treasure.onclick=()=>{
@@ -218,7 +282,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (a0 > G.H || b1 < 0) return;
     const light = document.documentElement.dataset.theme === "light";
     const ink = light ? "6, 29, 59" : "3, 10, 34", most = light ? 0.75 : 0.55;
-    sg.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+    sg.setTransform(shade.width / G.W, 0, 0, shade.height / G.H, 0, 0);
     sg.globalCompositeOperation = "source-over";
     sg.clearRect(0, 0, G.W, G.H);
     const span = b1 - a0, gr = sg.createLinearGradient(0, a0, 0, b1);
@@ -236,6 +300,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       rim.addColorStop(0,"rgba(0,0,0,.66)");rim.addColorStop(.58,"rgba(0,0,0,.58)");rim.addColorStop(1,"transparent");
       sg.fillStyle=rim;sg.fillRect(-1,-1,2,2);sg.restore();
     }
+    // (the chamber's own light, once its door opens)
+    const open = secrets.light();
+    if (open) {
+      sg.globalCompositeOperation = "destination-out";
+      const g = sg.createRadialGradient(open.x, open.y, open.r * 0.2, open.x, open.y, open.r);
+      g.addColorStop(0, `rgba(0, 0, 0, ${open.p.toFixed(2)})`); g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      sg.fillStyle = g; sg.fillRect(0, 0, G.W, G.H);
+    }
     if (lan.on) {
       const { x, y } = lure(), R = lightR();
       sg.globalCompositeOperation = "destination-out";
@@ -247,7 +319,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       sg.fillRect(x - R, y - R, R * 2, R * 2);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(shade, 0, 0);
+    ctx.drawImage(shade, 0, 0, canvas.width, canvas.height);
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     if (lan.on) {
       // its lures, glowing, with a warm haze around them
@@ -328,6 +400,31 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     ctx.restore();
   }
+  // Everyone in the dive keeps out of everyone else's way (see space.js), y counting down the whole dive
+  function roomy(top, H) {
+    const list = shoals.bodies(top), near = (y) => Math.abs(y - top - G.H / 2) < G.H * 1.3;
+    const add = (mind, x, y, w, h, vx, mass, move, close = null, full = false) => { if (near(y) && x > -w && x < G.W + w) list.push({ x, y, rx: w / 2, ry: h / 2, vx, mass, move, close, full, mind }); };
+    const boxed = (mind, b, vx = 0) => b && add(mind, b[0] + b[2] / 2, top + b[1] + b[3] / 2, b[2], b[3], vx, Infinity);
+    for (const m of swimmers) {
+      if (!m.def.base || m.gone) continue;
+      const w = width(m), h = m.def.h * m.size * k, act = m.act, busy = meet && (meet.v === m || meet.h === m), big = m.loop ? Math.max(w, h) : h;
+      add(m, m.x + w / 2 + (act ? act.x : 0), m.depth * H + m.off + Math.sin(m.ph) * m.bob * k + (m.hopY || 0) + (act ? act.y : 0), w, big, m.hold ? 0 : (m.v || 0) + m.vx, m.hold ? Infinity : w * h,
+        (dx, dy) => { m.x += dx; m.off += dy; if (!m.away && !busy) m.give = (m.give || 0) + dy; }, busy ? meet : act ? "act" : null, m.def === CHINCHOU);
+    }
+    if (lan.on) {
+      const P = lanPose(), w = LANTURN.w * P.s, h = LANTURN.h * P.s;
+      add(lan, P.x0 + w / 2, top + P.y0 + h / 2, w, h, lan.vx, w * h, (dx, dy) => nudge(lan, "x", "y", dx, dy), "deep");
+      if (whale.x != null) { const [x, y, ww, wh] = whaleBox(top, H); add(whale, x + ww / 2, top + y + wh / 2, ww, wh, 0, Infinity, null, "deep", true); }
+    }
+    boxed(kyo, kyo.box, -kyo.v);
+    boxed(secrets.pool, secrets.pool.body || secrets.clearing());
+    for (const b of secrets.balls) if (!b.done) add(b, b.x * G.cw, (b.wy - 1) * G.ch, 44 * k, 40 * k, 0, Infinity);
+    const S = fishy.school;
+    if (S) add(S, S.x + S.w / 2, S.y + S.h / 2, S.w, S.h, S.dir * 2 * k, S.w * S.h, (dx, dy) => { S.x += dx; S.y += dy; });
+    else if (!fishy.gather) for (const f of fishy.solos) add(f, f.x + soloW() / 2, f.y, soloW(), 34, f.vx, 1700, (dx, dy) => nudge(f, "x", "y", dx, dy));
+    for (const m of wild) add(m, m.x + m.w / 2, m.y + m.h / 2, m.w, m.h, m.t < 12 ? 0 : m.dir * k, m.t < 12 || m.name === "CLAMPERL" ? Infinity : m.w * m.h, (dx, dy) => { m.x += dx; m.y += dy; }, null, m.name === "CHINCHOU");
+    keepApart(list, k, 30, H - 3 * G.ch, !reduceMotion.matches);
+  }
   // Ripples of light wobbling across the sand
   const caustic = (x, t) => Math.sin(x * 0.23 + t * 0.07) + Math.sin(x * 0.11 - t * 0.05 + 1.3) + Math.sin(x * 0.41 + t * 0.09 + 2.1);
 
@@ -340,29 +437,34 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function stepPlankton(top) {
     const R = Math.max(48, 80 * k), stir = ptr && ptr.fresh ? ptr : null, L = lan.on ? lure() : null, LR = lightR() * 0.55;
     if (ptr) ptr.fresh = false;
+    const by = around.map((b) => ({ x: b.x, y: b.y - top, rx: b.w / 2 + 26 * k, ry: b.h / 2 + 22 * k })).filter((b) => b.y > -G.H * 0.3 && b.y < G.H * 1.3);
     for (const p of plankton) {
       p.x += Math.sin(tick * 0.011 + p.ph) * 0.03; p.y += Math.cos(tick * 0.009 + p.ph) * 0.02;
       p.g *= 0.92;
       if (Math.random() < 0.0006) p.g = Math.max(p.g, 0.55); // (now and then one flickers on its own)
       const px = p.x * G.cw, py = p.y * G.ch - top;
       if (stir) { const d = Math.hypot(px - stir.x, py - stir.y); if (d < R) p.g = Math.max(p.g, 1 - (d / R) * 0.6); }
+      if (py > -20 && py < G.H + 20) for (const b of by) { const u = (px - b.x) / b.rx, v = (py - b.y) / b.ry; if (u * u + v * v < 1) p.g = Math.max(p.g, 0.75 + 0.25 * Math.sin(p.ph)); }
       if (L) { const d = Math.hypot(px - L.x, py - L.y); if (d < LR) p.g = Math.max(p.g, 0.45 * (1 - d / LR)); }
     }
   }
   // (over the dark, so it shows there)
   function drawPlankton(top, H) {
     const day = isLight();
-    const rows = H / G.ch;
+    const rows = H / G.ch, on = around.map((b) => ({ x: b.x, y: b.y - top, rx: b.w * 0.45, ry: b.h * 0.45 }));
+    let was = null;
     for (const p of plankton) {
-      // (in the twilight some of it glows faintly all the time, twinkling)
-      const g = Math.max(p.g, p.a * (0.55 + 0.45 * Math.sin(tick * 0.05 + p.ph * 3)) * (p.y < rows * 0.62 ? 1 : 0.35));
-      if (g < 0.05) continue;
       const y = p.y * G.ch - top;
       if (y < -G.ch || y > G.H) continue;
-      const tone = day && darkAt(y, top, H) < 0.5 ? "0, 128, 116" : "130, 255, 222";
-      ctx.fillStyle = `rgba(${tone}, ${Math.min(1, g).toFixed(2)})`;
+      // (in the twilight some of it glows faintly all the time, twinkling)
+      const g = Math.max(p.g, p.a * (0.55 + 0.45 * Math.sin((tick + sub) * 0.05 + p.ph * 3)) * (p.y < rows * 0.62 ? 1 : 0.35));
+      if (g < 0.05 || on.some((b) => ((p.x * G.cw - b.x) / b.rx) ** 2 + ((y - b.y) / b.ry) ** 2 < 1)) continue; // (behind whoever's there)
+      const tone = day && darkAt(y, top, H) < 0.5 ? "#008074" : "#82ffde";
+      if (tone !== was) ctx.fillStyle = was = tone;
+      ctx.globalAlpha = Math.min(1, g);
       ctx.fillText(g > 0.7 ? "*" : g > 0.4 ? "+" : ".", Math.floor(p.x) * G.cw, Math.floor(y / G.ch) * G.ch);
     }
+    ctx.globalAlpha = 1;
   }
 
   /* ---------- The little things down here: a reef of rock ledges with kelp up both sides,
@@ -516,19 +618,40 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
   }
   const unpack = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  /* ---------- The water itself: streaks of light near the surface that thin out on the way
+     down, and marine snow sinking through the rest. The snow's in two depths, small faint flakes
+     far off that pass slowly as you sink and brighter ones close by that pass quicker ---------- */
+  function drawWater(row0, floor, t) {
+    const day = isLight(), top = row0 * G.ch, bodies = around.map((b) => ({ ...b, y: b.y - top })).filter((b) => b.y + b.h > -60 && b.y - b.h < G.H + 60);
+    // (the pointer parts it too, for as long as it's about)
+    const here = ptr && !reduceMotion.matches ? Math.min(1, (5000 - (performance.now() - ptr.t)) / 1000) : 0;
+    if (here > 0.05) bodies.push({ x: ptr.x, y: ptr.y, w: 19 * G.cw * here, h: 9 * G.ch * here, dir: 0 });
+    water({ row0, floor, t, day, bodies });
+    const tall = G.rows + 4, wide = G.cols;
+    for (const f of snow) {
+      const y = ((((f.y + t * f.v - row0 * f.par) % tall) + tall) % tall) - 2, d = (row0 + y) / floor;
+      if (f.show > (d - 0.12) * 3.2) continue;
+      const x = (((f.x + Math.sin(t * 0.021 + f.ph) * (f.near ? 3 : 1.6) + Math.sin(y * 0.16 + t * 0.031) * 1.2 + t * 0.012) % wide) + wide) % wide;
+      // (each one catches the light as it turns over)
+      const turn = Math.sin(t * 0.045 + f.ph * 5) > 0.55, pale = day && d < 0.45, dark = d > DARK[0];
+      G.putRgb(x, y, f.near ? (turn ? "," : "'") : ".", f.near ? (pale ? 0xf4fffb : turn || dark ? 0xc6dfe8 : 0x6f94a8) : pale ? 0xc4e9e6 : dark ? 0x7f9fb4 : 0x3d5f7c);
+    }
+  }
   function shimmer(row0, floor, t, sl) {
     if (sl.s < 0.04) return;
-    const end = floor * 0.42;
+    const end = floor * 0.42, lit = isLight() ? [255, 252, 240] : sl.c, [[sa, ca], [, ], [sb, cb], [sc, cc]] = waves;
     for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y;
       if (wy > end) break;
       const fade = (1 - wy / end) * sl.s;
+      const a = wy * 0.37 + t * 0.12, b = -wy * 0.29 - t * 0.09, c = wy * 0.07 + t * 0.05;
+      const as = Math.sin(a), ac = Math.cos(a), bs = Math.sin(b), bc = Math.cos(b), cs = Math.sin(c), cn = Math.cos(c);
       for (let x = 0; x < G.cols; x++) {
-        const q = Math.sin(x * 0.21 + wy * 0.37 + t * 0.12) + Math.sin(x * 0.11 - wy * 0.29 - t * 0.09) + Math.sin((x + wy) * 0.07 + t * 0.05);
+        const q = sb[x] * ac + cb[x] * as + sa[x] * bc + ca[x] * bs + sc[x] * cn + cc[x] * cs;
         if (q < 1.3) continue;
         const p = G.peek(x, y);
         if (!p || p.c === 32) continue;
-        G.putRgb(x, y, String.fromCharCode(p.c), mix(unpack(p.n), isLight() ? [255, 252, 240] : sl.c, Math.min(0.65, (q - 1.3) * 0.7) * fade));
+        G.putRgb(x, y, String.fromCharCode(p.c), mix(unpack(p.n), lit, Math.min(0.65, (q - 1.3) * 0.7) * fade));
       }
     }
   }
@@ -561,6 +684,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       if (wild.length < 2 && !wild.some((m) => m.bed === b) && Math.random() < 0.38) meetWild(b, top);
     }
     for (const m of wild) {
+      m.prev = { x: m.x, y: m.y };
       m.t++;
       if (m.emote && --m.emote.t <= 0) m.emote = null;
       if (m.flee) { m.x += m.dir * 7 * k; continue; }
@@ -583,7 +707,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function drawWild(top, t) {
     for (const m of wild) {
       const flip = m.def.faces ? m.dir < 0 : m.dir > 0;
-      m.box = G.actor(m.def, m.x, m.y - top + Math.sin(t * 0.12 + m.w) * 2, m.s, { t }, { flip, rot: Math.sin(t * 0.08) * 0.04 });
+      m.box = G.actor(m.def, blendPose(m, "x"), blendPose(m, "y") - top + Math.sin(t * 0.12 + m.w) * 2, m.s, { t }, { flip, rot: Math.sin(t * 0.08) * 0.04 });
     }
   }
   function drawSeaweed(row0, t) {
@@ -595,7 +719,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         const shake = b.rustle ? 1 + b.rustle / 6 : 1;
         for (let j = 0; j <= bl.h; j++) {
           const sway = Math.round(Math.sin(t * (b.rustle ? 0.5 : 0.09) + bl.ph + j * 0.5) * (j / bl.h) * shake);
-          const g = j === bl.h ? (b.rustle && (t + c) % 3 === 0 ? "*" : "~") : (j + c) % 2 ? "}" : "{";
+          const g = j === bl.h ? (b.rustle && (Math.floor(t) + c) % 3 === 0 ? "*" : "~") : (j + c) % 2 ? "}" : "{";
           G.putRgb(b.x0 + c + sway, base - j, g, mix(bg, j >= bl.h - 1 ? tip : stem, b.rustle ? 0.95 : 0.78));
         }
       });
@@ -631,6 +755,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function stepFishy(top) {
     const S = fishy.school;
     if (S) {
+      S.prev = { x: S.x, y: S.y };
       S.t++;
       if (S.emote && --S.emote.t <= 0) S.emote = null;
       // Swimming in surges with each beat of the tail, rising and dipping as it goes; at the
@@ -690,9 +815,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // A real Pokédex entry, once per click (not again for clicks while it's still on its way)
   const dexBusy = new Set();
   function dexSay(id, name) {
+    const until = say.until || 0; // (something said while it loads isn't talked over)
     if (dexBusy.has(id)) return;
     dexBusy.add(id);
-    dexEntry(id).then((t) => { dexBusy.delete(id); say(name + ": " + t, 5200); });
+    dexEntry(id).then((t) => { dexBusy.delete(id); if ((say.until || 0) === until) say(name + ": " + t, 5200); });
   }
   function clickFishy() {
     if (fishy.school && ++fishy.school.hits >= 2) { scatterFishy(); return; }
@@ -701,11 +827,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function drawFishy(top, t) {
     const S = fishy.school;
     if (S) {
-      const y = S.y - top;
+      const y = blendPose(S, "y") - top;
       // (breathing in and out; squashed thin halfway through a turn)
       const breathe = Math.sin(t * 0.18) * 0.04, turn = S.turn ? Math.max(0.08, Math.abs(Math.cos((Math.PI * (12 - S.turn)) / 12))) : 1;
       const rot = Math.max(-0.12, Math.min(0.12, S.vy * 0.06)) * (S.dir > 0 ? 1 : -1);
-      S.box = G.actor(WISHIWASHI_SCHOOL, S.x, y, S.s, { t }, { flip: S.dir > 0, rot, sx: (1 - breathe * 0.6) * turn, sy: 1 + breathe });
+      S.box = G.actor(WISHIWASHI_SCHOOL, blendPose(S, "x"), y, S.s, { t }, { flip: S.dir > 0, rot, sx: (1 - breathe * 0.6) * turn, sy: 1 + breathe });
     }
   }
   // The little ones are typed straight into the grid, after the puppets are shaded, so they
@@ -766,24 +892,26 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   const ruins = { depth: 0.716, seen: false, rows: null, x: 0 };
   function buildRuins() {
-    const b = braille(RUIN_MSG), n = b[0].length, door = Math.floor(n / 2) - 3, side = (s) => " |#|  " + s + "  |#| ";
-    const blank = side(" ".repeat(n)), gap = (a) => " ".repeat(door) + a + " ".repeat(n - door - a.length);
+    const b = braille(RUIN_MSG), n = b[0].length, side = (s) => " |#|  " + s + "  |#| ";
+    const blank = side(" ".repeat(n));
+    const pad = (n - GATE.w - 2) >> 1, wall = (l, s, r) => side(" ".repeat(pad) + l + s + r + " ".repeat(n - pad - GATE.w - 2));
     const rows = [
       "  " + "_".repeat(n + 8) + "  ",
       " /" + "_".repeat(n + 8) + "\\ ",
       "|" + "=".repeat(n + 10) + "|",
       blank, side(b[0]), side(b[1]), side(b[2]), blank,
-      side(gap(".----.")), side(gap("|    |")), side(gap("|    |")),
-      "_|#|__" + "_".repeat(door) + "|____|" + "_".repeat(n - door - 6) + "__|#|_",
+      wall(".", "-".repeat(GATE.w), "."), ...Array(GATE.h).fill(wall("|", " ".repeat(GATE.w), "|")),
+      "_|#|__" + "_".repeat(pad) + "|" + "_".repeat(GATE.w) + "|" + "_".repeat(n - pad - GATE.w - 2) + "__|#|_",
     ];
+    ruins.gate = [6 + pad + 1, rows.length - 1 - GATE.h];
     // (worn away here and there)
     const r = mulberry(9);
     ruins.rows = rows.map((row, i) => [...row].map((c) => (i < 3 && c !== " " && r() < 0.12 ? (r() < 0.5 ? " " : ".") : c)).join(""));
     ruins.x = Math.max(2, Math.round(G.cols * 0.06));
   }
   function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  function drawRuins(row0, H) {
-    ruins.box = null;
+  function drawRuins(row0, H, t) {
+    ruins.box = null; secrets.gate.box = null;
     if (!ruins.rows) return;
     const y0 = Math.round((ruins.depth * H) / G.ch - row0) - ruins.rows.length;
     if (y0 > G.rows || y0 + ruins.rows.length < 0) return;
@@ -795,6 +923,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         G.putRgb(ruins.x + c, y0 + i, row[c], mix(bg, dot ? mark : stone, dot ? 0.95 : 0.7));
       }
     });
+    secrets.drawGate(ruins.x + ruins.gate[0], y0 + ruins.gate[1], t, stone);
     // (fallen blocks on the sand beside it)
     G.putRgb(ruins.x - 2, y0 + ruins.rows.length - 1, "[", mix(bg, stone, 0.6));
     G.putRgb(ruins.x - 1, y0 + ruins.rows.length - 1, "]", mix(bg, stone, 0.6));
@@ -803,10 +932,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     ruins.box = [ruins.x * G.cw, y0 * G.ch, ruins.rows[0].length * G.cw, ruins.rows.length * G.ch];
   }
   function checkRuins() {
+    // (RELICANTH and WAILORD each light a seal on the door once LANTURN's light has found them)
+    if (whale.met) secrets.found("wailord");
+    if (!secrets.gate.relicanth && shoals.boxes(RELICANTH).some((b) => lit(b[0] + b[2] / 2, b[1] + b[3] / 2, 0.8))) secrets.found("relicanth");
     if (ruins.seen || !ruins.box || !lan.on) return;
     const [x, y, w, h] = ruins.box;
     if (!lit(x + w / 2, y + h * 0.45, 1.25)) return;
-    ruins.seen = true;
+    ruins.seen = true; secrets.seen();
     banner("SUNKEN RUINS");
     say(`Strange dots are carved into the ancient wall... They read: "${RUIN_MSG}".`, 6500);
     sfx("hatch");
@@ -834,6 +966,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const projects = document.createElement("a");
   projects.href = "projects.html";
   projects.textContent = "Projects →";
+  projects.onclick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); cove.go(document.querySelector("#projects")); };
   if (up) { up.textContent = "↑ Pond"; up.className = "back-pond"; nav.append(up); }
   const resume = document.createElement("a");
   resume.href = RESUME;
@@ -867,28 +1000,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const name = habitats[habitatAt(f)][1].toUpperCase();
     if (name !== areaNext) { areaNext = name; areaT = 0; bannerEl?.classList.remove("is-on"); }
     if (name !== area && (now || ++areaT >= 2)) { area = name; banner(name,habitatAt(f)); }
-  }
-  // Mooring lights and reed knots mark the path down.
-  function drawTrail(row0, H, t) {
-    const count = G.cols;
-    const paint = (x, y, str, color) => {
-      for(let j=0; j<str.length; j++) if(str[j]!==" ") G.putRgb(x+j,y,str[j],color);
-    };
-    const phase = reduceMotion.matches ? 0 : t;
-    for (const [i,[at]] of habitats.entries()) {
-      const y = Math.round((at + (i ? .012 : .04))*H/G.ch - row0);
-      if (y < -22 || y > G.rows+6) continue;
-      const x = Math.round(count*(i%2 ? .74 : .23));
-      const sway = Math.sin(phase*.064 + i)*1.3;
-      const pulse = Math.sin(phase*.09 + i);
-      const lamp = pulse > .4 ? 0xffffb6 : 0xf6b458;
-      for (let j=0; j<14; j++) G.putRgb(x+sway*(1-j/14), y+j, j%4 ? "|" : "o", 0x80aabc);
-      paint(x-2+sway, y-1, "[0"+(i+1)+"]", 0xffd57b);
-      paint(x-2+sway, y-2, "====", 0x305476);
-      paint(x-1+sway, y-3, "/\\", lamp);
-      paint(x+sway, y-4, pulse > .65 ? "+" : "o", lamp);
-      paint(x-2,y+14,"_#%#_",0x4e7d88);
-    }
   }
   function drawDiveSpot(sy, t) {
     if (sy < -3) return;
@@ -939,7 +1050,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
 
   const depthAt = () => {
     const r = section.getBoundingClientRect();
-    return { top: Math.max(0, -r.top), H: r.height, view: G.H, p: Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - G.H))) };
+    // (held at the bottom: past it the page itself carries the seabed away)
+    return { top: Math.max(0, Math.min(-r.top, r.height - G.H)), H: r.height, view: G.H, p: Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - G.H))) };
   };
   const emote = (m, mark, t = 16) => { m.emote = { mark, t }; };
   const width = (m) => m.def.w * m.size * k;
@@ -951,6 +1063,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   try { allShiny ||= !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
 
   function shine() {
+    shoals.all.shiny = allShiny;
+    if (allShiny) shoals.defs.forEach(makeShiny);
     for (const m of swimmers) {
       m.def.shiny = allShiny || m === lucky;
       if (m.def.shiny) { makeShiny(m.def); m.glint = 24; }
@@ -1005,7 +1119,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     meet.t++;
     if (meet.phase === "go") {
       // Swimming over beside it, both rising or sinking to meet in the middle
-      const tx = side < 0 ? h.x - width(v) * 0.98 : h.x + width(h) * 0.98;
+      const tx = side < 0 ? h.x - width(v) * 1.04 : h.x + width(h) * 1.04;
       const dx = tx - v.x, dv = meet.mid - v.depth * H - v.off, dh = meet.mid - h.depth * H - h.off;
       v.x += Math.sign(dx) * Math.min(Math.abs(dx), 3 * k);
       v.off += Math.sign(dv) * Math.min(Math.abs(dv), 3 * k);
@@ -1031,8 +1145,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const was = G.W;
     G.resize();
     // (what's placed in pixels keeps its place across the new width)
-    if (was) { lan.x *= G.W / was; lan.aim = null; if (whale.x != null) whale.x *= G.W / was; kyo.x *= G.W / was; kyo.v *= G.W / was; }
-    shade.width = canvas.width; shade.height = canvas.height;
+    if (was) { lan.x *= G.W / was; lan.aim = null; if (whale.x != null) { whale.x *= G.W / was; whale.from = null; } kyo.x *= G.W / was; kyo.v *= G.W / was; }
+    // (the dark has no hard edges, so a quarter of the pixels hold it)
+    shade.width = Math.ceil(canvas.width / 4); shade.height = Math.ceil(canvas.height / 4);
+    waves = [0.11, 0.037, 0.21, 0.07].map((f) => Array.from({ length: G.cols }, (_, x) => [Math.sin(x * f), Math.cos(x * f)])).map((w) => [Float64Array.from(w, (v) => v[0]), Float64Array.from(w, (v) => v[1])]);
+    snow = Array.from({ length: Math.round(G.cols * G.rows * 0.014) }, () => { const near = Math.random() < 0.3; return { x: Math.random() * G.cols, y: Math.random() * G.rows, near, par: near ? 1.15 : 0.45 + Math.random() * 0.3, v: near ? 0.05 + Math.random() * 0.04 : 0.015 + Math.random() * 0.025, ph: Math.random() * 6, show: Math.random() }; });
     k = G.W < 760 ? G.W / 620 : Math.min(1.25, G.W / 1440);
     swimmers.forEach((m, i) => { if (m.x == null) m.x = G.W * (0.15 + 0.22 * i); m.ph = i * 1.7; });
     bubbles = Array.from({ length: Math.round(G.cols / 2) }, () => ({ x: Math.random() * G.cols, y: Math.random() * (section.offsetHeight / G.ch), v: 0.15 + Math.random() * 0.35 }));
@@ -1042,6 +1159,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     beams = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.2 + Math.random() * 0.6) / n) * G.cols * 1.2 - G.cols * 0.1 - shaft() * rows * 0.054, w: 2.5 + Math.random() * 4, ph: Math.random() * 6 }));
     plankton = Array.from({ length: Math.round(G.cols * rows * 0.62 * (G.W < 760 ? 0.045 : 0.035)) }, () => ({ x: Math.random() * G.cols, y: rows * (0.32 + Math.random() * 0.62), g: 0, ph: Math.random() * 6, a: Math.random() < 0.5 ? 0.2 + Math.random() * 0.3 : 0 }));
     buildReef();
+    shoals.layout(section.offsetHeight, k, reef.ledges);
+    secrets.layout(section.offsetHeight, k, reef.ledges);
     buildRuins();
     placeFishy();
     const kinds = ["fan", "tube", "weed", "star", "shell", "fan", "star", "weed"];
@@ -1054,8 +1173,17 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   };
 
   // Clicking one makes it dart off in a burst of bubbles, and startles any close by
+  const KNOWS = { MANTINE: "WATER PULSE", HORSEA: "TWISTER", WAILMER: "HYDRO PUMP", CHINCHOU: "DISCHARGE" }, IDS = { MANTINE: 226, HORSEA: 116, WAILMER: 320, CHINCHOU: 170 };
+  let spout = -1;
+  // (what it did, then who it is)
+  function used(name, move, id) {
+    say(`${name} used ${move}!`, 2600);
+    const until = say.until;
+    setTimeout(() => { if (say.until === until) dexSay(id, name); }, 1500);
+  }
   function dart(m) {
     const b = m.box;
+    if (!m.mv) { m.mv = { name: KNOWS[m.name], n: 0 }; react(m); used(m.name, m.mv.name, IDS[m.name]); }
     m.dash = 18; m.dir = press.x < b[0] + b[2] / 2 ? 1 : -1;
     sfx("bubble");
     if (m.def.shiny) m.glint = 15;
@@ -1079,7 +1207,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   };
   let press = null, held = null, queued = false;
   const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const whoAt = (p) => swimmers.find((m) => m.box && p.x >= m.box[0] && p.x <= m.box[0] + m.box[2] && p.y >= m.box[1] && p.y <= m.box[1] + m.box[3]);
+  // Whoever is in front there, by its body and not just its box: { m } is one of the four above, { s } one of
+  // the crowd (or a Mega Stone, which stays where it is). The hazy far ones can't be reached
+  function whoAt(p) {
+    const m = frontmost(swimmers.filter((o) => o.box).reverse().map((o) => [o.def, o.box, o.dir > 0, o]), p), sure = m && onBody(m.def, m.box, m.dir > 0, p);
+    if (sure) return { m, sure };
+    const s = shoals.at(p);
+    if (s && (s.stone || s.sure || !m)) return { s, sure: s.sure || s.stone, fixed: s.stone };
+    return m ? { m } : null;
+  }
+  const HANDS = { fierce: (n) => `${n} is thrashing about!`, small: (n) => `${n} is wriggling in your hand!`, calm: (n) => `${n} came along with you!`, sits: (n) => `You picked ${n} up!` };
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
   let pulse = null, wakeTick = -1;
   canvas.addEventListener("pointerdown", (e) => {
@@ -1097,14 +1234,59 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (wm) { wm.flee = true; wm.dir = p.x < wm.box[0] + wm.box[2] / 2 ? 1 : -1; say(`The wild ${wm.name} fled!`); sfx("bubble"); burst(wm.box, 8, depthAt().top); return; }
     const fw = fishyAt(p);
     if (fw) { clickFishy(); return; }
-    if (inBox(kyo.box) && !inBox(chest.box)) { dexSay(382, "KYOGRE"); return; }
+    if (inBox(kyo.box) && !inBox(chest.box)) { if (reduceMotion.matches || !revert()) dexSay(382, "KYOGRE"); return; }
     if ((reduceMotion.matches || e.pointerType !== "mouse") && near(p, depthAt().top) >= 3) gatherFishy(p, depthAt().top);
-    const m = whoAt(p);
-    if(!m&&lan.on&&e.pointerType!=="mouse"){lan.aim={x:p.x,y:p.y};lan.aimT=50;if(reduceMotion.matches)redraw()}
-    if (!m) return;
-    press = { m, x: p.x, y: p.y };
+    const hit = whoAt(p);
+    if(!hit?.m&&lan.on&&e.pointerType!=="mouse"){lan.aim={x:p.x,y:p.y};lan.aimT=50;if(reduceMotion.matches)redraw()}
+    const h = hit?.sure ? null : secrets.at(p);
+    if (!hit || h || hit.fixed) {
+      if (h) { if (h.hit) h.hit(); else { sfx("bubble"); dexSay(h.id, h.name); } if (reduceMotion.matches) redraw(); return; }
+      if (hit) tapped(hit.s);
+      else if (whale.x != null) {
+        const [x, y, w, h] = whaleBox(depthAt().top, depthAt().H);
+        if (((p.x - x - w / 2) / (w / 2)) ** 2 + ((p.y - y - h / 2) / (h / 2)) ** 2 < 0.8) {
+          secrets.found("wailord"); sfx("whale");
+          if (spout < 0 && !reduceMotion.matches) { spout = 0; quake = 5; used("WAILORD", "WATER SPOUT", 321); } else dexSay(321, "WAILORD");
+        }
+      }
+      return;
+    }
+    // (a click or a drag: which one shows when it moves or lets go. A finger that moves up or down is scrolling
+    // the page; one that moves sideways, or rests a moment, picks it up)
+    press = { hit, x: p.x, y: p.y, touch: e.pointerType === "touch", ready: false };
+    if (press.touch && !reduceMotion.matches) press.wait = setTimeout(() => { if (press && !held) { press.ready = true; pickUp({ x: press.x, y: press.y }); redraw(); } }, 220);
     try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
   });
+  function tapped(s) {
+    const busy = s.grow(); // (evolving, or the Mega Stone's own words)
+    let move = null;
+    if (!reduceMotion.matches && !busy) { move = s.startle(); burst(s.box, 6, depthAt().top); }
+    if (!s.stone) sfx("bubble");
+    if (s.name === "RELICANTH") secrets.found("relicanth");
+    if (!busy && move) used(s.name, move, s.id);
+    else if (!busy) dexSay(s.id, s.name);
+    else if (reduceMotion.matches) redraw();
+  }
+  function pickUp(p) {
+    const { m, s } = press.hit, b = m ? m.box : s.who.c ? s.who.c.box : s.who.m.box;
+    if (!b) { press = null; return; }
+    const part = (v) => Math.max(0.05, Math.min(0.95, v));
+    const hold = { fx: part((press.x - b[0]) / b[2]), fy: part((press.y - b[1]) / b[3]), x: p.x, y: p.y, vx: 0, vy: 0, t: performance.now(), lift: 1, tilt: 0 };
+    if (m) {
+      held = m; m.hold = hold;
+      m.dash = 0; m.spin = 0; m.away = true;
+      if (meet && (meet.v === m || meet.h === m)) { meet.phase = "part"; meet.t = 0; }
+      emote(m, "!", 14); say(HELD[m.name]);
+    } else {
+      const got = shoals.take(s.who, hold);
+      if (!got) { press.hit = { s }; return; } // (it's in the middle of evolving)
+      held = { hold, crowd: true };
+      say(HANDS[got.kind](got.name));
+      if (got.name === "RELICANTH") secrets.found("relicanth");
+    }
+    sfx("bubble");
+    canvas.style.cursor = "grabbing";
+  }
   canvas.addEventListener("pointermove", (e) => {
     const p = at(e);
     if (!reduceMotion.matches && ptr && wakeTick !== tick && Math.hypot(p.x - ptr.x, p.y - ptr.y) > 2) {
@@ -1112,22 +1294,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       bubbles.push({ x: p.x / G.cw, y: (depthAt().top + p.y) / G.ch, v: tick % 3 ? .28 : .45, life: 11 });
     }
     ptr = { ...p, fresh: true, t: performance.now() };
-    if (press && !held && !reduceMotion.matches && Math.hypot(p.x - press.x, p.y - press.y) > 6) {
-      const m = press.m;
-      held = m;
-      m.hold = { ox: press.x - m.box[0], oy: press.y - m.box[1], x: p.x, y: p.y, vx: 0, vy: 0, t: performance.now() };
-      m.dash = 0; m.spin = 0; m.away = true;
-      if (meet && (meet.v === m || meet.h === m)) { meet.phase = "part"; meet.t = 0; }
-      emote(m, "!", 14); say(HELD[m.name]); sfx("bubble");
-      canvas.style.cursor = "grabbing";
-    }
+    if (press && !held && !reduceMotion.matches && Math.hypot(p.x - press.x, p.y - press.y) > 6 && (!press.touch || Math.abs(p.x - press.x) > Math.abs(p.y - press.y))) pickUp(p);
     if (held) {
       const h = held.hold, now = performance.now(), dt = Math.max(1, now - h.t);
       h.vx += (((p.x - h.x) / dt) * TICK_MS - h.vx) * 0.5;
       h.vy += (((p.y - h.y) / dt) * TICK_MS - h.vy) * 0.5;
       Object.assign(h, { x: p.x, y: p.y, t: now });
       redraw();
-    } else canvas.style.cursor = whoAt(p) ? "grab" : "";
+    } else { const who = whoAt(p); canvas.style.cursor = who?.sure && !who.fixed ? "grab" : who?.fixed || secrets.at(p) ? "pointer" : who ? "grab" : ""; }
     if (!held && e.pointerType === "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = Infinity; if (reduceMotion.matches && lan.on) redraw(); }
   });
   canvas.addEventListener("pointerleave", () => { ptr = null; if (lan.aimT === Infinity) lan.aim = null; });
@@ -1136,28 +1310,37 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const m = held, h = m.hold, still = performance.now() - h.t > 90, cap = 40 * k;
       m.vx = still ? 0 : Math.max(-cap, Math.min(cap, h.vx));
       m.vy = still ? 0 : Math.max(-cap, Math.min(cap, h.vy));
+      if (m.crowd) { shoals.drop(m.vx, m.vy, depthAt().top); held = null; canvas.style.cursor = ""; }
+    }
+    if (held) {
+      const m = held;
       // Flung hard, it tumbles
       if (Math.hypot(m.vx, m.vy) > 14 * k) { m.spin = (m.vx >= 0 ? 1 : -1) * 0.5; burst(m.box, 8, depthAt().top); }
       if (Math.abs(m.vx) > 1) m.dir = Math.sign(m.vx);
       m.hold = null; held = null;
       canvas.style.cursor = "";
     }
+    clearTimeout(press?.wait);
     press = null;
   }
   canvas.addEventListener("pointerup", () => {
-    if (press && !held) dart(press.m);
-
+    if (press && !held) { const { m, s } = press.hit; if (m?.box) dart(m); else if (s) tapped(s); }
     letGo();
   });
   canvas.addEventListener("pointercancel", letGo);
   canvas.addEventListener("lostpointercapture", letGo);
-  // (a touch that starts on one carries it instead of scrolling the page)
-  canvas.addEventListener("touchstart", (e) => { if (!reduceMotion.matches && whoAt(at(e.touches[0]))) e.preventDefault(); }, { passive: false });
+  // (the page stays put under a finger that's carrying one)
+  canvas.addEventListener("touchmove", (e) => {
+    if (!press || reduceMotion.matches) return;
+    const p = at(e.touches[0]);
+    if (held || Math.abs(p.x - press.x) > Math.abs(p.y - press.y)) e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener("contextmenu", (e) => { if (press?.touch) e.preventDefault(); });
 
   function step() {
     const { top, H } = depthAt();
     for (const m of swimmers) {
-      m.prev={x:m.x,off:m.off,ph:m.ph,depth:m.depth,hopY:m.hopY||0};
+      m.prev={x:m.x,off:m.off,ph:m.ph,depth:m.depth,hopY:m.hopY||0,turn:m.turn,pitch:m.pitch};
       m.tumble=(m.tumble||0)+m.spin;
       if(!m.spin)m.tumble+=(Math.round(m.tumble/(2*Math.PI))*2*Math.PI-m.tumble)*.3;
     }
@@ -1166,6 +1349,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     stepKyogre(top, H);
     stepCritters(top);
     stepSeaweed(top);
+    shoals.step(top, ptr);
+    secrets.step(top);
+    quake *= 0.84; if (quake < 0.3) quake = 0;
+    shocks = shocks.filter((s) => tick - s.t < 30);
     stepFishy(top);
     stepArea(top, H, depthAt().p);
     checkRuins();
@@ -1175,7 +1362,18 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const m of swimmers) {
       const busy = meet && (meet.v === m || meet.h === m) && meet.phase !== "part";
       const w = width(m);
+      // Off the screen it's gone for a while, then it swims in again, from either side and at another depth
+      if (m.gone) {
+        if (--m.gone) continue;
+        const [lo, hi] = m.range, seen = (top + G.H * (0.25 + Math.random() * 0.5)) / H;
+        m.dir = m.turn = Math.random() < 0.5 ? -1 : 1; m.x = m.dir > 0 ? -w - 10 : G.W + 10;
+        m.depth = m.goal = Math.random() < 0.75 ? Math.max(lo, Math.min(hi, seen)) : lo + Math.random() * (hi - lo);
+        m.off = m.vx = m.vy = m.spin = m.dash = m.give = m.pitch = 0; m.away = false; m.v = null; m.prev = null;
+      }
+      m.turn += Math.max(-0.3, Math.min(0.3, m.dir - m.turn));
       if (m.hold) {
+        if (Math.abs(m.hold.vx) > 5 * k) m.dir = Math.sign(m.hold.vx);
+        m.pitch = 0;
         // Wriggling in your hand
         for (const f of ["jet", "puff", "strobe", "glint"]) if (m[f] > 0) m[f]--;
         if (m.def === WAILMER && m.puff < 12) m.puff = 15;
@@ -1185,6 +1383,14 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         m.ph += 0.05;
         if (m.emote && --m.emote.t <= 0) m.emote = null;
         continue;
+      }
+      // (back to its own depth after going round somebody)
+      if (busy || m.away || (meet && (meet.v === m || meet.h === m))) m.give = 0;
+      else if (m.give) {
+        const far = m.give - Math.max(-120 * k, Math.min(120 * k, m.give)), d = m.give * 0.03;
+        // (held up a long way from it: this is its depth now, or the pull back would beat the push)
+        if (far) { m.depth += far / H; m.off -= far; m.give -= far; if ((m.goal - m.depth) * far < 0) m.goal = m.depth; }
+        m.off -= d; m.give -= d;
       }
       if (m.vx || m.vy) {
         // Drifting on with the throw, slowed by the water
@@ -1210,14 +1416,19 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         m.hopY = m.surge ? (m.hopY || 0) - m.surge * 4.5 * Math.max(0.8, k) : (m.hopY || 0) * 0.95;
         if (!busy && !m.jet && Math.random() < 0.003) m.jet = 18;
       }
-      if (!busy || m.dash) m.x += m.dir * m.speed * k * (m.dash > 0 ? 6 : 1) * (1 + (m.surge || 0) * 6);
+      // (picking up speed and gliding out of it, with its nose up or down the way it's going)
+      const go = !busy || m.dash ? m.dir * m.speed * 1.5 * k * (m.dash > 0 ? 4.5 : 1) : 0;
+      m.v = m.v == null ? go : m.v + (go - m.v) * (m.dash ? 0.4 : 0.14);
+      m.x += m.v * (1 + (m.surge || 0) * 4);
+      if (m.prev) {
+        const vy = (m.depth - m.prev.depth) * H + m.off - m.prev.off + (m.hopY || 0) - m.prev.hopY + Math.cos(m.ph) * m.bob * 0.05 * k;
+        m.pitch += (m.dir * Math.max(-0.3, Math.min(0.3, Math.atan2(vy, Math.abs(m.v) + 3 * k) * 0.55)) - m.pitch) * 0.2;
+      }
       if (m.dash > 0) m.dash--;
       m.ph += 0.05;
       for (const f of ["loop", "jet", "puff", "strobe", "glint"]) if (m[f] > 0) m[f]--;
       if (m.emote && --m.emote.t <= 0) m.emote = null;
-      // (off one side, back in from the other)
-      if (m.x < -w - 40) m.x = G.W + 20;
-      if (m.x > G.W + 40) m.x = -w - 20;
+      if (!busy && (m.x < -w - 40 || m.x > G.W + 40)) { m.gone = rnd(24, 84); m.box = null; continue; }
       // WAILMER spouts bubbles out of its top while it's puffed up
       if (m.puff > 6 && m.puff % 3 === 0 && m.box) bubbles.push({ x: (m.box[0] + m.box[2] * 0.5) / G.cw + (Math.random() - 0.5) * 3, y: (top + m.box[1]) / G.ch, v: 0.6 + Math.random() * 0.4, life: 26 });
       // A shiny one glints: a burst of stars when it shows up or is clicked, then now and then
@@ -1226,6 +1437,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         sparks.push({ x: (b[0] + b[2] * (0.05 + Math.random() * 0.9)) / G.cw, y: (top + b[1] + b[3] * (0.05 + Math.random() * 0.7)) / G.ch, age: 0 });
       }
     }
+    roomy(top, H);
+    for (const m of swimmers) if (m.mv && ++m.mv.n >= MOVES[m.mv.name][0]) m.mv = null;
+    if (spout >= 0 && ++spout >= MOVES["WATER SPOUT"][0]) spout = -1;
     if (held) { held.hold.vx *= 0.7; held.hold.vy *= 0.7; }
     for (const s of sparks) s.age++;
     sparks = sparks.filter((s) => s.age < SHINE.length * 2);
@@ -1235,50 +1449,48 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     while (bubbles.length < Math.round(G.cols / 6)) bubbles.push({ x: Math.random() * G.cols, y: rows - Math.random() * 10, v: 0.15 + Math.random() * 0.35 });
   }
 
+  // Partners in a scene swim right up to each other, but round and not through: the smaller one is
+  // moved over, always to the side it started on
+  let sides = {};
+  function aside(e, poses, at) {
+    const [s, l] = at[e.a].w * at[e.a].h < at[e.b].w * at[e.b].h ? [e.a, e.b] : [e.b, e.a], A = at[s], B = at[l], p = poses[s], q = poses[l];
+    if (sides[s]?.id !== e.id) sides[s] = { id: e.id, side: A.y < B.y ? -1 : 1 };
+    p.y += clear({ x: A.x + p.x, y: A.y + p.y, w: A.w, h: A.h }, { x: B.x + q.x, y: B.y + q.y, w: B.w, h: B.h, full: l === 10 }, sides[s].side);
+  }
   function draw() {
+    if (section.hidden) return;
     const { INK } = G, t = tick, { top, H } = depthAt();
-    if (reduceMotion.matches) { stepAbyss(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); } // (no ticking then, so it keeps up here)
+    if (reduceMotion.matches) { stepAbyss(top, H); for (let i = 0; i < 12; i++) roomy(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); secrets.still(top); } // (no ticking then, so it keeps up here)
     G.clear();
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
-    const tide = reduceMotion.matches ? 0 : tick + sub;
-    drawBeams(row0, floor, t, sl);
-    // The water: lit and busy near the surface, darker and stiller further down
-    for (let y = 0; y < G.rows; y++) {
-      const wy = row0 + y, d = wy / floor;
-      if (wy < 2) continue;
-      const drift = (3 - 2 * d) * Math.sin(wy * .16 + tide * .031);
-      for (let x = 0; x < G.cols; x++) {
-        const v = Math.sin(x * 0.11 + wy * 0.9 + t * 0.06) + Math.sin(x * 0.037 - wy * 1.3 - t * 0.04) * 0.8;
-        if (v > 1.3 + d * 0.35) G.put(x, y, v > 1.55 ? "~" : "-", d < 0.2 ? INK.foam : d < 0.5 ? INK.water : INK.line);
-        else if (d < 0.18 && Math.floor(wy) % 3 === 0 && (x + wy * 0.55 + t * 0.1) % 90 < 1 && Math.sin(x + tide * .08) > d * 4) G.put(x, y, "'", INK.foam); // light coming down
-        else if (d > DARK[0] && (x * 13 + Math.floor(wy) * 7) % 97 === 0) G.put(x + drift, y, ".", INK.white); // (bits drifting in the dark)
-      }
-    }
+    const tide = tick + sub; // (time between ticks too, so the water glides; it stands still with reduced motion)
+    towers(G, top, H, tide, isLight());
+    drawBeams(row0, floor, tide, sl);
+    drawWater(row0, floor, tide);
     // Where it dove in: the surface overhead
     const sy = 1 - row0;
-    if (sy > -1) for (let x = 0; x < G.cols; x++) G.put(x, sy + (Math.sin(x * 0.25 + t * 0.3) > 0.4 ? -1 : 0), "~", INK.foam);
-    drawDiveSpot(Math.round(sy) + 1, t);
+    if (sy > -1) for (let x = 0; x < G.cols; x++) G.put(x, sy + (Math.sin(x * 0.25 + tide * 0.3) > 0.4 ? -1 : 0), "~", INK.foam);
+    drawDiveSpot(Math.round(sy) + 1, tide);
     // The bottom: sand, pebbles and kelp, and the daycare just past it
     const fy = floor - row0;
     if (fy - 26 < G.rows) {
       for (let x = 0; x < G.cols; x++) {
         const h = (x * 37 + 11) % 13;
         G.put(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", h < 2 ? INK.line : INK.mud);
-        const q = caustic(x, t);
+        const q = caustic(x, tide);
         if (sl.s > 0.04 && q > 1.5) G.putRgb(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", mix(bg, sl.c, Math.min(1, 0.3 + (q - 1.5) * 0.5) * Math.min(1, sl.s + 0.2)));
         if (sl.s > 0.04 && q > 2.2) G.putRgb(x, fy - 4, "~", mix(bg, sl.c, 0.35 * Math.min(1, sl.s + 0.2)));
         if (h % 4 === 0) G.put(x, fy - 2, ",", INK.mud);
       }
       for (const kp of kelp) for (let j = 1; j <= kp.h; j++) {
-        const sway = Math.round(Math.sin(t * 0.08 + kp.ph + j * 0.35) * (j / kp.h) * 2);
+        const sway = Math.round(Math.sin(tide * 0.08 + kp.ph + j * 0.35) * (j / kp.h) * 2);
         G.put(kp.x + sway, fy - 3 - j, j === kp.h ? "'" : (j + Math.floor(t / 6)) % 2 ? "(" : ")", j > kp.h - 3 ? INK.leaf : INK.grass);
       }
     }
-    seabed(G,top,H,t+sub,isLight());
-    drawReef(row0, t);
+    seabed(G,top,H,tide,isLight());
+    drawReef(row0, tide);
     drawCritters(row0, fy, t);
-    drawRuins(row0, H);
-    drawTrail(row0,H,t+sub);
+    drawRuins(row0, H, tide);
     const now=tick+sub;
     const points=[];
     swimmers.forEach((m,i)=>{
@@ -1302,41 +1514,63 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     deepPair=abyssDirector(now,deepPoints,!!(kyo.on||reduceMotion.matches));
     const abyss=stagePair(deepPair.e,deepPair.t,deepPoints,stage);
+    if(acts)aside(pair.e,acts.poses,points);
+    if(abyss)aside(deepPair.e,abyss.poses,deepPoints);
     whalePose=abyss?.poses[10];lanPoseOffset=abyss?.poses[11];
+    shoals.draw(top, true, sub);
     drawWhale(top, H);
     drawKyogre(top, H);
+    secrets.back(top, tide);
+    secrets.body(sub);
+    shoals.draw(top, false, sub);
     // The Pokémon, drifting by
-    for (const m of swimmers) {
+    const paintOne = (m) => {
+      if (m.gone) { m.box = null; return; }
       const s = m.size * k, h = m.def.h * s, phase=blendPose(m,"ph"), bob = Math.sin(phase) * m.bob * k;
       if (m.hold) {
         // (kept on screen, and its depth kept in step so it carries on from here when let go)
-        m.x = m.hold.x - m.hold.ox;
-        m.off = Math.max(-h * 0.5, Math.min(G.H - h * 0.5, m.hold.y - m.hold.oy)) - (m.depth * H - top - h / 2 + bob);
+        m.x = m.hold.x - m.hold.fx * width(m);
+        m.off = Math.max(-h * 0.5, Math.min(G.H - h * 0.5, m.hold.y - m.hold.fy * h)) - (m.depth * H - top - h / 2 + bob);
       }
       const id=swimmers.indexOf(m)+6;
       let px=blendPose(m,"x"), y=blendPose(m,"depth")*H+blendPose(m,"off")-top-h/2+bob+(blendPose(m,"hopY")||0);
       const act=acts?.poses[id];
+      m.act=act||null;
       if(act){px+=act.x;y+=act.y}
-      if (y > G.H + 20 || y + h < -20) { m.box = null; continue; }
+      if (y > G.H + 20 || y + h < -20) { m.box = null; return; }
       const flap = m.def === MANTINE ? 1 + Math.sin(phase * (m.loop || m.hold ? 9 : 3)) * 0.08 : m.def === WAILMER ? 1 + Math.sin(phase * 2) * 0.03 : 1;
       const puff = m.puff ? 1 + Math.sin((m.puff / 30) * Math.PI) * 0.22 : 1;
       // (tumbling while it spins, then turning upright the short way round)
-      const sway = m.hold ? Math.max(-0.5, Math.min(0.5, (m.hold.vx / k) * 0.03)) + Math.sin(tick * 1.3) * 0.08 : 0;
+      const sway = m.hold ? m.hold.tilt + Math.sin(now * 1.1) * 0.05 : blendPose(m, "pitch"), turn = m.prev ? m.prev.turn + (m.turn - m.prev.turn) * sub : m.turn, thin = 0.3 + 0.7 * Math.min(1, Math.abs(turn)) ** 0.7, up = m.hold ? m.hold.lift : 1;
       const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(phase * 1.3) * 0.05 + sway + (m.tumble||0);
-      m.box = G.actor(m.def, px, y, s, { t:now, surge: m.surge || 0 }, { flip: m.dir > 0, rot:rot+(act?.r||0)*.6, sy: flap * puff*(1+(act?.s||0)), sx: (m.def === WAILMER ? 2 - flap : 1) * puff*(1+(act?.s||0)*.46) });
-    }
-    drawFishy(top, t);
-    drawWild(top, t);
+      m.box = G.actor(m.def, px - width(m) * (up - 1) / 2, y - h * (up - 1) / 2, s * up, { t:now, surge: m.surge || 0 }, { flip: turn > 0, mid: !m.loop, rot:rot+(act?.r||0)*.6, sy: flap * puff*(1+(act?.s||0)), sx: thin * (m.def === WAILMER ? 2 - flap : 1) * puff*(1+(act?.s||0)*.46) });
+    };
+    for (const m of swimmers) if (!m.hold) paintOne(m);
+    drawFishy(top, tide);
+    drawWild(top, tide);
 
     drawLanturn();
+    // The one in your hand, in front of everybody
+    if (held) {
+      const h = held.hold;
+      h.lift += (1.08 - h.lift) * 0.2; h.tilt += (Math.max(-0.5, Math.min(0.5, (h.vx / k) * 0.03)) - h.tilt) * 0.18;
+      if (held.crowd) shoals.drawHeld(top, sub); else paintOne(held);
+    }
+    around = [];
+    const seen = (b, dir) => b && around.push({ x: b[0] + b[2] / 2, y: top + b[1] + b[3] / 2, w: b[2], h: b[3], dir });
+    for (const m of swimmers) seen(m.box, m.hold ? 0 : m.dir);
+    for (const [b, dir] of shoals.shapes()) seen(b, dir);
+    if (lan.on) { const P = lanPose(); seen([P.x0, P.y0, LANTURN.w * P.s, LANTURN.h * P.s], Math.abs(lan.vx) > 0.8 ? lan.dir : 0); if (whale.x != null) seen(whaleBox(top, H), 0); }
+    seen(kyo.box, -1); seen(secrets.pool.body, 0); if (fishy.school) seen(fishy.school.box, fishy.school.dir);
+    // (kelp and seaweed go behind them: typed across a face they'd look like a mistake)
+    drawKelp(row0, tide, true);
+    drawSeaweed(row0, tide);
     G.sample();
     acts?.paint(G.putRgb);
     abyss?.paint(G.putRgb);
     typeFishy(top, t);
-    drawKelp(row0, t, true);
-    drawSeaweed(row0, t);
-    reflectSurface(row0, t);
-    shimmer(row0, floor, t, sl);
+    reflectSurface(row0, tide);
+    shimmer(row0, floor, tide, sl);
     // CHINCHOU's lures glow, brighter and dimmer (lime when it's shiny), and flash when it's excited
     const c = swimmers[3], chinGlow = [];
     if (c.box) for (const [lx, ly] of CHINCHOU.lures) {
@@ -1344,10 +1578,23 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const on = c.strobe ? c.strobe % 4 < 2 : Math.sin(t * 0.12 + lx) > -0.2;
       const glow = CHINCHOU.shiny ? INK.leaf : INK.gold;
       G.put(x, y, on ? "@" : "o", CHINCHOU.shiny ? INK.leaf : INK.firefly);
-      chinGlow.push({ x: x * G.cw, y: y * G.ch, on });
+      chinGlow.push({ x: x * G.cw, y: y * G.ch, on, shiny: CHINCHOU.shiny });
       if (on) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -1], [0, 1]]) G.put(x + dx, y + dy, "*", glow);
       if (on && c.strobe) for (const [dx, dy] of [[-4, 0], [4, 0], [-2, -1], [2, -1], [-2, 1], [2, 1]]) G.put(x + dx, y + dy, ".", glow);
     }
+    for (const l of shoals.lures(tide)) {
+      G.put(l.x / G.cw, l.y / G.ch, l.on ? "@" : "o", INK.firefly);
+      if (l.on) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.put(l.x / G.cw + dx, l.y / G.ch + dy, "*", INK.gold);
+      chinGlow.push({ ...l, shiny: allShiny });
+    }
+    for (const m of swimmers) if (m.mv && m.box) {
+      const [x, y, w, h] = m.box, fwd = m.dir > 0 ? 1 : -1, cx = (x + w / 2) / G.cw, cy = (y + h / 2) / G.ch, rx = w / 2 / G.cw, ry = h / 2 / G.ch;
+      playMove(m.mv.name, m.mv.n + sub, { cx, cy, rx, ry, dir: fwd, mx: cx + fwd * rx * 0.92, my: cy - ry * 0.1 }, G.putRgb, isLight());
+    }
+    if (spout >= 0 && whale.x != null) { const [x, y, w, h] = whaleBox(top, H); playMove("WATER SPOUT", spout + sub, { cx: (x + w * 0.4) / G.cw, cy: (y + h / 2) / G.ch, rx: w / 2 / G.cw, ry: h * 0.42 / G.ch, dir: 1 }, G.putRgb, isLight()); }
+    secrets.front(tide);
+    shoals.lights(top, tide);
+    drawShocks(top);
     // HORSEA squirting water out of its snout
     const hs = swimmers[1];
     if (hs.box && hs.jet) {
@@ -1357,9 +1604,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       for (let i = 1; i <= n; i++) G.put(x0 + fwd * i, y0 + Math.round(Math.sin(i * 0.8 + t) * 0.4), i > n - 2 ? "o" : (i + t) % 3 ? "~" : "-", i > n - 3 ? INK.white : INK.foam);
     }
     // "!" and "♪" over their heads, and shiny glints
-    for (const m of [...swimmers, ...wild, ...(fishy.school ? [fishy.school] : [])]) if (m.box && m.emote) {
+    for (const m of [...swimmers, ...wild, ...shoals.talking(), ...(fishy.school ? [fishy.school] : [])]) if (m.box && m.emote) {
       const x = Math.round((m.box[0] + m.box[2] / 2) / G.cw) - 2, y = Math.round(m.box[1] / G.ch) - 3;
-      G.text(x, y, ".---.", INK.white); G.text(x, y + 1, `| ${m.emote.mark} |`, INK.white); G.text(x, y + 2, "'-.-'", INK.white);
+      G.text(x, y, ".---.", INK.white); G.row(x - 1, y + 1, `(  ${m.emote.mark}  )`, INK.white); G.text(x, y + 2, "`-v-'", INK.white);
     }
     for (const s of sparks) shineAt(G.put, Math.round(s.x), Math.round(s.y - row0), s.age >> 1, INK.white, INK.gold);
     // Bubbles over everything
@@ -1374,7 +1621,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
 
     drawChest(row0,H);
     G.render();
-    drawShafts(top, H, t, sl);
+    drawShafts(top, H, tide, sl);
     drawDark(top, H);
     drawPlankton(top, H);
     if (pulse && !reduceMotion.matches) {
@@ -1395,11 +1642,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       }
     }
     glowKyogre(top, H);
+    drawSpot(shoals.spot(sub) || secrets.spot());
+    secrets.glow(ctx, tide);
     // (down in the dark, CHINCHOU's lures still glow)
     for (const l of chinGlow) {
       const d = darkAt(l.y, top, H);
       if (d < 0.15) continue;
-      const r = G.cw * (l.on ? 4 : 2.5), g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r), hue = CHINCHOU.shiny ? "170, 240, 120" : "255, 236, 150";
+      const r = G.cw * (l.on ? 4 : 2.5), g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r), hue = l.shiny ? "170, 240, 120" : "255, 236, 150";
       g.addColorStop(0, `rgba(${hue}, ${(0.5 * d).toFixed(2)})`); g.addColorStop(1, `rgba(${hue}, 0)`);
       ctx.fillStyle = g; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
       ctx.fillStyle = `rgba(${hue}, ${d.toFixed(2)})`;
@@ -1408,18 +1657,28 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const p = depthAt().p;
     drawGauge(top, H, p);
     if (hint) hint.style.opacity = p > 0.97 ? "0" : "1";
+    // (the view shakes by being laid over itself, a little to one side)
+    if (quake) {
+      const t2 = tick + sub, dx = Math.sin(t2 * 2.9) * quake * 0.5, dy = Math.cos(t2 * 3.7) * quake * 0.5;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(canvas, Math.round(dx * G.dpr), Math.round(dy * G.dpr));
+      ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+    }
 
   }
 
   let initialized=false;
-  let lastPaint=0,paintCost=0;
+  let lastPaint=0,paintCost=0,skip=1;
   function loop(now) {
     rafId = requestAnimationFrame(loop);
     acc += now - last; last = now;
     if (acc > 500) acc = TICK_MS;
-    let stepped = false;
-    while (acc >= TICK_MS) { tick++; step(); acc -= TICK_MS; stepped = true; }
-    if(stepped || now-lastPaint>=Math.max(1000/48,paintCost*1.15)){
+    while (acc >= TICK_MS) { tick++; step(); acc -= TICK_MS; }
+    // An even beat: 60 a second for as long as a frame fits, or else 30, then 20 on something slow, and
+    // it has to be well clear of the line to go back up, so it never flickers between two
+    if(paintCost>(skip<2?13.7:33)&&skip<3)skip++;
+    else if(skip>1&&paintCost<(skip<3?10.4:26))skip--;
+    if(now-lastPaint>=skip*16.7-6){
       sub=acc/TICK_MS;
       const begin=performance.now();
       draw();
@@ -1428,14 +1687,46 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function start() {
     cancelAnimationFrame(rafId);
-    if (!initialized || reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
+    if (!initialized || section.hidden || reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
     last = performance.now();
     rafId = requestAnimationFrame(loop);
   }
+  // The dive and the page are two places. Scrolling stops at the seabed; the cove's door, a link or an
+  // address inside the page leads out of the water, and then the dive is put away
+  function ashore() {
+    if (section.hidden) return;
+    letGo(); cancelAnimationFrame(rafId);
+    section.hidden = true;
+    window.dispatchEvent(new Event("resize")); // (the page is laid out only now)
+  }
+  const inPage = () => { const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); return el && !section.contains(el) ? el : null; };
+  document.addEventListener("ashore", ashore);
+  // And back in again, at the seabed by the door
+  document.addEventListener("underwater", () => {
+    if (!section.hidden || !initialized) return;
+    section.hidden = false;
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    layout();
+    scrollTo({ top: section.offsetTop + section.offsetHeight, behavior: "instant" });
+    draw(); start();
+    door.focus({ preventScroll: true });
+  });
+  window.addEventListener("hashchange", () => { const el = inPage(); if (el && !section.hidden) { ashore(); el.scrollIntoView(); } });
+  // (scrolling on at the bottom points out the door)
+  const bottom = () => !section.hidden && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+  let askedAt = 0, touchedAt = null;
+  const ask = () => {
+    if (!bottom() || performance.now() - askedAt < 900) return;
+    askedAt = performance.now();
+    door.classList.remove("is-asked"); void door.offsetWidth; door.classList.add("is-asked");
+  };
+  window.addEventListener("wheel", (e) => { if (e.deltaY > 0) ask(); }, { passive: true });
+  window.addEventListener("touchstart", (e) => { touchedAt = bottom() ? e.touches[0].clientY : null; }, { passive: true });
+  window.addEventListener("touchend", (e) => { if (touchedAt != null && touchedAt - e.changedTouches[0].clientY > 40) ask(); }, { passive: true });
   // Only running while any of it is on screen
   new IntersectionObserver(([e]) => { if (e.isIntersecting) start(); else cancelAnimationFrame(rafId); }).observe(section);
-  window.addEventListener("scroll", () => { if (initialized && reduceMotion.matches) draw(); }, { passive: true });
-  window.addEventListener("resize", () => { if(initialized){letGo(); layout(); draw();} });
+  window.addEventListener("scroll", () => { if (initialized && !section.hidden && reduceMotion.matches) draw(); }, { passive: true });
+  window.addEventListener("resize", () => { if(initialized&&!section.hidden){letGo(); layout(); draw();} });
   document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
   reduceMotion.addEventListener("change", () => {
@@ -1449,13 +1740,19 @@ if (section && document.documentElement.classList.contains("deep-in")) {
 
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
     G.readPalette();
+    if (section.hidden) return; // (already out of the water)
     layout();
     initialized=true;
-    const startAt=Number(new URLSearchParams(location.search).get("depth"));
-    if(startAt>0)window.scrollTo(0,Math.min(1,startAt)*(section.offsetHeight-G.H));
     shine();
     if (lucky && !allShiny) say(`Huh? A shiny ${lucky.name} is down here!`, 5000);
     draw();
     start();
+    // (their art comes after the dive has opened, so it doesn't hold it up)
+    shoals.load().then(() => {
+      shine(); draw();
+      // (?mega or ?evolve in the address starts one as soon as somebody's in view)
+      const what = ["mega", "evolve"].find((q) => new URLSearchParams(location.search).has(q));
+      if (what) { const wait = setInterval(() => { if (shoals.start(what)) clearInterval(wait); }, 400); }
+    });
   });
 }

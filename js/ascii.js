@@ -1,7 +1,9 @@
 import { tintLayer } from "./colour.js";
+import { whiteOf, drawSwimming } from "./cast.js";
 // A small ASCII stage: puppets from cast.js are painted at a few pixels per character,
 // then sampled into shaded characters the same way the pond does it
 import { SX, SY, DIRECT, createShader } from "./shade.js";
+import { glGrid } from "./glyphs.js";
 
 export function createGrid(canvas, inkNames, opts = {}) {
   const ctx = canvas.getContext("2d");
@@ -12,12 +14,17 @@ export function createGrid(canvas, inkNames, opts = {}) {
   let palette = [], light = false;
   const shade = createShader(), tint = opts.crisp ? null : tintLayer();
   let chars, inks, rgb, mask, font;
+  // A big grid (opts.gl) has its characters drawn with WebGL on a sheet of their own, then laid
+  // onto the canvas in one go; without WebGL they're written out as text, below
+  const sheet = opts.gl ? document.createElement("canvas") : null, gl = sheet && glGrid(sheet);
+  let paletteNum = [], reach = []; // (reach: the patches of painted pixels anyone could be in, this frame)
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0 };
 
   // Reading theme colors from CSS custom properties
   G.readPalette = () => {
     const css = getComputedStyle(document.documentElement);
     palette = inkNames.map((n) => css.getPropertyValue("--ink-" + n).trim() || "#ccc");
+    paletteNum = palette.map((p) => parseInt(p.slice(1, 7), 16) || 0xcccccc);
     light = document.documentElement.dataset.theme === "light";
     styleCache.clear();
   };
@@ -39,6 +46,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.ch = Math.round(fontSize * 1.2);
     G.cols = Math.ceil(G.W / G.cw);
     G.rows = Math.ceil(G.H / G.ch);
+    if (gl) { sheet.width = canvas.width; sheet.height = canvas.height; gl.resize(`"JetBrains Mono", ui-monospace, monospace`, fontSize, G.cw, G.ch, dpr); }
     const n = G.cols * G.rows;
     if (opts.crisp) mask = new Uint8Array(n);
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
@@ -49,6 +57,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   G.clear = () => {
     chars.fill(32);
     mask?.fill(0);
+    reach = [];
     pg.setTransform(1, 0, 0, 1, 0, 0);
     pg.clearRect(0, 0, paint.width, paint.height);
     pg.setTransform(SX / G.cw, 0, 0, SY / G.ch, 0, 0);
@@ -86,31 +95,69 @@ export function createGrid(canvas, inkNames, opts = {}) {
     }
   };
 
-  // Painting one puppet: turned, squashed at the feet, flipped
+  // Painting one puppet: turned, squashed at the feet (or about its middle, for a swimmer), flipped
   G.actor = (def, x, y, s, st, opt = {}) => {
     pg.save();
     pg.translate(x, y);
+    const foot = def.h * s * (opt.mid ? 0.5 : 1);
+    if (opt.fade) pg.globalAlpha = opt.fade; // (hazy with distance)
     if (opt.rot) {
-      pg.translate((def.w * s) / 2, def.h * s);
+      pg.translate((def.w * s) / 2, foot);
       pg.rotate(opt.rot);
-      pg.translate((-def.w * s) / 2, -def.h * s);
+      pg.translate((-def.w * s) / 2, -foot);
     }
     if (opt.sx || opt.sy) {
-      pg.translate((def.w * s) / 2, def.h * s);
+      pg.translate((def.w * s) / 2, foot);
       pg.scale(opt.sx || 1, opt.sy || 1);
-      pg.translate((-def.w * s) / 2, -def.h * s);
+      pg.translate((-def.w * s) / 2, -foot);
     }
     pg.scale(opt.flip ? -s : s, s);
     if (opt.flip) pg.translate(-def.w, 0);
-    def.draw(pg, st);
+    const wave = !def.parts.length && opt.wave;
+    cover(def, wave ? Math.abs(wave.amt) : 0);
+    if (wave) drawSwimming(pg, def.shiny && def.shinyBase ? def.shinyBase : def.base, def.w, def.h, wave);
+    else def.draw(pg, st);
+    if (opt.glow > 0) {
+      pg.globalAlpha = Math.min(1, opt.glow);
+      if (wave) drawSwimming(pg, whiteOf(def), def.w, def.h, wave); else pg.drawImage(whiteOf(def), 0, 0);
+    }
     pg.restore();
     return [x, y, def.w * s, def.h * s];
   };
 
-  // Turning the painted puppets into shaded characters (see shade.js)
+  // Noting where a puppet about to be painted reaches: its art and margin, as pg has it turned
+  function cover(def, more) {
+    const t = pg.getTransform(), pad = (def.pad || 0) + more;
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const x of [-pad, def.w + pad]) for (const y of [-pad, def.h + pad]) {
+      const px = t.a * x + t.c * y + t.e, py = t.b * x + t.d * y + t.f;
+      b[0] = Math.min(b[0], px); b[1] = Math.min(b[1], py);
+      b[2] = Math.max(b[2], px); b[3] = Math.max(b[3], py);
+    }
+    reach.push(b);
+  }
+
+  // Turning the painted puppets into shaded characters (see shade.js), reading only as far as
+  // they reach (and a cell more than the shading's softening does, so it comes out the same).
+  // Patches that touch are read as one
   G.sample = () => {
-    const data = pg.getImageData(0, 0, paint.width, paint.height).data;
-    shade(data, G.cols, G.rows, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tint?.begin(G.cols,G.rows) });
+    const tinted = tint?.begin(G.cols, G.rows);
+    if (!reach.length) return;
+    const rx = Math.max(2, Math.round((6 / G.cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
+    let list = [];
+    for (const r of reach) {
+      let b = [Math.max(0, Math.floor(r[0] / SX) - rx), Math.max(0, Math.floor(r[1] / SY) - ry), Math.min(G.cols, Math.ceil(r[2] / SX) + rx), Math.min(G.rows, Math.ceil(r[3] / SY) + ry)];
+      if (b[2] <= b[0] || b[3] <= b[1]) continue;
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (o[0] >= b[2] || b[0] >= o[2] || o[1] >= b[3] || b[1] >= o[3]) continue;
+        b = [Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])];
+        list.splice(i, 1); i = -1;
+      }
+      list.push(b);
+    }
+    reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
+    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tinted, letters: opts.letters }, { ox: x, oy: y, stride: G.cols });
   };
 
   function styleFor(i) {
@@ -128,9 +175,10 @@ export function createGrid(canvas, inkNames, opts = {}) {
     ctx.clearRect(0, 0, G.W, G.H);
     // Keep the original colours under the pond's heavier character texture.
     if (mask) {
-      ctx.drawImage(paint, 0, 0, cols * cw, rows * ch);
+      for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
       ctx.font = font;
     } else tint.draw(ctx,cols*cw,rows*ch);
+    if (gl?.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, mask)) { ctx.drawImage(sheet, 0, 0, G.W, G.H); return; }
     let current = "", bold = false;
     for (let y = 0; y < rows; y++) {
       const base = y * cols;
