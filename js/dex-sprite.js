@@ -1,53 +1,14 @@
-// The picture at the top of each Pokédex entry: a photo of the build, or for This Pond a live
-// WOOPER drawn by the same ASCII renderer as the homepage. Only the chosen entry's pond moves
+// This Pond's picture in the Pokédex: a live WOOPER drawn by the same ASCII renderer as the
+// homepage. It only moves while its page is showing and on screen
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const TICK_MS = 1000 / 12;
-const stages = new Map();
-let active = null;
-
-function stateOf(stage) {
-  let s = stages.get(stage);
-  if (!s) {
-    const canvas = stage.querySelector("canvas"), photo = stage.querySelector("img");
-    s = { stage, canvas, photo, media: canvas || photo, G: canvas && createGrid(canvas, ["text", "line"], { fontSize: (w) => (w < 520 ? 6 : 7) }), raf: 0, token: 0, paint: null, seen: true, tick: 0, blink: 0 };
-    stages.set(stage, s);
-    if (photo) {
-      // (it fades in once it's loaded, or says so when it can't be)
-      photo.addEventListener("load", () => { unavailable(s, false); photo.classList.add("is-in"); });
-      photo.addEventListener("error", () => unavailable(s, true));
-    }
-    // (the live pond only moves while it's on screen)
-    if (canvas && "IntersectionObserver" in window) {
-      new IntersectionObserver(([e]) => { s.seen = e.isIntersecting; if (s.seen) wake(s); }).observe(stage);
-    }
-  }
-  return s;
-}
-
-// (a pond still loading for an entry that's been left is dropped when it arrives)
-function stop(s) {
-  cancelAnimationFrame(s.raf);
-  s.raf = 0;
-  s.token++;
-}
-export function stopSprites() {
-  for (const s of stages.values()) stop(s);
-  active = null;
-}
-
-// "Picture unavailable" in place of the picture when it won't load
-function unavailable(s, on) {
-  s.media.hidden = on;
-  let note = s.stage.querySelector(".dexstage__none");
-  if (on && !note) { note = document.createElement("p"); note.className = "dexstage__none"; note.textContent = "Picture unavailable"; s.stage.append(note); }
-  if (!on && note) note.remove();
-}
+let s = null, on = false, ready = null;
 
 // WOOPER half in a small pond, breathing and blinking, the water drifting past
-function paintPond(s) {
+function paint() {
   const { G } = s;
   if (!G.W || !G.H) return;
   G.clear();
@@ -68,56 +29,48 @@ function paintPond(s) {
   }
   G.render();
 }
-const live = (s) => s === active && s.paint === paintPond && s.seen && !document.hidden && !reduceMotion.matches;
-function wake(s) {
-  if (s.raf || !live(s)) return;
+
+const live = () => on && s.seen && !document.hidden && !reduceMotion.matches;
+function wake() {
+  if (!s || s.raf || !live()) return;
   let last = 0;
   const loop = (now) => {
-    if (!live(s)) { s.raf = 0; return; }
+    if (!live()) { s.raf = 0; return; }
     s.raf = requestAnimationFrame(loop);
     if (now - last < TICK_MS) return;
     last = now; s.tick++;
     if (s.blink > 0) s.blink--; else if (Math.random() < 0.02) s.blink = 2;
-    paintPond(s);
+    paint();
   };
   s.raf = requestAnimationFrame(loop);
 }
-document.addEventListener("visibilitychange", () => { if (active) wake(active); });
-let ready = null;
+document.addEventListener("visibilitychange", wake);
 
-export function showSprite(stage, spec) {
-  for (const s of stages.values()) if (s.stage !== stage) stop(s);
-  const s = stateOf(stage);
-  stop(s);
-  active = s;
-  const token = s.token;
-  if (spec.kind === "photo" && s.photo) {
-    s.paint = null;
-    s.photo.alt = spec.label;
-    s.photo.classList.toggle("is-cover", spec.fit === "cover");
-    if (s.photo.getAttribute("src") !== spec.src) { s.photo.classList.remove("is-in"); s.photo.src = spec.src; }
-    return;
+export function stopPond() { on = false; }
+
+export function showPond(stage) {
+  on = true;
+  if (!s) {
+    const canvas = stage.querySelector("canvas");
+    s = { stage, canvas, G: createGrid(canvas, ["text", "line"], { fontSize: (w) => (w < 520 ? 6 : 7) }), raf: 0, seen: true, tick: 0, blink: 0 };
+    if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => { s.seen = e.isIntersecting; wake(); }).observe(stage);
   }
-  if (spec.kind !== "pond" || !s.G) return;
-  stage.setAttribute("aria-label", spec.label);
-  s.paint = paintPond;
   ready ||= Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), WOOPER.base ? null : loadCast([WOOPER])]);
-  ready.then(() => {
-    if (token !== s.token) return;
-    s.G.readPalette();
-    s.G.resize();
-    paintPond(s);
-    wake(s);
-  }, () => { if (token === s.token) unavailable(s, true); });
+  ready.then(() => { redraw(); wake(); }, () => {
+    if (stage.querySelector(".dexstage__none")) return;
+    const note = document.createElement("p");
+    note.className = "dexstage__none"; note.textContent = "Picture unavailable";
+    s.canvas.hidden = true;
+    stage.append(note);
+  });
 }
 
 // Keeping the pond right when the theme or the window changes
 function redraw() {
-  const s = active;
-  if (!s || s.paint !== paintPond || s.canvas.hidden) return;
+  if (!on || !WOOPER.base) return;
   s.G.readPalette();
   s.G.resize();
-  paintPond(s);
+  paint();
 }
 document.addEventListener("themechange", redraw);
 window.addEventListener("resize", redraw);

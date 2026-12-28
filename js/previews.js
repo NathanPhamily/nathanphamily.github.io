@@ -11,8 +11,8 @@ const rules=[
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
  
  ['[data-layer=top]','top'],['[data-layer=bottom]','bottom'],['[data-spot=power]','power'],['[data-spot=u2]','u2'],['[data-spot=vias]','vias'],
- ['.sensor-vote button','reset'],['#caleb .jump','vote'],['#thermistordaq .jump','layers'],['#this-pond .jump','sonar'],['[data-echo] button,#replay','replay'],
- ['[aria-controls=caleb]','alarm'],['[aria-controls=thermistordaq]','projectBoard'],['[aria-controls=this-pond]','pixel'],['.dexlist__tab,.project__open','egg'],
+ ['.sensor-vote button','reset'],['[data-open=play]','alarm'],['[data-open=explore]','layers'],['[data-open=ping],[data-ping]','sonar'],['[data-again],#replay','replay'],
+ ['[aria-controls=caleb]','alarm'],['[aria-controls=thermistordaq]','projectBoard'],['[aria-controls=this-pond]','pixel'],['.dexlist__tab','egg'],
  ['.choose-stop button:first-child,#prev','reverse'],['.choose-stop button:last-child,#next','forward'],
  ['.zoom button:first-child','zoomOut'],['.zoom button:last-child','zoomIn'],['.zoom button:nth-child(2)','fit'],
  ['[data-stamp=logic]','logicStamp'],['[data-stamp=pcb]','boardStamp'],['[data-stamp=echo]','echoStamp'],

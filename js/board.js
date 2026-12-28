@@ -24,7 +24,6 @@ let layer = "top", spot = null;
 function setLayer(name) {
   layer = name;
   box.dataset.showing = name;
-  box.dispatchEvent(new CustomEvent("boardlayer", { bubbles: true, detail: { layer: name, src: LAYERS[name].src } }));
   img.src = LAYERS[name].src;
   img.alt = LAYERS[name].alt;
   for (const b of box.querySelectorAll("[data-layer]")) b.setAttribute("aria-pressed", String(b.dataset.layer === name));
@@ -69,29 +68,16 @@ function frameSpot(target, key) {
   });
 }
 
-const strip = box.querySelector(".pcb-strip");
-for (const [key, detail] of Object.entries(SPOTS)) {
-  const step = document.createElement("figure");
-  const view = document.createElement("div");
-  const caption = document.createElement("figcaption");
-  const label = document.createElement("strong");
-  frameSpot(view, key);
-  label.textContent = (strip.childElementCount + 1) + " / 3 · " + detail.layer + " copper";
-  caption.append(label, detail.say);
-  step.append(view, caption);
-  const index = strip.childElementCount;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = ["Power", "Capacitors", "Vias"][index];
-  button.addEventListener("click", () => strip.scrollTo({ left: index * strip.clientWidth }));
-  box.querySelector(".pcb-stops").append(button);
-  strip.append(step);
-}
-strip.addEventListener("keydown", event => {
-  if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-  event.preventDefault();
-  strip.scrollBy({ left: strip.clientWidth * (event.key === "ArrowRight" ? 1 : -1) });
-});
+// The layout page: the three spots side by side, each with what was chosen there
+const TITLES = { power: "Power along one edge", u2: "Capacitors close to U2", vias: "The reset trace goes under" };
+document.querySelector(".pcb-strip").append(...Object.entries(SPOTS).map(([key, { layer, say }]) => {
+  const step = document.createElement("figure"), pic = document.createElement("div"), caption = document.createElement("figcaption");
+  frameSpot(pic, key);
+  pic.style.aspectRatio = "";
+  caption.append(Object.assign(document.createElement("strong"), { textContent: TITLES[key] }), say, Object.assign(document.createElement("small"), { textContent: layer === "top" ? "Top copper" : "Bottom copper" }));
+  step.append(pic, caption);
+  return step;
+}));
 
 box.addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -99,4 +85,5 @@ box.addEventListener("click", (e) => {
   if (b.dataset.layer) setLayer(b.dataset.layer);
   if (b.dataset.spot) pick(b.getAttribute("aria-pressed") === "true" ? null : b.dataset.spot);
 });
+pick("power");
 box.hidden = false;

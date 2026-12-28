@@ -1,4 +1,4 @@
-import './atlas.js';
+import './atlas.js?v=1229';
 const links=document.querySelector('#links');
 const menuButton = document.querySelector('.menuKey');
 if (links && menuButton) {
@@ -8,9 +8,10 @@ if (links && menuButton) {
   const projects = links.querySelector('[href="projects.html"]');
   projects.insertAdjacentHTML('afterend', `
     <div class="quick-work">
-      <a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><span>CALEB<small>Test a two-of-three sensor vote</small></span></a>
+      <a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><span>CALEB<small>Roll a pencil at it</small></span></a>
       <a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><span>ThermistorDAQ<small>Trace a signal across two layers</small></span></a>
-      <a href="projects.html#this-pond"><img src="assets/og.png" alt="" loading="lazy"><span>This Pond<small>Replay a sonar ping</small></span></a>
+      <a href="projects.html#this-pond"><img src="assets/og.png" alt="" loading="lazy"><span>This Pond<small>Send a sonar ping</small></span></a>
+      <a href="projects.html#michillion"><img src="assets/michillion-question.webp" alt="" loading="lazy"><span>MICHILLION<small>Try a trivia question</small></span></a>
     </div>`);
   links.prepend(links.querySelector('[href="index.html"]'), projects, links.querySelector('.quick-work'));
   document.addEventListener('keydown', event => {
@@ -50,20 +51,7 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-for(const [selector,label] of [['.sensor-vote','Try the sensor vote'],['.board','Explore the PCB'],['.echo','Replay a sonar ping']]){
- const demo=document.querySelector(selector);
- if(!demo)continue;
- const jump=document.createElement('button');
- jump.className='jump';
- jump.textContent=label+' ↓';
- jump.onclick=()=>{
-   demo.tabIndex=-1;
-   demo.focus({preventScroll:true});
-   demo.scrollIntoView({block:'center'});
- };
- demo.closest('.project').querySelector('.project__summary, h2:last-child, .project__meta').after(jump);
-}
-import './hints.js';
+import './hints.js?v=1229';
 
 // Native clicks include keyboard activation. Keep hover transforms independent.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

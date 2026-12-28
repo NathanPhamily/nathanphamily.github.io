@@ -1,21 +1,24 @@
 // Echo Pond's replay, in This Pond's entry: the latest sonar ping from the home page (kept in
-// localStorage as "echo"), redrawn as a small ASCII chart. With no ping yet, a labeled example
+// localStorage as "echo"), redrawn as a small ASCII chart. With no ping yet, a labeled example.
+// Clicking the chart sends a new ping from there, at a CHINCHOU hidden somewhere new (not saved)
+import { sfx } from "./sound.js";
+
 const box = document.querySelector("[data-echo]");
 const grid = box.querySelector("pre");
 const label = box.querySelector(".echo__label");
 const result = box.querySelector("output");
-const button = box.querySelector("button");
+const button = box.querySelector("[data-again]"), fresh = box.querySelector("[data-ping]");
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
 const COLS = 48, ROWS = 11;
-let timer = 0;
+let timer = 0, sent = null;
 
 // The rings spread twice as wide as they are deep, as on the pond
 const reach = (o, x, y) => Math.hypot(x - o[0], (y - o[1]) * 2);
 
 // A made-up ping in the same shape as a real one, worked out by the pond's own rule
-function example() {
-  const rec = { example: true, w: 1440, top: 707, floor: 795, left: 720, o: [930, 772], rock: [936, 707], step: 10.8, max: 245, body: [60, 50], pre: 12, path: [], hit: null, near: null, rockAt: null };
-  const at = (n) => [1230 - n * 2.6, 760 + Math.sin(n * 0.06) * 4];
+function example(o = [930, 772], x = 1230, y = 760, drift = -2.6) {
+  const rec = { example: true, w: 1440, top: 707, floor: 795, left: 720, o, rock: [936, 707], step: 10.8, max: 245, body: [60, 50], pre: 12, path: [], hit: null, near: null, rockAt: null };
+  const at = (n) => [x + n * drift, y + Math.sin(n * 0.06) * 4];
   for (let n = -36; n < 0; n += 3) rec.path.push(at(n).map(Math.round));
   for (let n = 1; n * rec.step <= rec.max + rec.step; n++) {
     const R = n * rec.step, c = at(n);
@@ -31,6 +34,7 @@ function example() {
 }
 
 function latest() {
+  if (sent) return sent;
   try {
     const rec = JSON.parse(localStorage.getItem("echo"));
     if (rec && rec.v === 1 && Array.isArray(rec.path) && rec.o) return rec;
@@ -103,17 +107,18 @@ function tell(rec) {
   const secs = (n) => (n / 12).toFixed(1);
   const rock = rec.rockAt != null ? ` The rock echoed at ${secs(rec.rockAt)} s.` : "";
   const tile = (rec.w - rec.left) / COLS;
+  const again = sent && !rec.hit ? " Try somewhere else." : "";
   const what = rec.hit
     ? `reached CHINCHOU ${secs(rec.hit.n)} s after it went out, and its lures lit up.`
     : `missed. CHINCHOU was about ${Math.max(1, Math.round(rec.near.gap / tile))} tiles past the ring when it faded.`;
-  return (rec.example ? "In this example, the ping " : "Your ping ") + what + rock;
+  return (rec.example && !sent ? "In this example, the ping " : "Your ping ") + what + rock + again;
 }
 
 function show(play) {
   clearInterval(timer);
   const rec = latest();
-  label.textContent = rec.example ? "Example ping. Tap the open water on the home page to send your own." : `Your latest ping, ${ago(rec.when)}`;
-  button.textContent = rec.example ? "Replay the example" : "Replay my ping";
+  label.textContent = sent ? "Your ping" : rec.example ? "Example ping" : `Your latest ping, ${ago(rec.when)}`;
+  button.textContent = rec.example && !sent ? "Replay the example" : "Replay my ping";
   const last = frames(rec);
   if (!play || reduce.matches) {
     draw(rec, last);
@@ -130,7 +135,22 @@ function show(play) {
   }, 1000 / 12);
 }
 
+// Sending one: from where the chart was clicked, or anywhere for the button
+function ping(c, r) {
+  const x0 = 720 - 720 * 0.04, o = [Math.round(x0 + (c / (COLS - 1)) * (1440 - x0)), Math.round(707 + ((Math.max(1, r) - 1) / (ROWS - 2)) * 88)];
+  const drift = Math.random() < 0.5 ? -2.6 : 2.6;
+  sent = example(o, 800 + Math.random() * 560, 735 + Math.random() * 45, drift);
+  sfx("sonar");
+  show(true);
+}
+grid.addEventListener("click", (e) => {
+  const a = grid.firstElementChild.getBoundingClientRect(), z = grid.lastElementChild.getBoundingClientRect();
+  const c = ((e.clientX - a.left) / a.width) * COLS, r = ((e.clientY - a.top) / (z.bottom - a.top)) * ROWS;
+  ping(Math.max(0, Math.min(COLS - 1, Math.floor(c))), Math.max(1, Math.min(ROWS - 1, Math.floor(r))));
+});
+fresh.addEventListener("click", () => ping(Math.floor(Math.random() * COLS), 2 + Math.floor(Math.random() * (ROWS - 3))));
 button.addEventListener("click", () => show(true));
+document.addEventListener("dex:page", (e) => { if (e.detail.chosen && e.target.contains(box)) show(true); });
 window.addEventListener("pageshow", () => show(false));
 window.addEventListener("storage", (e) => { if (e.key === "echo") show(false); });
 show(false);

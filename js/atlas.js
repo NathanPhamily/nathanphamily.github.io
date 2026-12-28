@@ -4,12 +4,12 @@ import {campus,refreshCampusClock} from './campus.js';
 const stops=[
  ['The Diag',483,509,'I’m Nathan, a Michigan engineering student. Pick a project stamp below to follow my work from sensor circuits to the software behind this pond.','See my work','projects.html'],
  ['Burton Tower',478,126,'Check the hands on the tower. I tied them to Ann Arbor time, just like the sun and moon over my pond. Try a summer night to catch the meteors.','Watch meteors','stars'],
- ['Hill Auditorium',392,208,'I turned CALEB’s ultrasonic sensing into Echo Pond. Replay a ping to see whether the expanding ring reaches its moving target.','Replay a ping','projects.html#this-pond'],
- ['Angell Hall',303,544,'For CALEB, I designed the logic that decides when to brake. Switch on two sensors in the demo to see which pair makes the decision.','Try my logic','projects.html#caleb'],
+ ['Hill Auditorium',392,208,'I turned CALEB’s ultrasonic sensing into Echo Pond. Send a ping to see whether the expanding ring reaches its moving target.','Send a ping','projects.html#this-pond/ping'],
+ ['Angell Hall',303,544,'For CALEB, I designed the sensor vote, so one bad reading can’t set off the brakes. Switch on two sensors to see which pair makes the decision.','Try my vote','projects.html#caleb/how'],
  ['Michigan Union',132,787,'Want to talk about a hardware role, a board layout or the code behind this pond? You can reach me at napham@umich.edu.','Contact me','contact.html'],
  ['Law Quad',351,901,'Look for the stone gates and courtyard. I drew this map in code, so the trees and roofs can change with the season. Try the winter preview.','See snowfall','snow'],
  ['Hatcher Library',476,612,'My résumé brings together the two sides of my work at Michigan, from PCB layout for Supermileage to the digital logic in CALEB.','Open my résumé ↗','assets/nathan-pham-resume.pdf'],
- ['Shapiro Library',600,738,'I routed a temperature sensor board for Michigan Supermileage. Switch to bottom copper to follow the reset trace underneath the power line.','Inspect the PCB','projects.html#thermistordaq'],
+ ['Shapiro Library',600,738,'I routed a temperature sensor board for Michigan Supermileage. Switch to bottom copper to follow the reset trace underneath the power line.','Inspect the PCB','projects.html#thermistordaq/explore'],
  ['Chemistry',611,373,'I hid a second Burton Tower underwater. Look for its clock face at the Sunken Arch, then follow Route 28 to Lantern Cove.','Start the dive','projects.html?dive=combined&depth=0']
 ];
 const presets = {
@@ -150,7 +150,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-board] [data-spot="vias"],[data-board] [data-layer="bottom"]'))stamp('pcb');
- if(e.target.closest('[data-echo] button'))stamp('echo');
+ if(e.target.closest('[data-echo] :is(button,pre)'))stamp('echo');
 });
 document.addEventListener('sonarrecord',()=>stamp('echo'));
 window.addEventListener('storage',syncJournal);

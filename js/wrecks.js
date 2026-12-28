@@ -13,7 +13,7 @@ const noise = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.
 const PAD = 44, TOUCH = matchMedia("(hover: none)");
 const INFO = {
   "this-pond": { line: "An ASCII pond drawn on Canvas" },
-  caleb: { line: "Collision prediction logic", src: "assets/caleb-photo.webp" },
+  caleb: { line: "Automatic braking prototype", src: "assets/caleb-photo.webp" },
   thermistordaq: { line: "A two-layer STM32 board layout", src: "assets/thermistordaq-top.webp" },
 };
 

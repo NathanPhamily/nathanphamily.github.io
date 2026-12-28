@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Engineering Projects · Nathan Pham</title>
-  <meta name="description" content="A few things Nathan has worked on with Michigan Supermileage and built independently.">
+  <meta name="description" content="Four projects you can play with: CALEB, an automatic braking prototype, the ThermistorDAQ circuit board, this ASCII pond and MICHILLION, a daily Michigan trivia game.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <!-- Link previews (LinkedIn, Discord, iMessage) need full addresses: these assume the site
        lives at nathanphamily.github.io; change them if it moves -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Engineering Projects · Nathan Pham">
-  <meta property="og:description" content="Explore Nathan Pham’s sensor voting circuit, ThermistorDAQ board and interactive ASCII pond.">
+  <meta property="og:description" content="Four projects you can play with: CALEB, an automatic braking prototype, the ThermistorDAQ circuit board, this ASCII pond and MICHILLION, a daily Michigan trivia game.">
   <meta property="og:url" content="https://nathanphamily.github.io/projects.html">
   <meta property="og:image" content="https://nathanphamily.github.io/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -77,13 +77,13 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1228">
+  <link rel="stylesheet" href="css/style.css?v=1229">
   <link rel="stylesheet" href="css/atlas.css?v=1222">
   <link rel="stylesheet" href="css/dive.css?v=1228">
-  <link rel="stylesheet" href="css/details.css?v=1222">
-  <link rel="stylesheet" href="css/evidence.css?v=1222">
-  <script src="js/ways.js"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1228">
+  <link rel="stylesheet" href="css/details.css?v=1229">
+  <link rel="stylesheet" href="css/pokedex.css?v=1229">
+  <script src="js/ways.js?v=1229"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1229">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -137,56 +137,77 @@
  <h1>Projects</h1>
  <div class="pdf"><a target="_blank" rel="noopener" href="assets/nathan-pham-resume.pdf">Résumé ↗</a><a download href="assets/nathan-pham-resume.pdf" aria-label="Download résumé PDF">↓ PDF</a></div>
  </div>
- <p class="page__lede">Test my sensor logic, trace a signal on the board or replay a sonar ping from the pond.</p>
+ <p class="page__lede">Pick a project, then play with it. Each one has something you can try.</p>
 
-    <!-- Adding a project: copy one <li class="project"> below, give it a new id, number,
-         baby (data-hatchling: pichu, togepi, azurill or cleffa) and entry. Pictures go in
-         the entry as <figure class="dex__shot"><img src="..." alt="..."><figcaption>...</figcaption></figure>.
-         Linking to #its-id opens its entry. -->
+    <!-- Adding a project: copy one <li class="project"> below, give it a new id, number and
+         baby (data-hatchling: pichu, togepi, azurill or cleffa). Each <section class="entry__page">
+         becomes a tab along the bottom of the Pokédex, named by its data-page. Linking to #its-id
+         opens it, and #its-id/its-tab opens it at that tab. -->
     <ul class="projects">
-      <li class="project project--case" id="caleb">
-        <span class="project__no">No.001</span>
-        <h2>CALEB <span class="project__org">Collision prediction · Digital logic</span></h2>
-        <p class="project__summary">I designed the <strong>9-bit 74HC85 comparison logic</strong> and <strong>two-of-three sensor vote</strong> for our team’s braking prototype. The vote prevents one false alarm from triggering a brake request.</p>
-        <span class="project__meta"><span class="type type--electric">Arduino</span><span class="type type--steel">Digital Logic</span><span class="type type--psychic">Ultrasonic</span></span>
-        <dl class="project__results" aria-label="Test results">
-          <div><dt>Detected at 0.1 s</dt><dd>95<span>%</span> <small>19/20</small></dd></div>
-          <div><dt>Detected at 0.5 s</dt><dd>100<span>%</span> <small>20/20</small></dd></div>
-          <div><dt>Test trials · tabletop pencil ramp</dt><dd>40</dd></div>
-        </dl>
-        <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-caleb"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
+      <li class="project" id="caleb">
+        <div class="entry__head">
+          <span class="project__no">No.001</span>
+          <h2>CALEB <span class="project__org">Automatic braking prototype</span></h2>
+          <span class="project__meta"><span class="type type--electric">Arduino</span><span class="type type--steel">Digital Logic</span><span class="type type--psychic">Sensors</span></span>
+        </div>
         <div class="hatchling" data-hatchling="togepi" aria-hidden="true">
           <canvas></canvas>
           <span class="hatchling__say">TOGEPI watched every pencil roll down the ramp!</span>
         </div>
-        <div class="dex" id="dex-caleb" inert>
-          <div class="dex__inner">
-            <p class="dex__flavor">Our prototype predicted collisions from successive distance readings. We tested detection with a rolling pencil on a tabletop ramp.</p>
-            <dl class="dex__stats">
-              <div><dt>Name</dt><dd>Compact Automatic Low-Latency Emergency Braking</dd></div>
-              <div><dt>Course</dt><dd>ENGR 100, Fall 2026 (team project)</dd></div>
-              <div><dt>My circuit</dt><dd>I cascaded 74HC85 comparators and used CD4081 AND gates and CD4071 OR gates to combine the three votes.</dd></div>
-              <div><dt>Platform</dt><dd>Arduino and three ultrasonic sensors</dd></div>
+        <section class="entry__page entry__page--split" data-page="Info">
+          <div class="entry__pic">
+          <div class="dexstage dexstage--photo">
+            <img src="assets/caleb-photo.webp" alt="The CALEB build: breadboards, an Arduino and ultrasonic sensors." width="1200" height="914" decoding="async">
+            <div class="signal-path" aria-hidden="true"><span>Sensors<strong>Sense</strong></span><span>Arduino<strong>Decide</strong></span><span>Logic<strong>Vote</strong></span></div>
+          </div>
+          <dl class="stats">
+              <div><dt>Pencil rolls detected</dt><dd>39<small>of 40</small></dd></div>
+              <div><dt>Average braking distance, 0.5 s setting</dt><dd>31<small>cm</small></dd></div>
+              <div><dt>Input combinations tested on the logic</dt><dd>256</dd></div>
             </dl>
-
-            <h3>How it works</h3>
-            <ol class="flow" aria-label="System architecture, from sensor input to braking output">
-              <li><span class="flow__step">Sense</span><span class="flow__what">Three ultrasonic sensors time each echo</span><code>d = c·t / 2</code></li>
-              <li><span class="flow__step">Estimate</span><span class="flow__what">Closing speed from successive distances</span><code>v = Δd / Δt</code></li>
-              <li><span class="flow__step">Predict</span><span class="flow__what">Is impact within the time threshold?</span><code>d ≤ v·T</code></li>
-              <li><span class="flow__step">Vote</span><span class="flow__what">Two of the three sensors must agree</span><code>AB + BC + AC</code></li>
-              <li><span class="flow__step">Brake</span><span class="flow__what">A state machine drives the brake signal</span><code>FSM → brake</code></li>
-            </ol>
-
+          </div>
+          <div class="entry__text">
+            <p class="project__summary">CALEB spots something closing in too fast and signals the brakes before it hits. It&rsquo;s a tabletop prototype of a kit for older cars that never had automatic braking.</p>
+            <p class="entry__mine"><b>My part</b> I designed the two-of-three sensor vote, so one bad sensor can&rsquo;t slam the brakes. I also worked on the state machine, the Arduino code and the testing with my team of four.</p>
+            <div class="entry__go"><button type="button" data-open="play">Roll the pencil</button><span>Finished · ENGR 100, Fall 2026</span></div>
+          </div>
+        </section>
+        <section class="entry__page" data-page="Play it">
+          <div class="roll" data-roll hidden>
+            <div class="roll__scene"><canvas aria-hidden="true"></canvas><p class="roll__state" aria-hidden="true"><span>Idle</span><span>Monitoring</span><span>Braking</span></p></div>
+            <div class="roll__panel">
+              <div class="roll__sliders">
+                <label>Pencil speed <output data-show="speed"></output><input type="range" name="speed" min="30" max="140" step="1" value="77"></label>
+                <label>Brake when a crash is <output data-show="time"></output><input type="range" name="time" min="0.2" max="0.6" step="0.01" value="0.5"></label>
+              </div>
+              <div class="roll__sensors" role="group" aria-label="Sensors. Press one to break it">
+                <button type="button" data-sensor="0"></button><button type="button" data-sensor="1"></button><button type="button" data-sensor="2"></button>
+              </div>
+              <button type="button" class="roll__go">Roll the pencil</button>
+              <p class="roll__say" aria-live="polite"></p>
+            </div>
+            <p class="entry__note">This is a simplified model of our braking rule, shown in slow motion. Press a sensor to break it and see if the vote still gets it right.</p>
+          </div>
+          <noscript><p class="entry__note">The pencil roll needs JavaScript.</p></noscript>
+        </section>
+        <section class="entry__page" data-page="How it works">
+          <ol class="flow" aria-label="From sensor input to braking output">
+            <li><span class="flow__step">Sense</span><span class="flow__what">Three ultrasonic sensors time each echo</span><code>d = c·t / 2</code></li>
+            <li><span class="flow__step">Estimate</span><span class="flow__what">Closing speed from two readings</span><code>v = Δd / Δt</code></li>
+            <li><span class="flow__step">Predict</span><span class="flow__what">Is a crash within the time limit?</span><code>d &lt; v·T</code></li>
+            <li><span class="flow__step">Vote</span><span class="flow__what">Two of the three sensors must agree</span><code>AB + BC + AC</code></li>
+            <li><span class="flow__step">Brake</span><span class="flow__what">Two flip-flops hold the current state</span><code>B = M·S·V</code></li>
+          </ol>
+          <div class="entry__pair">
             <fieldset class="sensor-vote" data-sensor-vote hidden>
-              <legend>Sensor vote simulation</legend>
-              <p>Each checked box represents a sensor predicting a collision. A starts with a false alarm. Check B or C to see which pair requests braking, then uncheck A.</p>
+              <legend>The vote I designed</legend>
+              <p>Sensor A is giving a false alarm. Switch on B or C and watch the state change.</p>
               <div class="vote-live">
                 <div class="sensor-vote__inputs">
-                <label><input type="checkbox" checked> Sensor A</label>
-                <label><input type="checkbox"> Sensor B</label>
-                <label><input type="checkbox"> Sensor C</label>
-              </div>
+                  <label><input type="checkbox" checked> Sensor A</label>
+                  <label><input type="checkbox"> Sensor B</label>
+                  <label><input type="checkbox"> Sensor C</label>
+                </div>
                 <div class="vote-map" aria-hidden="true">
                   <div class="wire"><b>A</b></div>
                   <div class="wire"><b>B</b></div>
@@ -199,113 +220,204 @@
               <output aria-live="polite"></output>
               <button type="button">Reset to one false alarm</button>
             </fieldset>
-
-            <h3>Testing</h3>
-            <p>We rolled a pencil down a 5-inch ramp about a foot from the sensors, 20 times at each threshold.</p>
-            <figure class="meters">
-              <figcaption>Detection rate by time threshold, 20 trials each</figcaption>
-              <div class="meter" tabindex="0" aria-label="0.1 second threshold: 19 of 20 trials detected, 95 percent">
-                <span class="meter__name">0.1 s threshold</span>
-                <span class="meter__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i></span>
-                <span class="meter__fig"><b>95%</b> 19 of 20</span>
-                <span class="meter__tip" aria-hidden="true"><b>19 detected</b> 1 missed</span>
-              </div>
-              <div class="meter" tabindex="0" aria-label="0.5 second threshold: 20 of 20 trials detected, 100 percent">
-                <span class="meter__name">0.5 s threshold</span>
-                <span class="meter__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <span class="meter__fig"><b>100%</b> 20 of 20</span>
-                <span class="meter__tip" aria-hidden="true"><b>20 detected</b> none missed</span>
-              </div>
-            </figure>
-            <p class="dex__note">The thresholds set how far ahead the system predicts a collision. This tabletop test measured detection only. Circuit latency and full-scale stopping distance were outside its scope.</p>
+            <div class="tries">
+              <h3>Three designs to get there</h3>
+              <ol>
+                <li><b>Compare, then vote.</b> I designed a 9-bit distance comparison from nine 74HC85 chips. Reviewers wanted it to tell the driver more.</li>
+                <li><b>Add states and buttons.</b> It could now warn before braking. Doing all the distance math in chips would have taken 20 to 30 of them.</li>
+                <li><b>Move the math to the Arduino.</b> The chips kept the vote, the states and the counters. This is the one we built.</li>
+              </ol>
+              <a class="tries__pic" href="assets/caleb-schematic.webp" target="_blank" rel="noopener"><img src="assets/caleb-schematic.webp" alt="" loading="lazy" width="1131" height="891"><span>Open our final schematic&nbsp;↗</span></a>
+            </div>
           </div>
-        </div>
+        </section>
+        <section class="entry__page" data-page="Tests">
+          <div class="entry__pair entry__pair--even">
+            <div>
+              <figure class="shot"><img src="assets/caleb-ramp.webp" alt="The test setup on a table: the CALEB breadboards on the left, a pencil in the middle and a folded paper ramp on the right." loading="lazy" width="1100" height="414"><figcaption>We rolled a pencil down a 5-inch paper ramp, about 12 inches from the sensors, 20 times at each setting.</figcaption></figure>
+              <figure class="meters">
+                <figcaption>Pencil rolls detected</figcaption>
+                <div class="meter" tabindex="0" aria-label="0.1 second setting: 19 of 20 rolls detected, braking 15.09 centimeters away on average">
+                  <span class="meter__name">0.1 s</span>
+                  <span class="meter__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i></span>
+                  <span class="meter__fig"><b>19/20</b> braked at 15.09 cm</span>
+                </div>
+                <div class="meter" tabindex="0" aria-label="0.5 second setting: 20 of 20 rolls detected, braking 31.18 centimeters away on average">
+                  <span class="meter__name">0.5 s</span>
+                  <span class="meter__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                  <span class="meter__fig"><b>20/20</b> braked at 31.18 cm</span>
+                </div>
+              </figure>
+              <p class="entry__note">We only tested one object, on a tabletop. Real cars are faster, and these sensors only reach about 2 meters.</p>
+            </div>
+            <div>
+              <h3>Did it meet our goals?</h3>
+              <ul class="goals">
+                <li data-was="met"><b>Detect at least 90%</b><span>97.5% of rolls</span><em>Met</em></li>
+                <li data-was="unsure"><b>React in under 100 ms</b><span>About 91 ms at 0.5 s, but the 0.1 s timing didn&rsquo;t add up</span><em>Retest</em></li>
+                <li data-was="missed"><b>Fit in an 8-inch cube</b><span>10 × 9 × 5 inches, spread out to keep the wiring tight</span><em>Missed</em></li>
+              </ul>
+              <h3>What went wrong</h3>
+              <p>At the design expo, the sensors stopped seeing objects right in front of them. The tablecloth was soaking up the sound.</p>
+              <p>The buttons sometimes counted one press two or three times, and going past 15 wrapped back to 0.</p>
+            </div>
+          </div>
+        </section>
       </li>
       <li class="project" id="thermistordaq">
-        <span class="project__no">No.002</span>
-        <h2>ThermistorDAQ <span class="project__org">PCB layout · Michigan Supermileage</span></h2>
-        <p class="project__summary">Michigan Supermileage needed an STM32 board to collect thermistor readings. I handled the <strong>two-layer PCB layout</strong> in Altium Designer, from component placement to trace routing.</p>
-        <span class="project__meta"><span class="type type--steel">Altium Designer</span><span class="type type--fire">PCB Design</span><span class="type type--electric">STM32</span></span>
-        <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-thermistordaq"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
+        <div class="entry__head">
+          <span class="project__no">No.002</span>
+          <h2>ThermistorDAQ <span class="project__org">Temperature sensor board</span></h2>
+          <span class="project__meta"><span class="type type--steel">Altium Designer</span><span class="type type--fire">PCB Design</span><span class="type type--electric">STM32</span></span>
+        </div>
         <div class="hatchling" data-hatchling="pichu" aria-hidden="true">
           <canvas></canvas>
           <span class="hatchling__say">PICHU likes the copper traces on this board!</span>
         </div>
-        <div class="dex" id="dex-thermistordaq" inert>
-          <div class="dex__inner">
-            <p class="dex__flavor">The reset trace had to cross the 3.3 V supply route. I used vias to carry the reset signal under it on the bottom layer.</p>
-            <dl class="dex__stats">
-              <div><dt>Placement</dt><dd>I grouped the power input and regulators along the top edge and kept the supporting capacitors close to U2.</dd></div>
-              <div><dt>Design review</dt><dd>I revised the ground pours, thermal vias and connector routing after feedback from the team.</dd></div>
-            </dl>
-            <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
-              <h3 id="board-title">Explore the board</h3>
-              <p>Choose a numbered detail to zoom in. Detail 3 shows where the reset signal (NRST) passes under the 3.3 V trace.</p>
-              <details class="pcb-tour">
-                <summary>Walk through the layout</summary>
-                <p>Choose a step or scroll sideways to see how I routed the board.</p>
-                <div class="pcb-stops" role="group" aria-label="Layout steps"></div>
-                <div class="pcb-strip" tabindex="0" role="region" aria-label="Board layout walkthrough"></div>
-              </details>
+        <section class="entry__page entry__page--split" data-page="Info">
+          <div class="dexstage dexstage--board">
+            <img src="assets/thermistordaq-top.webp" alt="The ThermistorDAQ board&rsquo;s top copper, with the Michigan Supermileage logo and a drawing of the car." width="760" height="760" decoding="async">
+          </div>
+          <div class="entry__text">
+            <p class="project__summary">A small circuit board for Michigan Supermileage. It reads a temperature sensor and sends the reading out over the CAN bus.</p>
+            <p class="entry__mine"><b>My part</b> I laid out the two-layer board in Altium Designer, from placing the parts to routing the traces, and revised it after team feedback. I&rsquo;m working on its firmware now.</p>
+            <ol class="path" aria-label="How a reading travels"><li>Thermistor<small>feels the heat</small></li><li>STM32<small>reads it</small></li><li>CAN bus<small>sends it</small></li></ol>
+            <ul class="goals goals--short">
+              <li data-was="met"><b>Board layout</b><em>Done</em></li>
+              <li data-was="unsure"><b>Firmware</b><em>In progress</em></li>
+            </ul>
+            <div class="entry__go"><button type="button" data-open="explore">Explore the board</button><span>Michigan Supermileage, since September 2026</span></div>
+          </div>
+        </section>
+        <section class="entry__page" data-page="Explore">
+          <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
+            <h3 id="board-title" class="sr-only">Explore the board</h3>
+            <div class="board__view">
+              <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async">
+              <span class="board__frame" hidden></span>
+              <button class="board__mark" type="button" data-spot="power" data-on="top" style="left: 29.6%; top: 5.9%" tabindex="-1" aria-hidden="true">1</button>
+              <button class="board__mark" type="button" data-spot="u2" data-on="top" style="left: 17.1%; top: 50%" tabindex="-1" aria-hidden="true">2</button>
+              <button class="board__mark" type="button" data-spot="vias" data-on="bottom" style="left: 52.6%; top: 28.3%" tabindex="-1" aria-hidden="true">3</button>
+            </div>
+            <div class="board__side">
               <div class="board__layers" role="group" aria-label="Copper layer">
                 <button type="button" data-layer="top" aria-pressed="true">Top copper</button>
                 <button type="button" data-layer="bottom" aria-pressed="false">Bottom copper</button>
-              </div>
-              <div class="board__stage">
-                <div class="board__view">
-                  <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async">
-                  <span class="board__frame" hidden></span>
-                  <button class="board__mark" type="button" data-spot="power" data-on="top" style="left: 29.6%; top: 5.9%" tabindex="-1" aria-hidden="true">1</button>
-                  <button class="board__mark" type="button" data-spot="u2" data-on="top" style="left: 17.1%; top: 50%" tabindex="-1" aria-hidden="true">2</button>
-                  <button class="board__mark" type="button" data-spot="vias" data-on="bottom" style="left: 52.6%; top: 28.3%" tabindex="-1" aria-hidden="true">3</button>
-                </div>
-                <div class="board__zoom" aria-hidden="true" hidden></div>
               </div>
               <ol class="board__spots" aria-label="Spots on the board">
                 <li><button type="button" data-spot="power" aria-pressed="false">Power along the top</button></li>
                 <li><button type="button" data-spot="u2" aria-pressed="false">U2 capacitors</button></li>
                 <li><button type="button" data-spot="vias" aria-pressed="false">Reset trace and vias</button></li>
               </ol>
+              <div class="board__zoom" aria-hidden="true" hidden></div>
               <output aria-live="polite"></output>
-            </section>
-          </div>
-        </div>
+            </div>
+          </section>
+          <noscript><p class="entry__note">Exploring the board needs JavaScript.</p></noscript>
+        </section>
+        <section class="entry__page" data-page="The layout">
+          <h3>Three choices I made</h3>
+          <div class="pcb-strip"></div>
+          <p class="entry__note">After feedback from the team, I revised the ground pours, the thermal vias and the connector routing.</p>
+        </section>
       </li>
       <li class="project" id="this-pond">
-        <span class="project__no">No.003</span>
-        <h2>This Pond <span class="project__org">ASCII rendering · JavaScript</span></h2>
-        <p class="project__summary">I built a <strong>Canvas renderer</strong> that turns each frame into colored text. To show how CALEB senses distance, I built Echo Pond, where you can send a ping and replay its path.</p>
-        <span class="project__meta"><span class="type type--water">HTML</span><span class="type type--grass">Canvas</span><span class="type type--electric">JavaScript</span></span>
-        <button class="project__open" type="button" aria-expanded="false" aria-controls="dex-this-pond"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg><span>Open entry</span></button>
+        <div class="entry__head">
+          <span class="project__no">No.003</span>
+          <h2>This Pond <span class="project__org">The website you&rsquo;re on</span></h2>
+          <span class="project__meta"><span class="type type--water">HTML</span><span class="type type--grass">Canvas</span><span class="type type--electric">JavaScript</span></span>
+        </div>
         <div class="hatchling" data-hatchling="azurill" aria-hidden="true">
           <canvas></canvas>
           <span class="hatchling__say">AZURILL wants to go back to the pond!</span>
         </div>
-        <div class="dex" id="dex-this-pond" inert>
-          <div class="dex__inner">
-            <p class="dex__flavor">Tap the water to send out a ring. The pond tracks whether the ring reaches a moving Chinchou and saves the latest ping in your browser for replay.</p>
-            <dl class="dex__stats">
-              <div><dt>Role</dt><dd>Portfolio design and development</dd></div>
-              <div><dt>Built with</dt><dd>HTML, CSS, JavaScript and Canvas, no frameworks</dd></div>
+        <section class="entry__page entry__page--split" data-page="Info">
+          <div class="entry__pic">
+          <div class="dexstage" role="img" aria-label="WOOPER in a small pond, drawn live by the same ASCII renderer as the homepage."><canvas aria-hidden="true"></canvas></div>
+          <dl class="stats">
+              <div><dt>Scenes where two Pokémon meet</dt><dd>54</dd></div>
+              <div><dt>Stops on the way down</dt><dd>7</dd></div>
+              <div><dt>Frameworks</dt><dd>0</dd></div>
             </dl>
-            <h3>What I built</h3>
-            <ul class="dex__list">
-              <li>Jointed artwork lets wings, tails and gills move independently. Springs and gravity shape the motion.</li>
-              <li>A shared timeline coordinates 54 paired encounters, including Wooper riding Lapras and Lanturn picking kelp off Wailord.</li>
-              <li>Visitors can pause the scene, switch lighting or use their device’s reduced-motion setting.</li>
-            </ul>
-            <section class="echo" data-echo aria-labelledby="echo-title" hidden>
-              <h3 id="echo-title">Echo Pond</h3>
-              <p>Follow the expanding ring <code>)</code> from the ping <code>+</code> to the dotted path. A star marks contact and an <code>x</code> marks the closest approach on a miss.</p>
-              <p class="echo__label"></p>
-              <pre class="echo__grid" aria-hidden="true"></pre>
-              <p class="echo__key" aria-hidden="true"><span><b class="echo--you">+</b> ping</span><span><b class="echo--ring">)</b> ring</span><span><b class="echo--path">.</b> CHINCHOU's path</span><span><b class="echo--hit">*</b> contact</span><span><b class="echo--miss">x</b> closest</span><span><b class="echo--rock">^</b> rock</span></p>
-              <output aria-live="polite"></output>
-              <button type="button">Replay my ping</button>
-            </section>
-            <p class="dex__links"><a href="index.html" data-tide><span class="pond-cast" aria-hidden="true"></span>Visit the pond</a><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub</a></p>
           </div>
+          <div class="entry__text">
+            <p class="project__summary">Every Pokémon here is made of typed characters, drawn live on a Canvas. There&rsquo;s a pond, a dive to 5,000 m and a mountain valley to walk to.</p>
+            <p class="entry__mine"><b>My part</b> The design and development. It&rsquo;s plain HTML, CSS and JavaScript, with no frameworks.</p>
+            <div class="entry__go"><button type="button" data-open="ping">Send a sonar ping</button><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></div>
+          </div>
+        </section>
+        <section class="entry__page" data-page="Ping">
+          <section class="echo" data-echo aria-labelledby="echo-title" hidden>
+            <div class="echo__water"><pre class="echo__grid" aria-hidden="true"></pre></div>
+            <div class="echo__side">
+              <h3 id="echo-title">Echo Pond</h3>
+              <p>CALEB finds things by sound, so I built a pond that does it too. Pick a spot in the water to send a ping, and try to reach the hidden CHINCHOU.</p>
+              <p class="echo__key" aria-hidden="true"><span><b class="echo--you">+</b> ping</span><span><b class="echo--ring">)</b> ring</span><span><b class="echo--path">.</b> CHINCHOU's path</span><span><b class="echo--hit">*</b> found it</span><span><b class="echo--miss">x</b> closest</span><span><b class="echo--rock">^</b> rock</span></p>
+              <p class="echo__label"></p>
+              <output aria-live="polite"></output>
+              <div class="echo__go"><button type="button" data-ping>Ping a random spot</button><button type="button" data-again>Replay my ping</button></div>
+            </div>
+          </section>
+          <noscript><p class="entry__note">Echo Pond needs JavaScript.</p></noscript>
+        </section>
+        <section class="entry__page" data-page="Places">
+          <ul class="places">
+            <li><a href="index.html" data-tide><img src="assets/place-pond.webp" alt="" loading="lazy" width="800" height="500"><b>The pond</b><span>It can follow Ann Arbor&rsquo;s real time and weather.</span></a></li>
+            <li><a href="projects.html?dive=combined" data-tide><img src="assets/place-dive.webp" alt="" loading="lazy" width="800" height="500"><b>The dive</b><span>These projects are sunk along the way down.</span></a></li>
+            <li><a href="index.html#mountains"><img src="assets/place-mountains.webp" alt="" loading="lazy" width="800" height="500"><b>The mountains</b><span>Walk right from the pond to get here.</span></a></li>
+          </ul>
+          <ol class="flow flow--three" aria-label="How a Pokémon becomes text">
+            <li><span class="flow__step">Paint</span><span class="flow__what">Jointed artwork is painted very small, so wings, tails and gills can move on their own</span></li>
+            <li><span class="flow__step">Read</span><span class="flow__what">Each little patch of color picks the character that fits its shape and shade</span></li>
+            <li><span class="flow__step">Print</span><span class="flow__what">The characters go on the screen, and then it all happens again</span></li>
+          </ol>
+        </section>
+      </li>
+      <li class="project" id="michillion">
+        <div class="entry__head">
+          <span class="project__no">No.004</span>
+          <h2>MICHILLION <span class="project__org">Daily Michigan trivia game</span></h2>
+          <span class="project__meta"><span class="type type--electric">JavaScript</span><span class="type type--grass">Canvas</span><span class="type type--soon">Coming soon</span></span>
         </div>
+        <div class="hatchling" data-hatchling="cleffa" aria-hidden="true">
+          <canvas></canvas>
+          <span class="hatchling__say">CLEFFA said Wolverine and got the 100!</span>
+        </div>
+        <section class="entry__page entry__page--split" data-page="Info">
+          <div class="entry__pic">
+          <div class="dexstage dexstage--wide">
+            <img src="assets/michillion-question.webp" alt="MICHILLION&rsquo;s first question on a theater sign on State Street at night, with a squirrel in a Michigan hat waiting to run." width="1120" height="630" decoding="async">
+          </div>
+          <dl class="stats">
+              <div><dt>Questions a day</dt><dd>7</dd></div>
+              <div><dt>Points for the rarest answer</dt><dd>100</dd></div>
+              <div><dt>Points in a perfect run</dt><dd>700</dd></div>
+            </dl>
+          </div>
+          <div class="entry__text">
+            <p class="project__summary">Everyone gets the same seven questions about U-M, Ann Arbor and Michigan each day. The rarer your answer, the farther your squirrel runs toward the Big House.</p>
+            <div class="entry__go"><button type="button" data-open="try">Try a question</button><span>Not public yet</span></div>
+            <p class="entry__note">An unofficial student project, not run by U-M.</p>
+          </div>
+        </section>
+        <section class="entry__page" data-page="Try one">
+          <form class="trivia" data-trivia hidden>
+            <div class="trivia__card">
+              <label for="trivia-answer">Name a wild animal that lives in Michigan</label>
+              <p class="trivia__hint">Rarer answers run farther.</p>
+              <div class="trivia__ask"><input id="trivia-answer" name="answer" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your answer..."><button>Run</button></div>
+            </div>
+            <ol class="trivia__street" aria-hidden="true"></ol>
+            <div class="trivia__said" role="status"></div>
+          </form>
+          <noscript><p class="entry__note">The sample question needs JavaScript.</p></noscript>
+        </section>
+        <section class="entry__page" data-page="Pictures">
+          <div class="entry__pair entry__pair--even">
+            <figure class="shot"><img src="assets/michillion-answer.webp" alt="A squirrel cheering outside the Michigan Union after answering Mink for 85 points, in front of a crowd." loading="lazy" width="1120" height="630"><figcaption>&ldquo;Mink&rdquo; scores 85, and the crowd goes wild.</figcaption></figure>
+            <figure class="shot"><img src="assets/michillion-results.webp" alt="The results screen: 545 points, reaching the 20-yard line, with a map of the run from State Street to the Big House." loading="lazy" width="1120" height="630"><figcaption>The end of a run that made it to the 20-yard line.</figcaption></figure>
+          </div>
+        </section>
       </li>
     </ul>
 
@@ -319,26 +431,17 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/deep.js?v=1228"></script>
-  <script type="module" src="js/pokedex.js"></script>
-  <script type="module" src="js/hatchery.js"></script>
-  <script type="module" src="js/sensor-vote.js"></script>
-  <script type="module" src="js/echo-replay.js"></script>
-  <script type="module" src="js/board.js"></script>
+  <script type="module" src="js/deep.js?v=1229"></script>
+  <script type="module" src="js/pokedex.js?v=1229"></script>
+  <script type="module" src="js/hatchery.js?v=1229"></script>
+  <script type="module" src="js/sensor-vote.js?v=1229"></script>
+  <script type="module" src="js/echo-replay.js?v=1229"></script>
+  <script type="module" src="js/board.js?v=1229"></script>
+  <script type="module" src="js/pencil-roll.js?v=1229"></script>
+  <script type="module" src="js/trivia.js?v=1229"></script>
   <script type="module" src="js/weather.js"></script>
   <script type="module" src="js/skyband.js"></script>
   <script type="module" src="js/throw.js"></script>
-<script type="module" src="js/refine.js"></script>  <script type="module">
-    import { portrait } from './js/pond-portrait.js';
-    const sample = document.querySelector('.pond-cast');
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      for (const name of ['Wooper', 'Lapras', 'Quagsire']) {
-        portrait(sample.appendChild(document.createElement('canvas')), name, true);
-      }
-    });
-    observer.observe(sample);
-  </script>
+<script type="module" src="js/refine.js?v=1229"></script>
 <script type="module" src="js/buttons.js?v=1223"></script></body>
 </html>
