@@ -77,13 +77,13 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1229">
+  <link rel="stylesheet" href="css/style.css?v=1230">
   <link rel="stylesheet" href="css/atlas.css?v=1222">
   <link rel="stylesheet" href="css/dive.css?v=1228">
-  <link rel="stylesheet" href="css/details.css?v=1229">
-  <link rel="stylesheet" href="css/pokedex.css?v=1229">
-  <script src="js/ways.js?v=1229"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1229">
+  <link rel="stylesheet" href="css/details.css?v=1230">
+  <link rel="stylesheet" href="css/pokedex.css?v=1230">
+  <script src="js/ways.js?v=1230"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1230">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -331,46 +331,74 @@
           <canvas></canvas>
           <span class="hatchling__say">AZURILL wants to go back to the pond!</span>
         </div>
-        <section class="entry__page entry__page--split" data-page="Info">
-          <div class="entry__pic">
-          <div class="dexstage" role="img" aria-label="WOOPER in a small pond, drawn live by the same ASCII renderer as the homepage."><canvas aria-hidden="true"></canvas></div>
-          <dl class="stats">
-              <div><dt>Scenes where two Pokémon meet</dt><dd>54</dd></div>
-              <div><dt>Stops on the way down</dt><dd>7</dd></div>
-              <div><dt>Frameworks</dt><dd>0</dd></div>
-            </dl>
+        <section class="entry__page entry__page--reel" data-page="Info">
+          <div class="reel" data-reel><img src="assets/pond/reel.webp" alt="Clips of this website: the mountains, the pond at sunset, a coral reef, Lugia, Altaria Mega Evolving and Primal Kyogre." width="960" height="354" decoding="async"></div>
+          <div class="entry__pair">
+            <div class="entry__text">
+              <p class="project__summary">A pond, a mountain valley and a dive to 5,000 m, all full of Pokémon made of typed characters and drawn live in your browser.</p>
+              <p class="entry__mine"><b>My part</b> The design and development, in plain HTML, CSS and JavaScript.</p>
+            </div>
+            <div class="entry__text">
+              <dl class="stats">
+                <div><dt>Pokémon living here</dt><dd>41</dd></div>
+                <div><dt>Scenes where two of them meet</dt><dd>54</dd></div>
+                <div><dt>Stops on the way down</dt><dd>7</dd></div>
+                <div><dt>Frameworks</dt><dd>0</dd></div>
+              </dl>
+              <div class="entry__go"><button type="button" data-open="tour">Take the tour</button><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></div>
+            </div>
           </div>
-          <div class="entry__text">
-            <p class="project__summary">Every Pokémon here is made of typed characters, drawn live on a Canvas. There&rsquo;s a pond, a dive to 5,000 m and a mountain valley to walk to.</p>
-            <p class="entry__mine"><b>My part</b> The design and development. It&rsquo;s plain HTML, CSS and JavaScript, with no frameworks.</p>
-            <div class="entry__go"><button type="button" data-open="ping">Send a sonar ping</button><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></div>
+        </section>
+        <section class="entry__page" data-page="Tour">
+          <ul class="tour" data-tour>
+            <li><a href="index.html" data-tide data-go="Go to the pond"><img src="assets/pond/campus.webp" alt="" loading="lazy" width="720" height="450"><b>The pond</b><span>Burton Tower, the hills and a pond where Pokémon meet, fish and play. It can follow the real time of day in Ann Arbor.</span></a></li>
+            <li><a href="index.html?rain" data-go="Make it rain"><img src="assets/pond/rain.webp" alt="" loading="lazy" width="720" height="450"><b>Real weather</b><span>When it&rsquo;s raining in Ann Arbor, it can rain here too. So can snow, fog and storms.</span></a></li>
+            <li><a href="index.html?mega" data-go="Watch it happen"><img src="assets/pond/mega.webp" alt="" loading="lazy" width="720" height="450"><b>Mega Evolution</b><span>Altaria reacts to a Mega Stone and Mega Evolves right over the pond.</span></a></li>
+            <li><a href="index.html#mountains" data-go="Walk to the mountains"><img src="assets/pond/mountains.webp" alt="" loading="lazy" width="720" height="450"><b>The mountains</b><span>Walk right from the pond and you reach a valley with its own Pokémon. Suicune sometimes runs through.</span></a></li>
+            <li><a href="projects.html?dive=combined" data-tide data-go="Dive in"><img src="assets/pond/reef.webp" alt="" loading="lazy" width="720" height="450"><b>The dive</b><span>Under the pond there&rsquo;s a whole ocean, from a bright reef down to the seabed.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.6" data-go="Find the car"><img src="assets/pond/arch.webp" alt="" loading="lazy" width="720" height="450"><b>Sunken projects</b><span>My projects are sunk along the way. This car is CALEB, and clicking it swims you to its entry.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.512&amp;legend=lugia" data-go="Meet Lugia"><img src="assets/pond/lugia.webp" alt="" loading="lazy" width="720" height="450"><b>Lugia</b><span>Every so often, Lugia comes up out of the dark and uses Aeroblast.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.93&amp;legend=kyogre" data-go="Meet Kyogre"><img src="assets/pond/kyogre.webp" alt="" loading="lazy" width="720" height="450"><b>Primal Kyogre</b><span>Near the bottom, Kyogre passes by and goes through Primal Reversion.</span></a></li>
+          </ul>
+        </section>
+        <section class="entry__page" data-page="How it&rsquo;s made">
+          <div class="entry__pair">
+            <div class="dexstage dexstage--wipe" data-wipe hidden>
+              <canvas aria-hidden="true"></canvas>
+              <span class="wipe__tag" aria-hidden="true">Painted</span><span class="wipe__tag" aria-hidden="true">Typed</span>
+              <input type="range" min="0" max="100" value="50" aria-label="Slide between the painted Wooper and the typed one">
+            </div>
+            <div>
+              <h3>Turning paint into text</h3>
+              <ol class="tries make">
+                <li><b>Paint.</b> The artwork is cut into joints, so gills, tails and wings move on their own. It&rsquo;s painted very small.</li>
+                <li><b>Read.</b> Each little patch of paint picks the character that best fits its shape and shade.</li>
+                <li><b>Print.</b> Thousands of characters go on the screen, then it all happens again for the next frame.</li>
+              </ol>
+              <p class="entry__note">Drag across Wooper to see both sides.</p>
+            </div>
           </div>
+          <ul class="hood">
+            <li><b>Live data</b> Weather, river level and northern lights come from public forecasts and gauges.</li>
+            <li><b>Real sky</b> The sun and moon are worked out for Ann Arbor, minute by minute.</li>
+            <li><b>Sound</b> Splashes, sonar and button clicks are made by code as you play.</li>
+            <li><b>Speed</b> The big scenes draw their characters on the graphics card.</li>
+          </ul>
         </section>
         <section class="entry__page" data-page="Ping">
           <section class="echo" data-echo aria-labelledby="echo-title" hidden>
-            <div class="echo__water"><pre class="echo__grid" aria-hidden="true"></pre></div>
+            <canvas class="echo__water" aria-hidden="true"></canvas>
             <div class="echo__side">
               <h3 id="echo-title">Echo Pond</h3>
               <p>CALEB finds things by sound, so I built a pond that does it too. Pick a spot in the water to send a ping, and try to reach the hidden CHINCHOU.</p>
-              <p class="echo__key" aria-hidden="true"><span><b class="echo--you">+</b> ping</span><span><b class="echo--ring">)</b> ring</span><span><b class="echo--path">.</b> CHINCHOU's path</span><span><b class="echo--hit">*</b> found it</span><span><b class="echo--miss">x</b> closest</span><span><b class="echo--rock">^</b> rock</span></p>
+            </div>
+            <div class="echo__side">
               <p class="echo__label"></p>
               <output aria-live="polite"></output>
               <div class="echo__go"><button type="button" data-ping>Ping a random spot</button><button type="button" data-again>Replay my ping</button></div>
             </div>
           </section>
           <noscript><p class="entry__note">Echo Pond needs JavaScript.</p></noscript>
-        </section>
-        <section class="entry__page" data-page="Places">
-          <ul class="places">
-            <li><a href="index.html" data-tide><img src="assets/place-pond.webp" alt="" loading="lazy" width="800" height="500"><b>The pond</b><span>It can follow Ann Arbor&rsquo;s real time and weather.</span></a></li>
-            <li><a href="projects.html?dive=combined" data-tide><img src="assets/place-dive.webp" alt="" loading="lazy" width="800" height="500"><b>The dive</b><span>These projects are sunk along the way down.</span></a></li>
-            <li><a href="index.html#mountains"><img src="assets/place-mountains.webp" alt="" loading="lazy" width="800" height="500"><b>The mountains</b><span>Walk right from the pond to get here.</span></a></li>
-          </ul>
-          <ol class="flow flow--three" aria-label="How a Pokémon becomes text">
-            <li><span class="flow__step">Paint</span><span class="flow__what">Jointed artwork is painted very small, so wings, tails and gills can move on their own</span></li>
-            <li><span class="flow__step">Read</span><span class="flow__what">Each little patch of color picks the character that fits its shape and shade</span></li>
-            <li><span class="flow__step">Print</span><span class="flow__what">The characters go on the screen, and then it all happens again</span></li>
-          </ol>
         </section>
       </li>
       <li class="project" id="michillion">
@@ -402,13 +430,15 @@
         </section>
         <section class="entry__page" data-page="Try one">
           <form class="trivia" data-trivia hidden>
-            <div class="trivia__card">
-              <label for="trivia-answer">Name a wild animal that lives in Michigan</label>
-              <p class="trivia__hint">Rarer answers run farther.</p>
-              <div class="trivia__ask"><input id="trivia-answer" name="answer" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your answer..."><button>Run</button></div>
+            <div class="trivia__scene">
+              <canvas role="img" aria-label="State Street at night. The theater sign asks for a wild animal that lives in Michigan, and a squirrel in a Michigan hat waits under it to run."></canvas>
+              <div class="trivia__said" role="status"></div>
             </div>
-            <ol class="trivia__street" aria-hidden="true"></ol>
-            <div class="trivia__said" role="status"></div>
+            <div class="trivia__bar">
+              <label for="trivia-answer">Name a wild animal that lives in Michigan</label>
+              <div class="trivia__ask"><input id="trivia-answer" name="answer" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your answer..."><button>Run</button></div>
+              <p class="trivia__tips">Stuck? Try <button type="button" data-try>Deer</button> <button type="button" data-try>Otter</button> <button type="button" data-try>Mink</button></p>
+            </div>
           </form>
           <noscript><p class="entry__note">The sample question needs JavaScript.</p></noscript>
         </section>
@@ -431,17 +461,18 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/deep.js?v=1229"></script>
-  <script type="module" src="js/pokedex.js?v=1229"></script>
-  <script type="module" src="js/hatchery.js?v=1229"></script>
-  <script type="module" src="js/sensor-vote.js?v=1229"></script>
-  <script type="module" src="js/echo-replay.js?v=1229"></script>
-  <script type="module" src="js/board.js?v=1229"></script>
-  <script type="module" src="js/pencil-roll.js?v=1229"></script>
-  <script type="module" src="js/trivia.js?v=1229"></script>
+  <script type="module" src="js/deep.js?v=1230"></script>
+  <script type="module" src="js/pokedex.js?v=1230"></script>
+  <script type="module" src="js/hatchery.js?v=1230"></script>
+  <script type="module" src="js/sensor-vote.js?v=1230"></script>
+  <script type="module" src="js/pond-tour.js?v=1230"></script>
+  <script type="module" src="js/echo-replay.js?v=1230"></script>
+  <script type="module" src="js/board.js?v=1230"></script>
+  <script type="module" src="js/pencil-roll.js?v=1230"></script>
+  <script type="module" src="js/trivia.js?v=1230"></script>
   <script type="module" src="js/weather.js"></script>
   <script type="module" src="js/skyband.js"></script>
   <script type="module" src="js/throw.js"></script>
-<script type="module" src="js/refine.js?v=1229"></script>
+<script type="module" src="js/refine.js?v=1230"></script>
 <script type="module" src="js/buttons.js?v=1223"></script></body>
 </html>

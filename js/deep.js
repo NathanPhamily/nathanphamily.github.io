@@ -8,7 +8,7 @@ import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA
 import { createShoals } from "./shoals.js?v=1223";
 import { onBody, frontmost } from "./grab.js";
 import { createCove } from "./cove.js?v=1228";
-import { createWrecks } from "./wrecks.js?v=1229";
+import { createWrecks } from "./wrecks.js?v=1230";
 import { createNest } from "./nest.js?v=1228";
 import { MOVES, playMove } from "./moves.js";
 import { createSecrets, GATE } from "./secrets.js?v=1222";
