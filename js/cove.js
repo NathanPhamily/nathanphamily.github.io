@@ -1,5 +1,5 @@
 // The way out of the dive: a short scene that rushes up from the seabed, breaks the surface at
-// sunset and drains away over the page, landing on the daycare. It plays when the cove's door is
+// sunset and drains away over the page, landing on the projects. It plays when the cove's door is
 // clicked; a click, a key, a tap or scrolling skips it, and with reduced motion the page just goes
 // there. The dive ends at the seabed: scrolling doesn't lead on (see `ashore` in js/deep.js)
 import { WOOPER, MANTINE, LANTURN, HORSEA, loadCast } from "./cast.js";
@@ -27,7 +27,7 @@ export function createCove(section) {
     const box = document.createElement("div");
     box.className = "cove-scene";
     box.innerHTML = `<canvas aria-hidden="true"></canvas><i></i><i></i><p aria-hidden="true"><small>ROUTE 28 / LAKESHORE</small><b></b></p><button type="button">Skip ›</button>`;
-    box.querySelector("b").textContent = target.id === "daycare" ? "Lantern Cove" : "Projects";
+    box.querySelector("b").textContent = "Projects";
     document.body.append(box);
     const canvas = box.firstChild, ctx = canvas.getContext("2d");
     const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
@@ -170,17 +170,4 @@ export function createCove(section) {
   const go = (el) => { goTo(el); el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); };
 
   return { play, go, get on() { return !!on; } };
-}
-
-// The daycare comes before the projects after a dive, so a button there glides on down to them
-const daycare = document.querySelector("#daycare"), log = document.querySelector("#projects");
-if (daycare && log) {
-  const go = document.createElement("a");
-  go.className = "to-projects"; go.href = "#projects"; go.textContent = "See my projects ↓"; go.hidden = true;
-  go.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); goTo(log, "smooth"); log.setAttribute("tabindex", "-1"); log.focus({ preventScroll: true }); });
-  document.body.append(go);
-  let yard = false, past = false;
-  const show = () => { go.hidden = !(yard && !past && daycare.compareDocumentPosition(log) & 4); };
-  new IntersectionObserver(([e]) => { yard = e.isIntersecting; show(); }, { threshold: 0.12 }).observe(daycare);
-  new IntersectionObserver(([e]) => { past = e.isIntersecting || e.boundingClientRect.top < 0; show(); }, { rootMargin: "0px 0px -18% 0px" }).observe(log);
 }

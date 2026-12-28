@@ -131,7 +131,11 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     const here = LIVES.length && (far ? FAR : LIVES).filter(([, a, b]) => depth >= a && depth <= b);
     if (!here.length) return null;
     const about = (def) => groups.reduce((n, g) => n + (g.def === def && g.far === far ? (Math.abs(g.depth - depth) < 0.1 ? 3 : 1) : 0), 0);
-    const picks = here.map((l) => [l, 1 / (1 + about(l[0]) * 2.5)]);
+    // (one of each big kind at a time in any one view, two schools of the small, and never more than there's room for)
+    const y = depth * H0, close = groups.filter((g) => g.far === far && !g.leaving && Math.abs(g.wy - y) < G.H * 0.75);
+    if (!far && !roomAt(y)) return null;
+    const picks = here.filter((l) => close.filter((g) => g.def === l[0]).length < (l[6] === "roam" ? 1 : 2)).map((l) => [l, 1 / (1 + about(l[0]) * 2.5)]);
+    if (!picks.length) return null;
     let r = Math.random() * picks.reduce((n, p) => n + p[1], 0);
     const [def, , , n, w, speed, how] = (picks.find((p) => (r -= p[1]) <= 0) || picks[0])[0], dir = Math.random() < 0.5 ? 1 : -1;
     const g = made(def, Math.max(1, n - Math.floor(Math.random() * 2)), w * (0.9 + Math.random() * 0.2), speed, how, dir, depth);
@@ -145,6 +149,13 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     for (const m of g.each) { const d = 2 * g.dir * m.ox * g.w * k; m.sx += d; if (m.px != null) m.px += d; }
     g.dir = dir;
   }
+  // How much is swimming in the view around a depth: how many (the small fry count for less), and the share of it they cover
+  function crowdAt(y) {
+    let n = 0, area = 0;
+    for (const g of groups) if (!g.far && !g.off && Math.abs(g.wy - y) < G.H * 0.55) { n += g.each.length * (g.w < 90 ? 0.45 : 1); area += g.each.length * (g.w * k) ** 2 * 0.75; }
+    return [n, area / (G.W * G.H)];
+  }
+  const roomAt = (y) => { const [n, area] = crowdAt(y); return share < 1 ? n < 6 && area < 0.12 : n < 11 && area < 0.1; };
   // Everybody's middle, down the whole dive
   const middles = (top) => [
     ...groups.flatMap((g) => (g.far ? [] : g.each.map((m) => [g.x + g.dir * m.ox * g.w * k + m.sx, g.wy + m.oy * g.w * k + m.sy]))),
@@ -168,7 +179,12 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   function comeAndGo(top) {
     if (--nextCome > 0 || pull) return;
     nextCome = 14;
-    const wide = share < 1 ? 1 : 0.56, most = share < 1 ? 7 : 22;
+    const wide = share < 1 ? 1 : 0.6;
+    // (whoever came to fill in goes again once it's well out of view, or straight away if it's crowded there)
+    groups = groups.filter((g) => {
+      const away = Math.abs(g.wy - top - G.H / 2);
+      return !(g.extra && idle(g) && (away > G.H * 2.4 || (away > G.H && !roomAt(g.wy))));
+    });
     for (const from of [top + G.H * 1.15, top - G.H * 0.95]) {
       if (from < G.H * 0.1 || from + G.H * 0.8 > H0 * 0.955) continue;
       for (let i = 0; i < 3; i++) {
@@ -177,20 +193,21 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
         g.x = hole.x; g.extra = true;
       }
     }
-    // (whoever came to fill in goes again once the view has moved well away)
-    groups = groups.filter((g) => !(g.extra && idle(g) && g.home == null && Math.abs(g.wy - top - G.H / 2) > G.H * 3));
-    const up = groups.filter((g) => !g.far && g.each.some((m) => m.box)), crowd = up.reduce((n, g) => n + g.each.length, 0);
-    const hole = gap(top, top + G.H * 0.17, Math.min(top + G.H * 0.83, H0 * 0.955));
-    if (hole.room > wide && crowd < most) {
-      const g = arrive(hole.y / H0, false);
-      if (g) { const dir = hole.x < G.W / 2 ? 1 : -1; g.dir = 1; face(g, dir); g.x = dir > 0 ? -g.w * k * 0.7 : G.W + g.w * k * 0.7; g.to = hole.x; g.extra = true; for (const m of g.each) { m.sx = m.sy = 0; m.turn = dir; } }
+    const up = groups.filter((g) => !g.far && g.each.some((m) => m.box)), roomy = roomAt(top + G.H / 2);
+    const hole = roomy ? gap(top, top + G.H * 0.17, Math.min(top + G.H * 0.83, H0 * 0.955)) : { room: 0 };
+    const g = hole.room > wide && arrive(hole.y / H0, false);
+    if (g) {
+      const dir = hole.x < G.W / 2 ? 1 : -1;
+      face(g, dir); g.x = dir > 0 ? -g.w * k * 0.7 : G.W + g.w * k * 0.7; g.to = hole.x; g.extra = true;
+      for (const m of g.each) { m.sx = m.sy = 0; m.turn = dir; }
       return;
     }
     // Now and then somebody heads off, from wherever it's most crowded
-    if (crowd < most * 0.5 || Math.random() > 0.09) return;
+    // (and if more have ended up in one view than fit, one after another until they do)
+    if (roomy ? up.length < 4 || Math.random() > 0.06 : up.some((g) => g.leaving)) return;
     const packed = (g) => up.reduce((n, o) => n + (o === g ? 0 : o.each.length / (1 + Math.hypot(o.x - g.x, o.wy - g.wy) / (200 * k))), 0);
-    const g = up.filter((g) => idle(g) && g.to == null).sort((a, b) => packed(b) - packed(a))[0];
-    if (g) { g.leaving = true; if (g.each.length < 3) face(g, g.x > G.W / 2 ? 1 : -1); }
+    const off = up.filter((g) => idle(g) && g.to == null).sort((a, b) => packed(b) - packed(a))[0];
+    if (off) { off.leaving = true; if (off.each.length < 3) face(off, off.x > G.W / 2 ? 1 : -1); }
   }
 
   const screenY = (g, top) => (g.far ? (g.wy - top - G.H / 2) * PAR + G.H / 2 : g.wy - top);

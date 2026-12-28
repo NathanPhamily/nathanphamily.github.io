@@ -1020,6 +1020,14 @@ function drawClouds() {
       const x = Math.round(c.x + dx), y = c.y + dy;
       if (x < 0 || x >= cols || y < 0 || y >= L.waterRow - 1) continue;
       const i2 = y * cols + x;
+      // (over the route they're filled in, lit or shaded from its own sky, like the banks lower down)
+      if (route && route.sky[i2] && !inIntro(x, y)) {
+        const w = [route.wash[i2 * 4], route.wash[i2 * 4 + 1], route.wash[i2 * 4 + 2]], a = dim * c.fade;
+        if (g === " " && (dx + dy * 3) % 7 > 4) { chars[i2] = 32; continue; }
+        const lit = c.heavy ? (light ? [128, 138, 156] : under) : light ? [255, 253, 247] : top;
+        putRgb(x, y, g === " " ? (part ? "=" : "-") : g, blend(w, part && !c.heavy && light ? [255, 240, 230] : lit, (g === " " ? 0.6 : 0.85) * a * (c.wisp ? 0.7 : 1)));
+        continue;
+      }
       if (g === " ") { if (!skyOnly || route.sky[i2]) chars[i2] = 32; continue; } // (the inside hides the stars behind it)
       const a = (c.wisp ? 0.55 : 0.9) * dim * c.fade * (inIntro(x, y) ? 0.45 : 1);
       putRgb(x, y, g, blend(tone.bg, part ? under : top, a));
@@ -2172,7 +2180,7 @@ function drawBobber() {
 /* ---------- Echo Pond ---------- */
 // Out past the shallows a click sends a sonar ring across the water. CHINCHOU swims a hidden
 // loop down there, and only its two lures show. If the ring reaches it, it lights up for a moment;
-// the rock always answers. The latest ping is kept ("echo") for the replay in the daycare
+// the rock always answers. The latest ping is kept ("echo") for the replay on the Projects page
 const SONAR = 3; // columns a tick
 const sonar = { ring: null, echoes: [], seen: 0, answer: 0, still: null, aim: null };
 let chinReady = false;
@@ -2273,7 +2281,7 @@ function tell(line) {
   if (said) said.textContent = line;
 }
 
-// The latest ping, for the daycare's replay
+// The latest ping, for the Projects page's replay
 function keep(r) {
   const b = deepBox(), c = chinAt(r.t0), rock = rockAt();
   const rec = {
@@ -3956,14 +3964,14 @@ canvas.addEventListener("lostpointercapture", release);
 canvas.addEventListener("pointerleave", () => { pointer.active = false; updateTag(); });
 // (a touch that starts on a Pokémon carries it instead of scrolling the page)
 canvas.addEventListener("touchstart", (e) => { if (running && L && whoAt(local(e.touches[0]))) e.preventDefault(); }, { passive: false });
-// Heading to the daycare: WOOPER jumps in first (see js/tide.js)
+// Heading into the dive: WOOPER jumps in first (see js/tide.js)
 document.addEventListener("dive", () => {
   if (L && L.entry) settleEntry();
   const w = L && L.wooper;
   if (!w || w.evolve) return;
   w.sleep = false; w.hop = 1; emote(w, "!", 16);
   if (w.box) splash(Math.min(W - 10, w.box[0] + w.box[2] * 0.8), 8);
-  say("WOOPER dove in! Off to the daycare...", true);
+  say("WOOPER dove in! Off to the deep...", true);
 });
 function aim() {
   if (!sonar.aim) { const b = deepBox(); sonar.aim = { x: (b.x0 + W) / 2, y: Math.min(H - 8, (L.waterY + L.floor) / 2) }; }

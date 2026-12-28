@@ -1,6 +1,8 @@
-// Going between the pond and the daycare (Projects) through the water: it rises over the
+// Going between the pond and the dive (Projects) through the water: it rises over the
 // page in ASCII waves and bubbles, the next page loads, and the water drains off it.
-// Scrolling past the bottom of the pond dives in too, and past the top of the daycare back up
+// Scrolling past the bottom of the pond dives in too, and past the top of Projects back up
+import { sfx } from "./sound.js";
+
 const root = document.documentElement;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const RISE_MS = 390, DRAIN_MS = 420;
@@ -79,11 +81,12 @@ function dive(href) {
 }
 
 // Back into the dive this page came out of: it's still there (see `ashore` in js/deep.js), so the water
-// rises, the seabed is put back under it, and it drains off again. No loading
+// rises, the dive is put back under it where it was left, and it drains off again. No loading
 function under() {
   if (going) return;
   going = true;
   let there = false;
+  sfx("plunge");
   const back = () => { if (!there) { there = true; document.dispatchEvent(new Event("underwater")); } };
   // (the scroll that brought it here, and what's left of it, isn't carried on into the dive)
   let pushed = performance.now();
@@ -131,10 +134,10 @@ document.addEventListener("click", (e) => {
 });
 
 // Past the end of a page, a firm scroll or a swipe goes through the water: down past the
-// bottom of the pond to the daycare, up past the top of the daycare back to the pond.
+// bottom of the pond into the dive, up past the top of Projects back to the pond.
 // It only counts if it starts at the edge, so a fling that just reaches it doesn't
 function edge(link, down) {
-  const href = link.getAttribute("href"), leave = () => (!down && ashore() ? under() : dive(href)); // (up from the cove is the dive, if that's the way it was reached)
+  const href = link.getAttribute("href"), leave = () => (!down && ashore() ? under() : dive(href)); // (up from Projects is the dive, if that's the way it was reached)
   const at = () => !document.querySelector("dialog[open]") && (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
   let pull = 0, armed = false, lastWheel = 0, touchY = null, touchT = 0, touchAt = false;
   window.addEventListener("wheel", (e) => {
@@ -154,7 +157,23 @@ function edge(link, down) {
     touchY = null;
   }, { passive: true });
 }
-const toDaycare = document.querySelector("[data-dive]"), toPond = document.querySelector("[data-surface]");
-if (toDaycare) edge(toDaycare, true);
-// (a swipe down at the top of the daycare surfaces instead of reloading the page)
+const toDive = document.querySelector("[data-dive]"), toPond = document.querySelector("[data-surface]");
+if (toDive) edge(toDive, true);
+// (a swipe down at the top of Projects surfaces instead of reloading the page)
 if (toPond) { edge(toPond, false); root.style.overscrollBehaviorY = "none"; }
+
+// Out of the dive, a button leads back to the very spot it was left at. (After a reload the dive isn't on
+// the page any more, so it's opened again at that depth)
+const back = document.querySelector(".to-water");
+if (back) {
+  const show = () => {
+    let at = null;
+    try { at = sessionStorage.getItem("water"); } catch { /* storage blocked */ }
+    const out = !root.classList.contains("deep-in") || ashore();
+    back.hidden = at == null || !out;
+    if (at != null) back.href = `projects.html?dive=combined&depth=${at}`;
+  };
+  show();
+  // (the dive is put away, or brought back, in the same event)
+  for (const t of ["ashore", "underwater"]) document.addEventListener(t, () => setTimeout(show));
+}

@@ -2,14 +2,14 @@ import {paint} from './films.js';
 import {sfx} from './sound.js';
 const control='button,a[href],.sensor-vote__inputs label,[data-weather],.dive-nav select,.jump-label select,select[data-sky]';
 const rules=[
- ['.cove-link,[href$="#daycare"]','daycare'],['[href$="#map"]','atlas'],['select[data-sky]','weather'],
+ ['.cove-link,.nest','cove'],['[href$="#map"]','atlas'],['select[data-sky]','weather'],
  ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.atlas-open,.earnedNotice','atlas'],['.menuKey','menu'],
  ['[data-weather]','weather'],['[data-pelipper]','delivery'],['.mail,.delivery','openMail'],
- ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','daycare'],
+ ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','projects'],['.to-water','dive'],
  ['[data-copy]','copy'],['.compose button','draft'],['.gear__save','vcard'],['[download]','download'],
  ['[data-close],.card button[type=submit],.end-preview','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
- ['[data-play=snack]','snack'],['[data-play=ball]','ball'],['[data-play=nap]','nap'],['.yard-babies button','egg'],
+ 
  ['[data-layer=top]','top'],['[data-layer=bottom]','bottom'],['[data-spot=power]','power'],['[data-spot=u2]','u2'],['[data-spot=vias]','vias'],
  ['.sensor-vote button','reset'],['#caleb .jump','vote'],['#thermistordaq .jump','layers'],['#this-pond .jump','sonar'],['[data-echo] button,#replay','replay'],
  ['[aria-controls=caleb]','alarm'],['[aria-controls=thermistordaq]','projectBoard'],['[aria-controls=this-pond]','pixel'],['.dexlist__tab,.project__open','egg'],
@@ -32,7 +32,7 @@ export function scene(el){
  if(el.hasAttribute('data-talk-toggle'))return on?'hush':'talk';
  if(el.hasAttribute('data-pause'))return on?'play':'pause';
  if(el.matches('#toggle'))return el.textContent==='Pause'?'pause':'play';
- if(el.matches('.yard-babies button')&&(!el.textContent.toLowerCase().includes('egg')||el.getAttribute('aria-label')?.startsWith('Choose')))return 'daycare';
+ if(el.matches('.wreck'))return; // (it has a hologram of its own)
  if(el.hasAttribute('data-night'))return on?'play':'pause';
  if(el.matches('.bus-toggle'))return el.getAttribute('aria-label')==='Pause bus'?'stopBus':'bus';
  if(el.matches('.sensor-vote__inputs label'))return el.querySelector('input').checked?'switchOff':'switchOn';
@@ -45,7 +45,7 @@ const labels={
  openMail:'Open résumé',sonar:'Send a sonar pulse',vote:'Test two-of-three logic',reset:'Reset sensor vote',layers:'Inspect copper layers',top:'Show top copper',bottom:'Show bottom copper',power:'Trace board power',u2:'Find U2 capacitors',vias:'Follow the reset trace',
  logicStamp:'Sensor vote challenge',boardStamp:'Circuit board challenge',echoStamp:'Sonar challenge',
  alarm:'CALEB · sensor logic',projectBoard:'ThermistorDAQ · PCB',pixel:'How the pond works',reverse:'Previous stop',forward:'Next stop',
- route:'Choose a stop',treasure:'Open treasure chest',daycare:'Visit the daycare',dive:'Dive into Route 28',surface:'Return to the surface',
+ route:'Choose a stop',treasure:'Open treasure chest',cove:'Visit Lantern Cove',dive:'Dive into Route 28',surface:'Return to the surface',
  snow:'Preview snowfall',stars:'Watch meteors',storm:'Watch a thunderstorm',flock:'Follow the flock',switchOn:'Enable sensor',switchOff:'Disable sensor',
  play:'Resume playback',pause:'Pause playback',close:'Close',egg:'Inspect this egg'
 };
@@ -75,13 +75,8 @@ export function bindHints(tip,details){
   if(!key)return stop();
   const desc=details(active)||[];
   const title=active.getAttribute('aria-label')||active.textContent.trim().replace(/\s+/g,' ');
-  if(active.matches('.yard-babies button')){
-   const selected=active.getAttribute('aria-pressed')==='true';
-   desc.push(title,key==='egg'?'Hatch this egg':selected?'Choose an activity':'Switch to this nest');
-  }
   if(active.matches('select[data-sky]'))desc.push('Change the sky',active.selectedOptions[0]?.textContent);
-  if(active.matches('.cove-link'))desc.push('Visit Lantern Cove','Hatch eggs and light the lanterns');
-  if(active.matches('.cove-routes a'))desc.push(title,key==='atlas'?'Explore My Michigan':'Return to Daycare Cove');
+  if(active.matches('.cove-link'))desc.push('Visit Lantern Cove','Say hi to the babies on the seabed');
   if(active.matches('[href$="#map"]')&&!desc.length)desc.push('My Michigan','Explore the campus');
   if(active.matches('.sensor-vote__inputs label'))desc.push(title,key==='switchOff'?'Turn this input off':'Turn this input on');
   if(active.matches('[data-night]'))desc.push(active.textContent);
@@ -90,11 +85,6 @@ export function bindHints(tip,details){
   if(active.matches('.cue-toggle'))desc[1]=document.querySelector('[data-sound]')?.getAttribute('aria-pressed')==='true'?'Clicks and discovery chimes':'Speaker is muted';
   if(active.matches('.postcard'))desc[0]='Save campus postcard · PNG';
   if(active.matches('.pin'))desc[1]=active.dataset.story||'Visit this stop';
-  if(active.matches('[data-play]')){
-   desc[0]=({snack:'Give a berry',nap:'Take a nap',ball:'Toss the ball'})[active.dataset.play]||title;
-   const name=active.closest('#daycare')?.querySelector('[data-name]')?.textContent;
-   if(name)desc[1]=name+(active.classList.contains('done')?' · Completed':'');
-  }
   for(let i=0;i<3;i++){
    const child=tip.children[i+1],copy=desc[i]||'';
    if(child.textContent!==copy)child.textContent=copy;
@@ -102,7 +92,7 @@ export function bindHints(tip,details){
   // A top-layer tooltip belongs to its open dialog, including when using a screen reader.
   const host=active.closest('dialog[open]')||document.body;
   if(tip.parentElement!==host)host.append(tip);
-  const anchor=active.matches('.yard-babies button')?active.querySelector('span')||active:active;
+  const anchor=active;
   const r=anchor.getBoundingClientRect();
   const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
   if(r.bottom<0||r.top>vh||r.right<0||r.left>vw)return stop();

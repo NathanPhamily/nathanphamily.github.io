@@ -47,6 +47,8 @@
     // (the season, by the same rule as seasonNow in js/pond.js: winter Dec-Feb, spring Mar-May,
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
     try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
+    // (the daycare moved to the seabed: an old link to it goes there)
+    if (location.hash === "#daycare") location.replace(location.pathname + "?dive=combined&depth=1");
     // (arriving through the water: the page starts deep under it, see js/tide.js and js/deep.js)
     try { if (new URLSearchParams(location.search).has("dive") || sessionStorage.getItem("tide")) document.documentElement.classList.add("tide-in", "deep-in"); } catch {}
     // (arriving by a page's own way in: covered until js/ways.js clears it)
@@ -75,13 +77,13 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1222">
+  <link rel="stylesheet" href="css/style.css?v=1228">
   <link rel="stylesheet" href="css/atlas.css?v=1222">
-  <link rel="stylesheet" href="css/dive.css?v=1222">
+  <link rel="stylesheet" href="css/dive.css?v=1228">
   <link rel="stylesheet" href="css/details.css?v=1222">
-  <link rel="stylesheet" href="css/nursery.css?v=1222">
   <link rel="stylesheet" href="css/evidence.css?v=1222">
   <script src="js/ways.js"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1228">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -92,7 +94,7 @@
       <a class="deep__up" href="index.html" data-tide>&uarr; <span class="dive--scroll">scroll up</span><span class="dive--swipe">swipe down</span> to the pond</a>
       <div class="deep__banner" data-banner aria-hidden="true"><small>UNDERWATER</small><b>WOOPER POND</b></div>
       <div class="deep__gauge" data-gauge aria-hidden="true"><span class="deep__track"></span><span class="deep__mark"><b>0 m</b><i>sunlight zone</i></span></div>
-      <p class="deep__hint">You dove into the pond. Swim down to the daycare &darr;</p>
+      <p class="deep__hint">You dove into the pond. My projects are sunk down here &darr;</p>
     </div>
   </section>
 
@@ -122,7 +124,7 @@
     <div class="nav__social"><button class="menuKey" popovertarget="links">Menu ≡</button>
  <nav id="links" popover aria-label="Portfolio links"><a href="index.html" data-tide>Pond</a>
  <a href="projects.html">Projects</a>
-        <a class="cove-link" href="projects.html#daycare">Lantern Cove</a>
+        <a class="cove-link" href="projects.html?dive=combined&amp;depth=1" data-tide>Lantern Cove</a>
       <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
       <a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener">LinkedIn</a>
       <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a>
@@ -131,22 +133,6 @@
   </header>
 
   <main id="main" class="page">
-    <section id="daycare" hidden aria-label="Pond daycare">
-      <a class="cove-under" href="projects.html?dive=combined&amp;depth=1" data-tide data-under>↑ Back underwater</a>
-      <div class="yard-title"><div><small>ROUTE 28 &nbsp; / &nbsp; LAKESHORE</small><h2>Lantern Cove Daycare</h2></div><div class="cove-meta"><span data-count></span><select data-sky aria-label="Cove lighting"><option value="evening">Sunset</option><option value="day">Daylight</option><option value="night">Moonlight</option><option value="auto">Ann Arbor time</option></select></div></div>
-      <div class="yard-field"><canvas class="landscape" aria-hidden="true"></canvas><canvas class="residents" aria-hidden="true"></canvas><div class="yard-babies"></div></div>
-      <div class="yard-panel">
-        <div class="yard-progress"><strong data-name></strong><span data-care></span></div>
-        <p role="status" aria-live="polite"></p>
-        <div class="yard-tools">
-          <button data-play="snack"><svg viewBox="0 0 24 24"><path fill="#ef8877" d="M12 7C-1 3 3 20 12 22 21 20 25 3 12 7Z"/><path fill="#92d595" d="M12 7Q7 0 3 3L12 7Q20 8 20 2Q13 1 12 7Z"/><path d="M8 11v2"/></svg>Berry</button>
-          <button data-play="ball"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f6d674"/><path d="M5 5q12 7 14 14M3 16Q10 16 14 3M9 21Q12 13 22 10"/></svg>Play ball</button>
-          <button data-play="nap"><svg viewBox="0 0 24 24"><path fill="#a4cee9" d="M14 2A10 10 0 1 0 22 15Q8 18 14 2Z"/><path d="M19 5v5m-2-3h5"/></svg>Nap</button>
-        </div>
-        <div class="yard-goal"><span data-goal></span><button type="button" data-night aria-pressed="false">Pause motion</button></div>
-      </div>
-      <nav class="cove-routes" aria-label="Paths from Lantern Cove"><a href="projects.html?dive=combined&amp;depth=1" data-tide data-under>↑ Back underwater</a><a href="index.html#map">My Michigan →</a></nav>
-    </section>
     <div class="loghead" id="projects">
  <h1>Projects</h1>
  <div class="pdf"><a target="_blank" rel="noopener" href="assets/nathan-pham-resume.pdf">Résumé ↗</a><a download href="assets/nathan-pham-resume.pdf" aria-label="Download résumé PDF">↓ PDF</a></div>
@@ -325,18 +311,16 @@
 
   </main>
 
+  <a class="to-water" href="projects.html?dive=combined" data-tide data-under hidden>&uarr; Back to the water</a>
+
   <footer class="footer" data-weather>ann arbor, michigan</footer>
 
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/deep.js?v=1222"></script>
+  <script type="module" src="js/deep.js?v=1228"></script>
   <script type="module" src="js/pokedex.js"></script>
-  <script>
-    if (!document.documentElement.classList.contains('deep-in') && location.hash !== '#daycare')
-      document.querySelector('#main').append(document.querySelector('#daycare'));
-  </script>
   <script type="module" src="js/hatchery.js"></script>
   <script type="module" src="js/sensor-vote.js"></script>
   <script type="module" src="js/echo-replay.js"></script>
@@ -356,5 +340,5 @@
     });
     observer.observe(sample);
   </script>
-</body>
+<script type="module" src="js/buttons.js?v=1223"></script></body>
 </html>

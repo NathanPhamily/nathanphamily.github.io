@@ -10,7 +10,7 @@ const stops=[
  ['Law Quad',351,901,'Look for the stone gates and courtyard. I drew this map in code, so the trees and roofs can change with the season. Try the winter preview.','See snowfall','snow'],
  ['Hatcher Library',476,612,'My résumé brings together the two sides of my work at Michigan, from PCB layout for Supermileage to the digital logic in CALEB.','Open my résumé ↗','assets/nathan-pham-resume.pdf'],
  ['Shapiro Library',600,738,'I routed a temperature sensor board for Michigan Supermileage. Switch to bottom copper to follow the reset trace underneath the power line.','Inspect the PCB','projects.html#thermistordaq'],
- ['Chemistry',611,373,'I hid a second Burton Tower underwater. Look for its clock face at the Sunken Arch, then follow Route 28 to Lantern Cove Daycare.','Start the dive','projects.html?dive=combined&depth=0']
+ ['Chemistry',611,373,'I hid a second Burton Tower underwater. Look for its clock face at the Sunken Arch, then follow Route 28 to Lantern Cove.','Start the dive','projects.html?dive=combined&depth=0']
 ];
 const presets = {
  flock:['Migration','season=fall&time=day&weather=clear&snow=0'],

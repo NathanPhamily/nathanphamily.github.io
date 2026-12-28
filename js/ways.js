@@ -1,5 +1,5 @@
 // A way of its own to each page: the Projects log shuts and opens like a Pokédex, Contact rings out
-// from the button like a phone, Lantern Cove floats in on lanterns, My Michigan blows in on leaves,
+// from the button like a phone, My Michigan blows in on leaves,
 // and each project has one to match (a board's traces, a comparator's bits, the pond's own characters).
 // (To the pond it's the water: see js/tide.js.) It covers the page, the next one opens, and it clears.
 // (Not a module, and in the head: it has to be there with the next page's first frame.)
@@ -45,11 +45,6 @@ const WAYS = {
         return [Math.abs(dy) > Math.abs(dx) * 1.6 ? (dy < 0 ? "^" : "~") : dx < 0 ? "(" : ")", Math.floor(d) % 2 ? "foam" : "gold"];
       },
     };
-  },
-  lantern: () => {
-    const lamp = strew([" _|_ ", "/###\\", "|###|", "\\###/", " '-' "], 17, 9, 0.75, (c) => (c === "#" ? "gold" : "orange"));
-    const rise = (c) => (1 - c.v) * 0.72 + 0.28 * wave(c.x * 0.21 + 1);
-    return { cover: rise, clear: rise, cell: (c) => lamp(c) || (hash(c.x, c.y) < 0.035 ? [hash(c.y, c.x) < 0.5 ? "." : "*", "gold"] : null) };
   },
   leaf: () => {
     const big = strew(["  /\\  ", "<\\||/>", " >||< ", "  ||  "], 15, 7, 0.7, (_, gx, gy) => ["gold", "orange", "red", "water"][Math.floor(hash(gx, gy + 5) * 4)]);
@@ -115,7 +110,7 @@ function play(name, o, covering, done) {
   return canvas;
 }
 
-const TO = { "#daycare": "lantern", "#caleb": "bits", "#thermistordaq": "trace", "#this-pond": "pond" };
+const TO = { "#caleb": "bits", "#thermistordaq": "trace", "#this-pond": "pond" };
 const file = (u) => u.pathname.replace(/\/$/, "/index.html").replace(/\.html$/, "").split("/").pop();
 function wayTo(u) {
   if (u.origin !== location.origin) return null;
@@ -164,7 +159,7 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href]");
   if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reduceMotion.matches) return;
   // (the cove's door has a scene of its own, and the water its own pages)
-  if (a.target || a.hasAttribute("download") || a.matches("[data-tide], [data-surface], .daydoor, .to-projects")) return;
+  if (a.target || a.hasAttribute("download") || a.matches("[data-tide], [data-surface], .daydoor, .wreck")) return;
   const u = new URL(a.href), same = file(u) === file(location), name = wayTo(u);
   if (!name || (same && !a.closest(".nav, .dive-nav")) || (same && !document.getElementById(u.hash.slice(1) || "projects"))) return;
   e.preventDefault(); e.stopPropagation();

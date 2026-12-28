@@ -1,13 +1,15 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { seabed, towers } from "./reef.js?v=1222";
+import { WATER, createScene, seabed } from "./reef.js?v=1228";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
-// glowing in the dark), then into the dark of the abyss, to the daycare at the bottom.
+// glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1222";
+import { createShoals } from "./shoals.js?v=1223";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1222";
+import { createCove } from "./cove.js?v=1228";
+import { createWrecks } from "./wrecks.js?v=1228";
+import { createNest } from "./nest.js?v=1228";
 import { MOVES, playMove } from "./moves.js";
 import { createSecrets, GATE } from "./secrets.js?v=1222";
 import { MEGA, glowAt, changed } from "./mega.js";
@@ -44,7 +46,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false, gone: 0, v: null, turn: m.dir, pitch: 0 });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
   let waves = [], snow = []; // (the water's sines along a row, and the marine snow, see drawWater)
-  const water = createWater(G);
+  const water = createWater(G), scene = createScene(G, canvas.parentElement);
   let around = []; // (who was just drawn, by their middles, and the way they're going)
   let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
   const shoals = createShoals(G, { others: () => swimmers.map((m) => m.box).filter(Boolean), say: (...a) => say(...a), quiet: () => performance.now() < (say.until || 0), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }) }); // (everyone else who lives down here, in groups)
@@ -89,7 +91,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   let sub=0, deepPair={}, deepPoints=[], whalePose=null, lanPoseOffset=null;
   const blendPose=(m,key)=>m.prev && !m.hold && Math.abs(m[key]-m.prev[key])<G.W*.45
     ? m.prev[key]+(m[key]-m.prev[key])*sub : m[key];
-  const DARK = [0.6, 0.7], LIFT = [0.95, 1]; // (where it gets dark, and light again by the daycare)
+  const DARK = [0.6, 0.7], LIFT = [0.95, 1]; // (where it gets dark, and light again by the seabed)
   const ctx = canvas.getContext("2d"), shade = document.createElement("canvas"), sg = shade.getContext("2d");
   const lan = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, on: false, aim: null, aimT: 0, met: false };
   const whale = { depth: 0.83, x: null, dir: 1, met: false };
@@ -237,8 +239,26 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   treasure.setAttribute("aria-expanded","false");
   prize.className="prize";prize.textContent="Résumé ↗";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
   const cove=createCove(section);
-  door.onclick=(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();cove.play(document.querySelector("#daycare"))};
-  door.className="daydoor";door.textContent="Lantern Cove ↓";door.href="#daycare";
+  // The projects that sank down here (js/wrecks.js). Swimming into one leaves the water for its entry
+  const wrecks = createWrecks(view, G, { calm: () => reduceMotion.matches, light: () => isLight(), leave });
+  wrecks.redraw = () => redraw();
+  const nest = createNest(view, G, { calm: () => reduceMotion.matches }); // (and the babies, in the dome at the bottom)
+  nest.redraw = () => redraw();
+  let from = null; // (the one that was last swum into)
+  function leave(id) {
+    from = id;
+    const row = document.getElementById(id), u = new URL(location.href);
+    u.hash = id;
+    history.pushState(null, "", u); // (so the browser's own Back comes up in the water again)
+    document.dispatchEvent(new Event("ashore"));
+    if (row.parentNode.classList.contains("is-dex")) row.dispatchEvent(new CustomEvent("dex:choose"));
+    else dispatchEvent(new HashChangeEvent("hashchange"));
+    (row.parentNode.classList.contains("is-dex") && innerWidth > 720 ? document.getElementById("projects") : row).scrollIntoView({ block: "start", behavior: "instant" });
+    const h2 = row.querySelector("h2");
+    h2.tabIndex = -1; h2.focus({ preventScroll: true });
+  }
+  door.onclick=(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();cove.play(document.querySelector("#projects"))};
+  door.className="daydoor";door.textContent="Projects ↓";door.href="#projects";
   for(const item of [treasure,prize,door]){item.hidden=true;view.append(item)}
   treasure.onclick=()=>{
     chest.open=!chest.open;
@@ -262,13 +282,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     treasure.style.top=y+"px";prize.style.top=(y-62)+"px";
     chest.box=[x-38,y-50,76,50];
     for(let i=-12;i<=13;i++){
-      const ht=roundHeight(i);
-      for(let j=0;j<ht;j++){
-        const k=cy+j+Math.floor(Math.abs(i)*.14);
-        G.putRgb(cx+i,k,j?"#%:."[(i+12+j*3)%4]:"=",j?0x467790:0x84cdc4);
-      }
+      G.putRgb(cx+i,cy+Math.floor(Math.abs(i)*.14),"=",0x84cdc4);
     }
-    function roundHeight(i){return Math.round((1-Math.abs(i)/14)*(H/G.ch-row0-cy-3))}
     if(chest.open&&tick%5===0&&chest.lastSpark!==tick){chest.lastSpark=tick;sparks.push({x:cx+Math.random()*12-6,y:row0+cy-5,age:0})}
   }
   function drawLanturn() {
@@ -306,6 +321,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       sg.globalCompositeOperation = "destination-out";
       const g = sg.createRadialGradient(open.x, open.y, open.r * 0.2, open.x, open.y, open.r);
       g.addColorStop(0, `rgba(0, 0, 0, ${open.p.toFixed(2)})`); g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      sg.fillStyle = g; sg.fillRect(0, 0, G.W, G.H);
+    }
+    for (const o of wrecks.lights()) {
+      sg.globalCompositeOperation = "destination-out";
+      const g = sg.createRadialGradient(o.x, o.y, o.r * 0.3, o.x, o.y, o.r);
+      g.addColorStop(0, `rgba(0, 0, 0, ${o.p.toFixed(2)})`); g.addColorStop(1, "rgba(0, 0, 0, 0)");
       sg.fillStyle = g; sg.fillRect(0, 0, G.W, G.H);
     }
     if (lan.on) {
@@ -418,6 +439,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     boxed(kyo, kyo.box, -kyo.v);
     boxed(secrets.pool, secrets.pool.body || secrets.clearing());
+    for (const [w, b] of wrecks.bodies()) boxed(w, b);
     for (const b of secrets.balls) if (!b.done) add(b, b.x * G.cw, (b.wy - 1) * G.ch, 44 * k, 40 * k, 0, Infinity);
     const S = fishy.school;
     if (S) add(S, S.x + S.w / 2, S.y + S.h / 2, S.w, S.h, S.dir * 2 * k, S.w * S.h, (dx, dy) => { S.x += dx; S.y += dy; });
@@ -511,7 +533,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // How far the rock reaches in from one side (0 left, 1 right) at a row of the dive
   const reefAt = (wy, side) => { if (!reef) return 0; const i = Math.round(wy) - reef.r0; return i >= 0 && i < reef.w[side].length ? reef.w[side][i] : 0; };
   function buildReef() {
-    const rows = section.offsetHeight / G.ch, r0 = Math.round(rows * 0.27), r1 = Math.round(rows * 0.66), most = G.cols * (G.W < 760 ? 0.1 : 0.13);
+    const rows = section.offsetHeight / G.ch, size = [G.cols, G.rows, rows].join();
+    if (reef?.size === size) return;
+    const r0 = Math.round(rows * 0.27), r1 = Math.round(rows * 0.66), most = G.cols * (G.W < 760 ? 0.1 : 0.13);
     const w = [[], []], ledges = [], kelps = [];
     for (const side of [0, 1]) {
       // (terraces: a shelf holds its width for a stretch, then the rock steps out into a
@@ -548,39 +572,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       l.coral = Math.random() < 0.7 ? ["fan", "tube", "weed"][rnd(0, 2)] : null;
       l.cx = l.from + Math.floor(Math.random() * Math.max(1, span - 5));
     }
-    reef = { r0, w, ledges, kelps };
-  }
-  function drawReef(row0, t) {
-    if (!reef) return;
-    const day = isLight(), rock = day ? [84, 100, 108] : [104, 124, 134];
-    for (let y = 0; y < G.rows; y++) {
-      const wy = Math.round(row0 + y), i = wy - reef.r0;
-      if (i < 0 || i >= reef.w[0].length) continue;
-      for (const side of [0, 1]) {
-        const ww = reef.w[side][i], below = reef.w[side][i + 1] ?? 0;
-        if (!ww) continue;
-        for (let k2 = 0; k2 < ww; k2++) {
-          const x = side ? G.cols - 1 - k2 : k2;
-          if (k2 === ww - 1) {
-            // (the rock face: leaning the way the wall goes)
-            const d = below - ww, g = d > 0 ? (side ? "/" : "\\") : d < 0 ? (side ? "\\" : "/") : "|";
-            G.putRgb(x, y, g, mix(bg, rock, 0.7));
-          } else {
-            // (solid rock: speckled, darker further in)
-            const h = (Math.imul(x, 2654435761) ^ Math.imul(wy, 40503)) >>> 0, deep = Math.min(1, (ww - 1 - k2) / 6);
-            G.putRgb(x, y, "#%=:-.".charAt(h % 6), mix(bg, rock, 0.34 - deep * 0.16));
-          }
-        }
-      }
-    }
-    // Ledge tops, and the coral on them
-    for (const l of reef.ledges) {
-      const y = Math.round(l.wy - 1 - row0);
-      if (y < -4 || y > G.rows) continue;
-      for (let k2 = l.from; k2 < l.to; k2++) G.putRgb(l.side ? G.cols - 1 - k2 : k2, y, "_", mix(bg, rock, 0.6));
-      if (l.coral && !l.bed) { const f = FLOOR[l.coral]; stamp(f.rows, l.side ? G.cols - 1 - l.cx - f.rows[0].length : l.cx, y, mix(bg, f.c, 0.7)); }
-    }
-    drawKelp(row0, t, false);
+    reef = { size, r0, w, ledges, kelps };
   }
   function drawKelp(row0, t, front) {
     if (!reef) return;
@@ -948,14 +940,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
      the way the games show it, and a dark patch marks where you dove in ---------- */
   const bannerEl = section.querySelector("[data-banner]");
   // Route 28 nods to the class of 2028. Boundaries use the same world grid as reef.js.
+  const POINT = matchMedia("(hover: none)").matches ? "Tap" : "Point at", SUNK = { 1: "this-pond", 3: "caleb", 4: "thermistordaq" };
   const habitats = [
-    [0, "Sunlit Shallows", .053, "Swim down through seven habitats, or choose a stop above."],
-    [.13, "Fan Reef", .21, "Look for bubble trails rising through the coral."],
+    [0, "Sunlit Shallows", .053, "Three of my projects sank down here. Look for them at stops 2, 4 and 5."],
+    [.13, "Fan Reef", .21, POINT + " the bubble to see the project inside."],
     [.30, "Kelp Forest", .40, "Brush the kelp to stir up a wild encounter."],
-    [.48, "Sunken Arch", .555, "Look for the broken arch and the sunken clock tower."],
-    [.62, "Glow Vents", .67, "Trail your pointer or tap to light the plankton."],
+    [.48, "Sunken Arch", .555, POINT + " the car under the arch to see CALEB."],
+    [.62, "Glow Vents", .67, POINT + " the circuit board to see ThermistorDAQ."],
     [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
-    [.92, "Lantern Cove", .95, "Open the golden chest, then visit the lakeside daycare."]
+    [.92, "Lantern Cove", .95, "Open the golden chest, then say hi in the dome."]
   ];
   const nav = document.createElement("nav");
   nav.className = "dive-nav";
@@ -978,7 +971,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   view.append(nav);
   picker.addEventListener("change", () => {
     const {H} = depthAt(), height = G.H || view.clientHeight;
-    const destination = Math.max(0, Math.min(H-height, +picker.value === 0 ? 0 : habitats[+picker.value][2]*H-height/2));
+    const destination = Math.max(0, Math.min(H-height, +picker.value === 0 ? 0 : ((SUNK[picker.value]&&wrecks.stop(SUNK[picker.value],H))||habitats[+picker.value][2])*H-height/2));
     window.scrollTo({top: section.offsetTop + destination, behavior: reduceMotion.matches ? "instant" : "smooth"});
   });
   const habitatAt = f => Math.max(0, habitats.findLastIndex(([limit]) => f >= limit));
@@ -1038,8 +1031,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     gauge.style.setProperty("--p", p.toFixed(4));
     gauge.querySelector("b").textContent = `${m.toLocaleString()} m`;
     gauge.querySelector("i").textContent = "0" + (z+1) + " / 07";
-    // (the water gets bluer the deeper it goes, then lets up by the daycare)
-    const colors=isLight()?"#cbfff0,#70c5ce 22%,#367799 49%,#102e50 68%,#081937 86%,#205560":"#12616b,#093747 21%,#142d52 48%,#091938 67%,#040f24 86%,#103442";
+    // (the water gets bluer the deeper it goes, then lets up by the seabed)
+    const colors=isLight()?WATER.light:WATER.dark;
     view.style.background="linear-gradient("+colors+") 0 "+(-top)+"px / 100% "+H+"px no-repeat";
   }
   function placeTicks(H) {
@@ -1161,6 +1154,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     buildReef();
     shoals.layout(section.offsetHeight, k, reef.ledges);
     secrets.layout(section.offsetHeight, k, reef.ledges);
+    wrecks.layout(section.offsetHeight);
+    nest.layout(section.offsetHeight);
     buildRuins();
     placeFishy();
     const kinds = ["fan", "tube", "weed", "star", "shell", "fan", "star", "weed"];
@@ -1219,7 +1214,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const HANDS = { fierce: (n) => `${n} is thrashing about!`, small: (n) => `${n} is wriggling in your hand!`, calm: (n) => `${n} came along with you!`, sits: (n) => `You picked ${n} up!` };
   const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
   let pulse = null, wakeTick = -1;
+  // (a wreck: it's a click, so a finger that's scrolling past doesn't set it off)
+  let pressed;
+  canvas.addEventListener("click", (e) => { if (pressed !== undefined) wrecks.press(pressed, e.pointerType === "touch"); pressed = undefined; });
   canvas.addEventListener("pointerdown", (e) => {
+    pressed = undefined;
     const p = at(e);
     if (!reduceMotion.matches) {
       const top = depthAt().top;
@@ -1239,6 +1238,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const hit = whoAt(p);
     if(!hit?.m&&lan.on&&e.pointerType!=="mouse"){lan.aim={x:p.x,y:p.y};lan.aimT=50;if(reduceMotion.matches)redraw()}
     const h = hit?.sure ? null : secrets.at(p);
+    pressed = hit?.sure || h ? undefined : wrecks.at(p) || null;
+    if (pressed) return;
     if (!hit || h || hit.fixed) {
       if (h) { if (h.hit) h.hit(); else { sfx("bubble"); dexSay(h.id, h.name); } if (reduceMotion.matches) redraw(); return; }
       if (hit) tapped(hit.s);
@@ -1301,10 +1302,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       h.vy += (((p.y - h.y) / dt) * TICK_MS - h.vy) * 0.5;
       Object.assign(h, { x: p.x, y: p.y, t: now });
       redraw();
-    } else { const who = whoAt(p); canvas.style.cursor = who?.sure && !who.fixed ? "grab" : who?.fixed || secrets.at(p) ? "pointer" : who ? "grab" : ""; }
+    } else { const who = whoAt(p), w = e.pointerType === "mouse" && wrecks.point(p); canvas.style.cursor = who?.sure && !who.fixed ? "grab" : who?.fixed || secrets.at(p) || w ? "pointer" : who ? "grab" : ""; }
     if (!held && e.pointerType === "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = Infinity; if (reduceMotion.matches && lan.on) redraw(); }
   });
-  canvas.addEventListener("pointerleave", () => { ptr = null; if (lan.aimT === Infinity) lan.aim = null; });
+  canvas.addEventListener("pointerleave", () => { ptr = null; wrecks.point(null); if (lan.aimT === Infinity) lan.aim = null; });
   function letGo() {
     if (held) {
       const m = held, h = m.hold, still = performance.now() - h.t > 90, cap = 40 * k;
@@ -1351,6 +1352,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     stepSeaweed(top);
     shoals.step(top, ptr);
     secrets.step(top);
+    nest.step();
     quake *= 0.84; if (quake < 0.3) quake = 0;
     shocks = shocks.filter((s) => tick - s.t < 30);
     stepFishy(top);
@@ -1458,20 +1460,23 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     p.y += clear({ x: A.x + p.x, y: A.y + p.y, w: A.w, h: A.h }, { x: B.x + q.x, y: B.y + q.y, w: B.w, h: B.h, full: l === 10 }, sides[s].side);
   }
   function draw() {
+    if (!G.cols) return; // (not laid out yet)
     if (section.hidden) return;
     const { INK } = G, t = tick, { top, H } = depthAt();
     if (reduceMotion.matches) { stepAbyss(top, H); for (let i = 0; i < 12; i++) roomy(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); secrets.still(top); } // (no ticking then, so it keeps up here)
     G.clear();
+    wrecks.draw(top, H);
+    nest.draw(top, tick);
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
     const tide = tick + sub; // (time between ticks too, so the water glides; it stands still with reduced motion)
-    towers(G, top, H, tide, isLight());
+    scene(top, H, tide, isLight(), { reef, chest: chest.depth, ruins });
     drawBeams(row0, floor, tide, sl);
     drawWater(row0, floor, tide);
     // Where it dove in: the surface overhead
     const sy = 1 - row0;
     if (sy > -1) for (let x = 0; x < G.cols; x++) G.put(x, sy + (Math.sin(x * 0.25 + tide * 0.3) > 0.4 ? -1 : 0), "~", INK.foam);
     drawDiveSpot(Math.round(sy) + 1, tide);
-    // The bottom: sand, pebbles and kelp, and the daycare just past it
+    // The bottom: sand, pebbles and kelp, and the dome
     const fy = floor - row0;
     if (fy - 26 < G.rows) {
       for (let x = 0; x < G.cols; x++) {
@@ -1488,7 +1493,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       }
     }
     seabed(G,top,H,tide,isLight());
-    drawReef(row0, tide);
+    drawKelp(row0, tide, false);
     drawCritters(row0, fy, t);
     drawRuins(row0, H, tide);
     const now=tick+sub;
@@ -1565,6 +1570,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // (kelp and seaweed go behind them: typed across a face they'd look like a mistake)
     drawKelp(row0, tide, true);
     drawSeaweed(row0, tide);
+    wrecks.clear(top);
     G.sample();
     acts?.paint(G.putRgb);
     abyss?.paint(G.putRgb);
@@ -1593,6 +1599,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     if (spout >= 0 && whale.x != null) { const [x, y, w, h] = whaleBox(top, H); playMove("WATER SPOUT", spout + sub, { cx: (x + w * 0.4) / G.cw, cy: (y + h / 2) / G.ch, rx: w / 2 / G.cw, ry: h * 0.42 / G.ch, dir: 1 }, G.putRgb, isLight()); }
     secrets.front(tide);
+    wrecks.front();
+    nest.front(top);
     shoals.lights(top, tide);
     drawShocks(top);
     // HORSEA squirting water out of its snout
@@ -1693,24 +1701,35 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   // The dive and the page are two places. Scrolling stops at the seabed; the cove's door, a link or an
   // address inside the page leads out of the water, and then the dive is put away
+  let spot = 1;
   function ashore() {
     if (section.hidden) return;
     letGo(); cancelAnimationFrame(rafId);
+    wrecks.off(wrecks.on, true);
+    // (where it was left, for the way back; the address is the page's own again, so a reload stays on it)
+    spot = depthAt().p;
+    try { sessionStorage.setItem("water", spot.toFixed(4)); } catch { /* storage blocked */ }
+    const u = new URL(location.href);
+    u.searchParams.delete("dive"); u.searchParams.delete("depth");
+    history.replaceState(null, "", u);
     section.hidden = true;
     window.dispatchEvent(new Event("resize")); // (the page is laid out only now)
   }
   const inPage = () => { const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))); return el && !section.contains(el) ? el : null; };
   document.addEventListener("ashore", ashore);
-  // And back in again, at the seabed by the door
+  // And back in again, at the very spot it was left, in a rush of bubbles
   document.addEventListener("underwater", () => {
     if (!section.hidden || !initialized) return;
     section.hidden = false;
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     layout();
-    scrollTo({ top: section.offsetTop + section.offsetHeight, behavior: "instant" });
+    scrollTo({ top: section.offsetTop + spot * (section.offsetHeight - G.H), behavior: "instant" });
+    if (!reduceMotion.matches) for (let i = 0; i < 6; i++) burst([G.W * (0.1 + i * 0.15), G.H * (0.2 + Math.random() * 0.6), 60, 20], 9, depthAt().top);
     draw(); start();
-    door.focus({ preventScroll: true });
+    (spot > 0.97 ? door : wrecks.list.find((w) => w.id === from)?.link || picker).focus({ preventScroll: true });
+    from = null;
   });
+  window.addEventListener("popstate", () => { if (from && section.hidden && !inPage()) document.dispatchEvent(new Event("underwater")); });
   window.addEventListener("hashchange", () => { const el = inPage(); if (el && !section.hidden) { ashore(); el.scrollIntoView(); } });
   // (scrolling on at the bottom points out the door)
   const bottom = () => !section.hidden && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
@@ -1743,6 +1762,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (section.hidden) return; // (already out of the water)
     layout();
     initialized=true;
+    wrecks.ready.then(redraw);
     shine();
     if (lucky && !allShiny) say(`Huh? A shiny ${lucky.name} is down here!`, 5000);
     draw();

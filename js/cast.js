@@ -324,7 +324,7 @@ export const LUGIA = sprite("lugia.png", [0, 40, 475, 430], {
   },
 });
 
-/* ---------- Deep-water Pokémon, for the dive down to the daycare (js/deep.js) ---------- */
+/* ---------- Deep-water Pokémon, for the dive (js/deep.js) ---------- */
 // They swim as whole puppets (all four face left in their art)
 // HORSEA: its back fin flutters fast, the way a seahorse's does, and it sways above the curl of
 // its tail, leaning in when it darts ahead (rig in the artwork's own pixels)
@@ -371,6 +371,67 @@ export const WISHIWASHI_SCHOOL = sprite("wishiwashi-school.png", [33, 109, 442, 
 export const KYOGRE = sprite("kyogre.png", [22, 139, 453, 336], { marks: [[62, 37], [87, 58], [212, 62], [187, 12], [87, 137], [162, 137], [237, 112], [262, 137], [287, 155], [312, 125]] });
 // Up on the pond: SUICUNE running across it, PELIPPER bringing the mail
 export const SUICUNE = sprite("suicune.png", [22, 30, 453, 444]);
+// The one at the mountain river, in the dusk: it bows its head to drink
+export const RIVER_SUICUNE = sprite("suicune.png", [22, 30, 453, 444], { art: true, pad: 40, dusk: "rgba(70, 50, 100, 0.1)",
+  eyes: [[69, 191, 6, "head"]],
+  parts: [
+    part("head", "front", [114, 204], [[24, 240], [24, 200], [40, 168], [42, 130], [105, 42], [160, 24], [186, 28], [168, 82], [136, 130], [138, 142], [104, 166], [96, 186], [98, 212], [96, 232], [80, 246], [60, 244]],
+      { patch: [[[90, 178], [124, 184], [128, 226], [104, 234], [88, 226]], [112, 198]] }),
+  ],
+  pose: (st) => ({ head: { r: -(st.sip || 0) * 0.62 + Math.sin((st.t || 0) * 0.04) * 0.02, dx: -(st.sip || 0) * 14, dy: (st.sip || 0) * 26 } }),
+});
+// Who else lives in the valley (js/meadow.js says what they do there)
+const DUSK = "rgba(120, 60, 60, 0.08)";
+export const SAWSBUCK = sprite("sawsbuck.png", [50, 0, 425, 475], { art: true, pad: 50, dusk: DUSK,
+  eyes: [[309, 147, 7, "head"]],
+  parts: [
+    part("tail", "back", [124, 246], [[76, 252], [122, 230], [130, 262], [112, 288], [76, 288]]),
+    part("head", "front", [320, 202], [[222, 0], [425, 0], [425, 85], [394, 96], [394, 128], [352, 142], [350, 192], [344, 204], [284, 204], [290, 182], [244, 180], [238, 150], [262, 128], [222, 90]],
+      { patch: [[[288, 184], [348, 184], [348, 214], [286, 214]], [318, 188]] }),
+    part("ear", "front", [342, 128], [[334, 136], [342, 110], [360, 98], [394, 96], [394, 126], [352, 140]], { parent: "head" }),
+  ],
+  pose: (st) => ({ head: { r: st.look || 0 }, ear: { r: st.ear || 0 }, tail: { r: Math.sin((st.t || 0) * 0.11) * 0.12 } }),
+});
+export const ODDISH = sprite("oddish.png", [36, 16, 438, 460], { art: true, pad: 50, dusk: DUSK,
+  eyes: [[98, 244, 8, "body"], [166, 261, 8, "body"]],
+  parts: [
+    part("footL", "back", [98, 362], [[58, 352], [124, 360], [126, 434], [58, 434]], { parent: "body" }),
+    part("footR", "back", [166, 376], [[138, 371], [198, 371], [200, 458], [138, 458]], { parent: "body" }),
+    part("body", "back", [148, 206], [[36, 190], [100, 204], [150, 203], [186, 221], [206, 235], [250, 258], [264, 345], [198, 371], [138, 371], [124, 362], [58, 352], [36, 300]]),
+    part("leaves", "front", [150, 212], [[60, 16], [438, 16], [438, 282], [300, 284], [246, 258], [206, 237], [186, 223], [150, 205], [118, 204], [60, 150]]),
+  ],
+  // (up: 0 is planted with only the leaves showing, 1 is standing on its own feet)
+  pose(st) {
+    const up = st.up ?? 1, w = Math.sin(st.step || 0) * 0.28;
+    return { leaves: { r: Math.sin((st.t || 0) * 0.07) * 0.045 + (st.sway || 0) }, body: { sy: Math.max(0.02, up), hide: up < 0.04 }, footL: { r: w, hide: up < 0.3 }, footR: { r: -w, hide: up < 0.3 } };
+  },
+});
+export const JUMPLUFF = sprite("jumpluff.png", [96, 16, 380, 458], { art: true, pad: 30, dusk: DUSK,
+  eyes: [[141, 266, 9], [191, 259, 9]],
+  parts: [
+    part("top", "back", [228, 210], [[134, 16], [322, 16], [322, 186], [242, 196], [238, 208], [218, 208], [214, 196], [134, 186]]),
+    part("puff", "front", [268, 340], arc(312, 385, 66, 66, 0, Math.PI * 2), { patch: [[[250, 330], [285, 335], [288, 385], [262, 398], [250, 380]], [240, 350]] }),
+  ],
+  pose: (st) => ({ top: { r: Math.sin((st.t || 0) * 0.09) * 0.09 }, puff: { r: Math.sin((st.t || 0) * 0.09 + 1.6) * 0.1 } }),
+});
+export const BIBAREL = sprite("bibarel.png", [16, 45, 460, 430], { art: true, pad: 60, dusk: DUSK,
+  eyes: [[252, 106, 9, "head"], [308, 106, 9, "head"]],
+  parts: [
+    part("tail", "back", [172, 312], [[16, 145], [150, 148], [200, 205], [193, 250], [172, 300], [156, 345], [152, 398], [56, 362], [10, 270]]),
+    part("head", "front", [288, 182], [[180, 45], [396, 45], [396, 165], [362, 178], [332, 180], [290, 190], [244, 180], [214, 178], [180, 165]],
+      { patch: [[[214, 150], [362, 150], [366, 192], [210, 192]], [228, 200]] }),
+  ],
+  pose: (st) => ({ tail: { r: st.tail || 0 }, head: { r: st.tilt || 0, dy: (st.chew || 0) * 7 } }),
+});
+export const BRAVIARY = sprite("braviary.png", [16, 35, 460, 440], { art: true, pad: 90, dusk: DUSK,
+  eyes: [[100, 302, 6]],
+  parts: [
+    part("farWing", "back", [186, 212], [[16, 40], [70, 35], [172, 118], [202, 204], [184, 216], [150, 198], [80, 182], [16, 80]]),
+    part("wing", "front", [224, 246], [[460, 28], [400, 48], [300, 88], [244, 165], [200, 220], [200, 262], [262, 264], [300, 274], [330, 252], [385, 222], [460, 130]],
+      { patch: [[[208, 234], [288, 238], [296, 272], [214, 276]], [250, 292]] }),
+  ],
+  pose(st) { const f = st.flap || 0; return { wing: { r: 0.12 - f * 0.42, sy: 1 - Math.abs(f) * 0.06 }, farWing: { r: -0.1 + f * 0.4 } }; },
+});
 export const PELIPPER = sprite("pelipper.png", [27, 22, 447, 453]);
 // What can be fished out of the pond (all face left; shiny colors measured from the official
 // shiny artwork: a gold MAGIKARP, a purple REMORAID, a purple FEEBAS)
@@ -485,6 +546,13 @@ function rig(d) {
   if (d.lift) {
     fg.globalCompositeOperation = "source-atop";
     fg.fillStyle = `rgba(255, 255, 255, ${d.lift})`;
+    fg.fillRect(0, 0, d.w, d.h);
+    fg.globalCompositeOperation = "source-over";
+  }
+  // (in another light: the mountains' dusk, see js/vale.js)
+  if (d.dusk) {
+    fg.globalCompositeOperation = "source-atop";
+    fg.fillStyle = d.dusk;
     fg.fillRect(0, 0, d.w, d.h);
     fg.globalCompositeOperation = "source-over";
   }

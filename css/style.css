@@ -371,7 +371,7 @@ a:hover { color: var(--link); }
 .way { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; z-index: 60; pointer-events: none; }
 .tide-in body::after, .way-in body::after { content: ""; position: fixed; inset: 0; z-index: 49; background: var(--bg); }
 
-/* ---------- Under the pond, above the daycare (js/deep.js; only after diving in) ---------- */
+/* ---------- Under the pond, above the projects (js/deep.js; only after diving in) ---------- */
 .deep { position: relative; height: 260vh; }
 .deep__view { position: sticky; top: 0; height: 100vh; height: 100svh; }
 .deep canvas { display: block; width: 100%; height: 100%; }
@@ -1157,21 +1157,6 @@ a:hover { color: var(--link); }
 .prize,.daydoor{background:#09192eeb;padding:7px 10px;border:1px solid currentColor;white-space:nowrap;text-decoration:none;border-radius:4px}
 .daydoor{left:36%;color:#a3ffe6}
 @media(prefers-reduced-motion:reduce){.treasure::before{transition:none}}
-#daycare{margin:0 0 2rem;border:1px solid var(--rule);border-radius:12px;overflow:hidden;scroll-margin-top:5rem}
-.yard-title,.yard-tools{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.75rem 1rem}
-.yard-title strong{font:1.35rem var(--serif-display)}
-.yard-title span,#daycare button,#daycare p{font:12px var(--mono)}
-.yard-field{position:relative;background:linear-gradient(#112937,#204b50 69%,#18483e 70%,#112f2d);height:clamp(170px,32vw,226px)}
-.yard-field canvas,.yard-babies{position:absolute;width:100%;height:100%;inset:0}
-.yard-babies{display:flex}
-.yard-babies button{flex:1;border:0;background:transparent;color:#defff2;padding:0 0 .5rem;display:flex;align-items:flex-end;justify-content:center}
-#daycare button{cursor:pointer}
-.yard-babies button[aria-pressed=true]{box-shadow:inset 0 -3px #9ae4bc;color:#ffdf86}
-.yard-tools{justify-content:center;flex-wrap:wrap;padding:12px 4px 6px}
-.yard-tools button{background:transparent;color:var(--text);border:1px solid var(--rule);padding:8px;border-radius:6px}
-.yard-tools button:hover{background:var(--text);color:var(--bg)}
-#daycare p{margin:4px 8px 14px;text-align:center;color:var(--muted);line-height:1.5}
-@media(max-width:480px){#daycare button{font-size:10px}.yard-tools button{padding:7px 5px}}
 
 .menuKey,.pdf,.jump,.delivery{color:var(--text);font: .83rem var(--mono);background:color-mix(in srgb,var(--ink-water) 12%,var(--bg));border:1px solid var(--rule);border-radius:9px;cursor:pointer}
 .menuKey,.jump,.delivery{min-height:44px;padding:.8rem 1rem}

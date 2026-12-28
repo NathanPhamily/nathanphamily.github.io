@@ -1,0 +1,456 @@
+// The mountains beside the pond: a river bending through a meadow at the end of the day, with the
+// last sun on the peaks. Drawn by the route's rules (js/route.js): a character and a colour for
+// each cell over a flat wash, stepped tones, an outline round each shape and few marks inside.
+// The scenery is worked out once; the clouds, mist, water, grass and whoever's there move over it
+import { createGrid } from "./ascii.js";
+import { RIVER_SUICUNE, SWABLU, loadCast } from "./cast.js";
+import { createMeadow } from "./meadow.js";
+import { sfx } from "./sound.js";
+
+const hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const sm = (t) => t * t * (3 - 2 * t);
+const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi), a = hs(xi, yi), b = hs(xi + 1, yi), c = hs(xi, yi + 1), d = hs(xi + 1, yi + 1); return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; };
+const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.03, y * 2.03) * 0.3 + vn(x * 4.1, y * 4.1) * 0.15;
+const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), st = (a, b, x) => sm(cl((x - a) / (b - a)));
+const mix = (a, b, t) => { t = cl(t); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+const pack = (c) => (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]);
+const code = (s) => s.charCodeAt(0);
+
+// The four times of day. sky: from the top down to the peaks; rock: the peaks from shade to full
+// light; far: the haze at their feet; water: far, middle and near. grade: what the hour does to
+// everything drawn in the meadow, whose own colours are the evening's
+const shift = (m, a, sat) => (c) => { const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return [0, 1, 2].map((k) => Math.max(0, Math.min(255, (g + (c[k] - g) * sat) * m[k] + a[k]))); };
+const LOOKS = {
+  morning: { sky: [[132, 164, 204], [186, 202, 222], [246, 218, 206], [255, 226, 178]], rock: [[104, 104, 146], [130, 120, 156], [170, 142, 160], [226, 176, 158], [248, 206, 172], [255, 232, 196]], far: [206, 190, 202], mist: [244, 224, 214], cloud: [255, 240, 226], water: [[222, 212, 208], [142, 162, 186], [78, 100, 128]], glint: [255, 244, 228], tip: [240, 224, 160], grade: shift([1.1, 1.16, 1.2], [10, 12, 14], 0.95), fly: 0.35 },
+  day: { sky: [[74, 142, 208], [120, 180, 224], [176, 214, 232], [218, 234, 230]], rock: [[86, 104, 136], [104, 122, 148], [132, 144, 158], [168, 172, 172], [206, 206, 196], [246, 246, 238]], far: [160, 188, 206], mist: [226, 236, 236], cloud: [255, 255, 255], water: [[190, 218, 228], [92, 158, 190], [40, 98, 140]], glint: [246, 254, 255], tip: [236, 238, 140], grade: shift([1.12, 1.42, 1.12], [8, 12, 6], 1.3), fly: 0 },
+  evening: { sky: [[148, 176, 206], [196, 207, 218], [240, 217, 197], [250, 201, 164]], rock: [[92, 78, 116], [128, 88, 116], [186, 104, 96], [232, 132, 84], [250, 168, 104], [255, 203, 140]], far: [178, 140, 152], mist: [226, 196, 188], cloud: [255, 232, 212], water: [[206, 190, 190], [118, 132, 156], [58, 72, 100]], glint: [252, 238, 226], tip: [226, 198, 118], grade: (c) => c, fly: 1 },
+  night: { sky: [[10, 18, 44], [18, 32, 66], [32, 52, 90], [52, 76, 112]], rock: [[26, 36, 66], [34, 46, 78], [46, 60, 94], [70, 88, 122], [100, 120, 152], [150, 168, 192]], far: [44, 62, 96], mist: [92, 116, 148], cloud: [96, 116, 156], water: [[66, 90, 124], [30, 50, 86], [14, 26, 52]], glint: [190, 212, 236], tip: [120, 156, 150], grade: shift([0.36, 0.5, 0.82], [2, 6, 18], 0.62), fly: 1.7 },
+};
+const STEPS = [0, 0.45, 0.78, 1];
+const skyIn = (L, k) => { for (let i = 1; i < 4; i++) if (k <= STEPS[i]) return mix(L.sky[i - 1], L.sky[i], (k - STEPS[i - 1]) / (STEPS[i] - STEPS[i - 1])); return L.sky[3]; };
+const MOON = [0.29, 0.13];
+const GROUND = [[128, 124, 70], [106, 112, 60], [84, 98, 52], [64, 84, 46], [48, 70, 40], [36, 56, 35], [26, 43, 30], [18, 32, 25]];
+const MEADOW = 0.47, HAZE = 0.455, RIVER = 0.537;
+// Peaks: where, how high (as a share of the height down), how wide. The tall one stands off centre
+const PEAKS = [[-0.09, 0.33, 0.08], [0.02, 0.3, 0.09], [0.115, 0.335, 0.07], [0.3, 0.285, 0.075], [0.365, 0.33, 0.05], [0.47, 0.245, 0.07], [0.545, 0.135, 0.12], [0.6, 0.215, 0.07], [0.665, 0.18, 0.105], [0.735, 0.255, 0.09], [0.86, 0.32, 0.08], [0.95, 0.285, 0.1], [1.08, 0.31, 0.08]];
+// The river: where its middle is and how wide, from the far bend down to the near bank
+function river(v) {
+  const t = cl((v - RIVER) / (1 - RIVER));
+  return [0.52 + 0.17 * Math.sin(t * 5.6 + 0.35) * Math.pow(1 - t, 0.75) - 0.3 * Math.pow(t, 1.5), 0.012 + 0.17 * Math.pow(t, 0.95) + 0.13 * t * t];
+}
+
+// Smoothing a map of steps: each cell takes the commonest step around it, so shapes come out whole,
+// with clean edges and no stray cells (255 is nothing there)
+function tidy(map, w, h, times, rx = 1) {
+  const n = new Uint8Array(12);
+  for (; times > 0; times--) {
+    const from = map.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (from[i] === 255) continue;
+      n.fill(0); let best = from[i];
+      for (let b = -1; b <= 1; b++) for (let a = -rx; a <= rx; a++) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = from[Y * w + X]; if (q !== 255 && ++n[q] > n[best]) best = q; }
+      map[i] = best;
+    }
+  }
+  return map;
+}
+
+// view: which part of the valley the screen shows, from `left`, `span` of it wide (a phone sees
+// the middle of it, rather than all of it squeezed in). asp: a cell's width over its height
+function build(cols, rows, asp, { left, span }, L) {
+  const TONES = L.rock, skyAt = (k) => skyIn(L, k); let grade = null;
+  const n = cols * rows, wide = cols / span, U = (x) => left + (x / cols) * span, X = (u) => ((u - left) / span) * cols;
+  const S = { chars: new Uint16Array(n).fill(32), rgb: new Int32Array(n), wash: new Uint8ClampedArray(n * 4), wet: new Uint8Array(n), hot: new Uint8Array(n), sky: new Uint8Array(n), tips: [], stars: [], U, X, wide };
+  const { chars, rgb, wash, wet } = S;
+  const set = (x, y, w, g, col) => {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    const i = y * cols + x;
+    if (grade) { if (w) w = grade(w); if (col) col = grade(col); }
+    if (w) { wash[i * 4] = w[0]; wash[i * 4 + 1] = w[1]; wash[i * 4 + 2] = w[2]; wash[i * 4 + 3] = 255; }
+    if (g != null) { chars[i] = code(g); if (col) rgb[i] = pack(col); }
+  };
+  // Each peak: a ridge winding down from its summit, the side toward the sun lit and the other in
+  // shade, with spurs running off it. The tallest thing at a spot is the one you see
+  const at = (u) => {
+    let c = 0.43, who = null;
+    for (const p of PEAKS) {
+      const [pu, pv, w] = p, d = Math.abs(u - pu) / w;
+      if (d >= 1.6) continue;
+      const v = pv + ((0.44 - pv) * Math.pow(d, 0.9)) / 1.25 + (vn(u * 60, pu * 40) - 0.5) * 0.024 * Math.min(1, d * 6);
+      if (v < c) { c = v; who = p; }
+    }
+    return [c, who];
+  };
+  const toneOf = (u, v) => {
+    const [c, p] = at(u);
+    if (!p || v < c) return 0;
+    const [pu, pv, w] = p, down = (v - pv) / (0.44 - pv);
+    const ridge = pu + w * (0.1 * Math.sin(down * 9 + pu * 40) + 0.24 * down * (hs(pu * 90, 1) - 0.35)), side = (u - ridge) / w;
+    // (spurs: long folds slanting away from the ridge, their upper faces catching the light)
+    const fold = (Math.abs(side) * 2.5 - down * 2.1 + vn(u * 30, v * 12) * 0.55 + 9) % 1, lit = side < 0;
+    let k = lit ? (fold < 0.62 ? 5 : 3) : fold < 0.3 ? 3 : 1;
+    if (Math.abs(side) < 0.045 + down * 0.03 && down < 0.72) k = lit ? 5 : 4;
+    // (the sun's already off the lower slopes)
+    const dusk = v + (vn(u * 16, 4) - 0.5) * 0.05 + (lit ? 0 : 0.018);
+    if (dusk > 0.375) k = lit && fold < 0.5 ? 1 : 0; else if (dusk > 0.335) k = Math.min(k, 2); else if (dusk > 0.29) k = Math.min(k, 4);
+    return k;
+  };
+  const crest = Float32Array.from({ length: cols }, (_, x) => at(U(x))[0]), top = Int16Array.from(crest, (c) => Math.ceil(c * rows));
+  const line = (x, y) => { const l = top[Math.max(0, x - 1)], r = top[Math.min(cols - 1, x + 1)]; return r < y ? "/" : l < y ? "\\" : "-"; };
+  const low = Math.ceil((MEADOW + 0.03) * rows), rock = new Uint8Array(cols * low);
+  for (let y = 0; y < low; y++) for (let x = 0; x < cols; x++) rock[y * cols + x] = y < top[x] ? 255 : toneOf(U(x), y / rows);
+  tidy(rock, cols, low, 3, 2);
+  for (let y = 0; y < low; y++) for (let x = 0; x < cols; x++) {
+    const v = y / rows, i = y * cols + x, k = rock[i];
+    if (k === 255) { set(x, y, skyAt(v / 0.42), " "); S.sky[i] = 1; continue; }
+    const w = mix(TONES[k], L.far, (Math.round(st(0.36, HAZE, v) * 4) / 4) * 0.6), l = x ? rock[i - 1] : k, q = x < cols - 1 ? rock[i + 1] : k, edge = y === top[x];
+    set(x, y, w, edge ? line(x, y) : l !== 255 && l < k && k > 2 ? "/" : q !== 255 && q < k && k > 2 ? "\\" : " ", mix(w, [70, 40, 62], edge ? 0.5 : 0.3));
+  }
+  // (stars, and the moon over the lower peaks)
+  if (L === LOOKS.night) {
+    const mx = Math.round(X(MOON[0])), my = Math.round(MOON[1] * rows), ry = Math.max(3, rows * 0.032), rx = ry / asp;
+    for (let y = 0; y < low; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x; if (!S.sky[i]) continue;
+      const d = Math.hypot((x - mx) / rx, (y - my) / ry), h = hs(x * 1.7, y * 3.3);
+      if (d < 1) { const sea = vn(x * 0.32 + 5, y * 0.55) > 0.62, w = sea ? [206, 212, 208] : [246, 242, 220]; set(x, y, w, sea ? "." : " ", [170, 178, 184]); S.sky[i] = 2; }
+      else { if (d < 3.4) set(x, y, mix(skyAt(y / rows / 0.42), [150, 172, 204], Math.round((1 - (d - 1) / 2.4) * 4) / 4 * 0.34)); if (h < 0.011 && d > 1.4 && y > rows * 0.095) { set(x, y, null, h < 0.0022 ? "+" : h < 0.005 ? "*" : ".", h < 0.005 ? [250, 246, 224] : [160, 180, 214]); S.stars.push(i); } }
+    }
+  }
+  const peakIn = (u, v) => v >= at(u)[0];
+  // the meadow and the river through it
+  grade = L.grade;
+  const y0 = Math.floor(MEADOW * rows), land = new Uint8Array(cols * (rows - y0));
+  for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const t = (y / rows - MEADOW) / (1 - MEADOW), deep = Math.log(1 + t * 9) * 3.1, u = U(x) - 0.55;
+    const roll = fbm((u * 5.2) / (0.35 + t * 0.9) + 20, deep * 1.5 + u * 1.4 + 3);
+    land[(y - y0) * cols + x] = Math.max(0, Math.min(7, Math.round(t * 5.6 + (0.52 - roll) * 5.2 + 0.6)));
+  }
+  tidy(land, cols, rows - y0, 3, 2);
+  for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const u = U(x), v = y / rows, r = hs(x, y), t = cl((v - MEADOW) / (1 - MEADOW)), i = y * cols + x;
+    const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 60, u < mid ? 1 : 9) - 0.5) * 0.02;
+    if (v > RIVER && off < half) {
+      // (the sky lies in it, pale upstream and darker near, and the peaks in bands under them)
+      const bank = cl((half - off) / (0.022 + 0.03 * t)), step = Math.round(cl(t * 1.05 + (vn(x * 0.02, y * 0.8) - 0.5) * 0.12) * 9) / 9;
+      let w = mix(mix(L.water[0], L.water[1], st(0, 0.5, step)), L.water[2], st(0.4, 1, step) * 0.85);
+      const pu = 0.545 + u + (y % 4 ? 0 : 0.012 + 0.03 * t) + Math.sin(y * 1.9) * 0.006 - 0.53, sv = 0.45 - (v - RIVER) * 1.35;
+      if (peakIn(pu, sv) && (y % 5 || t < 0.2)) { w = mix(w, TONES[Math.max(2, toneOf(pu, sv))], 0.8 * (1 - st(0.66, 0.86, v))); S.hot[i] = 1; }
+      if (bank < 0.5) w = mix(w, [28, 40, 44], bank < 0.25 ? 0.62 : 0.34);
+      if (L === LOOKS.night) { const off = Math.abs(u - 0.5) / (0.012 + 0.05 * t); if (off < 1 && hs(x >> 2, y) < 0.62 * (1 - off * 0.7)) w = mix(w, [222, 226, 214], 0.55 - off * 0.25); }
+      grade = null; set(x, y, w, " "); grade = L.grade; wet[i] = 1; continue;
+    }
+    const j = (y - y0) * cols + x, k = land[j], above = y > y0 ? land[j - cols] : k, n2 = fbm(x * 0.35, y * 0.7);
+    let w = GROUND[k], g = " ", col = mix(w, [8, 16, 14], 0.35);
+    if (v > 0.535 && off < half + (t < 0.1 ? 0.005 : 0.009)) { w = mix(w, [30, 24, 24], 0.55); g = x % 3 ? "_" : ","; col = [156, 132, 98]; }
+    else if (k > above && t > 0.03) { g = x % 2 ? "v" : "w"; w = mix(w, GROUND[above], 0.35); col = mix(w, [206, 190, 104], 0.4); S.tips.push([i, x, y]); }
+    else if (hs(x * 3.1, y * 5.7) < 0.006 * (0.4 + t) * (vn(u * 12, v * 14) > 0.5 ? 3 : 0.3)) { g = t > 0.4 ? "*" : "."; col = [[236, 190, 120], [214, 140, 150], [226, 214, 180]][Math.floor(hs(x, y * 2) * 3)]; }
+    else if (n2 > 0.66 && r > 0.55) { g = "'"; S.tips.push([i, x, y]); } else if (n2 < 0.3 && r > 0.85) g = ",";
+    set(x, y, w, g, col);
+  }
+  // shapes in the meadow, outlined like the pond's trees
+  const shape = (x0, x1, y0, y1, inside, paint) => {
+    for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
+      if (!inside(x, y) || x < 0 || x >= cols || y < 0 || y >= rows || wet[y * cols + x]) continue;
+      paint(x, y, !inside(x - 1, y), !inside(x + 1, y), !inside(x, y - 1), !inside(x, y + 1));
+      S.sky[y * cols + x] = 0;
+    }
+  };
+  const bush = (u, v, ru, tall, dark, bright) => {
+    const bx = X(u), by = Math.round(v * rows), rx = Math.max(2.6, ru * wide), ry = Math.max(2.4, rx * tall * asp), seed = Math.floor(u * 999);
+    const inside = (x, y) => y < by && ((x - bx) / (rx * (1 + (hs(y, seed) - 0.5) * 0.12))) ** 2 + ((y - by + ry * 0.25) / ry) ** 2 < 1;
+    for (let x = Math.floor(bx - rx * 0.8); x < bx + rx * 1.3; x++) if (x >= 0 && x < cols && by < rows && !wet[by * cols + x]) { const i = (by * cols + x) * 4; for (let q = 0; q < 3; q++) wash[i + q] += ([14, 26, 24][q] - wash[i + q]) * 0.45; }
+    shape(bx - rx, bx + rx, by - ry * 1.3, by, inside, (x, y, l, r, up, down) => {
+      const w = mix(dark, bright, Math.round(cl(0.1 + ((by - y) / ry) * 0.62 - ((x - bx) / rx) * 0.28) * 3) / 3);
+      set(x, y, w, l ? "(" : r ? ")" : up ? "~" : hs(y, x) > 0.9 ? "&" : " ", mix(w, [8, 16, 14], 0.5));
+    });
+  };
+  // (a tuft of taller grass, fanning out from its foot)
+  const tuft = (u, v, n) => {
+    const x0 = Math.round(X(u)), y1 = Math.round(v * rows);
+    for (let a = -n; a <= n; a++) for (let j = 0; j < n + 1 - Math.abs(a) * 0.5; j++) {
+      const x = Math.round(x0 + a * (0.5 + j / n)), y = y1 - j; if (x < 0 || x >= cols || y >= rows || wet[y * cols + x]) continue;
+      const c = mix([26, 46, 30], [150, 146, 78], cl(j / n) * 0.75); set(x, y, c, a < 0 ? "\\" : a > 0 ? "/" : "|", mix(c, [8, 16, 12], 0.45));
+    }
+  };
+  // (pines in tiers, each flaring out then stepping in, lit from the side the sun went down)
+  const FIR = [[[82, 74, 100], [138, 104, 116], [54, 48, 74]], [[34, 50, 56], [98, 92, 86], [18, 28, 36]], [[13, 28, 32], [86, 96, 70], [4, 12, 16]]];
+  const pine = (pu, base, tall, rank, seed) => {
+    const x0 = Math.round(X(pu)), y1 = Math.round(base * rows), y0 = Math.round((base - tall) * rows), h = y1 - y0, half = (h * (0.23 + hs(seed, 3) * 0.07)) / asp, tiers = Math.max(3, Math.min(6, Math.round(h / 3.6))), [dark, lightT, ink] = FIR[rank];
+    if (x0 + half < 0 || x0 - half > cols) return;
+    const width = (y) => { const k = (y - y0) / h, f = k * tiers; return Math.max(0.6, half * (0.1 + 0.9 * k) * (0.52 + 0.48 * (f - Math.floor(f)))); };
+    // (the hem hangs unevenly, and the grass has its foot)
+    const inside = (x, y) => y >= y0 && y < y1 - Math.round(hs(x >> 1, seed) * 1.6) && Math.abs(x - x0) < width(y);
+    if (rank) for (let x = Math.floor(x0 - half * 0.9); x < x0 + half * 1.5; x++) for (let y = y1; y < y1 + 1 + rank; y++) if (x >= 0 && x < cols && !wet[y * cols + x]) { const i = (y * cols + x) * 4, a = y === y1 ? 0.55 : 0.32; for (let q = 0; q < 3; q++) wash[i + q] += ([14, 26, 24][q] - wash[i + q]) * a; }
+    if (rank) for (let y = y1 - 2; y < y1 + 1; y++) for (let x = x0 - (h > 18 ? 1 : 0); x <= x0 + (h > 18 ? 1 : 0); x++) set(x, y, [44, 34, 36], (x + y) % 3 ? "|" : "]", [22, 17, 20]);
+    shape(x0 - half, x0 + half, y0, y1 - 1, inside, (x, y, l, r, up, down) => {
+      const f = ((y - y0) / h) * tiers, lit = Math.round(cl(0.4 - ((x - x0) / Math.max(1, width(y))) * 0.36 + 0.42 * (0.5 - (f - Math.floor(f)))) * 3) / 3;
+      const w = mix(dark, lightT, lit); set(x, y, w, l ? "/" : r ? "\\" : down ? "_" : up ? "^" : " ", mix(w, ink, 0.55));
+    });
+  };
+  // (they stand lower where the tall peaks show, and in groups rather than a row)
+  const gap = (u, w) => Math.exp(-(((u - 0.585) / w) ** 2)), stand = (u) => vn(u * 9 + 3, 8);
+  for (let i = -8; i < 66; i++) { const u = i / 58 + (hs(i, 1) - 0.5) * 0.016; pine(u, 0.478 + hs(i, 4) * 0.008, (0.035 + hs(i, 2) * 0.045 + stand(u) * 0.03) * (1 - gap(u, 0.09) * 0.35), 0, i); }
+  for (let i = -5; i < 44; i++) { const u = i / 38 + (hs(i, 11) - 0.5) * 0.022; pine(u, 0.485 + hs(i, 12) * 0.012, (0.05 + hs(i, 13) * 0.05 + stand(u) * 0.05) * (1 - gap(u, 0.1) * 0.55), 1, i + 200); }
+  // (undergrowth along the foot of the wood)
+  for (let i = 0; i < 46; i++) bush(i / 39 - 0.08 + hs(i, 50) * 0.02, 0.489 + hs(i, 51) * 0.028, 0.007 + hs(i, 52) * 0.011, 1, [24, 42, 34], [96, 102, 56]);
+  for (let i = -4; i < 30; i++) {
+    const u = i / 25 + (hs(i, 6) - 0.5) * 0.03, g = gap(u, 0.105); if (hs(i, 14) < 0.16 + g * 0.45) continue;
+    pine(u, 0.497 + hs(i, 9) * 0.036, (0.07 + hs(i, 7) * 0.07 + stand(u) * 0.09 + (hs(i, 8) > 0.75 ? 0.05 : 0)) * (1 - g * 0.55), 2, i + 90);
+  }
+  for (const [u, v, r] of [[0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
+  for (let i = 0; i < 34; i++) { const v = 0.565 + Math.pow(hs(i, 83), 0.8) * 0.33, [mid, half] = river(v), side = hs(i, 84) < 0.5 ? -1 : 1; if (side > 0 && v > 0.64 && v < 0.76) continue; tuft(mid + side * (half + 0.008 + hs(i, 85) * hs(i, 86) * 0.2), v, 2 + Math.round((v - 0.5) * 7)); }
+  // stones along the river, and a drift log
+  for (let i = 0; i < 22; i++) {
+    const v = 0.58 + hs(i, 60) * 0.38, [mid, half] = river(v), side = hs(i, 61) < 0.5 ? -1 : 1, r = 0.0025 + 0.012 * (v - RIVER) * (0.6 + hs(i, 62));
+    const bx = X(mid + side * (half - 0.004 + hs(i, 63) * 0.02)), by = v * rows, rx = Math.max(1.6, r * wide), ry = Math.max(1, rx * 0.75 * asp);
+    for (let y = Math.floor(by - ry); y <= by; y++) for (let x = Math.floor(bx - rx); x <= bx + rx; x++) {
+      if (((x - bx) / rx) ** 2 + ((y - by) / ry) ** 2 > 1 || x < 0 || x >= cols || y >= rows) continue;
+      const w = mix([62, 62, 76], [186, 146, 128], Math.round(cl(0.2 - (y - by) / ry * 0.6 - (x - bx) / rx * 0.25) * 3) / 3);
+      set(x, y, w, x - 1 < bx - rx ? "(" : x + 1 > bx + rx ? ")" : y - 1 < by - ry ? "_" : " ", mix(w, [24, 24, 34], 0.5)); wet[y * cols + x] = 0;
+    }
+  }
+  return S;
+}
+
+const say = (line) => document.dispatchEvent(new CustomEvent("vale-say", { detail: line }));
+
+export function createVale(canvas, washCanvas) {
+  const G = createGrid(canvas, ["line"], { gl: true, crisp: true, letters: true }), wg = washCanvas.getContext("2d");
+  // Everyone who lives here is drawn on a sheet of their own, in finer characters than the
+  // scenery, so a face stays a face at this size
+  const sheet = document.createElement("canvas"), sg = sheet.getContext("2d");
+  sheet.className = "vale__cast"; sheet.setAttribute("aria-hidden", "true"); canvas.after(sheet);
+  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, letters: true, fine: true, fontSize: (w) => (w < 520 ? 3.6 : w < 1600 ? 4 : 4.6) });
+  let front = [];
+  let S = null, frame = null, blades = [], cloud = null, cloudAt = -99, mist = null, mistAt = 0, t = 0, ready = false, raf = 0, last = 0, still = false;
+  let rings = [], bits = [], flies = [], ptr = { x: -99, y: -99, on: 0, want: 0 };
+  const sui = { act: "idle", n: 0, sip: 0, wait: 70, hop: 0, box: null };
+
+  const here = { G, A, tint: (...a) => tint(...a), say, gust: (x) => gust(x), bit: (b) => bits.push({ n: 0, vx: 0, vy: 0, ...b }), front: (x, y) => front.push([x, y]), ring: (x, y) => rings.push({ x, y, n: 0 }), wet: (x, y) => !!S.wet[Math.floor(y) * G.cols + Math.floor(x)], get S() { return S; }, get t() { return t; } };
+  const meadow = createMeadow(here, river);
+
+  // (the site's time of day; on a fixed theme, that theme's)
+  const root = document.documentElement, lookNow = () => (LOOKS[root.dataset.time] ? root.dataset.time : root.dataset.theme === "light" ? "day" : "evening");
+  let look = "", L = LOOKS.evening;
+  function size() {
+    look = lookNow(); L = LOOKS[look]; root.dataset.vale = look;
+    G.readPalette(); G.resize(); A.readPalette(); A.resize();
+    const { cols, rows, cw, ch } = G, span = Math.max(0.3, Math.min(1.2, G.W / G.H / 1.593));
+    S = build(cols, rows, cw / ch, { span, left: 0.5 + 0.1 * cl((1 - span) / 0.6) - span / 2 }, L);
+    washCanvas.width = cols; washCanvas.height = rows;
+    washCanvas.style.width = cols * cw + "px"; washCanvas.style.height = rows * ch + "px";
+    frame = new ImageData(new Uint8ClampedArray(S.wash), cols, rows);
+    cloud = new Uint8Array(cols * Math.ceil(rows * 0.44)); cloudAt = -99; mist = null;
+    // the grass at your feet: in clumps, thick on the right and thinning out over the water
+    blades = [];
+    for (let i = -Math.round(S.wide * 0.2); i < S.wide * 1.7; i++) {
+      const u = hs(i, 21) * 1.3 - 0.15, x = S.X(u), right = st(0.4, 0.95, u), clump = vn(u * 13 + 9, 5);
+      if (x < -20 || x > cols + 20 || hs(i, 23) > 0.1 + right * 0.75 + (clump - 0.5) * 1.1) continue;
+      const tall = (0.05 + (0.12 + 0.12 * hs(i, 22)) * (0.35 + clump * 0.8) + right * 0.1 * hs(i, 30)) * rows;
+      blades.push({ x, y: rows + hs(i, 24) * 5 - right * hs(i, 25) * 0.13 * rows, tall, lean: (hs(i, 26) - 0.5) * 0.7, ph: hs(i, 27) * 6, c: L.grade(mix([9, 17, 13], [88, 106, 44], Math.pow(hs(i, 28), 2.2))), seed: hs(i, 29) < 0.1, bend: 0 });
+    }
+    blades.sort((a, b) => a.y - b.y);
+    flies = Array.from({ length: Math.round((9 + 9 * span) * L.fly) }, (_, i) => ({ x: hs(i, 70) * cols, y: (0.56 + hs(i, 71) * 0.36) * rows, a: hs(i, 72) * 6, ph: hs(i, 73) * 60 }));
+    rings = []; bits = []; meadow.size();
+  }
+
+  const gust = (x) => Math.pow(Math.max(0, Math.sin((x / S.wide) * 5.2 - t * 0.045) * 0.7 + Math.sin((x / S.wide) * 2.1 - t * 0.017 + 2) * 0.5), 2);
+  const tint = (x, y, c, a) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return;
+    const i = (y * G.cols + x) * 4, d = frame.data; for (let k = 0; k < 3; k++) d[i + k] += (c[k] - d[i + k]) * a;
+  };
+  const washAt = (i) => [frame.data[i * 4], frame.data[i * 4 + 1], frame.data[i * 4 + 2]];
+
+  // Long banks of cloud, sliding a cell at a time
+  function clouds() {
+    if (t - cloudAt < 14) return;
+    cloudAt = t;
+    const { cols, rows } = G, h = cloud.length / cols;
+    for (let y = 0; y < h; y++) {
+      const v = y / rows, fade = st(0.06, 0.16, v) * (1 - st(0.3, 0.4, v));
+      for (let x = 0; x < cols; x++) { const i = y * cols + x; if (S.sky[i] !== 1) { cloud[i] = 0; continue; } const c = fbm(S.U(x) * 3.2 + 4 + t * 0.00012, v * 34) * fade; cloud[i] = c > 0.66 ? 2 : c > 0.58 ? 1 : 0; }
+    }
+  }
+
+  // The Pokémon's sheet is finished on the frame after the scenery's, so neither holds the page up
+  let due = false;
+  function finish() {
+    if (!due) return;
+    due = false; A.sample(); A.render();
+    // (what grows in front of them is cut out of their sheet)
+    sg.setTransform(A.dpr, 0, 0, A.dpr, 0, 0);
+    for (const [x, y] of front) sg.clearRect(x * G.cw, y * G.ch, G.cw, G.ch);
+  }
+
+  function draw(later) {
+    if (!S) return;
+    finish();
+    const { cols, rows, cw, ch } = G, d = frame.data;
+    G.clear(); A.clear(); front = []; d.set(S.wash); clouds();
+    ptr.on += (ptr.want - ptr.on) * 0.12;
+    for (let i = 0; i < cloud.length; i++) if (cloud[i]) for (let k = 0; k < 3; k++) d[i * 4 + k] += (L.cloud[k] - d[i * 4 + k]) * cloud[i] * 0.3;
+    // the peaks in the water waver with it
+    for (let y = Math.floor(rows * RIVER); y < rows; y++) {
+      const sh = Math.round(Math.sin(y * 0.9 + t * 0.07) * 1.5 + Math.sin(y * 0.37 - t * 0.04));
+      if (sh) for (let x = 0; x < cols; x++) { const i = y * cols + x, j = i + sh; if (S.wet[i] && x + sh >= 0 && x + sh < cols && S.wet[j] && (S.hot[i] || S.hot[j])) for (let k = 0; k < 3; k++) d[i * 4 + k] = S.wash[j * 4 + k]; }
+    }
+    for (let i = 0; i < S.chars.length; i++) if (S.chars[i] !== 32) G.putRgb(i % cols, (i / cols) | 0, String.fromCharCode(S.chars[i]), S.rgb[i]);
+    for (let i = 0; i < cloud.length; i++) if (cloud[i] && hs(i % cols - Math.floor(t / 14), (i / cols) | 0) > 0.74) G.putRgb(i % cols, (i / cols) | 0, "-", pack(mix(L.cloud, [255, 255, 255], L === LOOKS.night ? 0.1 : 0.5)));
+    for (let q = Math.floor(t / 5) % 9; q < S.stars.length; q += 9) { const i = S.stars[q]; if (!cloud[i]) G.putRgb(i % cols, (i / cols) | 0, "'", 0x8fa8cc); }
+    // the wind over the meadow: the tips catch the light as it passes
+    for (const [i, x, y] of S.tips) { const g = gust(x + y * 2); if (g > 0.3) G.putRgb(x, y, S.chars[i] === 39 ? "~" : String.fromCharCode(S.chars[i]), pack(mix([(S.rgb[i] >> 16) & 255, (S.rgb[i] >> 8) & 255, S.rgb[i] & 255], L.tip, cl((g - 0.3) * 0.7)))); }
+    // mist lying along the far water
+    const m0 = Math.floor(rows * 0.47), m1 = Math.ceil(rows * 0.6);
+    if (t - mistAt > 6 || !mist) {
+      mistAt = t; mist ||= new Uint8Array(cols * (m1 - m0));
+      for (let y = m0; y < m1; y++) { const v = y / rows, thick = st(0.47, 0.53, v) * (1 - st(0.535, 0.6, v)); for (let x = 0; x < cols; x++) { const m = thick < 0.4 ? 0 : fbm(S.U(x) * 7 - t * 0.0016, v * 30 + t * 0.0005) * thick; mist[(y - m0) * cols + x] = m > 0.56 ? 3 : m > 0.48 ? 2 : m > 0.4 ? 1 : 0; } }
+    }
+    for (let i = 0; i < mist.length; i++) if (mist[i]) { const x = i % cols, y = m0 + ((i / cols) | 0); tint(x, y, L.mist, mist[i] * 0.12); if (mist[i] > 1) G.putRgb(x, y, " ", 0); }
+    // the river slipping by, in short dashes
+    for (let y = Math.floor(rows * RIVER) + 1; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x; if (!S.wet[i]) continue;
+      const xx = x + Math.floor(t * (0.1 + 0.16 * (y / rows - RIVER))) * 1, a = Math.floor(xx / 7), k = hs(a, y);
+      if (k > 0.075 || xx % 7 >= 3 + k * 40) continue;
+      G.putRgb(x, y, k < 0.04 ? "-" : "_", pack(mix(washAt(i), L.glint, k < 0.04 ? 0.7 : 0.4)));
+    }
+    for (const r of rings) {
+      const R = r.n * 0.62, a = 1 - r.n / 34;
+      for (let q = 0; q < 64; q++) {
+        const x = Math.round(r.x + Math.cos(q / 10.2) * R), y = Math.round(r.y + Math.sin(q / 10.2) * R * 0.36), i = y * cols + x;
+        if (x >= 0 && x < cols && y >= 0 && y < rows && S.wet[i]) G.putRgb(x, y, Math.abs(Math.sin(q / 10.2)) > 0.7 ? "~" : q > 16 && q < 48 ? "(" : ")", pack(mix(washAt(i), L.glint, a * 0.85)));
+      }
+    }
+    if (sui.act === "wind" && sui.box) northwind();
+    if (ready) cast();
+    grass();
+    for (const f of flies) {
+      const lit = Math.pow(Math.max(0, Math.sin(t * 0.05 + f.ph)), 3); if (lit < 0.05) continue;
+      G.putRgb(f.x, f.y, lit > 0.6 ? "*" : ".", pack(mix([120, 120, 60], [255, 236, 150], lit)));
+      for (const [dx, dy, a] of [[0, 0, 0.6], [1, 0, 0.3], [-1, 0, 0.3], [2, 0, 0.13], [-2, 0, 0.13], [0, 1, 0.2], [0, -1, 0.2]]) tint(f.x + dx, f.y + dy, [255, 214, 112], a * lit);
+    }
+    for (const b of bits) G.putRgb(b.x, b.y, b.g, pack(mix(b.c, [40, 50, 46], cl(b.n / b.life - 0.55) * 1.6)));
+    wg.putImageData(frame, 0, 0);
+    G.render();
+    due = true; if (later !== true) finish();
+  }
+
+  // The north wind: a cold front out from Suicune, streaks behind it and the water gone clear blue
+  function northwind() {
+    const { cols, rows } = G, cx = sui.box[0] / G.cw + 4, cy = rows * 0.68, R = sui.n * S.wide * 0.02, fade = 1 - st(26, 56, sui.n);
+    for (let y = Math.floor(rows * 0.5); y < rows; y++) for (let x = 0; x < cols; x++) {
+      const q = Math.hypot(x - cx, (y - cy) * 2.6), k = R - q + (hs(x >> 2, y) - 0.5) * 7;
+      if (k < 0) continue;
+      const i = y * cols + x, edge = k < 9 ? 1 - k / 9 : 0, a = Math.round((edge * 0.5 + (S.wet[i] ? 0.4 : 0.1) * fade) * 6) / 6;
+      if (a) tint(x, y, [176, 226, 240], a);
+      const run = Math.floor((x + sui.n * 3 + hs(y, 5) * 60) / 11), h = hs(run, y);
+      if (h < 0.1 * fade && (x + sui.n * 3) % 11 < 7) G.putRgb(x, y, h < 0.05 ? "~" : "-", 0xeafaff);
+    }
+  }
+
+  function cast() {
+    meadow.draw(0);
+    const { cols, rows, cw, ch } = G, s = (0.36 * G.H) / 860, [mid, half] = river(0.7), w = RIVER_SUICUNE.w * s;
+    const x = Math.min(S.X(mid + half * 0.9) * cw, G.W - w - 10), y = rows * ch * 0.715 - RIVER_SUICUNE.h * s - sui.hop * 26 * s;
+    // (standing on something: a shadow in the grass)
+    for (let q = 0; q < w / cw; q++) for (let r = -1; r <= 1; r++) if (((q / (w / cw) - 0.52) / 0.5) ** 2 + (r / 1.6) ** 2 < 1) tint(x / cw + q, rows * 0.712 + r, [10, 20, 22], 0.4);
+    A.actor(RIVER_SUICUNE, x, y, s, { sip: sui.sip, t }, { rot: -sui.sip * 0.07, sy: 1 + Math.sin(t * 0.05) * 0.006, glow: sui.act === "wind" ? Math.max(0, 0.5 - sui.n * 0.03) : 0 });
+    sui.box = [x, y, w, RIVER_SUICUNE.h * s];
+    const f = (t * 0.0011) % 1.4;
+    for (const [dx, dy, z, ph] of [[0, 0, 0.15, 0], [0.05, 0.03, 0.12, 2], [0.085, -0.012, 0.1, 4]]) A.actor(SWABLU, (1.12 - f + dx * (1.6 - f * 0.4)) * G.W, (0.13 + dy + Math.sin(t * 0.03 + ph) * 0.008 + Math.sin(f * 4) * 0.02) * G.H, (z * G.H) / 860, { flap: Math.sin(t * 0.38 + ph), t }, {});
+    meadow.draw(1);
+    meadow.over();
+  }
+
+  // (only the cells somebody stands behind need cutting)
+  const masked = (x, y) => { const px = x * G.cw, py = y * G.ch; for (const b of boxes) if (px > b[0] - 12 && px < b[0] + b[2] + 12 && py > b[1] - 12 && py < b[1] + b[3] + 12) return true; return false; };
+  let boxes = [];
+
+  // Each blade solid, leaning with the wind and out of your pointer's way
+  function grass() {
+    const { cols, rows } = G;
+    boxes = ready ? [sui.box, ...meadow.boxes()].filter(Boolean) : [];
+    const tipC = L.grade([120, 126, 62]), earC = L.grade([206, 166, 100]);
+    for (const b of blades) {
+      const away = b.x - ptr.x, near = ptr.y > b.y - b.tall - 6 ? Math.max(0, 1 - Math.abs(away) / 13) * ptr.on : 0;
+      b.bend += ((away < 0 ? -1 : 1) * near * 0.85 - b.bend) * 0.2;
+      const sway = b.lean + b.bend + 0.12 * Math.sin(t * 0.045 + b.ph * 0.35 + b.x * 0.03) + 0.07 * Math.sin(t * 0.13 + b.ph) - gust(b.x) * 0.42 - (sui.act === "wind" ? 0.9 * Math.sin(Math.PI * cl((sui.n - 4) / 48)) * (0.8 + 0.2 * Math.sin(t * 0.9 + b.x)) : 0);
+      let px = null;
+      for (let j = 0; j < b.tall; j++) {
+        const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round(b.y - j), k = px == null ? 0 : x - px, ear = b.seed && f > 0.86; px = x;
+        const c = mix(b.c, ear ? earC : tipC, (Math.round(f * 3) / 3) * 0.5);
+        for (let q = 0; q < (f < 0.45 ? 2 : 1); q++) {
+          const xx = Math.round(x) + q; if (xx < 0 || xx >= cols || y < 0 || y >= rows) continue;
+          const i = (y * cols + xx) * 4; frame.data[i] = c[0]; frame.data[i + 1] = c[1]; frame.data[i + 2] = c[2];
+          if (masked(xx, y)) front.push([xx, y]);
+          G.putRgb(xx, y, ear ? "*" : k > 0.24 ? "/" : k < -0.24 ? "\\" : "|", pack(mix(c, [6, 14, 12], 0.4)));
+        }
+      }
+    }
+  }
+
+  // One tick: Suicune's turn (it drinks, looks about, or answers you), and everything loose moves on
+  function step() {
+    const mx = sui.box && sui.box[0] / G.cw, my = G.rows * 0.7;
+    sui.n++; if (ready) meadow.step();
+    if (sui.act === "idle") { sui.sip *= 0.8; if (--sui.wait <= 0) { sui.act = "drink"; sui.n = 0; if (Math.random() < 0.4) say("SUICUNE is drinking from the river."); } }
+    else if (sui.act === "drink") {
+      sui.sip += ((sui.n < 74 ? 1 : 0) - sui.sip) * 0.16;
+      if (sui.n > 14 && sui.n < 70 && sui.n % 16 === 0 && mx != null) { rings.push({ x: mx - 1, y: my, n: 0 }); sfx("drip"); }
+      if (sui.n > 92) { sui.act = "idle"; sui.wait = 130 + Math.random() * 160; }
+    } else {
+      sui.sip *= 0.7; sui.hop = sui.n < 10 ? Math.sin((sui.n / 10) * Math.PI) : 0;
+      if (sui.n < 40 && mx != null) for (let i = 0; i < 3; i++) bits.push({ x: mx + Math.random() * 30, y: my - Math.random() * 22, vx: -1.6 - Math.random() * 2, vy: (Math.random() - 0.6) * 0.3, g: "~*+'~-"[Math.floor(Math.random() * 6)], c: [[190, 236, 244], [240, 250, 255], [206, 178, 232]][i], n: 0, life: 26 + Math.random() * 26 });
+      if (sui.n > 60) { sui.act = "idle"; sui.wait = 90; }
+    }
+    for (const r of rings) r.n++;
+    rings = rings.filter((r) => r.n < 34);
+    // (now and then a seed head lets go)
+    if (Math.random() < 0.05) bits.push({ x: G.cols * (0.6 + Math.random() * 0.45), y: G.rows * (0.6 + Math.random() * 0.25), vx: -0.35 - Math.random() * 0.4, vy: -0.08, g: "'", c: [240, 222, 180], n: 0, life: 130 });
+    for (const b of bits) { b.n++; b.x += b.vx; b.y += b.vy + Math.sin(b.n * 0.2 + b.x * 0.1) * 0.08; }
+    bits = bits.filter((b) => b.n < b.life && b.x > -2);
+    for (const f of flies) { f.a += (Math.random() - 0.5) * 0.5; f.x += Math.cos(f.a) * 0.22; f.y += Math.sin(f.a) * 0.09; if (f.x < 0) f.x = G.cols; if (f.x > G.cols) f.x = 0; f.y = Math.max(G.rows * 0.55, Math.min(G.rows * 0.95, f.y)); }
+  }
+
+  // The pointer: grass parts for it, a click ripples the water, and Suicune answers
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const onSui = (x, y) => sui.box && x > sui.box[0] && x < sui.box[0] + sui.box[2] && y > sui.box[1] && y < sui.box[1] + sui.box[3];
+  canvas.addEventListener("pointermove", (e) => {
+    const [x, y] = at(e), was = ptr.x; ptr.x = x / G.cw; ptr.y = y / G.ch; ptr.want = 1;
+    if (Math.abs(ptr.x - was) > 1.5 && blades.some((b) => Math.abs(b.x - ptr.x) < 3 && ptr.y > b.y - b.tall)) sfx("rustle");
+    canvas.style.cursor = meadow.at(x, y) || onSui(x, y) ? "pointer" : "";
+  });
+  for (const n of ["pointerleave", "pointerup", "pointercancel"]) canvas.addEventListener(n, (e) => { if (n === "pointerleave" || e.pointerType !== "mouse") ptr.want = 0; });
+  canvas.addEventListener("click", (e) => {
+    const [x, y] = at(e), c = Math.floor(x / G.cw), r = Math.floor(y / G.ch);
+    const who = meadow.at(x, y);
+    if (who) { meadow.greet(who); if (still || calm.matches) draw(); return; }
+    if (onSui(x, y)) return greet();
+    if (S.wet[r * G.cols + c]) { rings.push({ x: c, y: r, n: 0 }, { x: c, y: r, n: -7 }); sfx("splash", 5); if (sui.act === "drink" && Math.random() < 0.5) { sui.n = 74; say("SUICUNE looked up."); } }
+    else if (y > G.H * 0.55) { sfx("rustle"); for (let i = 0; i < 9; i++) bits.push({ x: c, y: r, vx: (Math.random() - 0.5) * 1.6, vy: -0.3 - Math.random() * 0.4, g: "'\"*,"[i % 4], c: i % 3 ? [150, 160, 84] : [240, 222, 180], n: 0, life: 18 + Math.random() * 14 }); }
+    if (still) draw();
+  });
+  function greet() {
+    if (sui.act === "wind") return;
+    sui.act = "wind"; sui.n = 0; sfx("cry", "suicune"); sfx("northwind"); say("SUICUNE called up the north wind!");
+  }
+
+  // (hurried: while you're walking the view slides past too fast to need every frame of it)
+  let owed = 0, hurried = false;
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    if (now - last < (hurried ? 110 : 31)) { finish(); return; }
+    const dt = Math.min(3, ((now - last) / 1000) * 12); last = now; t += dt; owed += dt;
+    while (owed >= 1) { owed--; step(); }
+    draw(true);
+  }
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  let wanted = false;
+  const go = () => { stop(); if (wanted && !still && !calm.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } else draw(); };
+  document.addEventListener("visibilitychange", () => { if (wanted) go(); });
+  document.addEventListener("themechange", () => { if (lookNow() !== look) { size(); draw(); } });
+  size();
+  const loaded = Promise.all([loadCast([RIVER_SUICUNE, SWABLU]), meadow.loaded]).then(() => { ready = true; draw(); });
+  return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, greet, loaded, meadow, get sui() { return sui; }, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
+}

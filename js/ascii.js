@@ -140,6 +140,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // Turning the painted puppets into shaded characters (see shade.js), reading only as far as
   // they reach (and a cell more than the shading's softening does, so it comes out the same).
   // Patches that touch are read as one
+  const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
   G.sample = () => {
     const tinted = tint?.begin(G.cols, G.rows);
     if (!reach.length) return;
@@ -151,7 +152,10 @@ export function createGrid(canvas, inkNames, opts = {}) {
       for (let i = 0; i < list.length; i++) {
         const o = list[i];
         if (o[0] >= b[2] || b[0] >= o[2] || o[1] >= b[3] || b[1] >= o[3]) continue;
-        b = [Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])];
+        const both = [Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])];
+        // (on a fine grid two that only just touch are cheaper read apart than with all that's between them)
+        if (opts.fine && size(both) > (size(b) + size(o)) * 1.1) continue;
+        b = both;
         list.splice(i, 1); i = -1;
       }
       list.push(b);

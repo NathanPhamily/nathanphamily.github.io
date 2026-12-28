@@ -1,0 +1,136 @@
+/* The buttons and links you press, on every page: a Pokémon menu's, drawn in blocks. The main ones
+   are plates with stepped corners that sink when pressed, menu items get the ▶ cursor, and text links
+   draw their underline in. Nothing here changes a size or a position */
+:root { --press: cubic-bezier(0.2, 0.8, 0.3, 1); --step: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px)); }
+
+/* ---------- The main button: View projects ---------- */
+:root[data-theme] .hero .paths a:first-child {
+  --face: #092e4b; --lit: #4d83a9; --low: #03131f; --edge: 4px;
+  position: relative; isolation: isolate; background: none; border-radius: 0; text-decoration: none;
+}
+:root[data-theme="dark"] .hero .paths a:first-child { --face: #f9d26d; --lit: #fff3c9; --low: #b98a2b; }
+.hero .paths a:first-child::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; clip-path: var(--step);
+  background: linear-gradient(var(--lit) 0 2px, transparent 2px), linear-gradient(0deg, var(--low) 0 var(--edge), transparent var(--edge)), var(--face);
+}
+/* (a glint of characters going by: they're all there, and only a slanted band of them shows) */
+.hero .paths a:first-child::after, .to-water::after {
+  content: "/·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·."; content: "/·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·." / "";
+  position: absolute; inset: 3px 6px 5px; z-index: -1; overflow: hidden; pointer-events: none;
+  font: 700 0.62rem/1.05 var(--mono); letter-spacing: 0.06em; word-break: break-all; color: var(--lit); opacity: 0;
+  mask: linear-gradient(105deg, transparent 38%, #000 48% 52%, transparent 62%) 130% 0 / 260% 100% no-repeat;
+}
+
+/* ---------- Smaller plates: stepped corners where the browser can, a lit top and a dark lower edge ---------- */
+.menuKey, .pdf, .is-dex .jump, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .pcb-stops button, .board__layers button,
+.prize, .daydoor, .dive-nav, .dive-nav :is(a, select), .dexlist__tab, .nav #links :is(a, button), .icon-btn, .atlas .stampbook button {
+  corner-shape: notch;
+}
+.menuKey, .delivery { border-radius: 5px; box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent); }
+.delivery { box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent), 0 5px 22px #00151e40; }
+.is-dex .jump, .compose button[type="submit"] { border-radius: 5px; box-shadow: inset 0 2px 0 #fff1c9, inset 0 -4px 0 #d9a544; }
+.gear__btn:not([type="submit"]), .gear__yesno button { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink-wooper) 34%, transparent); }
+.card__foot button, .pcb-stops button, .board__layers button { border-radius: 4px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 13%, transparent); }
+.board__layers button[aria-pressed="true"] { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 20%, transparent); }
+.prize, .daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
+.dive-nav, .dive-nav :is(a, select) { border-radius: 5px; }
+.nav #links :is(a, button), .dexlist__tab { border-radius: 4px; }
+.pdf { border-radius: 5px; }
+
+/* ---------- The menu cursor ---------- */
+.hero .paths a:not(:first-child), .hero .intro .trainerLink, .nav #links :is(a, .atlas-open, .cue-toggle), .dexlist__tab { position: relative; }
+.hero .paths a:not(:first-child)::before, .hero .intro .trainerLink::before, .nav #links :is(a, .atlas-open, .cue-toggle)::before, .dexlist__tab::before {
+  content: ""; position: absolute; left: -11px; top: calc(50% - 6px); width: 6px; height: 12px; pointer-events: none;
+  background: currentColor; opacity: 0; translate: -5px 0;
+  clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 5px 4px, 5px 5px, 6px 5px, 6px 7px, 5px 7px, 5px 8px, 4px 8px, 4px 9px, 3px 9px, 3px 10px, 2px 10px, 2px 11px, 1px 11px, 1px 12px, 0 12px);
+}
+.nav #links :is(a, .atlas-open, .cue-toggle)::before, .dexlist__tab::before { left: 3px; }
+.dexlist__tab::before { left: 2px; }
+.hero .intro .trainerLink::before { left: -9px; }
+.hero .paths a:not(:first-child):focus-visible::before, .hero .intro .trainerLink:focus-visible::before, .nav #links :is(a, .atlas-open, .cue-toggle):focus-visible::before, .dexlist__tab:is(:focus-visible, [aria-selected="true"])::before { opacity: 1; translate: 0 0; }
+
+/* (a slim ring, so the cursor stands clear of it) */
+.hero .paths a:not(:first-child):focus-visible, .hero .intro .trainerLink:focus-visible { outline-width: 2px; outline-offset: 1px; }
+.nav #links :focus-visible { outline-width: 2px; }
+
+/* ---------- Underlines that draw themselves in ---------- */
+.hero .paths a:not(:first-child), .hero .intro .trainerLink, .hero__dive {
+  background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.78em) / 0 1.5px no-repeat;
+}
+.hero .paths a:not(:first-child):focus-visible, .hero .intro .trainerLink:focus-visible, .hero__dive:focus-visible { background-size: 100% 1.5px; }
+:is(.workline, .dex__links, .lost, .gear__links) a, .gear__save, .echo button, .sensor-vote button, #tour footer a { text-decoration-thickness: 1px; }
+
+@media (hover: hover) {
+  .hero .paths a:not(:first-child):hover, .hero .intro .trainerLink:hover { text-decoration: none; border-bottom-color: transparent; }
+  .hero .paths a:not(:first-child):hover::before, .hero .intro .trainerLink:hover::before, .nav #links :is(a, .atlas-open, .cue-toggle):hover::before, .dexlist__tab:hover::before { opacity: 1; translate: 0 0; }
+  .hero .paths a:not(:first-child):hover, .hero .intro .trainerLink:hover, .hero__dive:hover { background-size: 100% 1.5px; }
+  :root[data-theme="light"] .hero .paths a:first-child:hover { --face: #0f3f63; }
+  :root[data-theme="dark"] .hero .paths a:first-child:hover { --face: #ffe08c; }
+  :is(.workline, .dex__links, .lost, .gear__links) a:hover, .gear__save:hover, .echo button:hover, .sensor-vote button:hover, #tour footer a:hover { text-decoration-thickness: 2px; }
+  :is(.prize, .daydoor):hover { background: #14405a; }
+  .card__foot button:hover, .board__layers button:hover { border-color: var(--text); background: color-mix(in srgb, var(--ink-water) 18%, transparent); }
+}
+:is(.prize, .daydoor):focus-visible { background: #14405a; }
+.to-water { isolation: isolate; --lit: #7fd9d3; }
+.icon-btn { border-radius: 6px; }
+.icon-btn:is(:hover, :focus-visible) { border-radius: 6px; }
+
+/* ---------- Movement ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .hero .paths a:first-child, .menuKey, .is-dex .jump, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .pcb-stops button, .board__layers button, .prize, .daydoor, .to-water, #links :is(a, button), .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .trainerLink, .paths a {
+    transition: translate 120ms var(--press), color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, text-decoration-color 150ms, background-size 200ms var(--press);
+  }
+  .paths a::before, .trainerLink::before, #links :is(a, button)::before, .dexlist__tab::before { transition: translate 160ms var(--press), opacity 120ms; }
+  /* (pressed: down a step, and the lower edge goes with it) */
+  :is(.menuKey, .is-dex .jump, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .pcb-stops button, .board__layers button, .prize, .daydoor, .to-water, .hero .paths a:first-child):active { translate: 0 2px; scale: 1; opacity: 1; }
+  :is(#links a, #links button, .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .trainerLink, .paths a:not(:first-child), .hero__dive, .zoom button, .choose-stop button):active { translate: 0 1px; scale: 1; }
+  :root[data-theme] .hero .paths a:first-child:active { --edge: 1px; }
+  .menuKey:active, .card__foot button:active, .gear__btn:not([type="submit"]):active, .gear__yesno button:active, .pcb-stops button:active, .prize:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
+  .is-dex .jump:active, .compose button[type="submit"]:active { box-shadow: inset 0 2px 0 #d9a544; }
+
+  .hero .paths a:first-child span { display: inline-block; }
+  :is(.hero .paths a:first-child, .to-water):focus-visible::after { animation: glint 620ms linear both; }
+  .hero .paths a:first-child:focus-visible span { animation: walk 480ms steps(1) infinite; }
+  @media (hover: hover) {
+    :is(.hero .paths a:first-child, .to-water):hover::after { animation: glint 620ms linear both; }
+    .hero .paths a:first-child:hover span { animation: walk 480ms steps(1) infinite; }
+    .atlas-open.trainerLink:hover svg { animation: unfold 420ms var(--press); }
+    [data-card-open]:hover svg { animation: tilt 440ms ease-in-out; }
+    .tour-open:hover svg path { animation: pulse 520ms ease-in-out 2; }
+    .icon-btn[data-theme-toggle]:hover svg { transform: rotate(24deg); }
+    .icon-btn[data-sound]:hover svg { animation: ring 360ms ease-in-out; }
+    .icon-btn[data-term-open]:hover svg path { animation: type 700ms steps(1) 2; }
+    .icon-btn[data-talk-toggle]:hover svg { animation: hop 320ms var(--press); }
+    #tour form button:hover, .atlas header [data-close]:hover, .term header button:hover { rotate: 90deg; }
+    .menuKey:hover kbd { border-color: currentColor; }
+  }
+  .atlas-open.trainerLink:focus-visible svg { animation: unfold 420ms var(--press); }
+  [data-card-open]:focus-visible svg { animation: tilt 440ms ease-in-out; }
+  .tour-open:focus-visible svg path { animation: pulse 520ms ease-in-out 2; }
+  .trainerLink svg path { transform-box: fill-box; transform-origin: center; }
+  .hero .intro .trainerLink:hover svg { transform: none; }
+  #tour form button, .atlas header [data-close], .term header button { transition: rotate 200ms var(--press), background-color 150ms; }
+  :is(.workline, .dex__links, .lost, .gear__links) a, .gear__save, .echo button, .sensor-vote button { transition: text-decoration-thickness 140ms, text-decoration-color 140ms, color 140ms; }
+}
+@keyframes glint { from { opacity: 1; mask-position: 130% 0; } to { opacity: 1; mask-position: -30% 0; } }
+@keyframes walk { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(2px) translateY(-1px); } 50% { transform: translateX(4px); } 75% { transform: translateX(2px) translateY(-1px); } }
+@keyframes unfold { from { transform: scaleX(0.3) skewY(-10deg); } 60% { transform: scaleX(1.12) skewY(3deg); } }
+@keyframes tilt { 35% { transform: perspective(60px) rotateY(-38deg); } 70% { transform: perspective(60px) rotateY(22deg); } }
+@keyframes pulse { 50% { transform: scale(1.4); } }
+@keyframes ring { 25% { transform: rotate(-9deg); } 60% { transform: rotate(7deg); } }
+@keyframes type { 50% { opacity: 0.25; } }
+@keyframes hop { 45% { transform: translateY(-3px); } 75% { transform: translateY(1px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.paths a, .trainerLink, #links a, #links button, .dexlist__tab)::before { translate: 0 0; }
+  .hero .paths a:hover span { transform: none; }
+}
+/* (with the system's own colours there are no plates: a plain edge, and the cursor in its highlight) */
+@media (forced-colors: active) {
+  .hero .paths a:first-child { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .hero .paths a:first-child:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+  .hero .paths a:first-child:is(*)::before, .hero .paths a:first-child::after, .to-water::after { display: none; }
+  :is(.paths a, .trainerLink, #links a, #links button, .dexlist__tab)::before { forced-color-adjust: none; background: Highlight; }
+}
+/* The 404 page has no Menu button, so on a phone its links take a row of their own */
+@media (max-width: 520px) { .nav:not(:has(.menuKey)) .nav__pages { grid-column: 1 / -1; justify-self: start; gap: 1.25rem; } }
