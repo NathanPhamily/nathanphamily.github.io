@@ -80,6 +80,8 @@
   </script>
   <link rel="stylesheet" href="css/style.css?v=1232">
   <link rel="stylesheet" href="css/intro.css?v=1232">
+  <link rel="stylesheet" href="css/card.css?v=1232">
+  <link rel="stylesheet" href="css/tour.css?v=1232">
   <link rel="stylesheet" href="css/details.css?v=1232">
   <script src="js/ways.js?v=1232"></script>
   <link rel="stylesheet" href="css/buttons.css?v=1232">
@@ -130,68 +132,138 @@
     </header>
 
     <main id="main" class="intro">
-      <h1>Nathan Pham</h1>
-      <p class="affiliation">University of Michigan · <span>Class of 2028</span></p>
-      <p class="workline">I explore computer engineering through <a href="projects.html#thermistordaq">a sensor board</a> for Michigan Supermileage, <a href="projects.html#caleb">collision detection</a> and <a href="projects.html#this-pond">this ASCII pond</a>.</p>
-      <div class="paths">
-        <a href="projects.html">View projects <span aria-hidden="true">→</span></a>
-        <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
-        <a href="contact.html" data-throw>Contact</a>
+      <div class="plate">
+        <div class="plate__top">
+          <h1>Nathan Pham</h1>
+          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="affiliation">Computer engineering at Michigan · <span>Class of 2028</span></p>
+        <p class="workline">I make things that sense and react, like <a href="projects.html#caleb">a braking prototype</a>, <a href="projects.html#thermistordaq">a temperature board</a> for Michigan Supermileage, and <a href="projects.html#this-pond">this pond</a> drawn in text.</p>
       </div>
-      <button class="link trainerLink" type="button" data-card-open aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="10" r="2.3"/><path d="M5 17q3.5-6 7 0M15 9h4M15 14h4"/></svg>Trainer card</button>
-      <button class="link trainerLink tour-open" type="button" aria-haspopup="dialog" aria-controls="tour" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></svg>30s tour</button>
+      <nav class="cmd" aria-label="What will you do?">
+        <p class="cmd__ask" aria-hidden="true" data-ask>What will you do?</p>
+        <ul class="cmd__list">
+          <li><a href="projects.html" data-say="Four things I built. Each one has a demo.">Projects</a></li>
+          <li><button class="tour-open" type="button" aria-haspopup="dialog" aria-controls="tour" data-say="My work in half a minute.">30s tour</button></li>
+          <li><button type="button" data-card-open aria-haspopup="dialog" data-say="Who I am, badges and all.">Trainer card</button></li>
+          <li><a href="contact.html" data-say="Write me a letter. Pelipper will carry it.">Contact</a></li>
+        </ul>
+      </nav>
     </main>
 
-    <dialog id="tour" aria-labelledby="tour-title">
-      <form method="dialog"><button aria-label="Close tour" autofocus>×</button></form>
-      <small>Nathan Pham · Michigan Engineering</small>
-      <h2 id="tour-title">My work in 30 seconds</h2>
-      <a href="projects.html#caleb">
-        <img src="assets/caleb-photo.webp" alt="">
-        <span><strong>Collision detection →</strong>I designed the two-of-three sensor vote. Our prototype detected a rolling pencil in 20 of 20 trials at the 0.5 s threshold.</span>
-      </a>
-      <a href="projects.html#thermistordaq">
-        <img src="assets/thermistordaq-top.webp" alt="">
-        <span><strong>Michigan Supermileage →</strong>I placed components and routed a two-layer STM32 temperature sensor board in Altium.</span>
-      </a>
-      <a href="projects.html#this-pond">
-        <img src="assets/og.png" alt="">
-        <span><strong>Inside the ASCII pond →</strong>I built a Canvas renderer that turns frames into text. Try a sonar ping to see how the sensor measures distance.</span>
-      </a>
-      <footer><a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé PDF ↗</a><a href="contact.html">Contact me →</a></footer>
+    <!-- The 30s tour (js/tour.js): six scenes, five seconds each -->
+    <dialog id="tour" class="tour" aria-labelledby="tour-title">
+      <h2 id="tour-title" class="sr-only">My work in 30 seconds</h2>
+      <div class="tour__bars" data-bars></div>
+      <ol class="tour__scenes">
+        <li class="scene">
+          <div class="scene__pic"><video data-src="assets/pond/campus.webm" poster="assets/pond/campus.webp" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+          <div class="scene__txt">
+            <p class="scene__k">Hi, I’m</p>
+            <h3>Nathan Pham</h3>
+            <p>I study computer engineering at Michigan. Here’s what I’ve been making.</p>
+          </div>
+        </li>
+        <li class="scene">
+          <div class="scene__pic"><img src="assets/caleb-photo.webp" alt="The CALEB prototype: an Arduino, chips on breadboards and three ultrasonic sensors." loading="lazy"></div>
+          <div class="scene__txt">
+            <p class="scene__k">CALEB, automatic braking</p>
+            <h3><span data-count>20</span> of 20</h3>
+            <p>pencil rolls caught at the 0.5 s setting. I designed the vote that keeps one bad sensor from slamming the brakes.</p>
+            <a class="key key--gold" href="projects.html#caleb/play">Roll the pencil <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li class="scene">
+          <div class="scene__pic"><img src="assets/thermistordaq-top.webp" alt="The top copper layer of the ThermistorDAQ board." loading="lazy"></div>
+          <div class="scene__txt">
+            <p class="scene__k">ThermistorDAQ, circuit board</p>
+            <h3><span data-count>2</span> layers</h3>
+            <p>of copper that I laid out in Altium. The board reads a temperature sensor for Michigan Supermileage.</p>
+            <a class="key key--gold" href="projects.html#thermistordaq/explore">Trace the copper <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li class="scene">
+          <div class="scene__pic"><video data-src="assets/pond/mountains.webm" poster="assets/pond/mountains.webp" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+          <div class="scene__txt">
+            <p class="scene__k">This Pond, the site you’re on</p>
+            <h3><span data-count>41</span> Pokémon</h3>
+            <p>live here, in a pond, a valley and a deep dive. Every one is drawn in typed characters while you watch.</p>
+            <a class="key key--gold" href="projects.html?dive=combined">Dive in <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li class="scene">
+          <div class="scene__pic"><img src="assets/michillion-question.webp" alt="A MICHILLION question: name a wild animal that lives in Michigan." loading="lazy"></div>
+          <div class="scene__txt">
+            <p class="scene__k">MICHILLION, coming soon</p>
+            <h3><span data-count>100</span> points</h3>
+            <p>for the rarest answer. It’s an unofficial daily trivia game about Michigan.</p>
+            <a class="key key--gold" href="projects.html#michillion">Try a question <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+        <li class="scene scene--end">
+          <div class="scene__pic"><video data-src="assets/pond/reef.webm" poster="assets/pond/reef.webp" muted loop playsinline preload="none" aria-hidden="true"></video></div>
+          <div class="scene__txt">
+            <p class="scene__k">That’s the tour</p>
+            <h3>Say hi</h3>
+            <p>Got a hardware role, a team that needs someone, or a question about this pond? I’d like to hear it.</p>
+            <div class="scene__go"><a class="key key--gold" href="contact.html">Write to me <span aria-hidden="true">→</span></a><a class="key" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé <span aria-hidden="true">↗</span></a></div>
+          </div>
+        </li>
+      </ol>
+      <div class="tour__ctl">
+        <button class="key" type="button" data-tour-play>Pause</button>
+        <button class="key" type="button" data-tour-next>Next <span aria-hidden="true">→</span></button>
+        <span class="tour__at" data-tour-at></span>
+      </div>
+      <form method="dialog"><button class="tour__x" aria-label="Close tour">×</button></form>
     </dialog>
 
-    <!-- The trainer card: only what's on the resume (edit freely) -->
-    <dialog class="card" data-card aria-labelledby="card-title">
-      <header class="card__head">
-        <h2 id="card-title" tabindex="-1" autofocus>Trainer card</h2>
-        <span>Class of 2028</span>
-      </header>
-      <div class="card__body">
-        <dl class="card__info">
-          <div><dt>Name</dt><dd>Nathan Pham</dd></div>
-          <div><dt>School</dt><dd>University of Michigan, College of Engineering</dd></div>
-          <div><dt>Major</dt><dd>Computer Engineering (intended), B.S.E. expected Dec 2028</dd></div>
-          <div><dt>Team</dt><dd>Michigan Supermileage, Electrical Systems</dd></div>
-          <div><dt>Likes</dt><dd>Swimming, soccer, AI, competitive gaming</dd></div>
-        </dl>
-        <figure class="card__partner">
-          <canvas aria-hidden="true"></canvas>
-          <figcaption>Partner: Wooper</figcaption>
-        </figure>
+    <!-- The trainer card (js/card.js): only what's on the resume and in the projects (edit freely) -->
+    <dialog class="tcard" data-card aria-labelledby="card-title">
+      <div class="tcard__turn" data-turn>
+        <section class="tcard__face" data-face="front">
+          <header><h2 id="card-title" tabindex="-1" autofocus>Trainer card</h2><span>Class of 2028</span></header>
+          <div class="tcard__who">
+            <div>
+              <h3>Nathan Pham</h3>
+              <dl class="card__info">
+                <div><dt>School</dt><dd>University of Michigan, College of Engineering</dd></div>
+                <div><dt>Major</dt><dd>Computer Engineering (intended)</dd></div>
+                <div><dt>Team</dt><dd>Michigan Supermileage, Electrical Systems</dd></div>
+                <div><dt>Likes</dt><dd>Swimming, soccer, AI, competitive gaming</dd></div>
+              </dl>
+            </div>
+            <figure class="tcard__partner"><canvas aria-hidden="true"></canvas><figcaption>Partner: Wooper</figcaption></figure>
+          </div>
+          <ul class="tcard__case" aria-label="Badges">
+            <li><button type="button" class="badge badge--octagon" style="--t:#4b8fe0" data-earned="One of the languages I write.">Python</button></li>
+            <li><button type="button" class="badge badge--diamond" style="--t:#ef7d3a" data-earned="One of the languages I write.">Java</button></li>
+            <li><button type="button" class="badge badge--hexagon" style="--t:#e8679c" data-earned="From ENGR 101 at Michigan.">C++<small>coursework</small></button></li>
+            <li><button type="button" class="badge badge--circle" style="--t:#f2c230" data-earned="It runs the distance math in CALEB.">Arduino</button></li>
+            <li><button type="button" class="badge badge--bolt" style="--t:#ffcf3f" data-earned="The chip on my temperature board.">STM32</button></li>
+            <li><button type="button" class="badge badge--star" style="--t:#a99fd0" data-earned="The two-of-three sensor vote I designed for CALEB.">Logic</button></li>
+            <li><button type="button" class="badge badge--leaf" style="--t:#62bd52" data-earned="I laid out a two-layer circuit board in it.">Altium<small>learning</small></button></li>
+            <li><button type="button" class="badge badge--none" data-earned="Not earned yet.">Next?</button></li>
+          </ul>
+          <p class="tcard__earned" role="status" data-earned-line>Press a badge to see where I earned it.</p>
+        </section>
+        <section class="tcard__face tcard__face--back" data-face="back" aria-labelledby="card-back" inert>
+          <header><h2 id="card-back" tabindex="-1">Trainer record</h2><span>Nathan Pham</span></header>
+          <dl class="tcard__stats">
+            <div><dt>pencil rolls caught by CALEB, my team’s braking prototype</dt><dd><span data-count>39</span> of 40</dd></div>
+            <div><dt>youth soccer matches refereed</dt><dd><span data-count>700</span>+</dd></div>
+            <div><dt>in Valorant and Marvel Rivals. I’ve coached 30+ players</dt><dd>Top <span data-count>1</span>%</dd></div>
+          </dl>
+          <h3 class="tcard__sub">My party</h3>
+          <ul class="tcard__party">
+            <li><a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy">CALEB</a></li>
+            <li><a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy">ThermistorDAQ</a></li>
+            <li><a href="projects.html#this-pond"><img src="assets/pond/campus.webp" alt="" loading="lazy">This Pond</a></li>
+            <li><a href="projects.html#michillion"><img src="assets/michillion-question.webp" alt="" loading="lazy">MICHILLION</a></li>
+          </ul>
+        </section>
       </div>
-      <h3 class="card__label">Badges</h3>
-      <ul class="card__badges">
-        <li class="badge--octagon type--water">Python</li>
-        <li class="badge--diamond type--fire">Java</li>
-        <li class="badge--hexagon type--psychic">C++<small>coursework</small></li>
-        <li class="badge--circle type--electric">Arduino</li>
-        <li class="badge--bolt type--electric">STM32</li>
-        <li class="badge--square type--steel">Digital logic</li>
-        <li class="badge--leaf type--grass">Altium<small>learning</small></li>
-        <li class="badge--empty" aria-label="Next badge: not earned yet">???</li>
-      </ul>
-      <form method="dialog" class="card__foot"><button type="submit">Close</button></form>
+      <form method="dialog" class="tcard__foot"><button class="key key--gold" type="button" data-flip>Flip it over</button><button class="key" type="submit">Close</button></form>
     </dialog>
 
     <div class="tag" data-tag aria-hidden="true" hidden>
@@ -222,7 +294,9 @@
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/card.js"></script>
+  <script type="module" src="js/menu.js?v=1232"></script>
+  <script type="module" src="js/tour.js?v=1232"></script>
+  <script type="module" src="js/card.js?v=1232"></script>
   <script type="module" src="js/throw.js"></script>
 <script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1232"></script><script type="module" src="js/buttons.js?v=1232"></script></body>
 </html>

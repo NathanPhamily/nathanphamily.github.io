@@ -62,16 +62,3 @@ document.addEventListener('click', event => {
     : [{scale: '.975'}, {scale: '1.008', offset: .65}, {scale: '1'}];
   control.animate(frames, {duration: 180, easing: 'ease-out'});
 }, true);
-
-const tour = document.querySelector('#tour');
-if (tour) {
-  const trigger = document.querySelector('.tour-open');
-  trigger.hidden = false;
-  trigger.onclick = () => tour.showModal();
-  tour.onclick = event => {
-    if (event.target !== tour) return;
-    const box = tour.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right ||
-        event.clientY < box.top || event.clientY > box.bottom) tour.close();
-  };
-}
