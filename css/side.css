@@ -18,6 +18,8 @@
 .side--back { left: 0.4rem; top: calc(61% - 91px); }
 .side__stand { position: absolute; inset: 0; transition: translate 0.12s; }
 .side__stand canvas { display: block; }
+.side--back { transition: opacity 0.15s; }
+.side--back.is-faint { opacity: 0.22; }
 .side__post { position: absolute; left: 32px; bottom: 0; }
 .side--back .side__post { left: 30px; }
 .side__board { position: absolute; left: 0; top: 0; width: 122px; height: 49px; transform-origin: 61px 80%; transition: filter 0.2s; }

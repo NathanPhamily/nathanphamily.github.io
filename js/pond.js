@@ -141,7 +141,8 @@ function buildLayout() {
   const lps = 0.58 * k, lw = LAPRAS.w * lps;
   const swimL = bankEnd * cw - 70 * k, swimR = W - 24 * k;
   // Lapras keeps to the middle of the pond, Quagsire to the right
-  const qx = narrow ? W - qw - 6 : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
+  // (on a phone, clear of the signpost on the far bank)
+  const signW = W < 520 ? 34 : 104, qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
   // Lanes by depth: Quagsire at the back, Lapras a little nearer
   const below = H - waterY;
   const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k));
@@ -158,7 +159,7 @@ function buildLayout() {
     wooper: { s: evolved ? (woopS * WOOPER.w) / EVOLVED.w : woopS, face: 1, x: Math.max(10, bankEnd * cw * 0.45), target: null, hop: 0, happy: 0, blink: 0, wait: 30, vx: 0, vy: 0, jy: 0, sq: 0, lean: 0 },
     quag: {
       s: qs, x: qx, x0: qx, y: waterY - QUAGSIRE.wet * qs, blink: 0, happy: 0, look: 0,
-      minX: narrow ? qx - 90 * k : bankEnd * cw + 10, maxX: swimR - qw,
+      minX: narrow ? qx - 90 * k : bankEnd * cw + 10, maxX: narrow ? qx : swimR - qw,
     },
     lapras: {
       s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps,

@@ -1,8 +1,8 @@
-// The things that turn up in the valley's moves: clouds, leaves, hearts, a bell. Each is painted solid,
-// with an outline, then worked over in characters picked by how bright the paint is under them, the way
-// everyone in the scene is drawn. Painted 100 across; h is how tall
-const { PI, sin, cos, max, min, round, ceil } = Math, TAU = PI * 2, INK = "#1b2637", MARKS = ".:;+x*%&@";
-// (how heavy the outline is: lighter on the big ones, so it's the same line on all of them)
+// The things that turn up in the valley's moves: clouds, leaves, hearts, a bell. Each is a little
+// painting nobody sees: it's read a character at a time, and what's shown is those characters. Painted
+// 100 across; h is how tall
+const { PI, sin, cos, max, min, round, ceil, floor } = Math, TAU = PI * 2, INK = "#1b2637", MARKS = ".:-=+*%&";
+// (how heavy the painting's own outlines are: only enough to part one petal from the next)
 let pen = 1;
 
 const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
@@ -33,7 +33,7 @@ const PROPS = {
   feather: { h: 46, p(g, c, c2) { blade(g, 14, 34, 97, 8, 0.4, c, 6); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(38 + i * 13, 26 - i * 4); g.lineTo(34 + i * 13, 38 - i * 5); g.lineWidth = 2.5; g.strokeStyle = "rgba(40,50,60,.45)"; g.stroke(); } stroke(g, [[3, 38], [84, 12]], c2, 2); } },
   blossom: { h: 100, p(g, c, c2) { petals(g, 50, 50, 5, 25, 21, 19, c, 7); dot(g, 50, 50, 14, c2, 5); } },
   bloom: { h: 82, p(g, c, c2) { blade(g, 50, 70, 6, 74, 0.35, "#6fcf6a"); blade(g, 50, 70, 94, 74, 0.35, "#6fcf6a"); petals(g, 50, 42, 8, 24, 17, 11, "#ff7da6", 5); petals(g, 50, 42, 6, 15, 12, 9, c, 3); dot(g, 50, 42, 10, c2, 4); } },
-  flower: { h: 150, p(g, c) { stroke(g, [[50, 60], [48, 146]], "#5fb84f", 6); blade(g, 48, 128, 12, 100, 0.35, "#7fd86a"); blade(g, 48, 134, 88, 108, 0.35, "#7fd86a"); petals(g, 50, 42, 6, 24, 18, 15, c, 6); dot(g, 50, 42, 13, "#ffd95e", 4); } },
+  flower: { h: 150, p(g, c) { stroke(g, [[50, 60], [48, 146]], "#5fb84f", 6); blade(g, 48, 128, 12, 100, 0.35, "#7fd86a"); blade(g, 48, 134, 88, 108, 0.35, "#7fd86a"); petals(g, 50, 42, 5, 27, 17, 13, c, 6); dot(g, 50, 42, 13, "#ffd95e", 4); } },
   bud: { h: 150, p(g) { stroke(g, [[50, 80], [50, 146]], "#5fb84f", 9); blade(g, 50, 96, 50, 6, 0.5, "#ff9fc0", 7); blade(g, 50, 102, 22, 52, 0.4, "#7fd86a", 5); blade(g, 50, 102, 78, 52, 0.4, "#7fd86a", 5); } },
   sprout: { h: 74, p(g, c, c2) { stroke(g, [[50, 72], [50, 40]], c, 7); blade(g, 50, 46, 5, 12, 0.5, c, 6); blade(g, 50, 46, 95, 12, 0.5, c2, 6); } },
   seed: { h: 100, p(g, c) { blade(g, 50, 4, 50, 97, 0.62, c, 9); dot(g, 41, 45, 8, "#f3d3a2"); } },
@@ -55,18 +55,17 @@ const PROPS = {
   tale2: { h: 62, p(g) { g.fillStyle = "#1c2d5c"; g.fillRect(0, 0, 100, 62); for (const [x, y, r] of [[24, 22, 13], [58, 40, 10], [80, 17, 14]]) { spikes(g, x, y, 5, r, r * 0.45); fill(g, "#ffe27a", 0); } } },
 };
 
-// A speech balloon, with a mark or one of the pictures in it
-function balloon(g, what, W, H, c) {
-  g.beginPath(); g.roundRect(4, 4, W - 8, H - 24, 14); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
-  poly(g, [[W * 0.36, H - 23], [W * 0.62, H - 23], [W * 0.42, H - 4]]); g.stroke(); g.fillStyle = "#fffdf4"; g.fill(); g.beginPath(); g.roundRect(4, 4, W - 8, H - 24, 14); g.fill();
-}
 const boxOf = (what) => (what.startsWith("tale") ? [100, 92] : [70, 86]);
+const lift = (r, g, b, f, w) => `rgb(${[r, g, b].map((v) => round((v * f) * (1 - w) + 255 * w)).join()})`;
 
 const made = new Map(), kinds = new Map(); let busy = 0;
 const small = document.createElement("canvas"), sg = small.getContext("2d", { willReadFrequently: true });
 export const isProp = (name) => !!PROPS[name];
-// Painted once at a handful of sizes, and stretched the little way between them. One new painting a
-// frame: until its turn comes, a prop makes do with the nearest size there is
+// The paint, looked at one character's worth at a time
+function look(cols, rows, paint) { small.width = cols; small.height = rows; sg.save(); sg.lineJoin = sg.lineCap = "round"; paint(sg); sg.restore(); return sg.getImageData(0, 0, cols, rows).data; }
+
+// Made once at a handful of sizes, and stretched the little way between them. One new one a frame:
+// until its turn comes, a prop makes do with the nearest size there is
 export function prop(name, wide, c, c2, dpr) {
   const step = max(1, ceil(Math.log(max(6, wide)) / 0.24)), w = round(Math.exp(step * 0.24)), key = name + w + c + c2 + dpr;
   let s = made.get(key);
@@ -74,27 +73,41 @@ export function prop(name, wide, c, c2, dpr) {
   const kind = name + c + c2 + dpr, now = performance.now(), had = kinds.get(kind) || [];
   if (now - busy < 14 && had.length) return had.reduce((a, b) => (Math.abs(Math.log(b.wide / w)) < Math.abs(Math.log(a.wide / w)) ? b : a));
   if (made.size > 300) { made.clear(); kinds.clear(); had.length = 0; }
-  const say = name[0] === "\"" ? name.slice(1) : null, P = say ? null : PROPS[name], [bw, bh] = say ? boxOf(say) : [100, P.h], k = w / bw, pad = 4, W = w + pad * 2, H = bh * k + pad * 2;
-  const paint = (g) => {
-    pen = max(0.32, min(1, 46 / w));
-    g.lineJoin = g.lineCap = "round";
-    if (!say) return P.p(g, c, c2);
-    balloon(g, say, bw, bh, c);
-    if (PROPS[say]) { const f = say.startsWith("tale") ? 0.8 : 0.42, q = PROPS[say]; g.save(); g.translate((bw - 100 * f) / 2, (bh - 20 - q.h * f) / 2 + (say.startsWith("tale") ? 1 : 0)); g.scale(f, f); q.p(g, c, c2); g.restore(); }
-    else { g.fillStyle = c; g.strokeStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `800 ${say.length > 1 ? 34 : 52}px "JetBrains Mono", Consolas, monospace`; g.lineWidth = 6; g.strokeText(say, bw / 2, (bh - 20) / 2 + (say.length > 1 ? -4 : 3)); g.fillText(say, bw / 2, (bh - 20) / 2 + (say.length > 1 ? -4 : 3)); }
-  };
+  const say = name[0] === "\"" ? name.slice(1) : null, P = say ? null : PROPS[name], [bw, bh] = say ? boxOf(say) : [100, P.h], k = w / bw;
+  // (one size of type for everything big enough, so it's the same hand all over)
+  const slim = !say && bh * k < 34, size = w > 120 ? 10 : slim || w <= 30 ? (w <= 30 ? 4.6 : 5.5) : w > 62 ? 8.5 : 7, cw = size * 0.6, ch = size * (slim || w <= 30 ? 0.72 : 0.95), cols = max(say ? 6 : 3, round(w / cw)), rows = max(say ? 6 : 2, round(bh * k / ch)), pad = 3, W = cols * cw + pad * 2, H = rows * ch + pad * 2;
   s = document.createElement("canvas"); s.width = ceil(W * dpr); s.height = ceil(H * dpr); s.w = s.width / dpr; s.h = s.height / dpr; s.wide = w;
-  const g = s.getContext("2d"); g.save(); g.scale(dpr, dpr); g.translate(pad, pad); g.scale(k, k); paint(g); g.restore();
-  // (the characters: from the paint, a cell at a time)
-  const size = [5, 6, 7.5, 9.5].reduce((a, v) => (v <= w / 13 ? v : a)), cw = size * 0.6, ch = size * 0.92, cols = ceil(W / cw), rows = ceil(H / ch);
-  small.width = cols; small.height = rows; sg.save(); sg.scale(1 / cw, 1 / ch); sg.translate(pad, pad); sg.scale(k, k); paint(sg); sg.restore();
-  const d = sg.getImageData(0, 0, cols, rows).data;
-  g.scale(dpr, dpr); g.globalCompositeOperation = "source-atop"; g.font = `800 ${size}px "JetBrains Mono", Consolas, monospace`; g.textBaseline = "middle";
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const i = (y * cols + x) * 4; if (d[i + 3] < 100) continue;
-    const L = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; if (L < 0.22) continue;
-    const f = L > 0.8 ? 0.72 : 0.6; g.globalAlpha = P?.thin ? 0.4 : say ? 0.2 : 0.8; g.fillStyle = `rgb(${d[i] * f | 0},${d[i + 1] * f | 0},${d[i + 2] * f | 0})`;
-    g.fillText(MARKS[max(0, min(8, round(9 - 7 * L)))], x * cw, (y + 0.5) * ch);
+  const g = s.getContext("2d"); g.scale(dpr, dpr); g.translate(pad, pad); g.font = `800 ${size}px "JetBrains Mono", Consolas, monospace`; g.textBaseline = "middle"; g.textAlign = "center";
+  const cell = (x, y, back, ink, mark, a = 1) => { g.globalAlpha = a; g.fillStyle = back; g.fillRect(x * cw, y * ch, cw + 0.3, ch + 0.3); g.globalAlpha = 1; if (mark !== " ") { g.fillStyle = ink; g.fillText(mark, (x + 0.5) * cw, (y + 0.54) * ch); } };
+  const rim = (at) => { g.fillStyle = "rgba(9, 18, 30, 0.85)"; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (at(x, y)) g.fillRect(x * cw - 1.4, y * ch - 1.4, cw + 2.8, ch + 2.8); };
+  // (a picture in characters: the paint's own colour, dark behind and light on top, denser where it's
+  // brighter, with its edge drawn in strokes. a: what shows through)
+  const picture = (d, C, R, ox = 0, oy = 0, outline = true) => {
+    const at = (x, y) => (x < 0 || y < 0 || x >= C || y >= R ? 0 : d[(y * C + x) * 4 + 3]), on = (x, y) => at(x, y) > 118;
+    if (outline) rim(on);
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+      const i = (y * C + x) * 4, r = d[i], G = d[i + 1], b = d[i + 2], L = (r * 0.3 + G * 0.59 + b * 0.11) / 255;
+      if (!on(x, y)) { if (at(x, y) > 40) cell(ox + x, oy + y, lift(r, G, b, 0.8, 0), lift(r, G, b, 1, 0.35), (x * 7 + y * 13) % 11 === 0 ? "-" : (x * 5 + y * 3) % 13 === 0 ? "." : " ", 0.36); continue; }
+      const l = !on(x - 1, y), q = !on(x + 1, y), u = !on(x, y - 1), n = !on(x, y + 1), edge = outline && (l || q || u || n);
+      const mark = !edge ? MARKS[max(0, min(7, round(L * 8.4 - 0.9)))] : (u && l) || (n && q) ? "/" : (u && q) || (n && l) ? "\\" : l ? "(" : q ? ")" : u ? "-" : "_";
+      cell(ox + x, oy + y, lift(r, G, b, edge ? (P?.thin ? 0.78 : 0.56) : 0.74, 0), lift(r, G, b, 1, L > 0.75 || P?.thin ? 0.6 : 0.28), mark);
+    }
+  };
+  pen = 0.12;
+  if (!say) picture(look(cols, rows, (q) => { q.scale(cols / 100, rows / P.h); P.p(q, c, c2); }), cols, rows);
+  else {
+    // A speech balloon: a box in strokes, with a mark or one of the pictures in it
+    const foot = rows - 1, tail = round(cols * 0.42), box = (x, y) => y < foot || x === tail;
+    rim(box);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      if (!box(x, y)) continue;
+      const side = x === 0 || x === cols - 1, end = y === 0 || y === foot - 1;
+      cell(x, y, "#fbf6e4", "#1f4f78", y === foot ? "v" : side && end ? "+" : side ? "|" : end ? "-" : " ");
+    }
+    const C = cols - 2, R = foot - 2;
+    if (say.startsWith("tale")) picture(look(C, R, (q) => { q.scale(C / 100, R / 62); PROPS[say].p(q, c, c2); }), C, R, 1, 1, false);
+    else if (PROPS[say]) { const m = min(C, round(R * ch / cw * 100 / PROPS[say].h)); picture(look(m, R, (q) => { q.scale(m / 100, R / PROPS[say].h); PROPS[say].p(q, c, c2); }), m, R, 1 + floor((C - m) / 2), 1); }
+    else { g.font = `800 ${min(R * ch * 1.15, C * cw * 1.5 / say.length)}px "JetBrains Mono", Consolas, monospace`; g.lineWidth = 2; g.strokeStyle = INK; g.strokeText(say, cols * cw / 2, (foot / 2 + 0.1) * ch); g.fillStyle = c; g.fillText(say, cols * cw / 2, (foot / 2 + 0.1) * ch); }
   }
   made.set(key, s); had.push(s); kinds.set(kind, had); busy = performance.now();
   return s;
