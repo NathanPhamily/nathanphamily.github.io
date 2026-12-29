@@ -1,5 +1,5 @@
 // A way of its own to each page: the Projects log shuts and opens like a Pokédex, Contact rings out
-// from the button like a phone, My Michigan blows in on leaves,
+// from the button like a phone,
 // and each project has one to match (a board's traces, a comparator's bits, the pond's own characters).
 // (To the pond it's the water: see js/tide.js.) It covers the page, the next one opens, and it clears.
 // (Not a module, and in the head: it has to be there with the next page's first frame.)
@@ -9,18 +9,6 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const COVER_MS = 260, CLEAR_MS = 340;
 const hash = (x, y) => { let h = Math.imul(x + 7, 374761393) ^ Math.imul(y + 13, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const wave = (v) => 0.5 + 0.5 * Math.sin(v);
-
-// Small drawings scattered over the page, the same ones on both sides of the change
-function strew(rows, gapX, gapY, odds, paint) {
-  const w = Math.max(...rows.map((r) => r.length)), out = new Map();
-  return ({ x, y }) => {
-    const gx = Math.floor(x / gapX), gy = Math.floor(y / gapY), key = gx + "," + gy;
-    let at = out.get(key);
-    if (!at) out.set(key, at = hash(gx, gy + 90) < odds ? [Math.floor(hash(gx + 40, gy) * (gapX - w)), Math.floor(hash(gx, gy + 40) * (gapY - rows.length))] : [-99, -99]);
-    const c = rows[y - gy * gapY - at[1]]?.[x - gx * gapX - at[0]];
-    return c && c !== " " ? [c, paint(c, gx, gy)] : null;
-  };
-}
 
 // Each: `cover` and `clear` say when (0 to 1) a cell is reached, `cell` what is in it ([character, ink], or null)
 const WAYS = {
@@ -45,11 +33,6 @@ const WAYS = {
         return [Math.abs(dy) > Math.abs(dx) * 1.6 ? (dy < 0 ? "^" : "~") : dx < 0 ? "(" : ")", Math.floor(d) % 2 ? "foam" : "gold"];
       },
     };
-  },
-  leaf: () => {
-    const big = strew(["  /\\  ", "<\\||/>", " >||< ", "  ||  "], 15, 7, 0.7, (_, gx, gy) => ["gold", "orange", "red", "water"][Math.floor(hash(gx, gy + 5) * 4)]);
-    const gust = (c) => c.u * 0.7 + 0.3 * wave(c.y * 0.33 + c.u * 5);
-    return { cover: gust, clear: gust, cell: (c) => big(c) || (hash(c.x >> 2, c.y) < 0.16 ? ["~", "line"] : hash(c.x, c.y) < 0.03 ? ["'", "gold"] : null) };
   },
   trace: () => {
     // (bands of tracks, laid from either side in turn, stepping up or down at 45 degrees)
@@ -117,7 +100,7 @@ function wayTo(u) {
   const page = file(u);
   if (page === "contact") return "ring";
   if (page === "projects" && !u.search) return TO[u.hash.split("/")[0]] || "dex";
-  return page === "index" && u.hash === "#map" ? "leaf" : null;
+  return null;
 }
 
 let going = false;

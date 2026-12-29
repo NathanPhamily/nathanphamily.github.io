@@ -1,31 +1,25 @@
 import {paint} from './films.js';
 import {sfx} from './sound.js';
-const control='button,a[href],.sensor-vote__inputs label,[data-weather],.dive-nav select,.jump-label select,select[data-sky]';
+const control='button,a[href],.sensor-vote__inputs label,[data-weather],.dive-nav select,select[data-sky]';
 const rules=[
- ['.cove-link,.nest','cove'],['[href$="#map"]','atlas'],['select[data-sky]','weather'],
- ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.atlas-open,.earnedNotice','atlas'],['.menuKey','menu'],
+ ['.cove-link,.nest','cove'],['select[data-sky]','weather'],
+ ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.menuKey','menu'],
  ['[data-weather]','weather'],['[data-pelipper]','delivery'],['.mail,.delivery','openMail'],
  ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','projects'],['.to-water','dive'],
  ['[data-copy]','copy'],['.compose button','draft'],['.gear__save','vcard'],['[download]','download'],
- ['[data-close],.card button[type=submit],.end-preview','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
+ ['[data-close],.card button[type=submit]','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
  
  ['[data-layer=top]','top'],['[data-layer=bottom]','bottom'],['[data-spot=power]','power'],['[data-spot=u2]','u2'],['[data-spot=vias]','vias'],
  ['.sensor-vote button','reset'],['[data-open=play]','alarm'],['[data-open=explore]','layers'],['[data-open=ping],[data-ping]','sonar'],['[data-again],#replay','replay'],
  ['[aria-controls=caleb]','alarm'],['[aria-controls=thermistordaq]','projectBoard'],['[aria-controls=this-pond]','pixel'],['.dexlist__tab','egg'],
- ['.choose-stop button:first-child,#prev','reverse'],['.choose-stop button:last-child,#next','forward'],
- ['.zoom button:first-child','zoomOut'],['.zoom button:last-child','zoomIn'],['.zoom button:nth-child(2)','fit'],
- ['[data-stamp=logic]','logicStamp'],['[data-stamp=pcb]','boardStamp'],['[data-stamp=echo]','echoStamp'],
- ['.jump-label select,.dive-nav select','route'],['[data-live]','weather'],
- ['[href*="event=flock"]','flock'],['[href*="event=stars"]','stars'],['[href*="event=storm"]','storm'],['[href*="event=snow"]','snow'],
+ ['.dive-nav select','route'],
  ['[href*="dive=combined"]','dive'],['[href^="projects.html"]','projects'],['[href^="index.html"]','home']
 ];
-const landmarks=['diag','clock','hall','arch','union','quad','library','stacks','chemistry'];
 export function scene(el){
  const on=el.getAttribute('aria-pressed')==='true';
  if(el.matches('select[data-sky]'))return ({evening:'dusk',day:'sunrise',night:'moonlight',auto:'local'})[el.value]||'weather';
  if(el.hasAttribute('data-pelipper')&&['letter','flying'].includes(document.documentElement.dataset.pelipper))return 'openMail';
- if(el.hasAttribute('data-place'))return landmarks[+el.dataset.place];
  if(el.matches('.cue-toggle'))return on?'mute':'unmute';
  if(el.hasAttribute('data-sound'))return on?'mute':'unmute';
  if(el.hasAttribute('data-theme-toggle'))return ({auto:'sunrise',light:'dusk',dark:'local'})[document.documentElement.dataset.mode]||'local';
@@ -34,7 +28,6 @@ export function scene(el){
  if(el.matches('#toggle'))return el.textContent==='Pause'?'pause':'play';
  if(el.matches('.wreck'))return; // (it has a hologram of its own)
  if(el.hasAttribute('data-night'))return on?'play':'pause';
- if(el.matches('.bus-toggle'))return el.getAttribute('aria-label')==='Pause bus'?'stopBus':'bus';
  if(el.matches('.sensor-vote__inputs label'))return el.querySelector('input').checked?'switchOff':'switchOn';
  return rules.find(([selector])=>el.matches(selector))?.[1];
 }
@@ -43,10 +36,9 @@ const labels={
  home:'Return to the pond',projects:'Browse engineering projects',resume:'Open résumé PDF',download:'Download PDF',
  contact:'Get in touch',profile:'View trainer card',draft:'Prepare email draft',vcard:'Save contact card',github:'View GitHub',linkedin:'View LinkedIn',
  openMail:'Open résumé',sonar:'Send a sonar pulse',vote:'Test two-of-three logic',reset:'Reset sensor vote',layers:'Inspect copper layers',top:'Show top copper',bottom:'Show bottom copper',power:'Trace board power',u2:'Find U2 capacitors',vias:'Follow the reset trace',
- logicStamp:'Sensor vote challenge',boardStamp:'Circuit board challenge',echoStamp:'Sonar challenge',
- alarm:'CALEB · sensor logic',projectBoard:'ThermistorDAQ · PCB',pixel:'How the pond works',reverse:'Previous stop',forward:'Next stop',
+ alarm:'CALEB · sensor logic',projectBoard:'ThermistorDAQ · PCB',pixel:'How the pond works',
  route:'Choose a stop',treasure:'Open treasure chest',cove:'Visit Lantern Cove',dive:'Dive into Route 28',surface:'Return to the surface',
- snow:'Preview snowfall',stars:'Watch meteors',storm:'Watch a thunderstorm',flock:'Follow the flock',switchOn:'Enable sensor',switchOff:'Disable sensor',
+ switchOn:'Enable sensor',switchOff:'Disable sensor',
  play:'Resume playback',pause:'Pause playback',close:'Close',egg:'Inspect this egg'
 };
 export function bindHints(tip,details){
@@ -77,14 +69,11 @@ export function bindHints(tip,details){
   const title=active.getAttribute('aria-label')||active.textContent.trim().replace(/\s+/g,' ');
   if(active.matches('select[data-sky]'))desc.push('Change the sky',active.selectedOptions[0]?.textContent);
   if(active.matches('.cove-link'))desc.push('Visit Lantern Cove','Say hi to the babies on the seabed');
-  if(active.matches('[href$="#map"]')&&!desc.length)desc.push('My Michigan','Explore the campus');
   if(active.matches('.sensor-vote__inputs label'))desc.push(title,key==='switchOff'?'Turn this input off':'Turn this input on');
   if(active.matches('[data-night]'))desc.push(active.textContent);
-  if(!desc.length)desc.push(active.matches('.pin,.treasure,#next,#prev,.caption a,[data-live]')?title:(labels[key]||title));
+  if(!desc.length)desc.push(active.matches('.treasure')?title:(labels[key]||title));
   if(active.matches('[data-sound]'))desc[1]=labels[key];
   if(active.matches('.cue-toggle'))desc[1]=document.querySelector('[data-sound]')?.getAttribute('aria-pressed')==='true'?'Clicks and discovery chimes':'Speaker is muted';
-  if(active.matches('.postcard'))desc[0]='Save campus postcard · PNG';
-  if(active.matches('.pin'))desc[1]=active.dataset.story||'Visit this stop';
   for(let i=0;i<3;i++){
    const child=tip.children[i+1],copy=desc[i]||'';
    if(child.textContent!==copy)child.textContent=copy;
@@ -151,8 +140,8 @@ export function bindHints(tip,details){
   const el=find(e);
   if(!el)return;
   stop();
-  if(!el.matches('[data-sound],.treasure,[data-pelipper]'))sfx(el.matches('.pin,[data-stamp],.choose-stop button')?'trail':'button');
-  if(el.isConnected && el.matches('.cue-toggle,[data-sound],[data-theme-toggle],[data-pause],[data-talk-toggle],.bus-toggle,#toggle')){
+  if(!el.matches('[data-sound],.treasure,[data-pelipper]'))sfx('button');
+  if(el.isConnected && el.matches('.cue-toggle,[data-sound],[data-theme-toggle],[data-pause],[data-talk-toggle],#toggle')){
    start(el,10);timer=setTimeout(stop,2100);
   }
  });

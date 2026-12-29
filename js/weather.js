@@ -212,3 +212,6 @@ function refresh(){
 setInterval(refresh,30000);
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('pageshow',refresh);
+// The hour and minute there, for the hands on Burton Tower
+const hands=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const townTime=()=>hands.format(new Date()).split(':').map(Number);

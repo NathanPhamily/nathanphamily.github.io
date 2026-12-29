@@ -40,9 +40,6 @@ function house(){line(white,8,19,24,6,40,19,36,19,36,34,12,34,12,19,8,19)}
 function bubble(){line(white,6,7,42,7,42,28,21,28,13,35,13,28,6,28,6,7)}
 function cursor(x,y){line(gold,x-4,y-6,x+2,y,x-4,y+6)}
 function arrow(x,y,d){line(gold,x-6*d,y-6,x,y,x-6*d,y+6)}
-function snow(x,y,r){for(let i=0;i<3;i++){const a=i*pi/3;line(white,x-r*Math.cos(a),y-r*Math.sin(a),x+r*Math.cos(a),y+r*Math.sin(a))}}
-function sheet(){line(mint,5,10,17,6,31,10,43,6,43,30,31,34,17,30,5,34,5,10)}
-function stamp(mark){box(10,6+6*u,28,21,gold);text(mark,24,21+6*u,mint,13);line(white,8,35,40,35)}
 function folder(){line(gold,5,32,5,10,17,10,21,14,41,14,41,32,5,32)}
 // Trace the actual segments at a constant speed along their length.
 function follow(points){
@@ -93,7 +90,6 @@ Object.assign(films,{
  download(){line(white,7,25,7,33,41,33,41,25);line(mint,24,4,24,12+12*u);line(mint,17,5+12*u,24,12+12*u,31,5+12*u)},
  contact(){envelope(5,11);text('@',35,24-5*b,gold,18)},
  profile(){box(4,8,40,24);dot(15,17,4,mint);ring(15,28,6,mint,pi,tau);for(let j=0;j<3;j++)line(gold,25,15+j*5,25+(13-j*2)*u,15+j*5)},
- atlas(){sheet();const path=[[10,25],[17,19],[29,22],[37,13]];line(gold,...path.flat());dot(...follow(path),3,white);spark(37,12,3*b)},
  github(){line(mint,15,7,15,33);line(mint,15,23,32,16,32,7);[7,32].forEach(y=>dot(15,y,3));dot(32,7,3);dot(15+17*u,23-7*u,3,white)},
  linkedin(){for(let i=0;i<3;i++){const a=i*tau/3+t*.6;line(blue,24,20,24+15*Math.cos(a),20+15*Math.sin(a));dot(24+15*Math.cos(a),20+15*Math.sin(a),4,mint)}dot(24,20,5)},
  copy(){box(8,5,20,23,blue);box(8+11*u,5+7*u,20,23,ink,true);box(8+11*u,5+7*u,20,23,white);if(u>.6)tick(23,24,.8)},
@@ -115,29 +111,6 @@ Object.assign(films,{
  vote(){for(let i=0;i<3;i++){line(blue,9,10+i*10,25,20);dot(9,10+i*10,i<2?4:2,i===2?blue:gold)}if(u>.34)tick(28,20,u)},
  layers(){for(let i=0;i<3;i++){const h=17+i*6-u*7;line([gold,mint,blue][i],6,h,24,h-7,42,h,24,h+7,6,h)}},
  replay(){ring(24,20,14,mint,-pi/2,-pi/2+5.9*u);line(gold,21,14,30,20,21,26,21,14)},
- reverse(){line(white,12,8,12,32);arrow(28-9*u,20,-1);arrow(38-9*u,20,-1)},
- forward(){line(white,36,8,36,32);arrow(10+9*u,20,1);arrow(20+9*u,20,1)},
- zoomIn(){ring(20,16,10);line(white,27,23,39,35);line(mint,15,16,25,16);line(mint,20,16-5*u,20,16+5*u)},
- zoomOut(){ring(20,16,12-3*u);line(white,27,23,39,35);line(red,20-6*u,16,20+6*u,16)},
- fit(){for(let i of [-1,1])for(let j of [-1,1]){x=24+i*(10+7*u);y=20+j*(7+6*u);line(white,x-i*6,y,x,y,x,y-j*6)}dot(24,20)},
- bus(){x=4+14*u;box(x,12,25,15);box(x+3,15,18,5,blue,true);dot(x+5,30,3);dot(x+20,30,3)},
- stopBus(){box(5+5*u,13,20,14);dot(10+5*u,30);dot(20+5*u,30);line(red,35,10,35,31,40,31,40,10)},
- logicStamp(){stamp('2/3');dot(17,32,2,mint);dot(31,32,2,mint)},
- boardStamp(){stamp('PCB');for(let i=0;i<4;i++)line(mint,14+i*7,30,14+i*7,31+3*u)},
- echoStamp(){stamp(')))');dot(15,15+6*u)},
- diag(){line(mint,5,4,43,36);line(mint,5,36,43,4);dot(24,20,10,ink);ring(24,20,11+4*b,blue);text('M',24,26,gold,15+3*b)},
- clock(){box(17,9,14,26);ring(24,16,6);line(gold,24,16,24+5*s,16-5*Math.cos(t*tau));line(mint,14,8,24,3,34,8)},
- hall(){for(let j=0;j<6;j++){x=9+j*6;y=6+Math.sin(t*tau+j)*5;line(mint,x,20-y,x,20+y)}},
- arch(){line(white,5,13,24,4,43,13,5,13);line(white,5,34,43,34);for(let j=0;j<4;j++)line(gold,10+j*9,15,10+j*9,15+17*u)},
- union(){house();line(gold,19,34,19,21,29,21,29,34);line(mint,19,21,19+9*u,24,19+9*u,34,19,34)},
- quad(){for(let j=0;j<3;j++){x=10+j*14;ring(x,21,6,mint,pi,tau);line(white,x-6,21,x-6,34,x+6,34,x+6,21)}snow(8+30*u,8,4)},
- library(){line(white,24,13,6,7,6,28,24,34,42,28,42,7,24,13,24,34);line(gold,24,13,8+32*u,5,8+32*u,26,24,34)},
- stacks(){for(let i=0;i<3;i++){x=10+i*9;y=12-(i===1?7*u:0);box(x,y,7,21,[blue,gold,mint][i]);line(white,x,y+5,x+7,y+5)}},
- chemistry(){line(white,19,5,19,16,8,33,40,33,29,16,29,5);line(mint,15,26,33,26);for(let i=0;i<3;i++)dot(20+i*4,26-(u*19+i*7)%20,2,blue)},
- flock(){for(let i=-2;i<=2;i++){x=16+24*u-Math.abs(i)*5;y=20+i*6;line(mint,x-4,y-1-2*s,x,y,x+4,y-1-2*s)}},
- stars(){for(let j=0;j<3;j++){x=39-j*9-u*16;y=8+16*u+j*4;line(blue,x,y,x+6,y-5);spark(x,y,2+b)}},
- storm(){for(let j=0;j<3;j++)dot(15+9*j,11,7,blue);line(gold,25,13,16,24,26,24,19,24+12*u)},
- snow(){for(let i=0;i<4;i++)snow(8+i*10,5+(u*22+i*6)%23,3);box(5,34-4*u,38,2+4*u,white,true)},
  route(){const path=[[8,30],[15,13],[31,25],[40,7]];line(mint,...path.flat());dot(8,30);dot(40,7);dot(...follow(path),3,white)},
  alarm(){for(let i=0;i<3;i++)ring(10+i*14,20,5,i===0?red:blue);dot(10,20,3*b,red)},
  projectBoard(){board();for(let i=0;i<4;i++){dot(9+i*9,29,1.5);line(gold,9+i*9,29,9+i*9,29-5*u)}},

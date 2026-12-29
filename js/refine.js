@@ -1,4 +1,3 @@
-import './atlas.js?v=1232';
 const links=document.querySelector('#links');
 const menuButton = document.querySelector('.menuKey');
 if (links && menuButton) {

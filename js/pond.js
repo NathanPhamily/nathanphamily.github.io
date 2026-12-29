@@ -1,11 +1,10 @@
-import { campusTime } from "./campus.js";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { vivid } from "./colour.js";
 import { lakeStep } from "./lake-events.js";
 import { SX, SY, DIRECT, createShader } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
-import { annArbor, sunTimes, fakeNow } from "./weather.js";
+import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
 import { buildRoute, routeKey, shoreX, fogFade, MATS } from "./route.js";
 import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
@@ -216,7 +215,7 @@ function syncRoute() {
   // (the swim lanes stay open water: Quagsire's and Lapras's, or Quagsire's alone on a phone)
   const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
   const o = {
-    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: campusTime(),
+    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: townTime(),
     look: document.documentElement.dataset.time || timeOfDay(real), grass: L.grass,
     woopRows: (WOOPER.h * L.woopS) / ch, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis, rain: n.rain,
     // (really sunny: by day, cover at most 30%, 500 W/m2 and up, richer the stronger)

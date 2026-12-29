@@ -15,32 +15,11 @@
  .mail .fold{animation:mail-in .34s ease-out}
  @keyframes mail-in{0%{transform:translateY(-6px)}40%{transform:scale(1.07,.91)}76%{transform:translateY(-3px)}}
 }
-.atlas .walker{stroke:none;pointer-events:none}
-.atlas .map-side{gap:11px;padding-block:14px}
-.atlas .caption p{margin:8px 0 12px;min-height:0}
-.atlas .stampbook{font:500 .8rem/1.4 var(--mono);padding-block:10px;border-block:1px dashed #95a898}
-.stampbook>span{float:right}
-.stampbook div{display:flex;gap:6px;margin-top:7px}
-.atlas .stampbook button{flex:1;min-height:38px;border:1px dashed #698078;border-radius:5px;background:#f2eedf;color:#344e51;font-size:.78rem}
-.atlas .stampbook button::before{content:'◇ ';font-size:15px}
-.atlas .stampbook .earned{border:2px solid #257254;color:#155638;background:#e0f1da}
-.atlas .stampbook .earned::before{content:'✓ '}
-.atlas .stampbook button:hover{border-color:#143a4a;background:#fce39f}
-.atlas .map-side footer{padding-top:8px}
-.atlas .map-side .forecasts a{min-height:32px}
-.earnedNotice{position:fixed;z-index:55;bottom:5rem;left:50%;translate:-50% 0;max-width:94vw;width:max-content;cursor:pointer;font:500 13px/1.5 var(--mono);color:#ffdf78;background:#0b334c;padding:12px 16px;border:2px solid #f9d272;border-radius:8px;box-shadow:0 4px 12px #19262f33}
 @media(max-width:760px){
  .hero~.delivery{bottom:8.8rem;right:12px;font-size:.72rem;padding:.55rem .8rem}
- .earnedNotice{bottom:9rem}
-}
-@media(prefers-reduced-motion:no-preference){
- .earnedNotice{animation:stamp-in .32s ease-out}
- @keyframes stamp-in{from{transform:translateY(8px) scale(.94);opacity:0}}
- .atlas .pin:hover b{display:block;pointer-events:none;animation:hint-in .15s ease-out}
 }
 .airmail{top:0;left:0;will-change:transform}
 @media(max-width:760px){.delivery:not([hidden]){bottom:8.9rem;right:12px}}
-@media(max-width:520px){.atlas .map-side .caption a{min-height:44px}}
 #pond-tip{inset:auto;margin:0;overflow:visible;max-width:min(320px,calc(100vw - 16px));padding:12px 14px 12px 73px;min-height:66px;box-sizing:border-box;white-space:normal;text-align:left}
 #pond-tip canvas{position:absolute;left:11px;top:50%;translate:0 -50%;width:50px;height:42px;display:block;background:none;border:none;margin:0}
 #pond-tip strong{display:block}
@@ -60,11 +39,6 @@
  @keyframes float-tip{from{opacity:0;translate:0 3px}}
  .icon-btn:is(:hover,:focus-visible) svg,.icon-btn[data-theme-toggle]:hover svg{transform:translateY(-1px)}
 }
-.story-tag{font:600 .69rem/1.5 var(--mono);letter-spacing:.055em;text-transform:uppercase;color:#326755}
-.atlas .pin.collected span:after{content:"✓";position:absolute;top:0;right:0;display:grid;place-items:center;color:white;background:#196049;width:16px;height:16px;border-radius:100%;border:1px solid white;font:600 11px var(--mono)}
-.atlas .caption p{font-size:1.04rem}
-.atlas .map-side{gap:10px}
-@media(min-width:851px) and (max-height:820px){.atlas .map-side{gap:7px}.atlas .caption p{margin:5px 0 9px}.atlas .stampbook{padding-block:5px}}
 
 /* The delivery unfolds without delaying the PDF link. */
 .mail,.airmail{container-type:inline-size}

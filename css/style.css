@@ -812,14 +812,14 @@ body:has(.loghead) .sky-band{height:18rem;opacity:.46}
 
 .menuKey kbd{font:inherit;font-size:.75rem;color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:.13rem .35rem;margin-left:.25rem}
 .nav #links:popover-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem;font-size:.83rem}
-.nav #links :is(a,.atlas-open){min-height:44px;border-radius:6px;display:flex;align-items:center;padding:.6rem}
+.nav #links a{min-height:44px;border-radius:6px;display:flex;align-items:center;padding:.6rem}
 .nav #links :focus-visible{outline-offset:-2px}
 .quick-work{grid-column:1/-1;border-block:1px solid var(--rule);padding-block:.35rem}
 .nav #links .quick-work a{gap:.9rem;padding:.45rem .6rem;font-weight:600}
 .quick-work img{width:56px;height:43px;object-fit:cover;border-radius:4px}
 .quick-work small{display:block;color:var(--muted);font:400 .75rem/1.5 var(--mono)}
 .nav #links [download]{color:var(--link)}
-@media(max-width:720px){.menuKey kbd{display:none}.nav #links :is(a,.atlas-open){font-size:.78rem;padding:.45rem}}
+@media(max-width:720px){.menuKey kbd{display:none}.nav #links a{font-size:.78rem;padding:.45rem}}
 @media(prefers-reduced-motion:no-preference){
  .quick-work img{transition:transform .18s ease-out}
  .quick-work a:is(:hover,:focus-visible) img{transform:rotate(-3deg) scale(1.06)}
@@ -851,7 +851,6 @@ body:has(.loghead) .sky-band{height:18rem;opacity:.46}
 }
 @media(max-width:375px){
  .hero .intro .trainerLink svg,#tour img{display:none}
- .hero .intro .atlas-open{margin-right:.5em}
 }
 
 :is(a,button,select,input,[tabindex]):focus-visible {

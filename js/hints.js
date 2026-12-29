@@ -31,7 +31,6 @@ function details(el){
   if(root.dataset.pelipper==='flying')return ['Open résumé now','Skip the delivery'];
   return ['Résumé delivery','Click again to skip the flight'];
  }
- if(el.matches('.atlas-open'))return ['My Michigan','Explore my campus and projects'];
  if(el.matches('.menuKey'))return ['Menu','Projects, contact and links'];
 }
 const render=bindHints(tip,details);

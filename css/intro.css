@@ -1,0 +1,22 @@
+/* Home: the name, the line under it and the buttons */
+.hero .intro .trainerLink{display:inline-flex;align-items:center;gap:.5rem;text-decoration:none;color:var(--text);font-size:.85rem}
+.trainerLink svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none}
+.hero .intro .trainerLink:hover{text-decoration:underline}
+.hero .intro .affiliation{display:flex;align-items:center;gap:.75em}
+.hero .intro .affiliation:before{content:"";width:1.65em;height:4px;background:#e5ae21;box-shadow:0 -3px #082d50}
+.hero .paths a:first-child{background:#092e4b;color:#fffcf0;box-shadow:none}
+.hero .paths{margin-bottom:.4rem}
+.hero .intro .workline{max-width:43ch}
+.hero .paths a:not(:first-child){text-decoration:none;border-bottom:1px solid transparent}
+.hero .paths a:not(:first-child):hover{text-decoration:underline}
+.hero .workline a{color:inherit;text-decoration-color:color-mix(in srgb,currentColor 38%,transparent)}
+.hero .workline a:hover{text-decoration-color:currentColor}
+@media(min-width:761px){.hero .intro{margin-top:clamp(1.25rem,6.5vh,5rem)}}
+@media(max-width:400px){.hero .intro .affiliation{letter-spacing:0;gap:.5em;font-size:clamp(.68rem,3.1vw,.78rem)}.hero .intro .trainerLink{font-size:.77rem}}
+@media(prefers-reduced-motion:no-preference){
+ .hero .intro{animation:arrive .5s cubic-bezier(.16,.8,.3,1)}
+ .hero .paths a,.trainerLink svg,.hero .paths a span{transition:transform .18s ease-out,background-color .18s}
+ .hero .paths a:hover span{transform:translateX(3px)}
+ .trainerLink:hover svg{transform:translateY(-2px) rotate(-6deg)}
+ @keyframes arrive{from{opacity:.15;translate:0 7px}}
+}
