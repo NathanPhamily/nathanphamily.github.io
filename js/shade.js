@@ -57,13 +57,14 @@ export function createShader() {
   // data: RGBA pixels painted at SX x SY per cell; out: { chars, inks, rgb } to write into.
   // It can shade just a patch of the grid: at.ox/at.oy is where the patch sits in the grid
   // (at.stride its width), at.dx/at.dy where it sits in the pixels (at.dataCols their width)
+  const at4 = new Int32Array(N);
   return function shade(data, cols, rows, cw, ch, light, out, at = {}) {
     const { ox = 0, oy = 0, stride = cols, dx: px = 0, dy: py = 0, dataCols = cols } = at;
     ensure(cols * rows);
     const bw = dataCols * SX;
     const top = RAMP.length - 1;
     const px32 = new Uint32Array(data.buffer, data.byteOffset, data.byteLength >> 2);
-    const at4 = Int32Array.from({ length: N }, (_, k) => (KY[k] * bw + KX[k]) * 4); // (each pixel of a cell from its first)
+    for (let k = 0; k < N; k++) at4[k] = (KY[k] * bw + KX[k]) * 4; // (each pixel of a cell from its first)
 
     // Pass 1: coverage and color of each cell
     for (let y = 0; y < rows; y++) {
@@ -107,7 +108,7 @@ export function createShader() {
         const west = x > 0, east = x < cols - 1, north = y > 0, south = y < rows - 1;
         const nx = (west ? blurA[i - 1] : 0) - (east ? blurA[i + 1] : 0), ny = (north ? blurA[i - cols] : 0) - (south ? blurA[i + cols] : 0);
         const lit = Math.max(0, Math.min(1, 0.6 - (nx * 0.55 + ny * 0.8) * 2.2 + (blurA[i] - 0.75) * 0.35));
-        let glyph, f;
+        let glyph, f, stroke = false;
 
         // Reading the cell's 2x4 pixels again for its shape
         let mx = 0, my = 0, lmax = 0, amax = 0;
@@ -141,6 +142,7 @@ export function createShader() {
           const dark = Math.min(0.18, lmax * 0.4);
           for (let k = 0; k < N; k++) if (sl[k] >= 0 && sl[k] < dark) { dn++; dx += KX[k]; dy += KY[k]; }
           if (dn >= 2 && dn <= N - 2 && lmax > 0.3) {
+            stroke = true;
             dx /= dn; dy /= dn;
             let sxx = 0, syy = 0, sxy = 0;
             for (let k = 0; k < N; k++) {
@@ -176,15 +178,25 @@ export function createShader() {
         if (out.mask) {
           // Use tonal ink inside solid areas so long runs of # never obscure the art.
           out.mask[(y + oy) * stride + x + ox] = 1;
-          if (c0 > .78 && !outside && out.letters) {
-            // Letters you can see: brighter than the body where the light falls, darker in its shade
-            const v = L * .55 + lit * .45;
-            if (f > .5 || L > .5) glyph = LETTERS[Math.max(1, Math.min(8, Math.floor((x + y) % 2 ? v * 9 : v * 7.5)))];
-            f = L > .72 ? .66 : v > .56 ? 1.28 : v > .4 ? .62 : .5;
-          } else if (c0 > .78 && !outside) {
-            f = .75;
-            if (L > .8) glyph = ".";
-          } else f = .42;
+          // The texture follows the paint, independent of the grid origin.
+          const night = out.scene === "night" || out.scene === "dusk";
+          if (stroke || outside || c0 <= .78) {
+            f = stroke ? .29 : .4;
+          } else if (out.letters) {
+            const v = .76 * L + .24 * lit;
+            glyph = LETTERS[Math.max(1, Math.min(8, Math.round(8 - 7 * v)))];
+            f = L < .32 ? 1.52 : .49 + .17 * lit;
+          } else {
+            f = night ? 1.09 : .64;
+            if (L > .8) glyph = night ? "+" : ":";
+          }
+          if (out.depth) {
+            r *= 1 - .37 * out.depth;
+            g *= 1 - .1 * out.depth;
+            b += 12 * out.depth;
+          } else if (night) {
+            r *= .83; b += 16;
+          }
         } else if (tint) {
           const low = Math.min(r,g,b), high = Math.max(r,g,b), m = (r+g+b)/3;
           const sat = 1 + Math.min(1.18, (high-low)/42);

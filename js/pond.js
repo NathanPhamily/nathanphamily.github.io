@@ -1,6 +1,7 @@
 import { campusTime } from "./campus.js";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { vivid } from "./colour.js";
+import { lakeStep } from "./lake-events.js";
 import { SX, SY, DIRECT, createShader } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
@@ -464,10 +465,67 @@ function drawBank() {
   }
 }
 
+function liquid(x,y) {
+  x = Math.round(x); y = Math.round(y);
+  return x >= 0 && x < cols && y < rows && isWater(x,y) && !route?.ice[y * cols + x];
+}
+
+function lakeLife() {
+  if (!running || reduceMotion.matches) return;
+  const point = L.touch || (pointer.active && !grip ? pointer : null);
+  const x = point ? Math.floor(point.x/cw) : -100, y = point ? Math.floor(point.y/ch) : -100;
+  lakeStep({
+    L, x, y, tap: !!L.touch, ice: route?.ice[y * cols + x], t: tick, cols, rows,
+    wet: liquid, sound: sfx, wind: breeze, meteor: sky.meteor, rock: rockAt().x/cw,
+    night: !light && (phase === "night" || phase === "dusk"), sunny: sunUp(),
+    thunder: bolt.t === 1 ? bolt.x * cols : null, echo: sonar.echoes.length > 0,
+    rain: live() ? feel.rain : rain.snow ? 0 : rain.amt,
+    draw(u,v,c,k) { if (!inIntro(Math.round(u),Math.round(v))) put(u,v,c,INK[k]); }
+  });
+  L.touch = null;
+  // Cast low flight shadows and a short, anchored contact line under the swimmers.
+  for (const o of [L.gull,L.swablu,L.altaria,L.lapras,L.quag,L.wooper]) {
+    if (!o.box || o.carry || (o===L.lapras && (!L.showLapras || o.away))) continue;
+    const [bx,by,bw,bh] = o.box, cx = Math.round((bx+bw/2)/cw);
+    const flying = o===L.gull || o===L.swablu || o===L.altaria;
+    const lift = Math.max(0,(L.waterY-by-bh)/ch);
+    if (lift > 18) continue;
+    const radius = Math.min(14,Math.ceil(bw/cw*.26/(1+lift*.09)));
+    for (let dx=-radius; dx<=radius; dx++) {
+      const u=cx+dx, v=L.waterRow+1+Math.round(lift*.18);
+      if (o===L.wooper && u<L.bankEnd && lift<2) put(u,L.waterRow, "_",INK.mud);
+      else if (liquid(u,v)) put(u,v,flying || Math.abs(dx)===radius ? "." : "_",INK.water);
+    }
+    if (flying || o===L.wooper || Math.abs(o.vx||0)<.35*L.k) continue;
+    const dir=Math.sign(o.vx), stern=cx-dir*radius;
+    const len=Math.min(19,6+Math.floor(4*Math.abs(o.vx)/L.k));
+    for (let j=1;j<len;j++) {
+      const u=stern-dir*j;
+      for (const v of [L.waterRow+1+j*.32,L.waterRow+1+j*.1]) {
+        if (liquid(u,v) && (j+tick)%5) put(u,v,j<len*.6?"~":".",INK.foam);
+      }
+    }
+    for (const b of drift) if (b.float && Math.abs(b.x-stern)<len && b.y<L.waterRow+6) {
+      b.x+=dir*.45; b.y=Math.min(rows-1,b.y+.28);
+    }
+    for (const p of L.pads) if (p.y<L.waterRow+6 && Math.abs(p.x-cx)<radius+3)
+      p.vx=(p.vx||0)+dir*.09;
+  }
+}
+
 function drawReeds() {
   for (const r of L.reeds) {
     // (in Ann Arbor time they lean with the wind, the tops most)
-    const sway = live() && Math.abs(lean) >= 0.2 ? Math.round(bend(r.x, 0) * 2) : Math.round(breeze(r.x) * 1.7);
+    let sway = live() && Math.abs(lean) >= 0.2 ? Math.round(bend(r.x, 0) * 2) : Math.round(breeze(r.x) * 1.7);
+    if (r.bend>0) {
+      sway += Math.round(3*r.dir*Math.sin((17-r.bend)*.55)*r.bend/17);
+      r.bend--;
+    }
+    for (let k=1;k<=r.h*.7;k++) {
+      const x=r.x+Math.round(sway*k/r.h+Math.sin(k+tick*.16));
+      if (liquid(x,L.waterRow+k) && !rippled(x,L.waterRow+k))
+        put(x,L.waterRow+k,k===1?"|":":",INK.water);
+    }
     for (let k = 1; k <= r.h; k++) {
       const top = k > r.h - 3;
       put(r.x + (top ? sway : k > r.h / 2 ? Math.trunc(sway / 2) : 0), L.waterRow - k, top && r.cat ? (k === r.h ? "'" : "8") : k === r.h ? "'" : "|", top && r.cat && k < r.h ? INK.cattail : INK.reed);
@@ -486,12 +544,15 @@ function drawPads() {
     p.vx = ((p.vx || 0) - (p.ox || 0) * 0.02) * 0.9;
     p.ox = (p.ox || 0) + p.vx;
     const x = Math.round(p.x + p.ox + Math.sin(tick * 0.02 + p.y) * 1.5);
+    p.left = x;
+    const y = p.y + (p.dip>7 && p.y<rows-1 ? 1 : 0);
+    for (let k=1;k<=p.w;k++) if (liquid(x+k,y+1)) put(x+k,y+1,"-",INK.water);
     const half = Math.floor((p.w - 1) / 2);
     const ink = p.lit > 0 ? INK.firefly : INK.leaf;
     if (p.lit > 0 && running) p.lit--;
-    text(x + 1, p.y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), ink);
-    text(x, p.y, "(" + "_".repeat(p.w + 2) + ")", ink);
-    if (p.flower) { put(x + 2, p.y - 2, "@", INK.pink); put(x + 1, p.y - 2, "(", INK.leaf); put(x + 3, p.y - 2, ")", INK.leaf); }
+    text(x + 1, y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), ink);
+    text(x, y, "(" + "_".repeat(p.w + 2) + ")", ink);
+    if (p.flower) { put(x + 2, y - 2, "@", INK.pink); put(x + 1, y - 2, "(", INK.leaf); put(x + 3, y - 2, ")", INK.leaf); }
   }
   drawRock();
 }
@@ -577,6 +638,7 @@ function setReal(wx) {
   if (!wx || !L) return;
   const was = real;
   real = wx;
+  canvas.dataset.weather = wx.kind;
   // (the numbers: the first reading as it is, later ones eased into)
   const first = !feel.want;
   feel.want = wx.now || null;
@@ -1246,6 +1308,10 @@ function drawFlies() {
   for (let j = 0; j < n; j++) {
     const f = L.flies[j];
     f.ph += f.sp;
+    if (j<5 && L.lake?.still>=18 && pointer.active) {
+      const u=Math.min(1,(L.lake.still-18)/18);
+      f.x+=(L.lake.x-f.x)*.12*u; f.y+=(L.lake.y-f.y)*.12*u;
+    }
     const glow = Math.sin(f.ph * 3);
     if (glow <= .3) continue;
     const x = f.x + Math.sin(f.ph) * 4 + Math.sin(f.ph * .37) * 2;
@@ -1265,7 +1331,8 @@ function drawRipples() {
     const c = r.age < 5 ? "o" : r.age < 11 ? "~" : ".";
     for (let a = 0; a < 6.28; a += 0.14) {
       const y = r.y + Math.sin(a) * rad * 0.5;
-      if (y >= L.waterRow) put(r.x + Math.cos(a) * rad * 2, y, c, INK.foam);
+      const x=r.x + Math.cos(a)*rad*2;
+      if (liquid(x,y)) put(x,y,c,INK.foam);
     }
     r.age++;
   }
@@ -1808,7 +1875,11 @@ function print(w, ww, at) {
 function drawPrints() {
   L.prints = L.prints.filter((p) => p.age < 40);
   for (const p of L.prints) {
-    if (p.x <= L.bankEnd - 1) put(p.x, L.waterRow, p.age < 26 ? "o" : ".", INK.mud);
+    const filling = (live() ? feel.rain : !rain.snow && rain.amt) > .18;
+    if (p.x <= L.bankEnd - 1) {
+      if (filling && p.age>7) { put(p.x,L.waterRow,"~",INK.foam); p.age+=2; }
+      else put(p.x, L.waterRow, p.age < 26 ? "o" : ".", INK.mud);
+    }
     p.age++;
   }
 }
@@ -2740,6 +2811,10 @@ function paintActors() {
         for (let tries = 0; tries < 12 && blocked(q.x); tries++) q.x = q.minX + Math.random() * Math.max(1, q.maxX - q.minX);
         q.hold = 0; q.dest = null; q.tx = q.x;
       }
+      if (d>=60 && d<80 && d%4===0 && running && !reduceMotion.matches) {
+        const x=(q.x+qw*.5)/cw;
+        L.ripples.push({ x:x+Math.sin(d)*3, y:L.waterRow+1, size:.2+(d-60)*.022, age:0, life:7 });
+      }
       if (d === 14 || d === 72) splash(q.x + qw / 2, d === 14 ? 5 : 3);
       // Popping back up: it overshoots, then bobs until it floats still
       if (d === 84) {
@@ -3274,7 +3349,7 @@ function sampleActors(list) {
   const ux1 = Math.max(...rects.map((r) => r[2])), uy1 = Math.max(...rects.map((r) => r[3]));
   const data = pg.getImageData(ux0 * SX, uy0 * SY, (ux1 - ux0) * SX, (uy1 - uy0) * SY).data;
   for (const [x0, y0, x1, y1] of rects) {
-    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment },
+    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment, scene: phase },
       { ox: x0, oy: y0, stride: cols, dx: x0 - ux0, dy: y0 - uy0, dataCols: ux1 - ux0 });
   }
 }
@@ -3597,10 +3672,11 @@ function update() {
   drawClouds();
   drawPassage();
   skyOnly = false;
-  drawFlies();
   drawWater();
   drawGlade();
   drawGlint();
+  lakeLife();
+  drawFlies();
   drawPads();
   if (!route) drawBank();
   drawReeds();
@@ -3920,6 +3996,7 @@ function poke(e) {
     say(pick(["QUAGSIRE waved back!", "QUAGSIRE is smiling. It isn't sure why."]), true); meet("quag");
   }
   else if (p.y >= L.waterY) {
+    if (running && !reduceMotion.matches && !fish) L.touch=p;
     if (!fish && p.x >= shallows()) { ping(p.x, p.y); sonar.aim = { x: p.x, y: p.y }; placeAim(); }
     else {
       L.ripples.push({ x: Math.round(p.x / cw), y: Math.round(p.y / ch), age: 0 });
@@ -3929,7 +4006,10 @@ function poke(e) {
     if (!running) frame();
     return;
   }
-  else return;
+  else {
+    if (running && !reduceMotion.matches) L.touch=p;
+    return;
+  }
   tapGlint(p.x, p.y);
   if (!running) frame();
 }

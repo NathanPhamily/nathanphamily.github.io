@@ -141,7 +141,14 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // they reach (and a cell more than the shading's softening does, so it comes out the same).
   // Patches that touch are read as one
   const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+  const vale = canvas.classList.contains("vale__cast");
+  let depth = 0, lx, ly, radius, scene;
+  G.lighting = (d, x, y, r) => {
+    depth = Math.max(0, Math.min(1, d));
+    lx = x; ly = y; radius = r;
+  };
   G.sample = () => {
+    scene = vale ? document.documentElement.dataset.vale : null;
     const tinted = tint?.begin(G.cols, G.rows);
     if (!reach.length) return;
     const rx = Math.max(2, Math.round((6 / G.cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
@@ -161,7 +168,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
       list.push(b);
     }
     reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
-    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tinted, letters: opts.letters }, { ox: x, oy: y, stride: G.cols });
+    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tinted, letters: opts.letters, depth, scene }, { ox: x, oy: y, stride: G.cols });
   };
 
   function styleFor(i) {
@@ -180,6 +187,20 @@ export function createGrid(canvas, inkNames, opts = {}) {
     // Keep the original colours under the pond's heavier character texture.
     if (mask) {
       for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
+      // Grade only the painted silhouettes. Keep the ink layer crisp above them.
+      if (depth || scene) {
+        ctx.globalCompositeOperation = "source-atop";
+        ctx.fillStyle = depth ? "rgba(4,67,116," + (.06 + .30 * depth) + ")" :
+          scene === "night" ? "#25488448" : scene === "day" ? "#fff4bd0d" : "#ff99552a";
+        ctx.fillRect(0, 0, G.W, G.H);
+        if (radius > 0) {
+          const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius);
+          glow.addColorStop(0, "#fff6b184"); glow.addColorStop(1, "#97ffef00");
+          ctx.fillStyle = glow;
+          ctx.fillRect(lx-radius, ly-radius, 2*radius, 2*radius);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      }
       ctx.font = font;
     } else tint.draw(ctx,cols*cw,rows*ch);
     if (gl?.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, mask)) { ctx.drawImage(sheet, 0, 0, G.W, G.H); return; }

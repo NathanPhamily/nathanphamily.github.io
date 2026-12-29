@@ -27,7 +27,17 @@ function play(rising, done) {
   const bubbles = Array.from({ length: Math.round((cols * rows) / 70) }, () => ({ x: Math.random() * cols, y: Math.random() * rows * 1.4, v: 0.25 + Math.random() * 0.5 }));
   const t0 = performance.now(), dur = rising ? RISE_MS : DRAIN_MS;
 
+  const source = document.querySelector("[data-pond], [data-deep]:not([hidden]) canvas");
+  const rect = source?.getBoundingClientRect();
+  const depth = g.createLinearGradient(0, 0, 0, H);
+  depth.addColorStop(0, "#62eedc");
+  depth.addColorStop(.46, "#0d8f9f");
+  depth.addColorStop(1, "#082648");
+  let last = t0;
+
   function frame(now) {
+    const dt = Math.max(0,Math.min(3,(now-last)*.06));
+    last=now;
     const p = Math.min(1, (now - t0) / dur), e = ease(p), t = now / 1000;
     // Where the surface is: from below the bottom up past the top (or back down)
     const surf = H + 2 * ch - (rising ? e : 1 - e) * (H + 5 * ch);
@@ -37,6 +47,10 @@ function play(rising, done) {
       if (top >= H) continue;
       g.fillStyle = bg;
       g.fillRect(x * cw, Math.max(0, top), cw + 1, H);
+      g.globalAlpha = .31 * (rising ? e : 1-e);
+      g.fillStyle = depth;
+      g.fillRect(x*cw,Math.max(0,top),cw+1,H);
+      g.globalAlpha = 1;
       g.fillStyle = foam;
       g.fillText((x + Math.floor(t * 8)) % 3 ? "~" : "-", x * cw, top - ch * 0.6);
       g.fillStyle = water;
@@ -45,10 +59,21 @@ function play(rising, done) {
         if (v > 1.15) g.fillText(v > 1.5 ? "~" : "-", x * cw, y * ch);
       }
     }
+    // Refract narrow strips of the outgoing pond just above the descending camera.
+    if (source?.width && rect.width && rect.height && surf>-ch && surf<H+ch) {
+      g.globalAlpha=.48;
+      for(let j=-6;j<=4;j++) {
+        const y=surf+j*4, scale=source.height/rect.height;
+        if(y<rect.top || y+4>rect.bottom) continue;
+        g.drawImage(source,0,(y-rect.top)*scale,source.width,4*scale,
+          rect.left+Math.sin(j*.95+t*7)*8,y,rect.width,4);
+      }
+      g.globalAlpha=1;
+    }
     // Bubbles rising through it
     g.fillStyle = foam;
     for (const b of bubbles) {
-      b.y -= b.v;
+      b.y -= b.v*dt;
       if (b.y < -1) b.y = rows + Math.random() * 4;
       if (b.y * ch > surf + ch) g.fillText(b.v > 0.6 ? "O" : b.v > 0.4 ? "o" : ".", b.x * cw, b.y * ch);
     }
@@ -113,8 +138,9 @@ function surface() {
 // Arriving through the water: it drains off the page (on Projects, js/deep.js takes over:
 // the page opens deep under the water instead)
 if (root.classList.contains("tide-in")) {
-  try { sessionStorage.removeItem("tide"); } catch { /* storage blocked */ }
-  if (reduceMotion.matches || root.classList.contains("deep-in")) root.classList.remove("tide-in");
+  let arriving = false;
+  try { arriving = !!sessionStorage.getItem("tide"); sessionStorage.removeItem("tide"); } catch { /* storage blocked */ }
+  if (reduceMotion.matches || (!arriving && root.classList.contains("deep-in"))) root.classList.remove("tide-in");
   else {
     const c = play(false, () => c.remove());
     requestAnimationFrame(() => root.classList.remove("tide-in"));

@@ -78,3 +78,8 @@
  .mail:is(:hover,:focus-visible) .paper{translate:0 -4px}
  @keyframes unfold-note{from{transform:perspective(160px) translateY(12px) rotateX(-83deg);opacity:0}60%{opacity:1}}
 }
+
+#links .mix-control { display:flex; gap:1em; align-items:center; justify-content:space-between; padding:.3em .85em; font-size:14px; }
+#links .mix-control input { width:7em; height:32px; accent-color:currentColor; cursor:pointer; }
+#links .mix-control input:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+#links:popover-open { max-height:85dvh; overflow-y:auto; }

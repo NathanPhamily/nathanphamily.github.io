@@ -3,7 +3,7 @@
 // it and it powers up and shines a hologram of the project; click that (or tap again) and you swim into
 // it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
-import { seats } from "./reef.js?v=1228";
+import { seats } from "./reef.js?v=1231";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";

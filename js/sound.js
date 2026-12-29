@@ -15,10 +15,18 @@ function wake() {
     out = ac.createGain();
     out.gain.value = 0.16;
     out.connect(ac.destination);
-    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    effects = ac.createGain(); habitat = ac.createGain(); filter = ac.createBiquadFilter();
+    effects.gain.value = levels.effects;
+    habitat.gain.value = levels.habitat;
+    filter.frequency.value = cutoff();
+    effects.connect(filter).connect(out);
+    habitat.connect(out);
+    bus = effects;
+    noise = ac.createBuffer(1, 4 * ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  if (!air) refresh();
   if (ac.state === "suspended") ac.resume();
   return true;
 }
@@ -34,7 +42,7 @@ function tone(f, at, dur, { type = "square", vol = 0.5, to = null } = {}) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(out);
+  o.connect(g).connect(bus);
   o.start(t); o.stop(t + dur + 0.02);
 }
 // A burst of noise through a filter whose cutoff sweeps from one value to another
@@ -46,7 +54,7 @@ function hiss(at, dur, from, to, vol = 0.5, kind = "lowpass") {
   f.frequency.exponentialRampToValueAtTime(to, t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(out);
+  s.connect(f).connect(g).connect(bus);
   s.start(t); s.stop(t + dur + 0.02);
 }
 const run = (notes, step, opt) => notes.forEach((f, i) => f && tone(f, i * step, step * 1.1, opt));
@@ -82,10 +90,11 @@ function realCry(key) {
   cryBuf[key] ||= fetch(new URL(`../assets/cries/${id}.ogg`, import.meta.url))
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then((b) => ac.decodeAudioData(b));
+  const target = bus;
   cryBuf[key].then((buf) => {
     const s = ac.createBufferSource(), g = ac.createGain();
     s.buffer = buf; g.gain.value = 2;
-    s.connect(g).connect(out); s.start();
+    s.connect(g).connect(target); s.start();
     cryUntil[key] = ac.currentTime + buf.duration * 0.8;
   }, () => { cryFailed[key] = true; CRIES[key](); });
   return true;
@@ -118,6 +127,7 @@ const SOUNDS = {
   walk: () => { for (let i = 0; i < 6; i++) { const at = 0.1 + i * 0.25; hiss(at, 0.1, 1500 - i % 2 * 400, 260, 0.34); hiss(at + 0.05, 0.09, 5200, 2200, 0.07, "bandpass"); } hiss(0.1, 1.7, 700, 2600, 0.12, "bandpass"); },
   valley: () => [392, 494, 587, 740, 988].forEach((f, i) => tone(f, i * 0.13, 1.5 - i * 0.12, { type: "sine", vol: 0.26 })),
   pondside: () => [587, 494, 392].forEach((f, i) => tone(f, i * 0.12, 0.7, { type: "sine", vol: 0.24 })),
+  hoot: () => { for (const at of [0, .24]) tone(410, at, .19, {type:"sine", vol:.22, to:310}); },
   rustle: () => { hiss(0, 0.14, 3800, 1900, 0.13, "bandpass"); hiss(0.07, 0.12, 5200, 2400, 0.08, "bandpass"); },
   drip: () => { tone(1180, 0, 0.07, { type: "sine", vol: 0.3, to: 1760 }); tone(880, 0.1, 0.09, { type: "sine", vol: 0.16, to: 1320 }); },
   northwind: () => { hiss(0, 2, 500, 3400, 0.26, "bandpass"); [784, 988, 1175, 1480, 1976].forEach((f, i) => tone(f, 0.12 + i * 0.1, 0.9, { type: "sine", vol: 0.22 })); },
@@ -133,43 +143,104 @@ const SOUNDS = {
 const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
 
 // (nothing until a click or key press has started the sound; until then ac is null)
-export function sfx(name, arg) {
+export function sfx(name, arg, pan = 0) {
   if(!cues && ['button','stamp','trail','cursor'].includes(name))return;
   if (!on || !ac || document.hidden || !SOUNDS[name]) return;
   const now = performance.now();
   if (now - (last[name] || 0) < (GAP[name] || 0)) return;
   last[name] = now;
-  SOUNDS[name](arg);
+  if (pan && Number.isFinite(pan) && ac.createStereoPanner) {
+    bus = ac.createStereoPanner();
+    bus.pan.value = Math.max(-1, Math.min(1, pan)) * .72;
+    bus.connect(effects);
+  }
+  try { SOUNDS[name](arg); } finally { bus = effects; }
+  if (air && levels.effects && !["cursor","trail"].includes(name)) {
+    const gain = air.gain.gain, t = ac.currentTime;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(.48, t, .035);
+    gain.setTargetAtTime(1, t + .23, .26);
+  }
 }
-// The mountains' own air while you're there: the river going by, wind that comes and goes, and a
-// cricket or two. Fades in and out; it only ever plays with the sound on
-let air = null;
+
+let air, habitat, effects, filter, bus, depth = 0, mountains = false;
+const pond = document.querySelector("[data-pond]");
+const pause = document.querySelector("[data-pause]");
+const levels = { effects: .85, habitat: .65 };
+for (const key in levels) {
+  try {
+    const value = localStorage.getItem("mix-" + key);
+    if (value !== null && +value >= 0 && +value <= 1) levels[key] = +value;
+  } catch {}
+}
+export function waterDepth(d) {
+  if (d === depth || (d && depth && Math.abs(d - depth) < .01)) return;
+  depth = Math.max(0, Math.min(1, d));
+  refresh();
+}
 export function ambience(want) {
-  if (!want || !on || !ac) {
-    if (!air) return;
-    const a = air; air = null; clearInterval(a.chirp);
-    a.gain.gain.cancelScheduledValues(ac.currentTime); a.gain.gain.setTargetAtTime(0, ac.currentTime, 0.35);
-    setTimeout(() => a.nodes.forEach((n) => n.stop()), 1800);
+  mountains = want;
+  refresh();
+}
+function cutoff() { return depth ? 4500 - 3450 * depth : 20000; }
+function refresh() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  filter.frequency.setTargetAtTime(cutoff(), t, .18);
+  if (!on || document.hidden || !levels.habitat || (!pond && !depth) || pause?.dataset.state === "paused") {
+    if (air) {
+      clearTimeout(air.timer);
+      air.gain.gain.cancelScheduledValues(t);
+      air.gain.gain.setTargetAtTime(0, t, .035);
+      air.nodes.forEach(node => node.stop(t + .2));
+      air = null;
+    }
     return;
   }
-  if (air) return;
-  const gain = ac.createGain(), nodes = [];
-  gain.gain.value = 0; gain.gain.setTargetAtTime(1, ac.currentTime, 0.9); gain.connect(out);
-  for (const [kind, freq, vol, rate, sway] of [["lowpass", 520, 0.34, 0.8, 0.17], ["bandpass", 1500, 0.07, 1, 0.31], ["lowpass", 240, 0.3, 0.55, 0.06]]) {
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
-    s.buffer = noise; s.loop = true; s.playbackRate.value = rate; f.type = kind; f.frequency.value = freq; g.gain.value = vol;
-    lfo.frequency.value = sway; depth.gain.value = vol * 0.45; lfo.connect(depth).connect(g.gain);
-    s.connect(f).connect(g).connect(gain); s.start(); lfo.start(); nodes.push(s, lfo);
+  if (!air) {
+    const gain = ac.createGain();
+    gain.gain.value = 0; gain.gain.setTargetAtTime(1, t, .55); gain.connect(habitat);
+    air = { gain, nodes: [], layers: [] };
+    // Independently breathing shoreline, canopy, rain and deep current.
+    for (const [freq, speed, sway] of [[540,.77,.22],[1250,.59,.083],[3800,1,.37],[155,.46,.057]]) {
+      const src = ac.createBufferSource(), band = ac.createBiquadFilter(), level = ac.createGain();
+      const wave = ac.createOscillator(), amount = ac.createGain(), swell = ac.createGain();
+      src.buffer = noise; src.loop = true; src.playbackRate.value = speed;
+      band.frequency.value = freq; band.type = freq > 600 ? "bandpass" : "lowpass";
+      level.gain.value = 0; wave.frequency.value = sway; amount.gain.value = .38;
+      wave.connect(amount).connect(swell.gain);
+      src.connect(band).connect(swell).connect(level).connect(gain);
+      src.start(t, Math.random()); wave.start();
+      air.nodes.push(src, wave); air.layers.push(level.gain);
+    }
+    const detail = () => {
+      const night = (mountains ? document.documentElement.dataset.vale : document.documentElement.dataset.time) === "night";
+      bus = gain;
+      if (depth) tone(380, 0, .105, {type:"sine",vol:.073,to:670});
+      else if (night) {
+        for (let i=0;i<3;i++) tone(3950,i*.086,.047,{type:"sine",vol:.046,to:4300});
+      } else if (mountains) tone(2240,0,.16,{type:"sine",vol:.067,to:3200});
+      else hiss(0,.55,920,320,.23);
+      bus = effects;
+      air.timer = setTimeout(detail, 9200 + Math.random()*14800);
+    };
+    air.timer = setTimeout(detail, 2800);
   }
-  const chirp = setInterval(() => { if (!document.hidden && Math.random() < 0.4) for (let i = 0; i < 3; i++) tone(4100, i * 0.07, 0.045, { type: "sine", vol: 0.05 }); }, 1700);
-  air = { gain, nodes, chirp };
+  const wet = /rain|storm|drizzle/.test(pond?.dataset.weather || "");
+  const mix = depth ? [.26*(1-depth),0,0,.52+.42*depth] :
+    [mountains ? .42 : .28, mountains ? .14 : .069, wet ? .125 : 0, .08];
+  air.layers.forEach((layer,i) => layer.setTargetAtTime(mix[i], t, .43));
 }
+document.addEventListener("visibilitychange", refresh);
+for (const node of [pause,pond]) if (node) new MutationObserver(refresh).observe(node,
+  {attributes:true,attributeFilter:["data-state","data-weather"]});
 export const soundOn = () => on;
 export function setSound(next) {
   on = !!next;
   try { on ? localStorage.setItem("sound", "on") : localStorage.removeItem("sound"); } catch { /* storage blocked */ }
   if(out)out.gain.value=on ? .16 : 0;
   if (on && wake()) sfx("pop");
+  refresh();
   label();
   document.dispatchEvent(new Event("soundchange"));
 }
@@ -198,4 +269,19 @@ if(options){
  };
  describe();
  options.append(button);
+ for (const key in levels) {
+   const label = document.createElement("label"), slider = document.createElement("input");
+   label.className = "mix-control";
+   label.textContent = key === "effects" ? "Effects" : "Ambience";
+   slider.type = "range"; slider.value = Math.round(levels[key]*100);
+   slider.oninput = () => {
+     levels[key] = slider.valueAsNumber / 100;
+     try { localStorage.setItem("mix-" + key, levels[key]); } catch {}
+     if (ac) {
+       (key === "effects" ? effects : habitat).gain.setTargetAtTime(levels[key],ac.currentTime,.02);
+       refresh();
+     }
+   };
+   label.append(slider); options.append(label);
+ }
 }

@@ -373,7 +373,7 @@ a:hover { color: var(--link); }
 
 /* ---------- Under the pond, above the projects (js/deep.js; only after diving in) ---------- */
 .deep { position: relative; height: 260vh; }
-.deep__view { position: sticky; top: 0; height: 100vh; height: 100svh; }
+.deep__view { overflow: clip; position: sticky; top: 0; height: 100vh; height: 100svh; }
 .deep canvas { display: block; width: 100%; height: 100%; }
 .deep__hint {
   position: absolute; left: 50%; bottom: 2rem; margin: 0; transform: translateX(-50%);
