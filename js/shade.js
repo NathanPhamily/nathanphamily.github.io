@@ -6,7 +6,8 @@ export const SX = 2, SY = 4;
 export const DIRECT = 255;
 // A short ramp of glyphs, thinnest to thickest: fewer kinds of glyph read calmer
 const RAMP = " .:-+*#@";
-const LETTERS = ".:-=+*%#@";
+// (in the big scenes: no level dashes, which line up from row to row into stripes)
+const LETTERS = ".:;+x*%&@";
 const N = SX * SY;
 const q = (c) => { const v = Math.round(c / 12) * 12; return v < 0 ? 0 : v > 255 ? 255 : v; };
 // (this runs for every cell of every Pokémon on every frame, so what can be looked up is)
@@ -181,14 +182,15 @@ export function createShader() {
           // The texture follows the paint, independent of the grid origin.
           const night = out.scene === "night" || out.scene === "dusk";
           if (stroke || outside || c0 <= .78) {
-            f = stroke ? .29 : .4;
+            f = stroke ? .22 : .3;
           } else if (out.letters) {
             const v = .76 * L + .24 * lit;
             glyph = LETTERS[Math.max(1, Math.min(8, Math.round(8 - 7 * v)))];
-            f = L < .32 ? 1.52 : .49 + .17 * lit;
+            f = L < .32 ? 1.42 : .62 + .2 * lit;
           } else {
-            f = night ? 1.09 : .64;
-            if (L > .8) glyph = night ? "+" : ":";
+            // Shape in the ink: a deeper mark on the side away from the light, hardly any on the lit side
+            glyph = LETTERS[Math.max(0, Math.min(8, Math.round(7.6 - 7 * (.62 * L + .38 * lit))))];
+            f = L < .3 ? 1.4 : night ? .7 + .24 * lit : .66 + .22 * lit;
           }
           if (out.depth) {
             r *= 1 - .37 * out.depth;

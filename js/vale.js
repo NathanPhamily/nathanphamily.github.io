@@ -28,7 +28,7 @@ const LOOKS = {
 };
 const STEPS = [0, 0.45, 0.78, 1];
 const skyIn = (L, k) => { for (let i = 1; i < 4; i++) if (k <= STEPS[i]) return mix(L.sky[i - 1], L.sky[i], (k - STEPS[i - 1]) / (STEPS[i] - STEPS[i - 1])); return L.sky[3]; };
-const MOON = [0.29, 0.13];
+const MOON = [0.462, 0.15];
 const GROUND = [[128, 124, 70], [106, 112, 60], [84, 98, 52], [64, 84, 46], [48, 70, 40], [36, 56, 35], [26, 43, 30], [18, 32, 25]];
 // (where NOCTOWL sits: the broken top of an old tree)
 const PERCH = [0.84, 0.405];
@@ -366,8 +366,12 @@ export function createVale(canvas, washCanvas) {
     due = true; if (later !== true) finish();
   }
 
-  // (only the cells somebody stands behind need cutting)
-  const masked = (x, y) => { const px = x * G.cw, py = y * G.ch; for (const b of boxes) if (px > b[0] - 12 && px < b[0] + b[2] + 12 && py > b[1] - 12 && py < b[1] + b[3] + 12) return true; return false; };
+  // (only the cells somebody stands behind need cutting, and only round their feet: a blade never crosses a face)
+  const masked = (x, y) => {
+    const px = x * G.cw, py = y * G.ch; let on = false;
+    for (const b of boxes) if (px > b[0] - 12 && px < b[0] + b[2] + 12 && py > b[1] && py < b[1] + b[3] + 12) { if (py < b[1] + b[3] * 0.76) return false; on = true; }
+    return on;
+  };
   let boxes = [];
 
   // Each blade solid, leaning with the wind and out of your pointer's way

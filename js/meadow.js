@@ -1,6 +1,7 @@
 import { WOOPER, BRAVIARY, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
 import { createFx } from "./meadow-fx.js";
+import { createActs } from "./meadow-acts.js";
 
 const { sin, cos, abs, min, max, PI, random, round, floor, hypot, sign } = Math;
 const TAU = PI * 2, clamp = (n, a, b) => max(a, min(b, n)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -25,6 +26,13 @@ const cast = [
 const LAND = [1, 2, 3, 4, 5, 6, 7, 8];
 // How long each takes to come round, in ticks
 const TURN = { shuffle: 9, skid: 7, circle: 9, twirl: 12, step: 11, skip: 7, stamp: 13, hop: 7, tumble: 13, dive: 20, flare: 12, bank: 15, swivel: 12 };
+
+// Their eyelids: across, down, how wide and tall, and the colour of the skin round the eye
+const LIDS = {
+  1: [[0.14, 0.47, 0.045, 0.045, "#efd9a6"], [0.3, 0.47, 0.05, 0.045, "#efd9a6"]], 2: [[0.165, 0.53, 0.035, 0.07, "#eef1ee"]], 3: [[0.385, 0.69, 0.095, 0.135, "#cfe0b6"], [0.125, 0.65, 0.025, 0.085, "#cfe0b6"]],
+  4: [[0.47, 0.49, 0.072, 0.105, "#7cc0a4"], [0.075, 0.47, 0.032, 0.09, "#7cc0a4"]], 5: [[0.37, 0.555, 0.07, 0.08, "#cfdca4"], [0.158, 0.57, 0.035, 0.065, "#c5d39a"]], 6: [[0.41, 0.56, 0.065, 0.085, "#b5c98c"]],
+  8: [[0.365, 0.575, 0.032, 0.045, "#8a6450"], [0.555, 0.57, 0.032, 0.045, "#8a6450"]], 9: [[0.51, 0.26, 0.04, 0.05, "#5f9fd8"]],
+};
 
 // One visitor, cut from the sheet and moved by its joints: head and leaves sway, legs step, wings beat
 function cut(sheet, who, id) {
@@ -90,6 +98,11 @@ function cut(sheet, who, id) {
         ctx.fillStyle = "#412f30"; ctx.fillRect(x - w * 0.066, y, w * 0.132, h * 0.021);
       }
     }
+    if (blink && LIDS[id]) for (const [ex, ey, rx, ry, c] of LIDS[id]) {
+      const x = w * ex + (id === 9 ? w * (0.045 + effort * 0.03) * sin(phase * 1.5 - ey * 5) * (1 - ey * 0.55) : 0), y = h * ey;
+      ctx.beginPath(); ctx.ellipse(x, y, w * rx, h * ry, 0, 0, TAU); ctx.fillStyle = c; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y, w * rx * 0.95, h * ry * 0.45, 0, 0.1, PI - 0.1); ctx.lineWidth = max(3.2, h * 0.02); ctx.strokeStyle = "#33262c"; ctx.stroke();
+    }
     if (fly > 0.22 && who.wing) wing(ctx, beat, fly, true);
     ctx.restore();
   };
@@ -114,7 +127,7 @@ export function createMeadow(V, river) {
   let queue = shuffled(LAND);
   const residents = [slot(0, "land", 0.68, 0.8), slot(queue.shift(), "land", 0.24, 0.66), slot(queue.shift(), "land", 0.86, 0.68), slot(random() < 0.5 ? 9 : 10, "river", 0, 0.76)];
   const birds = [slot(11, "sky", 0.55, 0.3), slot(12, "sky", 0, 0)];
-  let sky = [], guests = [], wait = 300, going = null, lead = 30, was = 0, placed = false;
+  let sky = [], guests = [], wait = 420, going = null, lead = 70, pair = null, beside = null, was = 0, placed = false;
 
   const X = (u) => V.S.X(u) * G.cw;
   const banks = (v) => { const [mid, half] = river(v); return [X(mid - half), X(mid + half)]; };
@@ -149,6 +162,7 @@ export function createMeadow(V, river) {
     const time = document.documentElement.dataset.vale;
     sky = time === "day" ? [birds[0]] : time === "night" ? [birds[1]] : birds;
     guests = [...residents, ...sky];
+    part();
     for (const m of birds) if (!sky.includes(m)) { m.box = null; m.act = null; }
     if (!placed) { placed = true; residents.forEach((m, i) => { m.to = null; const p = i === 3 ? pool(m) : ground(m, i === 1 ? -1 : 1) || ground(m, 1); if (p) [m.x, m.y] = p; }); }
     else residents.forEach((m, i) => { if (m.to) m.to = null; if (i === 3) m.x = midstream(m.y) / G.W; else if (wetAt(m.x * G.W, m.y * G.H)) { const p = ground(m, sideOf(m)); if (p) [m.x, m.y] = p; } });
@@ -156,32 +170,143 @@ export function createMeadow(V, river) {
   }
 
   const face = (m, dir) => { if (dir && dir !== m.dir && !m.turn) m.turn = { p: 0, from: m.dir, to: dir, style: cast[m.id].turn }; };
-  const start = (m, name, target, long) => { if (!m?.box || V.quiet || m.held || m.leaving) return; m.act = { name, target, p: 0, long, n: 0 }; m.to = null; };
+  const start = (m, name, target, long) => { if (!m?.box || V.quiet || m.held || m.leaving) return; m.act = { name, target, p: 0, long, n: 0, once: {}, from: [m.x, m.y], dir: m.dir }; m.to = null; };
   const LONG = [38, 30, 44, 46, 30, 32, 40, 40, 44, 46, 40, 44, 46];
   const move = (m, target) => start(m, "move", target, LONG[m.id]);
+
+  // ---------- The acts (js/meadow-acts.js): alone, and two at a time ----------
+  const acts = createActs({ fx, V, G, sfx, wetAt, splash: (...a) => splash(...a), dust: (...a) => dust(...a) });
+  const title = (m) => cast[m.id].name.toUpperCase();
+  const free = (m) => !!m?.box && !m.act && !m.turn && !m.leaving && !m.held && !m.pair && m.wet < 0.1 && m.fly < 0.3;
+  // One of its two other moves. If it reaches out, it's toward the side with the room
+  function solo(m, a) {
+    const reach = (a.room || 0) * m.h, open = (d) => { const x = m.x * G.W + d * reach; let k = x < 20 || x > G.W - 20 ? -2 : 0; for (const o of guests) if (o !== m && o.box && abs(o.y - m.y) < 0.12 && (o.x - m.x) * d > 0 && abs(o.x * G.W - m.x * G.W) < reach) k--; if (m.kind === "river" && wetAt(x, m.y * G.H)) k += 0.5; return k; };
+    start(m, "solo", null, a.long);
+    if (!m.act) return;
+    m.act.def = a;
+    if (reach && m.kind !== "sky") { const d = open(-m.dir) > open(m.dir) ? -m.dir : m.dir; face(m, d); m.act.dir = d; }
+  }
+  // Each time it's asked: the next thing it knows
+  function perform(m) {
+    const k = m.did = ((m.did ?? -1) + 1) % (m.id === 12 ? 4 : 3), a = acts.solo[m.id][k - 1];
+    if (k === 0) { move(m); return title(m) + " " + cast[m.id].line; }
+    if (k === 3) { start(m, "round", null, 120); return title(m) + " went for a fly round the valley."; }
+    solo(m, a); return a.line;
+  }
+  function part(m) {
+    if (!pair || (m && m !== pair.A && m !== pair.B)) return;
+    for (const o of [pair.A, pair.B]) { if (o.act?.name === "duet") o.act = null; o.pair = null; o.lure = null; }
+    pair = null; lead = max(lead, 60);
+  }
+  // Where the two of them can stand, near where they are now, with room for what they're about to do
+  function meeting(def, A, B) {
+    const { W, H } = G, w = (A.w + B.w) / 2; let best = null, least = 1e9;
+    const other = residents.slice(0, 3).filter((o) => o !== A && o !== B && o.box), dry = (x, y) => x > A.w * 0.55 && x < W - A.w * 0.55 && !wetAt(x, y) && !wetAt(x - w * 0.3, y) && !wetAt(x + w * 0.3, y);
+    const clear = (x0, x1, y) => !other.some((o) => abs(o.y * H - y) < w * 0.55 && o.x * W > min(x0, x1) - w && o.x * W < max(x0, x1) + w);
+    for (let i = 0; i < 90; i++) {
+      const y = (0.64 + random() * 0.2) * H, d = random() < 0.5 ? -1 : 1; let a, b;
+      if (def.place === "river") { const [l, r] = banks(y / H); if (r - l < B.w * 0.8) continue; a = [d > 0 ? l - A.w * 0.56 : r + A.w * 0.56, y]; b = [d > 0 ? min((l + r) / 2, l + B.w * 0.62) : max((l + r) / 2, r - B.w * 0.62), y]; }
+      else if (def.place === "sky") { a = [i ? clamp(A.x + (random() - 0.5) * 0.5, 0, 1) * W : A.x * W, i ? y : A.y * H]; if (B.id === 12 && abs(a[0] - B.x * W) < W * 0.1) continue; b = null; if (def.room && !dry(a[0] + (a[0] < W / 2 ? 1 : -1) * def.room * A.h, a[1])) continue; }
+      else { const x = random() * W, D = def.gap * w; a = [x, y]; b = [x + d * D, y]; const e = b[0] + d * (def.room || 0) * A.h; if (!dry(...b) || !dry(e, y) || (def.room && !dry((b[0] + e) / 2, y))) continue; }
+      if (!dry(...a) || !clear(a[0], b ? b[0] : a[0], a[1])) continue;
+      const far = hypot(a[0] - A.x * W, a[1] - A.y * H) + (b ? hypot(b[0] - B.x * W, b[1] - B.y * H) : 0) + (b && (A.x < B.x) !== (a[0] < b[0]) ? w * 2 : 0);
+      if (far < least) { least = far; best = [a, b]; }
+    }
+    return best;
+  }
+  function join(def, A, B, near) {
+    part();
+    const spot = meeting(def, A, B); if (!spot) return false;
+    if (near && hypot(spot[0][0] - A.x * G.W, spot[0][1] - A.y * G.H) > near) return false;
+    pair = { def, A, B, n: 0 }; A.pair = B.pair = pair;
+    [A, B].forEach((m, i) => { const p = spot[i]; if (p) { m.to = [p[0] / G.W, p[1] / G.H]; m.keen = 1.35; } });
+    return true;
+  }
+  // The next thing in the pack that these two, or any two who are free, can do
+  let pack = shuffled(acts.duet);
+  function together(m, o) {
+    if (pair || V.quiet) return false;
+    const ok = (list, x) => !list || list.includes(x.id);
+    for (const def of pack) {
+      const land = residents.slice(0, 3).filter(free), others = def.place === "river" ? [residents[3]].filter(free) : def.place === "sky" ? sky.filter(free) : land;
+      const pairs = []; for (const A of land) for (const B of others) if (A !== B && ok(def.a, A) && ok(def.b, B) && (!m || ((A === m || B === m) && (!o || A === o || B === o)))) pairs.push([A, B]);
+      for (const [A, B] of shuffled(pairs)) if (join(def, A, B, o && G.W * 0.3)) { pack = pack.filter((q) => q !== def).concat(def); return true; }
+    }
+    return false;
+  }
+  // They walk up to each other, turn, and off they go
+  function meet() {
+    const { def, A, B } = pair; if (A.act || B.act) return;
+    if (++pair.n > 260) return part();
+    if (A.to || B.to || A.turn || B.turn) return;
+    const d = sign(B.x - A.x) || 1; let set = true;
+    for (const [m, q] of [[A, d], [B, -d]]) if (m.kind !== "sky" && m.dir !== q) { face(m, q); set = false; }
+    if (!set || pair.n < 4) return;
+    for (const m of [A, B]) start(m, "duet", null, def.long);
+    if (!A.act || !B.act) return part();
+    A.act.def = def; A.act.B = B; A.act.dir = d;
+    V.say(def.line(title(A), title(B), document.documentElement.dataset.vale === "night"));
+  }
+  // What an act is given: who's in it, how far through it is, and where they are
+  function actor(m) {
+    return {
+      m, get x() { return m.x * G.W; }, get y() { return m.y * G.H; }, w: m.w, h: m.h * (m.kind === "river" ? 0.88 : 1), get d() { return m.dir; }, get sy() { return m.pose.sy ?? 1; },
+      face: (q) => face(m, q), pose(o) { Object.assign(m.pose, o); },
+      at(u, v) {
+        const P = m.pose, q = P.rot || 0, H = this.h, lift = (P.up || 0) * H, X = m.dir * u * m.w * abs(P.sx ?? 1), Y = v * H * (P.sy ?? 1), mid = P.roll ? H / 2 : 0;
+        return [m.x * G.W + (P.dx || 0) * m.h + X * cos(q) + (Y - mid) * sin(q), m.y * G.H - lift - mid + X * sin(q) - (Y - mid) * cos(q)];
+      },
+      top(u = 0, v = 0) { return this.at(u, 1 + v); },
+    };
+  }
+  const seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1), hump = (p, a, b) => sin(seg(p, a, b) * PI);
+  function run(m, dt) {
+    const a = m.act, { p, long, def } = a, c = a.c ||= {
+      A: actor(m), B: a.B && actor(a.B), n: 0, from: a.from, dir: a.dir, night: document.documentElement.dataset.vale === "night",
+      seg: (x, y) => seg(c.p, x, y), hump: (x, y) => hump(c.p, x, y), hit: hump,
+      once: (k, on) => { if (!on || a.once[k]) return false; return a.once[k] = true; },
+      every: (n) => { const i = floor(c.p * long / n), k = "e" + n; if (a.once[k] === i) return false; a.once[k] = i; return true; },
+      memo: (k, make) => (a.once["m" + k] ??= make()),
+    };
+    c.p = p; c.dt = dt; c.t = V.t; c.d = c.run = c.B ? a.dir : m.kind === "sky" ? m.dir : a.dir;
+    for (const o of [c.A, c.B]) if (o) { o.w = o.m.w; o.h = o.m.h * (o.m.kind === "river" ? 0.88 : 1); }
+    def.run(c);
+  }
 
   function touch(x, y, wet, moon) {
     if (V.quiet) return;
     const to = [x / G.W, y / G.H];
     if (moon && sky.includes(birds[1])) { start(birds[1], "moon", to, 90); V.say("Moonlight catches on NOCTOWL’s feathers."); sfx("hoot"); return; }
-    if (wet) { const m = residents[3]; if (!m.act && !m.held && !m.leaving) m.to = to; return; }
+    if (wet) { const m = residents[3]; if (!m.act && !m.held && !m.leaving && !m.pair) m.to = to; return; }
     if (y > 0.6 * G.H) {
-      const near = residents.slice(0, 3).filter((m) => m.box && !m.held && !m.act && !m.leaving).sort((a, b) => hypot(a.x - to[0], a.y - to[1]) - hypot(b.x - to[0], b.y - to[1]))[0];
+      const near = residents.slice(0, 3).filter((m) => m.box && !m.held && !m.act && !m.leaving && !m.pair).sort((a, b) => hypot(a.x - to[0], a.y - to[1]) - hypot(b.x - to[0], b.y - to[1]))[0];
       if (near) { near.to = [clamp(to[0], 0.05, 0.95), clamp(to[1], 0.62, 0.9)]; near.keen = 1.5; }
     } else if (y < G.H * 0.42 && sky.includes(birds[0])) { start(birds[0], "swoop", to, 46); sfx("cry", "braviary", to[0] * 2 - 1); }
   }
 
-  // Every so often somebody does something; the river's visitor and those on land change over time
+  // Every fifteen seconds or so somebody does something, most often two of them together; the river's visitor and those on land change over time
   function step() {
     if (V.quiet || guests.some((m) => m.held)) return;
-    if (--lead <= 0) {
-      lead = 26 + random() * 40;
-      const free = guests.filter((m) => m.box && !m.act && !m.turn && !m.leaving && m.wet < 0.1 && m !== step.last), m = free[floor(random() * free.length)];
-      if (m) { step.last = m; if (m.id === 12 && random() < 0.65) start(m, "round", null, 120); else move(m); }
+    // (set down next to somebody: they find something to do)
+    if (beside) {
+      const m = beside, o = guests.filter((q) => q !== m && free(q) && hypot((q.x - m.x) * G.W, (q.y - m.y) * G.H * 1.4) < m.w * 2.1).sort((a, b) => hypot(a.x - m.x, a.y - m.y) - hypot(b.x - m.x, b.y - m.y))[0];
+      beside = null; if (o && free(m)) together(m, o);
+    }
+    if (pair) meet();
+    const busy = pair || guests.some((m) => m.act);
+    if (!busy && --lead <= 0) {
+      lead = 130 + random() * 110;
+      if (step.solo || !together()) {
+        const list = guests.filter((m) => free(m) && m !== step.last), m = list[floor(random() * list.length)];
+        if (m) { step.last = m; perform(m); } else lead = 20;
+      }
+      step.solo = random() < 0.36;
     }
     if (going || --wait > 0) return;
-    wait = 280 + random() * 200;
-    going = residents[1 + floor(random() * 3)];
+    const next = residents[1 + floor(random() * 3)];
+    if (next.pair || next.act) { wait = 30; return; }
+    wait = 420 + random() * 260;
+    going = next;
     going.act = null; going.leaving = true; going.gone = 0; going.away = false;
     if (going.kind === "land") going.to = [sideOf(going) < 0 ? -0.16 : 1.16, going.y];
   }
@@ -220,12 +345,15 @@ export function createMeadow(V, river) {
     const zoom = body(); fx.scale(clamp(zoom / 150, 0.6, 1.25));
     for (const m of guests) {
       const who = cast[m.id], def = art[m.id], span = zoom * (m.kind === "sky" ? 0.98 : deep(m.y)) * (m.kind === "river" ? 1.1 : m.id === 6 || m.id === 7 ? 0.86 : 1), k = span / max(def.w, def.h);
-      m.w = def.w * k; m.h = def.h * k; m.k = k; m.phase += dt * 0.16; m.pose = {}; m.going = 0;
+      m.w = def.w * k; m.h = def.h * k; m.k = k; m.phase += dt * 0.16; m.pose = {}; m.going = 0; if (m.lure && !m.act && (m.lure[2] *= Math.pow(0.86, dt)) < 0.02) m.lure = null;
       if (m.held) { m.fly += ((who.wing ? 0.8 : 0) - m.fly) * 0.3; continue; }
       if (m.turn) { m.turn.p += dt / TURN[m.turn.style]; if (m.turn.p >= 1) { m.dir = m.turn.to; m.turn = null; } }
       if (m.act) {
         m.act.p += dt / m.act.long;
-        if (m.act.p >= 1) { if (m.act.name !== "move" && m.kind === "sky") m.rest = 60; m.act = null; }
+        if (m.act.p >= 1 && m.act.name === "duet") {
+          if (m.act.def) { const { A, B, def } = pair; if (def.swap) { [A.x, A.y, B.x, B.y] = [B.x, B.y, A.x, A.y]; } part(); lead = 130 + random() * 110; for (const o of [A, B]) o.rest = 12 + random() * 30; }
+          else m.act.p = 0.9999;
+        } else if (m.act.p >= 1) { if (m.act.name !== "move" && m.kind === "sky") m.rest = 60; m.act = null; }
       }
       if (m.kind === "sky") soar(m, dt);
       else {
@@ -235,7 +363,7 @@ export function createMeadow(V, river) {
           if (!m.away && m.gone >= 1) { swap(m); m.gone = 1; }
           if (m.away && m.gone <= 0) { m.gone = 0; m.leaving = false; going = null; splash(m.x * G.W, m.y * G.H, m.w); }
         } else if (!m.act) {
-          if (!m.to && !m.leaving && (m.rest -= dt) <= 0) {
+          if (!m.to && !m.leaving && !m.pair && (m.rest -= dt) <= 0) {
             if (m.kind === "river") m.to = pool(m);
             else { const side = sideOf(m); m.to = ground(m, random() < 0.36 ? -side : side); if (!m.to) m.rest = 12; }
           }
@@ -259,6 +387,8 @@ export function createMeadow(V, river) {
       if (m.act?.name === "move") moves[m.id](m, m.act.p, dt, m.x * G.W, m.y * G.H);
       if (m.jolt) m.jolt = max(0, m.jolt - dt * 0.12);
     }
+    // (once everyone's where they'll be this frame)
+    for (const m of guests) if (m.act?.def) run(m, dt);
   }
 
   // BRAVIARY rides the air over the peaks; NOCTOWL keeps to its tree till it goes for a turn round the valley
@@ -268,6 +398,7 @@ export function createMeadow(V, river) {
       m.g += dt * 0.021;
       let x = (W / H < 0.84 ? 0.52 + 0.26 * sin(m.g) : 0.7 + 0.2 * sin(m.g)), y = 0.27 + 0.055 * sin(m.g * 2 + 0.6);
       if (a?.name === "swoop") { const e = sin(a.p * PI) ** 2; x += (a.target[0] - x) * e; y += (max(0.14, a.target[1]) - y) * e; if (random() < dt * 0.9) fx.add({ x: m.x * W + (random() - 0.5) * m.w, y: m.y * H - random() * m.h, vx: -m.vx * 0.3, ch: "-", c: "#ffffff", size: 13, life: 7, a: 0.7 }); }
+      if (m.lure) { x += (m.lure[0] - x) * m.lure[2]; y += (m.lure[1] - y) * m.lure[2]; }
       const vx = (x - m.x) * W; m.vx = vx / max(dt, 0.01); m.x += (x - m.x) * min(1, dt * 0.3); m.y += (y - m.y) * min(1, dt * 0.3);
       if (abs(vx) > 3) face(m, sign(vx));
       // (a few strong beats, then a long glide)
@@ -378,12 +509,11 @@ export function createMeadow(V, river) {
 
   function greet(m) {
     if (!m || m.leaving || !m.box) return;
-    const who = cast[m.id];
-    V.say(who.name.toUpperCase() + " " + who.line);
+    const who = cast[m.id], busy = m.act && m.act.name !== "round";
     sfx(who.sound, who.sound === "cry" ? "braviary" : undefined, (2 * m.box[0] + m.box[2]) / G.W - 1);
-    if (V.quiet || m.act?.name === "move") return;
-    // (a second click on NOCTOWL sends it round the valley)
-    if (m.id === 12 && m.did) { m.did = 0; start(m, "round", null, 120); } else { m.did = 1; move(m); }
+    if (V.quiet) { V.say(title(m) + " " + who.line); return; }
+    if (busy) return;
+    part(m); m.to = null; lead = max(lead, 90); V.say(perform(m));
   }
 
   // ---------- How each one goes, stands and turns ----------
@@ -431,10 +561,10 @@ export function createMeadow(V, river) {
   function draw() {
     const { W, H } = G, t = V.t, dt = clamp(t - was, 0, 3); was = t;
     if (V.quiet || !guests[0]?.pose) { const keep = V.quiet; if (keep) advance(0); else advance(max(dt, 0.001)); } else advance(dt);
-    const order = [...sky, ...residents.slice().sort((a, b) => a.y - b.y)];
+    const order = [...sky, ...residents.slice().sort((a, b) => a.y - b.y)].sort((a, b) => !!a.pose?.front - !!b.pose?.front);
     for (const m of order) {
       const who = cast[m.id], def = art[m.id], w = m.w, h = m.h, water = m.kind === "river", P = gait(m, t), T = turning(m), M = m.pose || {};
-      let cx = m.x * W, foot = m.y * H, visible = water ? (m.id === 10 ? 0.8 : 0.9) : 1, up = P.up * (1 - m.wet) + T.up + (M.up || 0) + (m.jolt ? 0.3 * sin(m.jolt * PI) : 0), rot = P.rot + T.rot, sy = P.sy * T.sy * (M.sy || 1), s = T.s, step = P.step;
+      let cx = m.x * W, foot = m.y * H, visible = water ? (m.id === 10 ? 0.8 : 0.9) : 1, up = P.up * (1 - m.wet) + T.up + (M.up || 0) + (m.jolt ? 0.3 * sin(m.jolt * PI) : 0), rot = P.rot + T.rot, sy = P.sy * T.sy * (M.sy || 1), s = T.s, step = M.step ?? P.step;
       if (m.wet > 0.02) {
         if (who.over === "swim") { visible = 1 - 0.34 * m.wet; up = 0.02 * sin(t * 0.3) * m.wet; rot = 0.06 * sin(m.g) + T.rot; }
         else if (who.over === "leap") { up = m.wet * 0.55 * abs(sin(m.g)) + (M.up || 0); rot = -0.24 * cos(m.g) * sign(sin(m.g) || 1) * m.wet; }
@@ -446,13 +576,14 @@ export function createMeadow(V, river) {
         if (m.id === 10) visible = min(1, visible + min(0.2, up));
       }
       if (m.kind === "sky" && m.id === 12 && m.fly > 0.2) rot += 0.22 * m.fly;
-      cx += ((M.dx || 0) + T.dx * h) ;
+      if (M.sink) visible *= max(0.02, 1 - M.sink);
+      cx += (m.act?.def || m.pair ? (M.dx || 0) * h : M.dx || 0) + T.dx * h;
       if (M.sx != null) s = M.keepx ? s * M.sx : (s < 0 ? -1 : 1) * M.sx;
       const hold = m.held; if (hold) { cx = hold.x; foot = hold.y; up = 0; visible = 1; rot = V.quiet ? 0 : 0.1 * sin(t * 0.5); s = m.dir; step = V.quiet ? null : t * 1.2; }
       // (never quite edge on: a sliver of somebody looks like a mistake)
       const right = s > 0, sx = max(0.64, abs(s)), lean = (right ? 1 : -1) * rot + (M.rot || 0);
       // (a roll goes round its middle, not its feet)
-      const roll = m.turn?.style === "tumble" ? h / 2 : 0, lift = up * h + (1 - cos(lean)) * roll;
+      const roll = m.turn?.style === "tumble" || M.roll ? h / 2 : 0, lift = up * h + (1 - cos(lean)) * roll;
       cx -= sin(lean) * roll;
       const x = cx - w / 2, y = foot - h * visible - lift;
 
@@ -472,8 +603,8 @@ export function createMeadow(V, river) {
       const beat = m.id === 11 ? (m.flap || 0) : sin(t * (m.id === 7 ? 1.5 : 1.05) + (hold ? t : 0));
       if (who.tile != null) def.pad = who.wing && m.fly > 0.05 ? def.h * who.wing.len * 0.8 : 14;
       A.actor(def, x, y, m.k, {
-        t, visible, phase: m.phase, wind: V.wind(cx / G.cw), step: m.wet > 0.5 && who.over === "swim" ? t * 0.8 : step, walk: m.going || hold ? (hold ? t * 1.2 : m.g) : null, swing: P.swing || 0,
-        look: T.look || (m.id === 12 ? sin(m.phase * 0.57) * 0.5 : 0), fly: m.fly, beat, flap: beat, effort: M.effort || 0, blink: (t + m.phase * 3) % 59 < 2, mood: M.happy || hold ? "happy" : "idle",
+        t, visible, phase: m.phase, wind: V.wind(cx / G.cw), step: m.wet > 0.5 && who.over === "swim" ? t * 0.8 : step, walk: m.going || hold ? (hold ? t * 1.2 : m.g) : null, swing: (P.swing || 0) + (M.swing || 0),
+        look: T.look || (m.id === 12 ? sin(m.phase * 0.57) * 0.5 : 0), fly: m.fly, beat, flap: beat, effort: M.effort || 0, blink: M.sleep || (t + m.phase * 3) % 59 < 2, mood: M.sleep ? "sleep" : M.happy || hold ? "happy" : "idle",
       }, { flip: right !== (m.id === 0), rot: lean, sx, sy });
       m.box = [x, y, w, h * visible]; m.home = [cx, foot];
     }
@@ -484,7 +615,7 @@ export function createMeadow(V, river) {
   function pickup(m) {
     if (!m.box || m.leaving) return false;
     const [x, y, w, h] = m.box;
-    m.held = { x: x + w / 2, y: y + h }; m.act = null; m.to = null; m.turn = null; m.back = [m.x, m.y];
+    part(m); m.held = { x: x + w / 2, y: y + h }; m.act = null; m.to = null; m.turn = null; m.back = [m.x, m.y];
     sfx("pop"); return true;
   }
   function moveHeld(m, x, y) {
@@ -503,7 +634,7 @@ export function createMeadow(V, river) {
     else y = clamp(y, G.H * 0.61, G.H * 0.9);
     m.x = clamp(x, m.w / 2, G.W - m.w / 2) / G.W; m.y = y / G.H; m.rest = 20;
     if (V.quiet) return;
-    if (wetAt(x, y)) { splash(x, y, m.w, 14); sfx("splash", 5, 2 * x / G.W - 1); if (m.kind === "land") m.rest = 0; } else { dust(x, y, m.w, 8); m.jolt = 0.8; sfx("rustle", undefined, 2 * x / G.W - 1); }
+    if (wetAt(x, y)) { splash(x, y, m.w, 14); sfx("splash", 5, 2 * x / G.W - 1); if (m.kind === "land") m.rest = 0; } else { dust(x, y, m.w, 8); m.jolt = 0.8; sfx("rustle", undefined, 2 * x / G.W - 1); beside = m; }
   }
-  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, touch, loaded, size, step, draw, fx, greet, at, boxes: () => guests.map((m) => m.box).filter(Boolean) };
+  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, boxes: () => guests.map((m) => m.box).filter(Boolean) };
 }
