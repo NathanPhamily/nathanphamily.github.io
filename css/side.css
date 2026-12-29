@@ -54,7 +54,7 @@
 
 /* The valley after dark: light ink on its sky, and everyone in it in the moon's light */
 .vale__cast { transition: filter 0.6s; }
-:root[data-vale="night"] .vale__cast { filter: brightness(0.89) saturate(0.91); }
+:root[data-vale="night"] .vale__cast { filter: brightness(0.94); }
 :root[data-vale="day"] .vale__cast { filter: brightness(1.06); }
 :root[data-vale="night"][data-side="vale"] .hero > .nav.nav, :root[data-vale="night"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: #f4f1e4; --muted: #d5deea; --link: #f4f1e4; --bg: #14223c; color: var(--text); }
 
@@ -69,9 +69,9 @@
   .side__arrow, .side__stand, .side__banner, .side__banner.is-on, .hero .intro, .hero .hero__foot, .hero .textbox { transition: none; }
 }
 
-.vale__intro { display:none; position:absolute; top:clamp(4.7rem,14vh,9rem); left:clamp(1rem,8vw,8rem); max-width:min(28rem,80vw); pointer-events:none; color:#13232b; text-shadow:0 0 5px #ffeedb; }
+.vale__intro { display:none; position:absolute; top:clamp(4.7rem,11.5vh,8rem); left:clamp(1rem,8vw,8rem); max-width:min(33rem,80vw); pointer-events:none; color:#13232b; text-shadow:0 0 5px #ffeedb; }
 :root[data-side="vale"] .vale__intro { display:block; }
-.vale__intro h2 { font:400 clamp(1.85rem,4.6vw,4.5rem)/1.04 var(--serif-display); margin:0; letter-spacing:-.045em; }
-.vale__intro p { font:500 clamp(.92rem,1.5vw,1.3rem)/1.4 var(--serif); margin:.4em 0 0; max-width:34ch; }
+.vale__intro h2 { font:400 clamp(1.7rem,3.5vw,3.4rem)/1.04 var(--serif-display); margin:0; letter-spacing:-.045em; }
+.vale__intro p { font:500 clamp(.92rem,1.25vw,1.15rem)/1.4 var(--serif); margin:.4em 0 0; max-width:44ch; }
 :root[data-vale="night"] .vale__intro { color:#fff3dc; text-shadow:0 1px 4px #091424; }
 @media(max-width:600px){.vale__intro{top:4.6rem;left:1rem;max-width:75vw}}

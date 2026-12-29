@@ -1,6 +1,6 @@
-// The three things that sank with a project in them, drawn here with shapes and shaded into characters
-// the way the Pokémon are (js/wrecks.js): a bubble with a small pond in it, a car with sonar eyes and a
-// broken circuit board. st: t (ticks), p (0 asleep to 1 powered up), pond (WOOPER's art, once it's in)
+// The four things that sank with a project in them, drawn here with shapes and shaded into characters
+// the way the Pokémon are (js/wrecks.js): a bubble with a small pond in it, a car with sonar eyes, a
+// broken circuit board and the front of a theater. st: t (ticks), p (0 asleep to 1 powered up), pond (WOOPER's art, once it's in)
 const { PI, sin, cos, abs, min, max, floor } = Math, TAU = PI * 2;
 const noise = (i) => { const v = sin(i * 127.1) * 43758.5; return v - floor(v); };
 const poly = (g, pts, fill, line, w = 4) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = w; g.lineJoin = "round"; g.stroke(); } };
@@ -172,10 +172,55 @@ function board(g, st) {
   path(g, [[20, 358], [52, 347], [110, 337], [180, 349], [250, 341], [330, 351], [400, 339], [470, 347], [504, 357]], "#9a7d92", 6);
 }
 
+/* ---------- No.004: the front of a theater, its name still in bulbs over the doors ---------- */
+const BULBS = { M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"], I: ["111", "010", "010", "010", "010", "010", "111"], C: ["0111", "1000", "1000", "1000", "1000", "1000", "0111"], H: ["1001", "1001", "1001", "1111", "1001", "1001", "1001"], L: ["1000", "1000", "1000", "1000", "1000", "1000", "1111"], O: ["0110", "1001", "1001", "1001", "1001", "1001", "0110"], N: ["10001", "11001", "11001", "10101", "10011", "10011", "10001"] };
+const MARK = ["01110", "10001", "00001", "00110", "00100", "00000", "00100"];
+function theater(g, st) {
+  const { t, p } = st, ink = "#1a1830", lit = (a, b) => blend(a, b, p);
+  weed(g, 40, 404, 150, t, GREEN, 2); weed(g, 540, 404, 120, t, GREEN, 5);
+  g.save(); g.translate(290, 220); g.rotate(0.045); g.translate(-290, -220);
+  // The wall behind, broken off along the top
+  poly(g, [[66, 392], [66, 74], [92, 58], [118, 70], [150, 40], [204, 34], [236, 20], [330, 16], [372, 30], [420, 28], [446, 52], [470, 46], [514, 86], [514, 392]], "#6d4a5e", ink, 7);
+  poly(g, [[66, 392], [66, 74], [84, 64], [84, 392]], "#94667a"); poly(g, [[494, 72], [514, 86], [514, 392], [494, 392]], "#4a3350");
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) if (noise(y * 9 + x) > 0.45) box(g, 96 + x * 44 + (y % 2) * 20, 58 + y * 14, 30, 6, noise(x + y * 5) > 0.5 ? "#87596d" : "#583b50");
+  // Three round-topped windows, lit from inside
+  for (const x of [176, 290, 404]) {
+    g.beginPath(); g.moveTo(x - 38, 96); g.arc(x, 78, 38, PI, 0); g.lineTo(x + 38, 96); g.closePath(); g.fillStyle = lit([64, 66, 92], [255, 214, 122]); g.fill(); g.strokeStyle = "#e0b36a"; g.lineWidth = 6; g.stroke();
+    for (const d of [-13, 13]) path(g, [[x + d, 46], [x + d, 94]], "#a8743e", 4); disc(g, x, 66, 9, 9, "#c5574e", "#2b3a72", 4);
+  }
+  // The name, bulb by bulb. Asleep only a few still glow; powered up they come on along the row
+  box(g, 32, 98, 516, 108, "#241a34", "#e0b36a", 7); box(g, 40, 106, 500, 8, "#3a2a4c");
+  let X = 50;
+  [..."MICHILLION"].forEach((c, n) => {
+    const rows = BULBS[c], on = p > 0.5 ? (sin(t * 0.22 - n * 0.55) > -0.75 ? 1 : 0.55) : n === 3 ? (t % 26 < 20 ? 0.75 : 0.2) : 0.3;
+    rows.forEach((row, y) => [...row].forEach((b, x) => { if (b === "1") box(g, X + x * 10, 121 + y * 10, 10.5, 10.5, blend([132, 104, 78], [255, 236, 158], on)); }));
+    X += rows[0].length * 10 + 10;
+  });
+  // The marquee under it: tonight's question, and a light for each of the seven
+  poly(g, [[20, 206], [560, 206], [572, 222], [572, 292], [556, 306], [24, 306], [8, 292], [8, 222]], lit([34, 62, 134], [36, 88, 206]), ink, 7);
+  poly(g, [[24, 212], [556, 212], [564, 222], [16, 222]], lit([72, 106, 176], [110, 160, 250]));
+  MARK.forEach((row, y) => [...row].forEach((b, x) => { if (b === "1") box(g, 44 + x * 9, 228 + y * 9, 9.5, 9.5, lit([206, 176, 96], [255, 224, 104])); }));
+  for (const [y, w] of [[232, 250], [254, 196]]) { box(g, 112, y, w, 11, lit([170, 184, 212], [255, 255, 255])); for (let i = 1; i < 6; i++) box(g, 112 + i * 40 + (y % 3) * 6, y, 9, 11, lit([34, 62, 134], [36, 88, 206])); }
+  for (let i = 0; i < 7; i++) box(g, 396 + i * 22, 234, 15, 15, p > 0.4 && i <= floor(t / 7) % 8 - 1 ? "#ffe27a" : i ? "#5f7fc4" : "#e6ecf8", "#16244e", 3);
+  path(g, [[398, 270], [540, 270]], "#16244e", 9); path(g, [[398, 270], [398 + 142 * (p > 0.4 ? (t % 49) / 49 : 0.2), 270]], lit([196, 166, 92], [255, 214, 90]), 7);
+  for (let i = 0; i < 26; i++) { const on = p > 0.4 ? (floor(t / 2) + i) % 3 > 0 : noise(i + 3) > 0.72; box(g, 22 + i * 20.8, 290, 10, 10, on ? "#fff3c0" : "#7a6b62"); }
+  // The way in: doors, a poster on either side, two pillars, one of them snapped
+  box(g, 88, 306, 404, 86, "#3a2234"); const glow = lit([92, 74, 84], [255, 200, 112]);
+  for (const x of [226, 292]) { box(g, x, 314, 58, 78, "#7a4636", ink, 5); box(g, x + 9, 322, 40, 46, glow); path(g, [[x + 29, 322], [x + 29, 368]], "#7a4636", 5); disc(g, x + (x < 260 ? 48 : 10), 378, 4, 4, "#ffe08c"); }
+  for (const [x, c, d] of [[132, "#2f8f86", "#d8f0c0"], [388, "#b8434e", "#ffd9a0"]]) { box(g, x, 318, 56, 62, c, "#e0b36a", 5); poly(g, [[x + 10, 368], [x + 28, 336], [x + 46, 368]], d); disc(g, x + 41, 332, 5, 5, d); }
+  box(g, 94, 306, 24, 88, "#d8c6b8", ink, 5); box(g, 98, 310, 7, 80, "#f6ebdc"); poly(g, [[462, 394], [462, 346], [470, 336], [478, 344], [488, 330], [488, 394]], "#c2ad9f", ink, 5); poly(g, [[460, 306], [490, 306], [488, 320], [478, 314], [466, 322]], "#c2ad9f", ink, 4);
+  g.restore();
+  coral(g, 92, 74, 40, CORAL[0]); coral(g, 508, 98, 36, CORAL[1], 4); weed(g, 552, 300, 56, t, GREEN, 4);
+  poly(g, [[-6, 408], [50, 388], [120, 396], [200, 390], [290, 402], [380, 398], [470, 402], [540, 392], [592, 412], [500, 420], [400, 415], [300, 422], [180, 416], [80, 420]], "#7d7a62");
+  path(g, [[0, 405], [50, 391], [120, 399], [200, 393], [290, 405], [380, 401], [470, 405], [540, 395], [586, 409]], "#c4b98c", 6);
+  weed(g, 24, 412, 86, t, GREEN, 6); coral(g, 66, 404, 36, CORAL[2]); coral(g, 536, 410, 42, CORAL[0], 5);
+}
+
 // w, h: the art's size; at: where on the screen it sits; from: where its hologram shines from; lamps: what glows
 export const ART = {
   "this-pond": { w: 420, h: 420, wide: 208, draw: bubble, from: [210, 26], body: [44, 16, 332, 384], lamps: [[210, 178, 210, [60, 104, 108]]] },
   caleb: { w: 600, h: 340, wide: 318, draw: car, from: [330, 40], body: [14, 40, 572, 280], lamps: [[50, 208, 120, [255, 244, 190]], [330, 130, 150, [255, 206, 128]], [578, 208, 60, [255, 90, 80]]] },
+  michillion: { w: 584, h: 416, wide: 304, draw: theater, from: [290, 24], body: [14, 24, 556, 372], lamps: [[290, 160, 270, [255, 206, 104]], [290, 256, 200, [70, 130, 255]]] },
   thermistordaq: { w: 520, h: 372, wide: 268, draw: board, from: [262, 44], body: [44, 40, 420, 310], lamps: [[262, 190, 260, [120, 255, 214]]] },
 };
 export { SENSORS };

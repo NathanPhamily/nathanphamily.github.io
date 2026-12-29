@@ -1,9 +1,9 @@
 // The projects, sunk in the dive: a bubble with a pond in it at the Fan Reef, a car under the Sunken
-// Arch and a circuit board by the Glow Vents (drawn in js/wreck-art.js). Point at one, tab to it or tap
-// it and it powers up and shines a hologram of the project; click that (or tap again) and you swim into
-// it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
+// Arch, a theater front in the Kelp Forest and a circuit board by the Glow Vents (drawn in js/wreck-art.js). Each has its name on a tag, and
+// swimming up to one (or pointing, tabbing or tapping) powers it up to shine a hologram of the project;
+// click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
-import { seats } from "./reef.js?v=1231";
+import { seats } from "./reef.js?v=1232";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
@@ -14,6 +14,7 @@ const PAD = 44, TOUCH = matchMedia("(hover: none)");
 const INFO = {
   "this-pond": { line: "An ASCII pond drawn on Canvas" },
   caleb: { line: "Automatic braking prototype", src: "assets/caleb-photo.webp" },
+  michillion: { line: "Daily Michigan trivia game", src: "assets/michillion-question.webp" },
   thermistordaq: { line: "A two-layer STM32 board layout", src: "assets/thermistordaq-top.webp" },
 };
 
@@ -27,11 +28,12 @@ export function createWrecks(view, G, { calm, light, leave }) {
     deck.append(canvas);
     link.className = "wreck"; link.href = `projects.html#${id}`; link.hidden = true; link.dataset.wreck = id;
     link.setAttribute("aria-label", `${name}: ${INFO[id].line}. Open this project`);
+    link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open &gt;</em></span>`;
     view.append(link);
     const w = { id, art, canvas, ctx: canvas.getContext("2d"), link, name, no, ...INFO[id], g: createGrid(canvas, ["line"], { crisp: true, letters: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), box: null, on: false, at: -1e9, p: 0, painted: -1e9, shown: -1 };
     w.def = { w: art.w, h: art.h, parts: [1], pad: 30, draw(g, st) { art.draw(g, st); if (st.p < 1) { const a = (light() ? 0.26 : 0.36) * (1 - st.p); g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(${light() ? "28, 84, 128" : "12, 40, 80"}, ${a})`; g.fillRect(-60, -60, art.w + 120, art.h + 120); } } };
     link.addEventListener("focus", () => { if (link.matches(":focus-visible")) power(w); });
-    link.addEventListener("blur", () => off(w));
+    link.addEventListener("blur", () => { if (!keep(w)) off(w); });
     link.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (!w.on) power(w); open(w); });
     return w;
   });
@@ -92,11 +94,24 @@ export function createWrecks(view, G, { calm, light, leave }) {
     g.fillStyle = s; g.fillRect(0, band - H * 0.2, W, H * 0.2);
   }
 
+  // Being in front of you is enough to light one: how far it is from the middle of where you'd look at it
+  const reach = (w) => (w.box ? Math.abs(w.box[1] + w.h * 0.5 - G.H * 0.67) / G.H : 1);
+  const keep = (w) => { if (!w.on || reach(w) > 0.3) return false; w.auto = true; return true; };
+  function nearest(now) {
+    for (const w of list) if (reach(w) > 0.36) { w.hushed = false; if (w.on && w.auto) off(w); }
+    if (on || going) return;
+    const w = list.filter((o) => o.seen && !o.hushed && reach(o) < 0.27).sort((a, b) => reach(a) - reach(b))[0];
+    // (not one you're only rushing past)
+    if (w !== next) { next = w; nextAt = now; }
+    if (w && (calm() || now - nextAt > 220)) { power(w); w.auto = true; }
+  }
+  let next = null, nextAt = 0;
+
   function power(w) {
     clearTimeout(hold); hold = 0;
     if (!w || w.on || going || !w.box) return;
     if (on) off(on, true);
-    on = w; w.on = true; w.at = performance.now(); w.painted = -1e9;
+    on = w; w.on = true; w.auto = false; w.link.classList.add("is-lit"); w.at = performance.now(); w.painted = -1e9;
     const [small, name, line, open] = holo.querySelectorAll("small, b, span, em");
     small.textContent = w.no; name.textContent = w.name; line.textContent = w.line; open.textContent = TOUCH.matches ? "Tap to open >" : "Click to open >";
     holo.hidden = beam.hidden = false; holo.classList.remove("is-on"); void holo.offsetWidth; holo.classList.add("is-on");
@@ -106,14 +121,14 @@ export function createWrecks(view, G, { calm, light, leave }) {
   }
   function off(w, quiet) {
     if (!w || !w.on || going) return;
-    w.on = false; w.at = performance.now(); w.painted = -1e9;
+    w.on = false; w.link.classList.remove("is-lit"); w.at = performance.now(); w.painted = -1e9;
     if (on === w) { on = null; holo.hidden = beam.hidden = true; }
     if (!quiet) sfx("unpower");
     if (calm()) redraw();
   }
   let redraw = () => {};
   // Pointing at it, at its beam or at the hologram keeps it lit; it goes out a moment after you leave
-  const later = () => { if (!hold && on && document.activeElement !== on.link) hold = setTimeout(() => { hold = 0; off(on); }, 420); };
+  const later = () => { if (!hold && on && document.activeElement !== on.link) hold = setTimeout(() => { hold = 0; if (on && !keep(on)) off(on); }, 420); };
   const at = (p) => list.find((w) => w.box && w.seen && inside(w, p));
   function inside(w, p) { const z = w.z, [x, y, a, b] = w.art.body; return p.x >= w.box[0] + x * z && p.x <= w.box[0] + (x + a) * z && p.y >= w.box[1] + y * z && p.y <= w.box[1] + (y + b) * z; }
   function point(p) {
@@ -124,7 +139,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     return w;
   }
   // A click, or a tap: the first tap shows the hologram and the next one opens it
-  function press(w, touch) { if (!w) { if (on && touch) off(on); return; } if (touch && !w.on) power(w); else { power(w); open(w); } }
+  function press(w, touch) { if (!w) { if (on && touch) { on.hushed = true; off(on); } return; } if (touch && !w.on) power(w); else { power(w); open(w); } }
   holo.addEventListener("pointerenter", () => { clearTimeout(hold); hold = 0; });
   holo.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") later(); });
   holo.addEventListener("click", () => on && open(on));
@@ -170,9 +185,9 @@ export function createWrecks(view, G, { calm, light, leave }) {
     const small = G.W < 760, W = Math.min(G.W - 28, small ? 264 : clamp(G.W * 0.225, 290, 370)), ph = Math.round(W * (G.H < 700 ? 0.5 : 0.64));
     if (holo.offsetWidth !== Math.round(W) || pic.clientHeight !== ph) { holo.style.width = Math.round(W) + "px"; pic.style.height = ph + "px"; pic.width = Math.round(W * 1.5); pic.height = Math.round(ph * 1.5); }
     const h = holo.offsetHeight, fx = w.box[0] + w.art.from[0] * w.z, fy = w.box[1] + w.art.from[1] * w.z, right = G.W - (small ? 14 : 90);
-    let x = clamp(fx - W / 2, 14, right - W), y = fy - 46 - h;
+    let x = clamp(fx - W / 2, 14, right - W), y = fy - 46 - h, roof = G.W <= 1000 ? 124 : 72;
     // (no room above it: beside it, or as high as it goes)
-    if (y < 72) { const r = w.box[0] + w.w + 26, l = w.box[0] - W - 26; if (r + W < right) { x = r; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else if (l > 14) { x = l; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else y = 72; }
+    if (y < roof) { const r = w.box[0] + w.w + 26, l = w.box[0] - W - 26; if (r + W < right) { x = r; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else if (l > 14) { x = l; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else y = roof; }
     Object.assign(card, { x, y, w: W, h, fx, fy });
     holo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
@@ -199,8 +214,12 @@ export function createWrecks(view, G, { calm, light, leave }) {
       w.box = [w.x, y, w.w, w.h];
       // (in reach of the Tab key while it's in view)
       const near = w.seen && y > -w.h * 0.4 && y + w.h * 0.6 < G.H;
-      if (w.link.hidden === near) w.link.hidden = !near;
-      if (near) { const [x, v, a, b] = w.art.body.map((n) => n * w.z); Object.assign(w.link.style, { width: a + "px", height: b + "px", transform: `translate(${Math.round(w.x + x)}px, ${Math.round(y + v)}px)` }); }
+      if (w.near !== near) { w.near = near; w.link.tabIndex = near ? 0 : -1; }
+      // (and its name tag from as soon as there's room for it)
+      const named = w.seen && y < G.H - 64 && y + w.h > 70;
+      if (w.link.hidden === named) w.link.hidden = !named;
+      if (named) { const [x, v, a, b] = w.art.body.map((n) => n * w.z); Object.assign(w.link.style, { width: a + "px", height: b + "px", transform: `translate(${Math.round(w.x + x)}px, ${Math.round(y + v)}px)` }); }
+      w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 178 : 124)); // (its tag hangs under it rather than behind the bar)
       w.canvas.style.visibility = w.seen ? "" : "hidden";
       if (!near && w.on) off(w);
       if (!w.seen) continue;
@@ -208,6 +227,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
       const p = w.p = charge(w, now);
       if (p !== w.shown || !calm() && now - w.painted > (w.on ? 83 : 420)) { w.shown = p; w.painted = now; paint(w, p, tick()); }
     }
+    nearest(now);
     if (on && !going) { place(on); shineBeam(now, on.p); const s = pic.width / pic.clientWidth; pg.setTransform(1, 0, 0, 1, 0, 0); scan(pg, on, pic.width, pic.height, now, now - on.at < 500 ? 9 : s); }
   }
   // Nothing's typed where one stands
@@ -235,6 +255,11 @@ export function createWrecks(view, G, { calm, light, leave }) {
         const u = (noise(i) + now / 3600) % 1, a = noise(i + 9) * Math.PI * 2, r = (150 + 74 * u) * z;
         G.putRgb(X(210) + (Math.cos(a) * r) / G.cw, Y(178) + (Math.sin(a) * r) / G.ch - u * 3, u < 0.3 ? "*" : u < 0.65 ? "+" : ".", i % 3 ? (light() ? 0x0c6a80 : 0x9ffcf0) : 0xffe9a0);
       }
+      else if (w.id === "michillion") for (let i = 0; i < 20; i++) {
+        // Glints, rising off the bulbs
+        const u = (noise(i) + now / 2600) % 1, n = Math.floor(noise(i) + now / 2600);
+        G.putRgb(X(40 + noise(n * 20 + i) * 500) + Math.sin(u * 5 + i), Y(200 - noise(i + n * 7) * 90) - u * 9, u < 0.35 ? "*" : u < 0.7 ? "+" : ".", i % 3 ? 0xffe27a : 0x9cc4ff);
+      }
       else for (let i = 0; i < 16; i++) {
         // Sparks, off the corner that broke
         const n = Math.floor(now / 620 + i / 16), u = (now / 620 + i / 16) % 1, a = -0.9 + noise(n * 16 + i) * 1.9, r = u * (26 + 50 * noise(n + i * 5)) * z * 2;
@@ -251,6 +276,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     going = true; clearTimeout(hold); hold = 0;
     const finish = () => { going = false; off(w, true); };
     if (calm()) { leave(w.id); finish(); return; }
+    place(w);
     const r0 = pic.getBoundingClientRect(), c = document.createElement("canvas"), W = innerWidth, H = innerHeight, d = Math.min(1.5, devicePixelRatio || 1), g = c.getContext("2d");
     c.className = "holo-swim"; c.setAttribute("aria-hidden", "true"); c.width = W * d; c.height = H * d;
     document.body.append(c);
@@ -311,7 +337,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
 
   const ready = loadCast([WOOPER].filter((d) => !d.base));
   return {
-    list, layout, draw, clear, front, lights, at, point, press, power, off, ready,
+    list, layout, draw, wake: (id) => { const w = list.find((o) => o.id === id); if (w) w.hushed = false; }, clear, front, lights, at, point, press, power, off, ready,
     get on() { return on; },
     set redraw(f) { redraw = f; },
     // How far down the middle of the view has to be to look at one, with room for its hologram over it

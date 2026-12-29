@@ -30,6 +30,8 @@ const STEPS = [0, 0.45, 0.78, 1];
 const skyIn = (L, k) => { for (let i = 1; i < 4; i++) if (k <= STEPS[i]) return mix(L.sky[i - 1], L.sky[i], (k - STEPS[i - 1]) / (STEPS[i] - STEPS[i - 1])); return L.sky[3]; };
 const MOON = [0.29, 0.13];
 const GROUND = [[128, 124, 70], [106, 112, 60], [84, 98, 52], [64, 84, 46], [48, 70, 40], [36, 56, 35], [26, 43, 30], [18, 32, 25]];
+// (where NOCTOWL sits: the broken top of an old tree)
+const PERCH = [0.84, 0.405];
 const MEADOW = 0.47, HAZE = 0.455, RIVER = 0.537;
 // Peaks: where, how high (as a share of the height down), how wide. The tall one stands off centre
 const PEAKS = [[-0.09, 0.33, 0.08], [0.02, 0.3, 0.09], [0.115, 0.335, 0.07], [0.3, 0.285, 0.075], [0.365, 0.33, 0.05], [0.47, 0.245, 0.07], [0.545, 0.135, 0.12], [0.6, 0.215, 0.07], [0.665, 0.18, 0.105], [0.735, 0.255, 0.09], [0.86, 0.32, 0.08], [0.95, 0.285, 0.1], [1.08, 0.31, 0.08]];
@@ -126,17 +128,22 @@ function build(cols, rows, asp, { left, span }, L) {
     land[(y - y0) * cols + x] = Math.max(0, Math.min(7, Math.round(t * 5.6 + (0.52 - roll) * 5.2 + 0.6)));
   }
   tidy(land, cols, rows - y0, 3, 2);
+  // the peaks upside down in the river, in the same clean steps as the ones they're of
+  const glass = new Uint8Array(cols * (rows - y0)).fill(255);
+  for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) { const v = y / rows, pu = U(x) + 0.015, sv = 0.45 - (v - RIVER) * 1.35; if (v > RIVER && peakIn(pu, sv)) glass[(y - y0) * cols + x] = toneOf(pu, sv); }
+  tidy(glass, cols, rows - y0, 4, 3);
   for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const u = U(x), v = y / rows, r = hs(x, y), t = cl((v - MEADOW) / (1 - MEADOW)), i = y * cols + x;
-    const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 60, u < mid ? 1 : 9) - 0.5) * 0.02;
+    const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 26, u < mid ? 1 : 9) - 0.5) * 0.009;
     if (v > RIVER && off < half) {
       // (the sky lies in it, pale upstream and darker near, and the peaks in bands under them)
       const bank = cl((half - off) / (0.022 + 0.03 * t)), step = Math.round(cl(t * 1.05 + (vn(x * 0.02, y * 0.8) - 0.5) * 0.12) * 9) / 9;
       let w = mix(mix(L.water[0], L.water[1], st(0, 0.5, step)), L.water[2], st(0.4, 1, step) * 0.85);
-      const pu = 0.545 + u + (y % 4 ? 0 : 0.012 + 0.03 * t) + Math.sin(y * 1.9) * 0.006 - 0.53, sv = 0.45 - (v - RIVER) * 1.35;
-      if (peakIn(pu, sv) && (y % 5 || t < 0.2)) { w = mix(w, TONES[Math.max(2, toneOf(pu, sv))], 0.8 * (1 - st(0.66, 0.86, v))); S.hot[i] = 1; }
+      const k = glass[(y - y0) * cols + x];
+      if (k !== 255) { w = mix(w, TONES[Math.max(2, k)], 0.62 * (1 - st(0.62, 0.84, v))); S.hot[i] = 1; }
       if (bank < 0.5) w = mix(w, [28, 40, 44], bank < 0.25 ? 0.62 : 0.34);
-      if (L === LOOKS.night) { const off = Math.abs(u - 0.5) / (0.012 + 0.05 * t); if (off < 1 && hs(x >> 2, y) < 0.62 * (1 - off * 0.7)) w = mix(w, [222, 226, 214], 0.55 - off * 0.25); }
+      // (the moon's path: a bar of light to each row, following the stream and never quite the same width)
+      if (L === LOOKS.night) { const reach = half * (0.12 + 0.3 * hs(y, 77)) * (1 - 0.35 * t), side = Math.abs(u - mid - half * 0.16 * (hs(y, 78) - 0.5)); if (hs(y, 79) > 0.24 && side < reach) w = mix(w, [226, 230, 216], side < reach * 0.5 ? 0.62 : 0.3); }
       grade = null; set(x, y, w, " "); grade = L.grade; wet[i] = 1; continue;
     }
     const j = (y - y0) * cols + x, k = land[j], above = y > y0 ? land[j - cols] : k, n2 = fbm(x * 0.35, y * 0.7);
@@ -199,6 +206,24 @@ function build(cols, rows, asp, { left, span }, L) {
   }
   for (const [u, v, r] of [[0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
   for (let i = 0; i < 34; i++) { const v = 0.565 + Math.pow(hs(i, 83), 0.8) * 0.33, [mid, half] = river(v), side = hs(i, 84) < 0.5 ? -1 : 1; if (side > 0 && v > 0.64 && v < 0.76) continue; tuft(mid + side * (half + 0.008 + hs(i, 85) * hs(i, 86) * 0.2), v, 2 + Math.round((v - 0.5) * 7)); }
+  // NOCTOWL's tree: long dead and broken off, wide enough at the top to sit on
+  {
+    const x0 = cols * PERCH[0], top = Math.round(PERCH[1] * rows), foot = Math.round(0.6 * rows), h = foot - top, w0 = Math.max(3.5, h * 0.3 / asp);
+    const mid = (y) => x0 + Math.sin(((y - top) / h) * 2.2) * w0 * 0.35, half = (y) => { const k = (y - top) / h; return w0 * (0.72 + 0.34 * k + 1.1 * Math.pow(Math.max(0, k - 0.8) / 0.2, 2)); };
+    const inside = (x, y) => y >= top + Math.round(Math.max(0, Math.abs(x - x0) / w0 - 0.45) * 2.2 * hs(x, 5)) && y < foot + (hs(x, 6) > 0.5 ? 1 : 0) && Math.abs(x - mid(y)) < half(y);
+    const BARK = [[46, 34, 42], [78, 56, 56], [118, 84, 72], [168, 124, 94]];
+    for (let x = Math.floor(x0 - w0 * 2.4); x < x0 + w0 * 4; x++) for (let y = foot - 1; y < foot + 2; y++) if (x >= 0 && x < cols && !wet[y * cols + x]) { const i = (y * cols + x) * 4; for (let q = 0; q < 3; q++) wash[i + q] += ([14, 24, 24][q] - wash[i + q]) * 0.4; }
+    // (what's left of its branches)
+    const limb = (from, dir, long, rise) => { for (let i = 0; i < long; i++) { const x = Math.round(mid(from) + dir * (half(from) + i - 1)), y = Math.round(from - (i / long) ** 1.4 * rise), fat = i < long * 0.55 ? 2 : 1; for (let q = 0; q < fat; q++) set(x, y + q, q ? BARK[0] : BARK[dir < 0 ? 2 : 1], q ? "_" : dir < 0 ? "\\" : "/", [30, 22, 28]); if (i > long * 0.5 && i % 3 === 0) set(x, y - 1, [72, 96, 50], "v", [130, 150, 74]); S.sky[y * cols + x] = 0; } };
+    limb(top + h * 0.3, -1, w0 * 1.5, h * 0.13); limb(top + h * 0.2, 1, w0 * 1.9, h * 0.16); limb(top + h * 0.52, 1, w0 * 1.1, h * 0.08);
+    shape(x0 - w0 * 3, x0 + w0 * 3, top, foot + 1, inside, (x, y, l, r, up) => {
+      const k = (x - mid(y)) / half(y), grain = vn(x * 0.9 + 3, y * 0.16), tone = up ? 3 : k < -0.55 ? 3 : k < -0.05 ? 2 : k < 0.5 ? 1 : 0;
+      const hole = ((x - mid(y) - w0 * 0.08) / (w0 * 0.36)) ** 2 + ((y - top - h * 0.42) / (h * 0.085)) ** 2, moss = k > 0.1 && y > top + h * 0.62 && grain > 0.45;
+      let w = BARK[grain > 0.68 && tone ? tone - 1 : tone]; if (moss) w = mix(w, [74, 96, 48], 0.7); if (hole < 1) w = [20, 14, 20];
+      set(x, y, w, l ? "(" : r ? ")" : up ? "^" : hole < 1 ? " " : hole < 1.9 ? "o" : moss ? "," : grain > 0.55 && x % 2 ? "|" : " ", mix(w, [16, 10, 16], 0.5));
+    });
+    for (const [d, n] of [[-1.7, 4], [1.6, 5], [0.4, 3]]) tuft(U(x0 + d * w0), 0.6 + 0.012 * n / 4, n);
+  }
   // stones along the river, and a drift log
   for (let i = 0; i < 22; i++) {
     const v = 0.58 + hs(i, 60) * 0.38, [mid, half] = river(v), side = hs(i, 61) < 0.5 ? -1 : 1, r = 0.0025 + 0.012 * (v - RIVER) * (0.6 + hs(i, 62));
@@ -220,7 +245,7 @@ export function createVale(canvas, washCanvas) {
   // scenery, so a face stays a face at this size
   const sheet = document.createElement("canvas"), sg = sheet.getContext("2d");
   sheet.className = "vale__cast"; sheet.setAttribute("aria-hidden", "true"); canvas.after(sheet);
-  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, fine: true, fontSize: (w) => (w < 520 ? 4.5 : w < 900 ? 5 : w < 1600 ? 5.5 : 6.5) });
+  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6) });
   let front = [];
   let S = null, frame = null, blades = [], cloud = null, cloudAt = -99, mist = null, mistAt = 0, t = 0, ready = false, raf = 0, last = 0, still = false;
   let rings = [], bits = [], flies = [], ptr = { x: -99, y: -99, on: 0, want: 0 };
@@ -228,7 +253,8 @@ export function createVale(canvas, washCanvas) {
     G, A, canvas, say, get S() { return S; }, get t() { return t; },
     get quiet() { return still || calm.matches; },
     wind: x => gust(x),
-    tint: (...args) => tint(...args),
+    tint: (...args) => tint(...args), PERCH,
+    get dust() { return look === "night" ? "#8fa3a0" : "#e6d6a4"; },
     bit: b => { if (bits.length < 110) bits.push({n:0, ...b}); },
     ring: (x,y) => { if (rings.length < 24) rings.push({x,y,n:0}); }
   };
@@ -286,6 +312,7 @@ export function createVale(canvas, washCanvas) {
     // (what grows in front of them is cut out of their sheet)
     sg.setTransform(A.dpr, 0, 0, A.dpr, 0, 0);
     for (const [x, y] of front) sg.clearRect(x * G.cw, y * G.ch, G.cw, G.ch);
+    if (ready) meadow.fx.draw(sg);
   }
 
   function draw(later) {

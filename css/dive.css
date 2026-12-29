@@ -3,6 +3,10 @@
 .dive-nav{position:absolute;top:max(env(safe-area-inset-top),.8rem);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 1rem);padding:.16rem;border:1px solid #b2f4eb57;box-shadow:0 2px 10px #021e322c;background:var(--dive-glass);color:var(--dive-text);border-radius:10px;font:500 clamp(.75rem,1.15vw,.875rem)/1 var(--mono);z-index:4}
 .dive-nav a,.dive-nav select{color:inherit;min-height:44px;font:inherit;border-radius:6px}
 .dive-nav a{display:flex;align-items:center;white-space:nowrap;text-decoration:none;padding:0 clamp(.38rem,1.5vw,1rem)}
+.dive-nav__sunk{display:flex;gap:.15rem;margin-inline:.35rem}
+.dive-nav__sunk button{min-height:44px;padding:0 clamp(.4rem,.9vw,.75rem);border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.dive-nav__sunk button:hover{background:#215973}
+.dive-nav__sunk button.is-here{background:var(--dive-maize);color:#0b2c42}
 .dive-nav a:not(.back-pond){font-weight:700;color:#a9dcff}
 .dive-nav select{min-width:0;text-overflow:ellipsis;background:#113e58;color:var(--dive-maize);cursor:pointer;border:0;padding:0 .3rem}
 .dive-nav :is(a,select):hover{background:#215973}
@@ -20,8 +24,9 @@
   .dive-nav a{padding-inline:.35rem}
   .dive-nav select{padding-inline:.15rem}
 }
+@media(max-width:1340px){.deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 56px)}}
 @media(max-width:1000px){
-  .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 56px);translate:0 -180%;transition:opacity .23s,translate .3s;opacity:0}
+  .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 108px);translate:0 -260%;transition:opacity .23s,translate .3s;opacity:0}
   .deep .deep__banner.is-on{translate:0 0;opacity:1}
   .deep .deep__mark i{display:none}
   .deep .deep__mark b{font-size:.65rem}
@@ -52,11 +57,19 @@
 /* The projects that sank in the dive, and the hologram each one shines (js/wrecks.js) */
 .wrecks{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict}
 .deep .wrecks canvas{position:absolute;top:0}
-.wreck{position:absolute;left:0;top:0;z-index:2;border-radius:14px;pointer-events:none}
+.wreck{position:absolute;left:0;top:0;z-index:3;border-radius:14px;pointer-events:none}
 .wreck:focus{outline:none}
+.wreck__tag{position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0;display:flex;align-items:baseline;gap:.5rem;padding:.6rem .8rem;white-space:nowrap;pointer-events:auto;background:#04233aeb;color:#fff;border:1px solid #6fe3f5;border-radius:5px;corner-shape:notch;box-shadow:0 0 18px #46dcff73;font:500 .82rem/1.3 var(--mono)}
+.wreck__tag::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:16px;background:#6fe3f5}
+.wreck.is-low .wreck__tag{bottom:auto;top:calc(100% + 14px)}
+.wreck.is-low .wreck__tag::after{top:-16px}
+.wreck__tag small{color:#8fdcf0;font-size:.74rem}
+.wreck__tag em{font-style:normal;font-weight:700;color:var(--dive-maize)}
+.wreck__tag:hover{background:#0e4564;border-color:#fff}
+.wreck.is-lit .wreck__tag{visibility:hidden}
 .wreck:focus-visible{outline:3px solid var(--dive-maize);outline-offset:4px}
 .deep .deep__view>.holo-beam{position:absolute;left:0;top:0;z-index:2;pointer-events:none;mix-blend-mode:screen;filter:none}
-.holo{--holo:#9df6ff;position:absolute;left:0;top:0;z-index:3;box-sizing:border-box;padding:9px;cursor:pointer;background:#04233adb;color:#dffcff;font:500 .8rem/1.4 var(--mono);transform-origin:50% 100%;
+.holo{--holo:#9df6ff;position:absolute;left:0;top:0;z-index:3;box-sizing:border-box;padding:9px;cursor:pointer;background:#04233af2;color:#dffcff;font:500 .8rem/1.4 var(--mono);transform-origin:50% 100%;
   border:1px dashed #6fe3f5a6;box-shadow:0 0 26px #46dcff59,inset 0 0 22px #46dcff26}
 .holo[hidden],.holo-beam[hidden]{display:none!important}
 .holo::before,.holo::after{content:"";position:absolute;inset:-4px;pointer-events:none;--c:var(--holo);
@@ -71,9 +84,12 @@
 .holo.is-on{animation:holo-on .42s steps(9) both}
 .holo.is-on em{animation:holo-ask 1.3s 1s steps(2,jump-none) infinite}
 @keyframes holo-on{0%{opacity:0;clip-path:inset(48% 0 48% 0)}25%{opacity:.9;clip-path:inset(46% 0 46% 0)}40%{opacity:.25}55%{opacity:1;clip-path:inset(12% 0 12% 0)}70%{opacity:.45}100%{opacity:1;clip-path:inset(-8px)}}
-@keyframes holo-ask{0%,60%{opacity:1}100%{opacity:.55}}
+@keyframes holo-ask{0%,60%{opacity:1}100%{opacity:.8}}
 .holo-swim{position:fixed;inset:0;z-index:90;width:100%;height:100%;pointer-events:auto}
 @media(max-width:760px){.holo{font-size:.74rem;padding:7px}.holo b{font-size:.9rem}}
+/* (where the bar's too narrow, the projects get a row of their own) */
+@media(max-width:1000px){.dive-nav{flex-wrap:wrap}.dive-nav__sunk{order:9;flex:1 0 100%;margin:.15rem 0 0;border-top:1px solid #b2f4eb2e}.dive-nav__sunk button{flex:1 0 auto}}
+@media(max-width:760px){.dive-nav select{flex:1 1 0;width:0;min-width:5.5rem}.dive-nav__sunk{gap:0}.dive-nav__sunk button{padding-inline:.3rem}.wreck__tag{font-size:.74rem;padding:.65rem .65rem}}
 @media(prefers-reduced-motion:reduce){.holo.is-on,.holo.is-on em{animation:none}}
 /* The way back to the water, on the page */
 .to-water{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;min-height:48px;padding:0 1.35rem;border-radius:6px;corner-shape:notch;background:#0b4a72;color:#eafcff;font:700 .92rem var(--mono);text-decoration:none;white-space:nowrap;box-shadow:inset 0 2px 0 #7fdcec,inset 0 -4px 0 #06304f,0 6px 22px #0008;overflow:clip}

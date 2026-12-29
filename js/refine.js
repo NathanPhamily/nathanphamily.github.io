@@ -1,4 +1,4 @@
-import './atlas.js?v=1231';
+import './atlas.js?v=1232';
 const links=document.querySelector('#links');
 const menuButton = document.querySelector('.menuKey');
 if (links && menuButton) {
@@ -51,7 +51,7 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1231';
+import './hints.js?v=1232';
 
 // Native clicks include keyboard activation. Keep hover transforms independent.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

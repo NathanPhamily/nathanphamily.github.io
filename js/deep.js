@@ -1,17 +1,17 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1231";
+import { WATER, createScene, seabed } from "./reef.js?v=1232";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1231";
+import { createShoals } from "./shoals.js?v=1232";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1231";
-import { createWrecks } from "./wrecks.js?v=1231";
-import { createNest } from "./nest.js?v=1231";
+import { createCove } from "./cove.js?v=1232";
+import { createWrecks } from "./wrecks.js?v=1232";
+import { createNest } from "./nest.js?v=1232";
 import { MOVES, playMove } from "./moves.js";
-import { createSecrets, GATE } from "./secrets.js?v=1231";
+import { createSecrets, GATE } from "./secrets.js?v=1232";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -957,13 +957,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
      the way the games show it, and a dark patch marks where you dove in ---------- */
   const bannerEl = section.querySelector("[data-banner]");
   // Route 28 nods to the class of 2028. Boundaries use the same world grid as reef.js.
-  const POINT = matchMedia("(hover: none)").matches ? "Tap" : "Point at", SUNK = { 1: "this-pond", 3: "caleb", 4: "thermistordaq" };
+  const PRESS = matchMedia("(hover: none)").matches ? "Tap" : "Click", SUNK = { 1: "this-pond", 2: "michillion", 3: "caleb", 4: "thermistordaq" };
   const habitats = [
-    [0, "Sunlit Shallows", .053, "Three of my projects sank down here. Look for them at stops 2, 4 and 5."],
-    [.13, "Fan Reef", .21, POINT + " the bubble to see the project inside."],
-    [.30, "Kelp Forest", .40, "Brush the kelp to stir up a wild encounter."],
-    [.48, "Sunken Arch", .555, POINT + " the car under the arch to see CALEB."],
-    [.62, "Glow Vents", .67, POINT + " the circuit board to see ThermistorDAQ."],
+    [0, "Sunlit Shallows", .053, "Four of my projects sank down here. Look for them at stops 2 to 5."],
+    [.13, "Fan Reef", .21, PRESS + " the hologram to swim into This Pond."],
+    [.30, "Kelp Forest", .40, PRESS + " the hologram to swim into MICHILLION."],
+    [.48, "Sunken Arch", .555, PRESS + " the hologram to swim into CALEB."],
+    [.62, "Glow Vents", .67, PRESS + " the hologram to swim into ThermistorDAQ."],
     [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
     [.92, "Lantern Cove", .95, "Open the golden chest, then say hi in the dome."]
   ];
@@ -984,15 +984,25 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   resume.target = "_blank";
   resume.rel = "noopener";
   resume.setAttribute("aria-label", "Résumé (PDF, opens in a new tab)");
-  nav.append(picker, projects, resume);
+  // Straight to each project that sank, with its hologram lit when you get there
+  const sunk = document.createElement("div");
+  sunk.className = "dive-nav__sunk"; sunk.setAttribute("role", "group"); sunk.setAttribute("aria-label", "Swim to a project");
+  for (const [stop, id] of Object.entries(SUNK)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.to = id; b.textContent = wrecks.list.find((w) => w.id === id).name;
+    b.onclick = () => { wrecks.wake(id); swimTo(+stop); };
+    sunk.append(b);
+  }
+  nav.append(picker, sunk, projects, resume);
   view.append(nav);
-  picker.addEventListener("change", () => {
+  picker.addEventListener("change", () => swimTo(+picker.value));
+  function swimTo(stop) {
     const {H} = depthAt(), height = G.H || view.clientHeight;
-    const destination = Math.max(0, Math.min(H-height, +picker.value === 0 ? 0 : ((SUNK[picker.value]&&wrecks.stop(SUNK[picker.value],H))||habitats[+picker.value][2])*H-height/2));
+    const destination = Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
     window.scrollTo({top: section.offsetTop + destination, behavior: reduceMotion.matches ? "instant" : "smooth"});
-  });
+  }
   const habitatAt = f => Math.max(0, habitats.findLastIndex(([limit]) => f >= limit));
-  let currentStop = -1;
+  let currentStop = -1, shining = null;
   if(hint) hint.textContent = habitats[0][3];
   let area = "", areaNext = "", areaT = 0;
   function banner(name,stop=currentStop) {
@@ -1498,6 +1508,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (reduceMotion.matches) { stepAbyss(top, H); for (let i = 0; i < 12; i++) roomy(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); secrets.still(top); } // (no ticking then, so it keeps up here)
     G.clear();
     wrecks.draw(top, H);
+    if (wrecks.on !== shining) { shining = wrecks.on; for (const b of sunk.children) b.classList.toggle("is-here", b.dataset.to === shining?.id); }
     nest.draw(top, tick);
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
     const tide = tick + sub; // (time between ticks too, so the water glides; it stands still with reduced motion)

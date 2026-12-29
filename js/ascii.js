@@ -161,7 +161,8 @@ export function createGrid(canvas, inkNames, opts = {}) {
         if (o[0] >= b[2] || b[0] >= o[2] || o[1] >= b[3] || b[1] >= o[3]) continue;
         const both = [Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])];
         // (on a fine grid two that only just touch are cheaper read apart than with all that's between them)
-        if (opts.fine && size(both) > (size(b) + size(o)) * 1.1) continue;
+        const lap = Math.min(b[2], o[2]) - Math.max(b[0], o[0]) > 2 * rx && Math.min(b[3], o[3]) - Math.max(b[1], o[1]) > 2 * ry;
+        if (opts.fine && !(vale && lap) && size(both) > (size(b) + size(o)) * 1.1) continue;
         b = both;
         list.splice(i, 1); i = -1;
       }
@@ -186,14 +187,14 @@ export function createGrid(canvas, inkNames, opts = {}) {
     ctx.clearRect(0, 0, G.W, G.H);
     // Keep the original colours under the pond's heavier character texture.
     if (mask) {
-      if (vale) ctx.globalAlpha = scene === "night" ? .72 : .56;
+      if (vale) ctx.globalAlpha = .96;
       for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
       ctx.globalAlpha = 1;
       // Grade only the painted silhouettes. Keep the ink layer crisp above them.
       if (depth || scene) {
         ctx.globalCompositeOperation = "source-atop";
         ctx.fillStyle = depth ? "rgba(4,67,116," + (.06 + .30 * depth) + ")" :
-          scene === "night" ? "#25488448" : scene === "day" ? "#fff4bd0d" : "#ff99552a";
+          scene === "night" ? (vale ? "#2a4a8a2e" : "#25488448") : scene === "day" ? "#fff4bd0d" : (vale ? "#ff995514" : "#ff99552a");
         ctx.fillRect(0, 0, G.W, G.H);
         if (radius > 0) {
           const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius);

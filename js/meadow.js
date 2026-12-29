@@ -1,505 +1,509 @@
 import { WOOPER, BRAVIARY, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
+import { createFx } from "./meadow-fx.js";
 
-// Tile number on Nathan's sheet, name, greeting, sound, ASCII particles, tint.
+const { sin, cos, abs, min, max, PI, random, round, floor, hypot, sign } = Math;
+const TAU = PI * 2, clamp = (n, a, b) => max(a, min(b, n)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+// Everyone who comes to the valley. gait: how they get about; turn: how they come round to face
+// the other way; over: how they cross the river. pace: in body lengths a second
 const cast = [
-  [0,"Wooper","splashed the bank!","bubble","o.*",[123,224,255]],
-  [3,"Leafeon","sent leaves spinning!","rustle","/,'",[183,235,108]],
-  [4,"Shaymin","scattered petals!","hatch","*+.",[255,167,191]],
-  [5,"Celebi","left a trail of starlight!","shiny","*+:",[157,255,215]],
-  [6,"Bulbasaur","shook pollen from its bulb!","pop",":.*",[252,222,114]],
-  [7,"Chikorita","fanned the meadow!","rustle","~-'",[196,245,144]],
-  [8,"Turtwig","stomped the turf!","knock",",':",[238,194,115]],
-  [9,"Rowlet","took a little flight!","pop","'<.",[255,237,191]],
-  [12,"Whimsicott","released a cloud of cotton!","bubble","oO.",[255,250,226]],
-  [24,"Dragonair","lit up the current!","shiny","*o+",[134,208,255]],
-  [25,"Swanna","ruffled its feathers!","splash","~o'",[218,247,255]],
-  [26,"Braviary","caught an updraft!","cry","/~-",[255,185,136]],
-  [27,"Noctowl","called across the valley!","hoot","))'",[255,220,153]]
-].map(([tile,name,line,sound,marks,color])=>({tile,name,line,sound,marks,color}));
+  { name: "Wooper", line: "used Water Gun!", sound: "bubble", c: ["#8fe3ff", "#d9f7ff"], gait: "waddle", turn: "shuffle", over: "swim", pace: 0.62 },
+  { name: "Leafeon", line: "used Leaf Blade!", sound: "rustle", c: ["#b4ee6c", "#5fd59a"], gait: "lope", turn: "skid", over: "leap", pace: 1.35, tile: 0, hip: 0.7 },
+  { name: "Shaymin", line: "made the meadow bloom!", sound: "hatch", c: ["#ffa9c4", "#fff0a8"], gait: "scurry", turn: "circle", over: "leap", pace: 0.95, tile: 1, hip: 0.82 },
+  { name: "Celebi", line: "slipped through time!", sound: "shiny", c: ["#b8ffd9", "#fff6b0"], gait: "hover", turn: "twirl", over: "fly", pace: 1.05, tile: 2 },
+  { name: "Bulbasaur", line: "used Vine Whip!", sound: "pop", c: ["#7fd06a", "#ffe27a"], gait: "plod", turn: "step", over: "swim", pace: 0.5, tile: 3, hip: 0.8 },
+  { name: "Chikorita", line: "used Razor Leaf!", sound: "rustle", c: ["#a5e860", "#e2ffa6"], gait: "skip", turn: "skip", over: "leap", pace: 0.85, tile: 4, hip: 0.84 },
+  { name: "Turtwig", line: "used Earthquake!", sound: "knock", c: ["#e0b578", "#a8794c"], gait: "stomp", turn: "stamp", over: "swim", pace: 0.4, tile: 5, hip: 0.82 },
+  { name: "Rowlet", line: "looped the loop!", sound: "pop", c: ["#fff0c8", "#7fd6b4"], gait: "hop", turn: "hop", over: "fly", pace: 0.8, tile: 6, hip: 0.88, wing: { at: [0.8, 0.46], len: 0.74, c: ["#a87a5c", "#dcb48e", "#fff0d8"] } },
+  { name: "Whimsicott", line: "used Cotton Guard!", sound: "bubble", c: ["#fffbe8", "#e6dcc0"], gait: "drift", turn: "tumble", over: "fly", pace: 0.7, tile: 7 },
+  { name: "Dragonair", line: "called up a Whirlpool!", sound: "shiny", c: ["#9fdcff", "#f0fbff"], gait: "glide", turn: "dive", pace: 0.75, tile: 8 },
+  { name: "Swanna", line: "used Aqua Ring!", sound: "splash", c: ["#e6faff", "#8fd0ff"], gait: "paddle", turn: "flare", pace: 0.7, tile: 9, wing: { at: [0.58, 0.55], len: 0.78, c: ["#a9c6e6", "#e2edf8", "#ffffff"] } },
+  { name: "Braviary", line: "used Air Slash!", sound: "cry", c: ["#ffe1c4", "#ffffff"], gait: "soar", turn: "bank", pace: 0.9 },
+  { name: "Noctowl", line: "used Hypnosis!", sound: "hoot", c: ["#ffd9ee", "#c9b0ff"], gait: "perch", turn: "swivel", pace: 1, tile: 10, wing: { at: [0.42, 0.42], len: 0.92, c: ["#5d3f3c", "#8a6158", "#dccba4"] } },
+];
+const LAND = [1, 2, 3, 4, 5, 6, 7, 8];
+// How long each takes to come round, in ticks
+const TURN = { shuffle: 9, skid: 7, circle: 9, twirl: 12, step: 11, skip: 7, stamp: 13, hop: 7, tumble: 13, dive: 20, flare: 12, bank: 15, swivel: 12 };
 
-// Sample the supplied six-column contact sheet only once. The stepped green
-// backdrop repeats along the outer edge of every tile, including in gaps.
-function cut(sheet, tile) {
-  const surface=document.createElement("canvas"), g=surface.getContext("2d");
-  const W=surface.width=246, H=surface.height=232;
-  g.drawImage(sheet, (tile-1)%6*250+2, Math.floor((tile-1)/6)*266+3, W,H,0,0,W,H);
-  const image=g.getImageData(0,0,W,H), a=image.data, background=new Set();
-  const key=i=>(a[i]<<16)|(a[i+1]<<8)|a[i+2];
-  for(let y=0;y<H;y++) for(const x of [1,5,W-5,W-2])background.add(key(4*(y*W+x)));
-  let l=W,r=0,u=H,b=0;
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const i=4*(y*W+x);
-    if(background.has(key(i))) { a[i+3]=0; continue; }
-    l=Math.min(l,x);r=Math.max(r,x);u=Math.min(u,y);b=Math.max(b,y);
+// One visitor, cut from the sheet and moved by its joints: head and leaves sway, legs step, wings beat
+function cut(sheet, who, id) {
+  const surface = document.createElement("canvas"), g = surface.getContext("2d", { willReadFrequently: true }), W = surface.width = surface.height = 256;
+  g.drawImage(sheet, (who.tile % 6) * W, floor(who.tile / 6) * W, W, W, 0, 0, W, W);
+  const a = g.getImageData(0, 0, W, W).data;
+  let l = W, r = 0, u = W, b = 0;
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 90) { l = min(l, x); r = max(r, x); u = min(u, y); b = max(b, y); }
+  const w = r - l + 1, h = b - u + 1;
+  // Where each leg is: the runs of paint just over the ground
+  const hip = who.hip ? round(h * who.hip) : h, legs = [];
+  if (who.hip) {
+    const y = u + round(h * 0.94), runs = [];
+    for (let x = 0, from = -1; x <= w; x++) { const on = x < w && a[(y * W + l + x) * 4 + 3] > 90; if (on && from < 0) from = x; if (!on && from >= 0) { if (x - from > 3) runs.push([from, x]); from = -1; } }
+    if (!runs.length) runs.push([0, w]);
+    runs.forEach((run, i) => legs.push([i ? round((runs[i - 1][1] + run[0]) / 2) : 0, i < runs.length - 1 ? round((run[1] + runs[i + 1][0]) / 2) : w]));
   }
-  g.putImageData(image,0,0);
-  const w=r-l+1,h=b-u+1;
-  return {w,h,pad:28,parts:[],draw(ctx,st){
-    ctx.save();
-    ctx.beginPath();ctx.rect(-28,0,w+56,h*st.visible);ctx.clip();
-    const {phase,wind,effort,stride,look,flight}=st;
-    // Anchor each band at its joint. The clipped pixels stay in source space.
-    const band=(x,y,width,height,dx=0,dy=0)=>{
-      ctx.drawImage(surface,l+x,u+y,width,height,x+Math.round(dx),y+dy,width,height);
-    };
-    const sin=Math.sin;
-    if(tile===24){
-      for(let y=0;y<h;y+=4)band(0,y,w,Math.min(4,h-y),w*.054*sin(phase-y/h*5));
-    }else{
-      const joint=Math.round(h*({3:.53,5:.41,6:.37,7:.34,8:.3,25:.46,27:.43}[tile]||0));
-      for(let y=0;y<joint;y+=4){
-        const arm=1-y/joint;
-        let dx=wind*.065+sin(phase*1.65)*.034+effort*.08;
-        if(tile===25)dx=sin(phase)*.05-effort*.16;
-        if(tile===27)dx=look*.075;
-        band(0,y,w,Math.min(4,joint-y),arm*w*dx);
-      }
-      const legs=stride?Math.round(h*.84):h;
-      if(tile===27 && flight){
-        for(let x=0;x<w;x+=3){
-          const spread=Math.max(0,Math.abs(x/w-.5)-.24)*flight;
-          band(x,joint,Math.min(3,w-x),h-joint,0,-h*spread*(.47+.33*sin(phase*6)));
-        }
-      }else band(0,joint,w,legs-joint);
-      if(stride){
-        const split=Math.floor(w/2);
-        band(0,legs,split,h-legs,0,-Math.max(0,stride)*h*.052);
-        band(split,legs,w-split,h-legs,0,-Math.max(0,-stride)*h*.052);
-      }
-      if(tile===27 || tile===9){
-        const owl=tile===27;
-        if(st.blink){
-          ctx.fillStyle=owl?"#856651":"#f2e0c7";
-          for(const ex of owl?[.255,.46]:[.245,.62]){
-            const x=w*ex+(owl?look*w*.024:0), y=h*(owl?.317:.315);
-            ctx.fillRect(x-w*.066,y-h*.075,w*.132,h*.15);
-            ctx.fillStyle="#412f30";
-            ctx.fillRect(x-w*.066,y,w*.132,h*.021);
-            ctx.fillStyle=owl?"#856651":"#f2e0c7";
-          }
-        }
+  const neck = round(h * ({ 1: 0.5, 4: 0.36, 5: 0.34, 6: 0.3, 10: 0.42, 12: 0.4 }[id] || 0));
+  const def = { w, h, pad: who.wing ? 150 : 46, parts: [] };
+  const band = (ctx, x, y, bw, bh, dx = 0, dy = 0) => { if (bw > 0 && bh > 0) ctx.drawImage(surface, l + x, u + y, bw, bh, x + dx, y + dy, bw, bh + 0.6); };
+  // A wing: long feathers fanned from the shoulder, folding as it comes up
+  const wing = (ctx, beat, open, near) => {
+    const { at, len, c } = who.wing, R = h * len * open;
+    if (R < 4) return;
+    ctx.save(); ctx.translate(w * (near || id !== 7 ? at[0] : 1 - at[0]), h * at[1]); ctx.scale(near ? 1 : -1, 1); ctx.rotate(-0.25 - beat * 0.85);
+    for (const [row, n, size] of [[0, 7, 1], [1, 6, 0.72], [2, 5, 0.46]]) {
+      for (let i = n - 1; i >= 0; i--) {
+        const k = i / (n - 1), q = -0.18 + k * (0.95 - beat * 0.3), L = R * size * (1 - k * 0.42);
+        ctx.save(); ctx.rotate(q); ctx.beginPath(); ctx.moveTo(0, -R * 0.05); ctx.quadraticCurveTo(L * 0.6, -R * 0.13, L, 0); ctx.quadraticCurveTo(L * 0.6, R * 0.1, 0, R * 0.08); ctx.closePath();
+        ctx.fillStyle = near ? c[row] : c[max(0, row - 1)]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(38, 28, 36, 0.62)"; ctx.stroke(); ctx.restore();
       }
     }
     ctx.restore();
-  }};
+  };
+  def.draw = (ctx, st) => {
+    const { phase, wind = 0, effort = 0, step, swing = 0, look = 0, fly = 0, beat = 0, blink, visible = 1 } = st;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-300, -300, w + 600, 300 + h * visible); ctx.clip();
+    if (fly > 0.22 && who.wing) wing(ctx, beat, fly, false);
+    if (id === 9) for (let y = 0; y < h; y += 3) band(ctx, 0, y, w, min(3, h - y), w * (0.045 + effort * 0.03) * sin(phase * 1.5 - (y / h) * 5) * (1 - (y / h) * 0.55));
+    else {
+      // Celebi's wings are a blur
+      const flit = id === 3 ? [round(w * 0.58), round(h * 0.45), round(h * 0.72)] : null;
+      for (let y = 0; y < neck; y += 3) {
+        const k = 1 - y / neck, lean = wind * 0.06 + sin(phase * 0.9) * 0.028 + swing * 0.07 - effort * (id === 10 ? 0.14 : -0.07) + (id === 12 ? look * 0.07 : 0);
+        band(ctx, 0, y, w, min(3, neck - y), k * k * w * lean);
+      }
+      if (flit) {
+        band(ctx, 0, 0, w, flit[1]); band(ctx, 0, flit[1], flit[0], flit[2] - flit[1]); band(ctx, 0, flit[2], w, h - flit[2]);
+        ctx.save(); ctx.translate(flit[0], flit[2]); ctx.rotate(-0.12 + 0.42 * sin(phase * 13)); ctx.translate(-flit[0], -flit[2]); band(ctx, flit[0], flit[1], w - flit[0], flit[2] - flit[1]); ctx.restore();
+      } else band(ctx, 0, neck, w, hip - neck);
+      // Each leg swings from the hip and lifts as it comes forward (all of them face left)
+      if (hip < h && fly < 0.5) legs.forEach(([x0, x1], i) => {
+        const q = step == null ? 0 : step + (i % 2 ? PI : 0) + (i > 1 ? 0.7 : 0), reach = step == null ? 0 : cos(q) * h * 0.075, up = step == null ? 0 : max(0, sin(q)) * h * 0.06;
+        for (let y = hip; y < h; y += 2) { const k = (y - hip) / (h - hip); band(ctx, x0, y, x1 - x0, min(2, h - y), reach * k, -up * k); }
+      });
+    }
+    if (blink && (id === 12 || id === 7)) {
+      const owl = id === 12;
+      for (const ex of owl ? [0.255, 0.46] : [0.245, 0.62]) {
+        const x = w * ex, y = h * 0.316;
+        ctx.fillStyle = owl ? "#856651" : "#f2e0c7"; ctx.fillRect(x - w * 0.066, y - h * 0.075, w * 0.132, h * 0.15);
+        ctx.fillStyle = "#412f30"; ctx.fillRect(x - w * 0.066, y, w * 0.132, h * 0.021);
+      }
+    }
+    if (fly > 0.22 && who.wing) wing(ctx, beat, fly, true);
+    ctx.restore();
+  };
+  return def;
 }
+// (the pond's own puppets, kept to what's above the water)
+const wade = (puppet) => Object.assign(Object.create(puppet), { draw(ctx, st) { ctx.save(); ctx.beginPath(); ctx.rect(-200, -300, puppet.w + 400, 300 + puppet.h * (st.visible ?? 1)); ctx.clip(); puppet.draw(ctx, st); ctx.restore(); } });
 
-function shuffle(list) {
-  const result=list.slice();
-  for(let j=result.length-1;j>0;j--){
-    const k=Math.floor(Math.random()*(j+1));
-    [result[k],result[j]]=[result[j],result[k]];
-  }
-  return result;
-}
+const shuffled = (list) => { const a = list.slice(); for (let j = a.length - 1; j > 0; j--) { const k = floor(random() * (j + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
 
-export function createMeadow(V,river) {
-  const {G,A}=V, sheet=new Image();
-  const art=[WOOPER];
-  art[11]=BRAVIARY;
-  sheet.src="assets/mountain-sheet.png";
-  const loaded=Promise.all([loadCast([WOOPER,BRAVIARY]),sheet.decode()]).then(()=>{
-    cast.forEach(({tile},id)=>{if(!art[id])art[id]=cut(sheet,tile);});
+export function createMeadow(V, river) {
+  const { G, A } = V, fx = createFx(), sheet = new Image(), art = [];
+  sheet.src = "assets/valley-cast.webp";
+  const loaded = Promise.all([loadCast([WOOPER, BRAVIARY]), sheet.decode()]).then(() => {
+    art[0] = wade(WOOPER); art[11] = wade(BRAVIARY);
+    cast.forEach((who, id) => { if (who.tile != null) art[id] = cut(sheet, who, id); });
   });
-  const queue=shuffle([1,2,3,4,5,6,7,8]);
-  const slot=id=>({id,box:null,react:0,phase:Math.random()*6});
-  const residents=[slot(0),slot(queue.shift()),slot(queue.shift()),slot(Math.random()<.5?9:10)];
-  const birds=[slot(11),slot(12)];
-  let sky=[], guests=[], rotating=0, transition=0, hold=0;
-  // One departure at a time, measured in active 12 Hz ticks.
-  const delay=()=>240+Math.floor(Math.random()*181);
-  let wait=delay();
-  function describe(){
-    V.canvas.setAttribute("aria-label","ASCII mountain meadow. On land: "+residents.slice(0,3).map(m=>cast[m.id].name).join(", ")+". In the river: "+cast[residents[3].id].name+". Overhead: "+sky.map(m=>cast[m.id].name).join(" and ")+".");
+
+  // kind: on land, in the river, or up in the air. x and y are shares of the view, so a resize keeps
+  // everyone's place; z is how far off the ground, in body heights
+  const slot = (id, kind, x, y) => ({ id, kind, x, y, z: 0, dir: -1, box: null, phase: random() * 6, g: random() * 6, rest: 8 + random() * 30, to: null, turn: null, act: null, wet: 0, fly: 0, gone: 0, vx: 0 });
+  let queue = shuffled(LAND);
+  const residents = [slot(0, "land", 0.68, 0.8), slot(queue.shift(), "land", 0.24, 0.66), slot(queue.shift(), "land", 0.86, 0.68), slot(random() < 0.5 ? 9 : 10, "river", 0, 0.76)];
+  const birds = [slot(11, "sky", 0.55, 0.3), slot(12, "sky", 0, 0)];
+  let sky = [], guests = [], wait = 300, going = null, lead = 30, was = 0, placed = false;
+
+  const X = (u) => V.S.X(u) * G.cw;
+  const banks = (v) => { const [mid, half] = river(v); return [X(mid - half), X(mid + half)]; };
+  const midstream = (v) => { const [mid] = river(v); return X(mid); };
+  const body = () => { const small = G.W / G.H < 0.84; return min(G.W * (small ? 0.23 : 0.2), G.H * 0.185, 190); };
+  const deep = (y) => 0.84 + 0.4 * clamp((y - 0.6) / 0.28, 0, 1);
+  const wetAt = (x, y) => { const c = floor(x / G.cw), r = floor(y / G.ch); return c >= 0 && c < G.cols && r >= 0 && r < G.rows && !!V.S.wet[r * G.cols + c]; };
+  const perch = () => [G.W * V.PERCH[0], G.H * V.PERCH[1]];
+
+  function describe() {
+    V.canvas.setAttribute("aria-label", "ASCII mountain meadow. On land: " + residents.slice(0, 3).map((m) => cast[m.id].name).join(", ") + ". In the river: " + cast[residents[3].id].name + ". Overhead: " + sky.map((m) => cast[m.id].name).join(" and ") + ".");
   }
-  function size(){
-    const time=document.documentElement.dataset.vale;
-    sky=time==="day"?[birds[0]]:time==="night"?[birds[1]]:birds;
-    guests=[...residents,...sky];
-    for(const m of birds)if(!sky.includes(m)){m.box=null;m.action=null;}
+  // Somewhere to walk to, clear of the water, the edges and everyone else
+  function ground(m, side) {
+    const w = body() * 0.9;
+    for (let i = 0; i < 40; i++) {
+      const y = 0.625 + random() * 0.235, [l, r] = banks(y), a = side < 0 ? w * 0.6 : max(w * 0.6, r + w * 0.55), b = side < 0 ? min(G.W - w * 0.6, l - w * 0.55) : G.W - w * 0.6;
+      if (b <= a) continue;
+      const x = a + random() * (b - a);
+      if (side < 0 && x < 210 && y < 0.7 && G.W > 700) continue; // (the signpost)
+      if (guests.some((o) => o !== m && o.kind === "land" && [[o.x, o.y], o.to || [o.x, o.y]].some(([ox, oy]) => abs(ox * G.W - x) < w * 1.05 && abs(oy - y) * G.H < w * 0.6))) continue;
+      return [x / G.W, y];
+    }
+    return null;
+  }
+  const sideOf = (m) => { const [l, r] = banks(clamp(m.y, 0.6, 0.9)); return m.x * G.W < (l + r) / 2 ? -1 : 1; };
+  function pool(m) {
+    const y = 0.68 + random() * 0.16, [l, r] = banks(y), room = max(0, (r - l) / 2 - body() * 0.62);
+    return [clamp((midstream(y) + (random() - 0.5) * 2 * room) / G.W, 0.1, 0.92), y];
+  }
+  function size() {
+    const time = document.documentElement.dataset.vale;
+    sky = time === "day" ? [birds[0]] : time === "night" ? [birds[1]] : birds;
+    guests = [...residents, ...sky];
+    for (const m of birds) if (!sky.includes(m)) { m.box = null; m.act = null; }
+    if (!placed) { placed = true; residents.forEach((m, i) => { m.to = null; const p = i === 3 ? pool(m) : ground(m, i === 1 ? -1 : 1) || ground(m, 1); if (p) [m.x, m.y] = p; }); }
+    else residents.forEach((m, i) => { if (m.to) m.to = null; if (i === 3) m.x = midstream(m.y) / G.W; else if (wetAt(m.x * G.W, m.y * G.H)) { const p = ground(m, sideOf(m)); if (p) [m.x, m.y] = p; } });
+    fx.clear(); describe();
+  }
+
+  const face = (m, dir) => { if (dir && dir !== m.dir && !m.turn) m.turn = { p: 0, from: m.dir, to: dir, style: cast[m.id].turn }; };
+  const start = (m, name, target, long) => { if (!m?.box || V.quiet || m.held || m.leaving) return; m.act = { name, target, p: 0, long, n: 0 }; m.to = null; };
+  const LONG = [38, 30, 44, 46, 30, 32, 40, 40, 44, 46, 40, 44, 46];
+  const move = (m, target) => start(m, "move", target, LONG[m.id]);
+
+  function touch(x, y, wet, moon) {
+    if (V.quiet) return;
+    const to = [x / G.W, y / G.H];
+    if (moon && sky.includes(birds[1])) { start(birds[1], "moon", to, 90); V.say("Moonlight catches on NOCTOWL’s feathers."); sfx("hoot"); return; }
+    if (wet) { const m = residents[3]; if (!m.act && !m.held && !m.leaving) m.to = to; return; }
+    if (y > 0.6 * G.H) {
+      const near = residents.slice(0, 3).filter((m) => m.box && !m.held && !m.act && !m.leaving).sort((a, b) => hypot(a.x - to[0], a.y - to[1]) - hypot(b.x - to[0], b.y - to[1]))[0];
+      if (near) { near.to = [clamp(to[0], 0.05, 0.95), clamp(to[1], 0.62, 0.9)]; near.keen = 1.5; }
+    } else if (y < G.H * 0.42 && sky.includes(birds[0])) { start(birds[0], "swoop", to, 46); sfx("cry", "braviary", to[0] * 2 - 1); }
+  }
+
+  // Every so often somebody does something; the river's visitor and those on land change over time
+  function step() {
+    if (V.quiet || guests.some((m) => m.held)) return;
+    if (--lead <= 0) {
+      lead = 26 + random() * 40;
+      const free = guests.filter((m) => m.box && !m.act && !m.turn && !m.leaving && m.wet < 0.1 && m !== step.last), m = free[floor(random() * free.length)];
+      if (m) { step.last = m; if (m.id === 12 && random() < 0.65) start(m, "round", null, 120); else move(m); }
+    }
+    if (going || --wait > 0) return;
+    wait = 280 + random() * 200;
+    going = residents[1 + floor(random() * 3)];
+    going.act = null; going.leaving = true; going.gone = 0; going.away = false;
+    if (going.kind === "land") going.to = [sideOf(going) < 0 ? -0.16 : 1.16, going.y];
+  }
+  function swap(m) {
+    if (m.kind === "river") { m.id = m.id === 9 ? 10 : 9; const p = pool(m); [m.x, m.y] = p; }
+    else {
+      if (!queue.length) queue = shuffled(LAND);
+      const k = max(0, queue.findIndex((id) => !residents.some((o) => o.id === id)));
+      m.id = queue.splice(k, 1)[0];
+      const side = random() < 0.5 ? -1 : 1, p = ground(m, side) || ground(m, 1) || [0.8, 0.8];
+      m.x = side < 0 ? -0.15 : 1.15; m.y = p[1]; m.to = p; m.dir = side < 0 ? 1 : -1;
+    }
+    m.away = true; m.turn = null; m.z = 0; m.wet = 0; m.fly = 0;
     describe();
   }
-  function burst(m,n=16){
-    if(!m.box || V.quiet)return;
-    const [x,y,w,h]=m.box,{marks,color}=cast[m.id];
-    for(let j=0;j<n;j++){
-      const a=j*6.283/n, speed=.3+Math.random()*.5;
-      V.bit({x:(x+w*(.5+.39*Math.cos(a)))/G.cw,y:(y+h*(.5+.34*Math.sin(a)))/G.ch,
-        vx:speed*Math.cos(a),vy:speed*Math.sin(a)*.48-.19,g:marks[j%marks.length],c:color,life:17+Math.random()*15});
-    }
-    if(m===residents[3]) V.ring((x+w/2)/G.cw,(y+h)/G.ch);
+
+  // Getting from here to there
+  function travel(m, dt, w) {
+    const who = cast[m.id], air = who.over === "fly", x = m.x * G.W, y = m.y * G.H;
+    if (!m.to) return;
+    const dx = m.to[0] * G.W - x, dy = m.to[1] * G.H - y, d = hypot(dx, dy), v = (w * who.pace * (m.keen || 1) * (m.leaving ? 1.35 : 1) * (1 - m.wet * (air ? -0.2 : 0.35))) / 12;
+    if (d < v * dt + 1.5) { m.x = m.to[0]; m.y = m.to[1]; m.to = null; m.keen = 0; m.rest = 10 + random() * 38; return; }
+    if (abs(dx) > 4 && sign(dx) !== m.dir) face(m, sign(dx));
+    const slow = m.turn ? (m.turn.style === "skid" ? 0.55 : m.turn.style === "bank" ? 0.8 : 0.12) : 1;
+    // (who hops only covers ground in the air)
+    const hop = who.gait === "hop" && !m.wet ? max(0.05, sin(m.g) * 1.9) : who.gait === "stomp" ? 0.45 + 0.85 * abs(sin(m.g)) : 1;
+    m.x += (dx / d) * v * dt * slow * hop / G.W; m.y += (dy / d) * v * dt * slow * hop / G.H;
+    m.g += dt * slow * ({ waddle: 0.95, lope: 1.0, scurry: 1.5, hover: 0.6, plod: 0.7, skip: 0.85, stomp: 0.52, hop: 0.78, drift: 0.3, glide: 0.5, paddle: 0.6, soar: 0.5 }[who.gait] || 0.8) * (m.keen ? 1.25 : 1);
+    m.going = 1;
   }
-  // One ambient lead at a time. A direct gesture can interrupt its own target.
-  const habits=["nap","chase","bloom","orbit","sprout","sniff","dig","peck","drift","dive","fish","stoop","patrol"];
-  let next=43;
-  function start(m,action,target,duration=45){
-    if(!m?.box || V.quiet || (transition && residents[rotating]===m))return;
-    Object.assign(m,{action,target,duration,start:V.t});
-  }
-  function touch(x,y,wet,moon){
-    if(V.quiet)return;
-    const target=[x/G.W,y/G.H];
-    if(moon){
-      start(birds[1],"moon",target,76);
-      V.say("Moonlight catches on NOCTOWL’s feathers.");
-      sfx("hoot");
-    }else if(wet){
-      start(residents[3],"seek",target);
-    }else if(y>.55*G.H){
-      const m=residents.slice(0,3).find(({box})=>box && Math.hypot(x-box[0]-box[2]/2,y-box[1]-box[3])<G.H*.24);
-      if(m)start(m,"inspect",target);
-    }else if(y<G.H*.32 && sky.includes(birds[0])){
-      start(birds[0],"summit",target,55);
-      sfx("cry","braviary",target[0]*2-1);
-    }
-  }
-  function behavior(){
-    if(V.quiet)return;
-    for(const m of guests){
-      if(!m.action)continue;
-      const age=Math.floor(V.t-m.start);
-      if(age>=m.duration){m.action=null;continue;}
-      if(age<19 || m.mark===m.start)continue;
-      m.mark=m.start;
-      if(!m.box)continue;
-      const [x,y,w,h]=m.box, c=(x+w/2)/G.cw, r=(y+h)/G.ch;
-      if(m===residents[3]){
-        V.ring(c,r);
-        sfx("drip",undefined,c*2/G.cols-1);
-        if(m.action==="fish")start(residents[0],"cheer");
+  const dust = (x, y, w, n = 5) => fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.7, y: y - 2, vx: (k - 0.5) * 3.4, vy: -0.5 - r * 0.9, g: 0.09, drag: 0.9, ch: r > 0.5 ? "." : ",", c: V.dust, size: 11, life: 8 + r * 6 }));
+  const splash = (x, y, w, n = 10, up = 1) => { V.ring(x / G.cw, y / G.ch); fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.6, y, vx: (k - 0.5) * 4.5, vy: (-2 - r * 2.6) * up, g: 0.34, ch: "o.'"[i % 3], c: i % 2 ? "#e4f8ff" : "#8fcdf2", size: 9 + r * 6, life: 14 + r * 6, floor: y + 5 })); };
+
+  function advance(dt) {
+    fx.advance(dt);
+    const zoom = body(); fx.scale(clamp(zoom / 150, 0.6, 1.25));
+    for (const m of guests) {
+      const who = cast[m.id], def = art[m.id], span = zoom * (m.kind === "sky" ? 0.98 : deep(m.y)) * (m.kind === "river" ? 1.1 : m.id === 6 || m.id === 7 ? 0.86 : 1), k = span / max(def.w, def.h);
+      m.w = def.w * k; m.h = def.h * k; m.k = k; m.phase += dt * 0.16; m.pose = {}; m.going = 0;
+      if (m.held) { m.fly += ((who.wing ? 0.8 : 0) - m.fly) * 0.3; continue; }
+      if (m.turn) { m.turn.p += dt / TURN[m.turn.style]; if (m.turn.p >= 1) { m.dir = m.turn.to; m.turn = null; } }
+      if (m.act) {
+        m.act.p += dt / m.act.long;
+        if (m.act.p >= 1) { if (m.act.name !== "move" && m.kind === "sky") m.rest = 60; m.act = null; }
       }
-      if(m.action==="dig" || m.action==="peck" || m.action==="sniff"){
-        sfx(m.action==="peck"?"knock":"rustle",undefined,c*2/G.cols-1);
+      if (m.kind === "sky") soar(m, dt);
+      else {
+        if (m.leaving && m.kind === "river") {
+          // DRAGONAIR goes under, SWANNA flies off; whoever's next comes the same way
+          m.gone += (m.away ? -1 : 1) * dt / 26;
+          if (!m.away && m.gone >= 1) { swap(m); m.gone = 1; }
+          if (m.away && m.gone <= 0) { m.gone = 0; m.leaving = false; going = null; splash(m.x * G.W, m.y * G.H, m.w); }
+        } else if (!m.act) {
+          if (!m.to && !m.leaving && (m.rest -= dt) <= 0) {
+            if (m.kind === "river") m.to = pool(m);
+            else { const side = sideOf(m); m.to = ground(m, random() < 0.36 ? -side : side); if (!m.to) m.rest = 12; }
+          }
+          travel(m, dt, m.w);
+          if (m.leaving && !m.to) { if (m.away) { m.leaving = false; going = null; } else swap(m); }
+        }
+        if (m.kind === "land") {
+          const x = m.x * G.W, y = m.y * G.H, wet = wetAt(x, y);
+          if (wet !== !!m.in) { m.in = wet; if (who.over === "swim") { splash(x, y, m.w); sfx("splash", 5, x / G.W * 2 - 1); } else if (who.over === "leap" && wet) { sfx("pop"); m.g = 0; } }
+          m.wet += ((wet ? 1 : 0) - m.wet) * min(1, dt * 0.22);
+          m.fly += ((wet && who.over === "fly" ? 1 : 0) - m.fly) * min(1, dt * 0.2);
+          if (wet && who.over === "leap") {
+            // (skimming over it in bounds, with a splash for each)
+            const beat = floor(m.g / PI); if (beat !== m.beat) { m.beat = beat; splash(x, y, m.w * 0.6, 7, 0.7); }
+          } else if (m.going && !wet) {
+            const beat = floor(m.g / PI); if (beat !== m.beat) { m.beat = beat; if (["stomp", "skip", "hop", "lope"].includes(who.gait)) dust(x, y, m.w * 0.5, who.gait === "stomp" ? 6 : 3); if (who.gait === "scurry" && random() < 0.5) fx.add({ x, y: y - m.h * 0.3, vx: -m.dir * 0.8, vy: -1, g: 0.06, sway: 1, ch: "*", c: "#ffb3c9", size: 13, life: 18 }); }
+          }
+          if (m.fly > 0.5 && random() < dt * 0.12) fx.add({ x, y: y - m.h, vx: -m.dir, vy: 0.4, sway: random() * 6, ch: m.id === 3 ? "+" : m.id === 8 ? "o" : ",", c: who.c[0], size: 13, life: 20 });
+        } else if (m.id === 10 && !m.leaving) m.fly += ((m.turn ? 0.8 : 0) - m.fly) * min(1, dt * 0.25);
       }
-      if(m.action==="stoop")start(residents[2],"duck");
-      if(m.action==="patrol")sfx("hoot",undefined,c*2/G.cols-1);
+      if (m.act?.name === "move") moves[m.id](m, m.act.p, dt, m.x * G.W, m.y * G.H);
+      if (m.jolt) m.jolt = max(0, m.jolt - dt * 0.12);
     }
-    if(--next>0 || transition || hold || wait<84)return;
-    next=75+Math.floor(Math.random()*60);
-    const choices=guests.filter(m=>m.box && !m.action && m!==lastLead);
-    const m=choices[Math.floor(Math.random()*choices.length)];
-    if(!m)return;
-    lastLead=m;
-    const high=V.wind(m.box[0]/G.cw)>.65;
-    const act=m.id===0 && Math.random()<.45?"skip":
-      m.id===12 && Math.random()<.42?"listen":
-      m.id===10 && Math.random()<.35?"preen":
-      high && [1,5,6].includes(m.id)?"brace":habits[m.id];
-    start(m,act,null,act==="patrol"?78:act==="nap"?68:48);
   }
-  let lastLead;
-  // Roam between nearby points, then rest before picking a new destination.
-  // Coordinates are fractions of the viewport so resizing preserves each walk.
-  function roam(m,water) {
-    if (m.held || m.leaving || m.action || m.react || V.quiet) return;
-    let path=m.path;
-    if (!path || ++path.age >= path.duration + path.rest) {
-      const x=m.roamX || 0, y=m.roamY || 0;
-      const speed=[1,1.45,.78,1.25,.87,.98,.65,1.16,.96,1.24,1][m.id] || 1;
-      path=m.path={x,y,toX:(Math.random()-.5)*(water?.2:.24),toY:(Math.random()-.5)*(water?.135:.085),
-        duration:Math.round((46+Math.random()*39)/speed),rest:20+Math.random()*45,age:0};
-    }
-    const t=Math.min(1,path.age/path.duration), ease=t*t*(3-2*t);
-    m.roamX=path.x+(path.toX-path.x)*ease;
-    m.roamY=path.y+(path.toY-path.y)*ease;
-    m.walk=Math.sin(t*Math.PI)*Math.sin(path.age*.69);
-    m.right=path.toX>path.x;
-  }
-  const passage=34;
-  function step(){
-    behavior();
-    residents.forEach((m,i)=>roam(m,i===3));
-    if (guests.some(m=>m.held)) return;
-    for(const m of guests)if(m.react>0)m.react--;
-    if(hold>0){hold--;if(!transition)return;}
-    if(transition===0){
-      if(--wait>0)return;
-      rotating=rotating%3+1;
-      wait=delay();
-      transition=1;
-      residents[rotating].action=null;
-      residents[rotating].leaving=true;
-      burst(residents[rotating],9);
-      sfx(rotating===3?"drip":"rustle");
+
+  // BRAVIARY rides the air over the peaks; NOCTOWL keeps to its tree till it goes for a turn round the valley
+  function soar(m, dt) {
+    const { W, H } = G, a = m.act;
+    if (m.id === 11) {
+      m.g += dt * 0.021;
+      let x = (W / H < 0.84 ? 0.52 + 0.26 * sin(m.g) : 0.7 + 0.2 * sin(m.g)), y = 0.27 + 0.055 * sin(m.g * 2 + 0.6);
+      if (a?.name === "swoop") { const e = sin(a.p * PI) ** 2; x += (a.target[0] - x) * e; y += (max(0.14, a.target[1]) - y) * e; if (random() < dt * 0.9) fx.add({ x: m.x * W + (random() - 0.5) * m.w, y: m.y * H - random() * m.h, vx: -m.vx * 0.3, ch: "-", c: "#ffffff", size: 13, life: 7, a: 0.7 }); }
+      const vx = (x - m.x) * W; m.vx = vx / max(dt, 0.01); m.x += (x - m.x) * min(1, dt * 0.3); m.y += (y - m.y) * min(1, dt * 0.3);
+      if (abs(vx) > 3) face(m, sign(vx));
+      // (a few strong beats, then a long glide)
+      const beat = (V.t * 0.02 + m.phase * 0.1) % 1;
+      m.flap = beat < 0.45 || a ? sin(V.t * 1.15) : 0.12 * sin(V.t * 0.2);
       return;
     }
-    wait--;
-    if(++transition===passage+1){
-      const m=residents[rotating];
-      if(rotating===3)m.id=m.id===9?10:9;
-      else {
-        if (!queue.length) queue.push(...shuffle([1,2,3,4,5,6,7,8]));
-        const next=queue.findIndex(id=>!residents.some(guest=>guest.id===id));
-        m.id=queue.splice(next,1)[0];
-      }
-      m.drop=null; m.path=null; m.roamX=0; m.roamY=0; m.walk=0;
-      m.action=null; m.box=null;
-      describe();
+    const [px, py] = perch();
+    let x = px, y = py, up = 0;
+    if (a?.name === "round" || a?.name === "moon") {
+      const p = a.p, e = ease(min(p, 1 - p) / 0.16), q = p * TAU;
+      up = clamp(min(p, 1 - p) / 0.05, 0, 1);
+      const cx = a.name === "moon" ? a.target[0] * W : px - W * 0.27, cy = a.name === "moon" ? a.target[1] * H + m.h * 1.1 : py - H * 0.06;
+      x = px + (cx + cos(q) * W * (a.name === "moon" ? 0.05 : 0.22) - px) * e; y = py + (cy + sin(q * 2) * H * 0.07 - py) * e;
+      if (random() < dt * 0.1) fx.add({ x: m.x * W, y: m.y * H - m.h * 0.3, vy: 0.5, sway: random() * 6, ch: ",", c: "#d9c6a0", size: 13, life: 26 });
+      if (p > 0.97 && a.n < 1) { a.n = 1; sfx("rustle"); fx.spray(6, (i, k, r) => ({ x: px + (k - 0.5) * m.w, y: py, vx: (k - 0.5) * 3, vy: -r, g: 0.12, ch: "'", c: V.dust, size: 12, life: 12 })); }
+      if (random() < dt * 0.05) sfx("rustle", undefined, x / W * 2 - 1);
     }
-    if(transition===passage*2-4){burst(residents[rotating],10);sfx(rotating===3?"bubble":"pop");}
-    if(transition>=passage*2){residents[rotating].leaving=false;transition=0;}
+    const vx = x - m.x * W; m.vx = vx; m.x = x / W; m.y = y / H; m.fly += (up - m.fly) * min(1, dt * 0.35);
+    if (up && abs(vx) > 1.2) face(m, sign(vx)); else if (!a && m.dir > 0) face(m, -1);
+    if (!a && !m.turn && random() < dt * 0.004) m.nod = V.t;
   }
-  function greet(m){
-    if(!m || m.leaving)return;
-    const c=cast[m.id];
-    V.say(c.name.toUpperCase()+" "+c.line);
-    sfx(c.sound,c.sound==="cry"?"braviary":undefined,(2*m.box[0]+m.box[2])/G.W-1);
-    if(V.quiet)return;
-    if(m.react>0){
-      if(m.id===0)start(m,"skip");
-      else if(m.id===12)start(m,"patrol",null,78);
-      else start(m,habits[m.id]);
-    }
-    hold=35;
-    m.react=24;
-    burst(m);
+
+  // ---------- Signature moves ----------
+  // Each one sets how it's standing (m.pose: up, rot, sx, sy, dx, effort) and throws its characters about
+  const every = (m, gap, p) => { const n = floor(p * m.act.long / gap); if (n === m.act.n) return false; m.act.n = n; return true; };
+  const moves = {
+    0(m, p, dt, x, y) { // Water Gun, into the river
+      const [l, r] = banks(m.y), side = sideOf(m), tx = side < 0 ? l + (r - l) * 0.35 : r - (r - l) * 0.35, ty = y - 4, dir = sign(tx - x) || 1;
+      face(m, dir); m.pose = { rot: -dir * 0.13 * sin(min(1, p * 5) * PI / 2) * (p < 0.8 ? 1 : (1 - p) * 5), effort: 1, happy: true };
+      if (p < 0.16 || p > 0.78 || m.turn) return;
+      const mx = x + dir * m.w * 0.16, my = y - m.h * 0.56, T = 9;
+      fx.spray(3, (i, k, q) => ({ raw: 1, x: mx + dir * q * 14, y: my - q * 6, vx: (tx - mx) / T + (random() - 0.5) * 0.7, vy: (ty - my) / T - 0.17 * T + (random() - 0.5) * 0.5, g: 0.34, ch: "oO~"[i], c: i ? "#8edcff" : "#f2fdff", size: 11 + q * 7, life: 14, floor: ty, land: (o) => { if (random() < 0.35) splash(o.x, ty, 20, 4, 0.8); } }));
+      if (every(m, 8, p)) sfx("bubble", undefined, x / G.W * 2 - 1);
+    },
+    1(m, p, dt, x, y) { // Leaf Blade: leaves gather, then two cuts
+      const s = m.h, cy = y - s * 0.5, d = m.dir;
+      if (p < 0.5) { const e = 1 - p; fx.ring(x, cy, s * (0.35 + e * 0.6), s * (0.18 + e * 0.22), 12, "/,\\'", p * 30 % 2 < 1 ? "#c8f77c" : "#6fdc9a", 15, p * 16); m.pose = { sy: 1 - 0.1 * sin(p * PI * 2), effort: p }; return; }
+      const e = (p - 0.5) * 2; m.pose = { dx: d * s * 0.5 * sin(e * PI), up: 0.35 * sin(e * PI), rot: d * 0.3 * sin(e * TAU), effort: 1 };
+      const c = "#f1ffd0";
+      if (e < 0.5) fx.arc(x + d * s * 0.6, cy, s * 0.62, -PI / 2 - d * 1.1, -PI / 2 + d * (e * 7 - 1.1), c, 19, 6, 1.2 - e); else fx.arc(x + d * s * 0.7, cy, s * 0.55, PI / 2 + d * 1.1, PI / 2 - d * ((e - 0.5) * 7 - 1.1), "#d6ff8e", 19, 6, 2.2 - e * 2);
+      if (every(m, 7, p)) { sfx("rustle"); fx.spray(12, (i, k, r) => ({ x: x + d * s * 0.6, y: cy, vx: d * (1 + r * 4), vy: (k - 0.5) * 5, drag: 0.92, g: 0.08, ch: "/|\\-", spin: 0.6, c: i % 2 ? "#b4ee6c" : "#4fc48a", size: 14, life: 20 })); }
+    },
+    2(m, p, dt, x, y) { // flowers opening outward over the grass
+      m.pose = { sy: 1 + 0.07 * sin(p * TAU * 3), up: 0.12 * abs(sin(p * PI * 3)), effort: sin(p * PI) };
+      if (p > 0.66 || !every(m, 5, p)) return;
+      const R = m.w * (0.45 + m.act.n * 0.24);
+      if (m.act.n % 2) sfx("hatch", undefined, x / G.W * 2 - 1);
+      for (let i = 0; i < 11; i++) { const q = i / 11 * TAU + m.act.n, u = x + cos(q) * R, v = y + sin(q) * R * 0.34; if (wetAt(u, v) || v > G.H) continue; const c = ["#ff9fbe", "#fff2b0", "#ffd0e0", "#d8b4ff"][(i + m.act.n) % 4]; fx.add({ x: u, y: v + 6, ch: "|", c: "#7fcf5c", size: 12, life: 44, grow: 1 }); fx.add({ x: u, y: v - 4, ch: i % 3 ? "*" : "@", c, size: 19, life: 46, grow: 1 }); }
+      fx.spray(5, (i, k, r) => ({ x: x + (r - 0.5) * m.w, y: y - m.h * 0.7, vx: (k - 0.5) * 3, vy: -1.4, g: 0.05, sway: i + 1, ch: "'", c: "#ffb7cc", size: 15, life: 30 }));
+    },
+    3(m, p, dt, x, y) { // a spiral of light, and it's round again the other side of a blink
+      const e = sin(p * PI), q = p * TAU * 2.5, s = m.h; m.pose = { up: 0.75 * e, dx: sin(q) * s * 0.34 * e, sx: cos(q), effort: e };
+      for (const o of [0, PI]) fx.add({ x: x + cos(q * 1.6 + o) * s * 0.75, y: y - s * (0.1 + p * 1.7) + sin(q * 1.6 + o) * s * 0.16, vy: 0.12, ch: "*+.", spin: 0.35, c: o ? "#fff7bb" : "#a8ffd6", size: 19, life: 17 });
+      if (p > 0.45 && p < 0.7) { const R = (p - 0.45) * 4 * s; fx.ring(x, y - s * 0.95, R, R * 0.9, 18, "+.", "#d8ffe9", 14, q, 0.9 - (p - 0.45) * 3); }
+      if (every(m, 9, p)) sfx("shiny", undefined, x / G.W * 2 - 1);
+    },
+    4(m, p, dt, x, y) { // Vine Whip: two vines lash out and crack
+      const d = m.dir, s = m.h, out = p < 0.3 ? -0.18 * sin(p / 0.3 * PI) : sin(clamp((p - 0.3) / 0.6, 0, 1) * PI), R = s * 1.35 * max(0, out);
+      m.pose = { rot: d * 0.12 * (p < 0.3 ? -1 : out), sy: 1 - 0.08 * out, effort: 1 };
+      for (const o of [0, 1]) for (let i = 0; i < R / 7; i++) { const k = i * 7 / (s * 1.35), u = x - d * m.w * 0.1 + d * i * 7, v = y - s * 0.72 - sin(k * PI * 1.1 + o * 0.5) * s * (0.42 + o * 0.22) * out + sin(i * 0.6 - V.t * 1.3) * 5 * k + k * s * 0.35; fx.add({ x: u, y: v, ch: "#", c: i % 3 ? "#5fb04e" : "#93dc6c", size: 14, life: 0.01 }); if (i + 1 >= R / 7) fx.add({ x: u + d * 6, y: v, ch: d > 0 ? ">" : "<", c: "#c5f58d", size: 19, life: 0.01 }); }
+      if (p > 0.55 && !m.act.hit) { m.act.hit = 1; const u = x + d * s * 1.3, v = y - s * 0.4; sfx("pop"); fx.spray(16, (i, k) => ({ x: u, y: v, vx: cos(k * TAU) * 4.2, vy: sin(k * TAU) * 3.2, drag: 0.86, ch: i % 2 ? "*" : "+", c: i % 2 ? "#fff3a8" : "#ffffff", size: 17, life: 12 })); }
+    },
+    5(m, p, dt, x, y) { // Razor Leaf, in three volleys
+      const d = m.dir, s = m.h, q = p * 3 % 1; m.pose = { rot: d * 0.26 * sin(q * TAU), up: 0.16 * sin(q * PI), effort: sin(q * TAU) };
+      if (p < 0.92 && every(m, 10, p)) { sfx("rustle", undefined, x / G.W * 2 - 1); fx.spray(9, (i, k, r) => ({ x: x - d * s * 0.1, y: y - s * 0.95, vx: d * (4.4 + r * 2.4), vy: (k - 0.6) * 4.2, g: 0.13, drag: 0.97, ch: d > 0 ? ")>)/" : "(<(\\", spin: 0.5, c: i % 3 ? "#a5e860" : "#e9ffb8", size: 17, life: 22, floor: y + 6 })); }
+    },
+    6(m, p, dt, x, y) { // Earthquake: three stamps, and everyone near leaves the ground
+      const q = p * 3 % 1, s = m.h; m.pose = { up: q < 0.6 ? 0.42 * sin(q / 0.6 * PI) : 0, sy: q > 0.6 ? 0.8 + 0.2 * (q - 0.6) / 0.4 : 1, effort: 1 };
+      const n = floor(p * 3 + 0.4); if (n !== m.act.n && n > 0 && n < 4) {
+        m.act.n = n; sfx("knock", undefined, x / G.W * 2 - 1);
+        for (const d of [-1, 1]) for (let i = 1; i < 11; i++) { const u = x + d * (m.w * 0.35 + i * 11), v = y + (i % 2 ? 3 : -3); if (!wetAt(u, v)) fx.add({ x: u, y: v, ch: i % 2 ? "\\" : "/", c: "#2a1d18", size: 16, life: 16 - i * 0.5 }); fx.add({ x: u, y: v - 4, vy: -1.6 - 1.6 * random() * (1 - i / 12), vx: d * 0.6, g: 0.2, ch: "oO.,"[i % 4], c: i % 2 ? "#c79a66" : "#8d6844", size: 15 - i * 0.5, life: 16, floor: v }); }
+        for (const o of residents) if (o !== m && abs(o.x - m.x) < 0.4) o.jolt = 1;
+        V.ring(midstream(m.y) / G.cw, m.y * G.rows);
+      }
+    },
+    7(m, p, dt, x, y) { // up, round and down again
+      const e = ease(min(p, 1 - p) / 0.2), q = p * TAU, s = m.h; m.fly = max(m.fly, e); m.pose = { up: 1.0 * sin(p * PI) + 0.45 * (1 - cos(q)) * 0.5 * e, dx: sin(q) * s * 0.95, rot: m.dir * q * (p > 0.25 && p < 0.75 ? 1 : 0) * 0 - m.dir * 0.45 * cos(q) * e, effort: 1 };
+      if (random() < dt * 0.55) fx.add({ x: x + m.pose.dx, y: y - m.pose.up * s, vy: 0.45, sway: random() * 6, ch: "'", c: random() < 0.6 ? "#fff0c8" : "#8fe0bd", size: 16, life: 26 });
+      if (every(m, 11, p)) sfx("rustle", undefined, x / G.W * 2 - 1);
+    },
+    8(m, p, dt, x, y) { // Cotton Guard: it swells, and the wind has the rest
+      const e = sin(p * PI), s = m.h; m.pose = { up: 0.3 * e, sx: 1 + 0.2 * e * (1 + 0.2 * sin(p * 40)), sy: 1 + 0.17 * e, rot: 0.1 * sin(p * TAU * 2), effort: e, keepx: true };
+      if (p < 0.75 && random() < dt * 1.3) { const q = random() * TAU; fx.add({ x: x + cos(q) * s * 0.5, y: y - s * 0.8 + sin(q) * s * 0.45, vx: cos(q) * 1.7 - 0.7, vy: sin(q) * 1.1 - 0.45, drag: 0.965, sway: q, ch: random() < 0.4 ? "@" : random() < 0.5 ? "O" : "o", c: random() < 0.7 ? "#fffbe8" : "#dbe9c8", size: 15 + random() * 13, life: 36, grow: 1 }); }
+      if (every(m, 13, p)) sfx("bubble", undefined, x / G.W * 2 - 1);
+    },
+    9(m, p, dt, x, y) { // Whirlpool: a spout winding up round it
+      const e = sin(p * PI), s = m.h; m.pose = { up: 0.14 * e, effort: e * 2, rise: e };
+      for (let o = 0; o < 3; o++) for (let j = 0; j < 9; j++) { const k = j / 9, q = p * 26 + k * 7 + o * TAU / 3, R = s * (0.72 - k * 0.3) * min(1, e * 1.6); if (sin(q) < -0.15 && k > 0.3) continue; fx.add({ x: x + cos(q) * R, y: y + 4 - k * s * 1.3 * e + sin(q) * R * 0.2, ch: j % 2 ? "~" : "=", c: ["#e9fbff", "#8fd6ff", "#5aa9e6"][o], size: 16 - k * 5, life: 0.01, a: 0.95 - k * 0.5 }); }
+      if (every(m, 6, p)) { V.ring(x / G.cw, y / G.ch); if (m.act.n % 2) sfx("bubble", undefined, x / G.W * 2 - 1); fx.spray(6, (i, k, r) => ({ x: x + (k - 0.5) * s, y: y - s * 1.1 * e, vx: (k - 0.5) * 4, vy: -1.5 - r, g: 0.26, ch: "*", c: "#f4fdff", size: 14, life: 20, floor: y })); }
+    },
+    10(m, p, dt, x, y) { // wings wide, and the water stands up on both sides
+      const e = sin(p * PI), s = m.h; m.fly = max(m.fly, min(1, e * 1.7)); m.pose = { up: 0.16 * e, rot: 0.05 * sin(p * 30) * e, effort: e };
+      const R = s * (0.4 + (p * 3 % 1) * 0.8); fx.ring(x, y + 2, R, R * 0.24, 22, "~o-", "#bfeaff", 14, p * 9, 1 - (p * 3 % 1));
+      if (p < 0.85 && every(m, 6, p)) { V.ring(x / G.cw, y / G.ch); sfx("splash", 5, x / G.W * 2 - 1); for (const d of [-1, 1]) fx.spray(10, (i, k, r) => ({ x: x + d * s * 0.35, y, vx: d * (0.6 + k * 4), vy: -5.4 + k * 2.5, g: 0.36, ch: "o'.O"[i % 4], c: i % 2 ? "#ffffff" : "#9bd8ff", size: 10 + r * 8, life: 26, floor: y + 4 })); }
+    },
+    11(m, p, dt, x, y) { // Air Slash: three crescents, thrown ahead of it
+      const d = m.dir, s = m.h; m.pose = { rot: d * 0.24 * sin(p * TAU * 3) };
+      if (p < 0.85 && every(m, 13, p)) { m.act.at = p; sfx("cry", "braviary", x / G.W * 2 - 1); }
+      const q = (p - (m.act.at || 0)) * 3.4; fx.arc(x + d * s * (0.3 + q * 1.5), y - s * 0.4, s * (0.35 + q * 0.3), (d > 0 ? 0 : PI) - 1, (d > 0 ? 0 : PI) + 1, "#ffffff", 18, 5, max(0, 1.1 - q));
+    },
+    12(m, p, dt, x, y) { // Hypnosis: rings from its eyes
+      const s = m.h; m.pose = { rot: 0.07 * sin(p * TAU * 2), effort: 0.4 };
+      for (let j = 0; j < 4; j++) { const q = p * 2.4 - j * 0.25; if (q < 0 || q > 1.2) continue; const R = s * (0.18 + q * 0.95); fx.ring(x - s * 0.1, y - s * 0.68, R, R * 0.8, round(10 + q * 16), "()", j % 2 ? "#ffc4e6" : "#cdb8ff", 16, q * 3, min(1, 1.25 - q)); }
+      if (every(m, 15, p)) sfx("hoot", undefined, x / G.W * 2 - 1);
+    },
+  };
+
+  function greet(m) {
+    if (!m || m.leaving || !m.box) return;
+    const who = cast[m.id];
+    V.say(who.name.toUpperCase() + " " + who.line);
+    sfx(who.sound, who.sound === "cry" ? "braviary" : undefined, (2 * m.box[0] + m.box[2]) / G.W - 1);
+    if (V.quiet || m.act?.name === "move") return;
+    // (a second click on NOCTOWL sends it round the valley)
+    if (m.id === 12 && m.did) { m.did = 0; start(m, "round", null, 120); } else { m.did = 1; move(m); }
   }
-  function draw(){
-    const W=G.W,H=G.H,t=V.t,small=W/H<.84;
-    const zoom=Math.min(W*.245,H*.164,172);
-    const waterY=small ? .717 : .76;
-    const [mid]=river(waterY);
-    const perch=W*.83, limb=H*.43;
-    // A cedar trunk supports the roost down to the forest floor.
-    for(let j=0;j<G.rows*.2;j++){
-      const x=Math.round(.966*G.cols),y=Math.round(.32*G.rows)+j;
-      for(let k=-1;k<=1;k++)V.tint(x+k,y,[43,29,31],.94);
-      const r=Math.round(Math.min(.066*G.cols,j*.73+1)*(1-.35*(j%6)/6));
-      if(y<G.rows*.458)for(let k=-r;k<=r;k++){
-        V.tint(x+k,y,[23,55,45],.93);
-        if((j+k)%3===0)G.putRgb(x+k,y,"/",0x354d39);
-      }
+
+  // ---------- How each one goes, stands and turns ----------
+  // up, dx: in body heights; rot: leaning the way it faces; sy: stretch
+  function gait(m, t) {
+    const who = cast[m.id], g = m.g, s = sin(g), idle = sin(m.phase * 1.7 + m.id), on = m.going || 0, P = { up: 0, rot: 0, sy: 1 + 0.014 * idle, step: null, swing: 0 };
+    if (!on && !["hover", "drift", "soar"].includes(who.gait)) return P;
+    switch (who.gait) {
+      case "waddle": P.rot = 0.12 * s; P.up = 0.045 * abs(cos(g)); P.step = g; break;
+      case "lope": P.up = 0.15 * max(0, s); P.rot = -0.1 * cos(g); P.step = g; P.sy = 1 + 0.05 * s; P.swing = -s; break;
+      case "scurry": P.up = 0.07 * abs(s); P.rot = 0.045 * sin(g * 2); P.step = g * 1.2; break;
+      case "hover": P.up = 0.2 + 0.07 * sin(m.phase * 2.1); P.rot = on * 0.17 + 0.03 * idle; break;
+      case "plod": P.up = 0.022 * abs(s); P.rot = 0.04 * s; P.step = g; P.swing = 0.3 * s; break;
+      case "skip": P.up = 0.2 * abs(s) * (floor(g / PI) % 2 ? 1 : 0.5); P.rot = 0.1 * cos(g); P.step = g; P.swing = -1.4 * cos(g); break;
+      case "stomp": P.up = 0.05 * abs(s); P.rot = 0.075 * s; P.sy = 1 - 0.07 * max(0, cos(g * 2)); P.step = g; P.swing = s * 0.8; break;
+      case "hop": P.up = 0.34 * abs(s); P.sy = 0.86 + 0.24 * abs(s); P.rot = 0.12 * cos(g) * (s > 0 ? 1 : -1); break;
+      case "drift": P.up = 0.15 + 0.1 * sin(m.phase * 1.3) + 0.12 * on; P.rot = 0.09 * sin(m.phase * 1.1) + on * 0.12 * sin(g * 2); break;
+      case "glide": P.up = 0.02 * s; P.rot = 0.05 * s; break;
+      case "paddle": P.up = 0.02 * abs(s); P.rot = 0.035 * s; P.swing = 0.9 * s; break;
     }
-    for(let i=Math.floor((perch-zoom*.38)/G.cw);i<G.cols*.966;i++){
-      const d=(i*G.cw-perch)/(W-perch);
-      const y=Math.round((limb+Math.max(0,d)**2*H*.05)/G.ch);
-      V.tint(i,y,[43,29,31],.97);
-      G.putRgb(i,y,"_",0x241b25);
-      if(d>.33 && i%3)G.putRgb(i,y-1,"/",0x365336);
-    }
-    const waterX=Math.max(W*.17,Math.min(W*.77,V.S.X(mid)*G.cw));
-    const spots=small?[[.64,.842],[Math.min(.48,Math.max(.42, 162/W)),.59],[.829,.673]]:[[.63,.815],[Math.max(.234, (132+zoom*.45)/W),.624],[.82,.66]];
-    guests.forEach((m,index)=>{
-      const id=m.id, def=art[id], air=index>=4, water=index===3;
-      const phase=t*.092+m.phase, active=Math.sin(m.react*Math.PI/24);
-      const progress=index===rotating && transition ? 1-Math.abs(transition-passage)/passage : 0;
-      const travel=progress*progress*(3-2*progress);
-      const span=zoom*(air?1.02:water?1.08:index===1 ? .89 : 1);
-      const scale=span/Math.max(def.w,def.h), w=def.w*scale,h=def.h*scale;
-      const act=m.action, p=act?Math.min(1,(t-m.start)/m.duration):0;
-      const sin=Math.sin, arc=sin(p*Math.PI), ease=arc*arc;
-      const facing=index===1?1:-1, wind=V.wind((air?perch:water?waterX:W*spots[index][0])/G.cw);
-      const target=m.target;
-      let cx,foot,lift=0,stride=0,tilt=0,sy=1+.014*sin(phase*1.6),flight=0;
-      let visible=water ? id===10?.76:.87 : 1;
-      let flip=index===1;
-      const mark=(x,y,g,color)=>G.putRgb(x/G.cw,y/G.ch,g,color);
-      if(id===12){
-        flight=act==="patrol" || act==="moon"?ease:0;
-        cx=perch+flight*((act==="moon"?target[0]:sky.length===2?.6:.19)*W-perch);
-        foot=limb-H*flight*(act==="moon"?.23:.135+.065*sin(p*6.28))-h*active*.04;
-        tilt=flight*.14*sin(p*6.28)+active*.09;
-        sy-=active*.06;
-        flip=flight>.09 && p>.5;
-        if(act==="moon")for(let i=0;i<7;i++)mark(cx+w*.75*sin(i+t*.14),foot-h*(.5+.52*Math.cos(i+t*.14)),"+",0xfff7b9);
-      }else if(air){
-        const a=t*.012+m.phase;
-        cx=W*(.5+(sky.length===2?-.24+.095*sin(a):.29*sin(a)));
-        foot=H*(.32+.036*sin(a*1.7))-active*h*.42;
-        flip=Math.cos(a)>0;
-        if(act==="stoop"){
-          cx+=(W*(sky.length===2?.55:.78)-cx)*ease;
-          foot+=H*.21*ease;
-          tilt=.38*sin(p*6.28);
-        }
-        if(act==="summit"){
-          cx+=(W*Math.min(sky.length===2?.65:.86,Math.max(.14,target[0]))-cx)*ease;
-          foot+=(Math.max(h,target[1]*H)-foot)*ease;
-        }
-      }else if(water){
-        foot=H*(waterY+(m.roamY || 0))+sin(phase*1.7)*2;
-        foot+=(H+h*1.25-foot)*travel;
-        const [bend]=river(foot/H);
-        cx=V.S.X(bend)*G.cw+(m.roamX || 0)*W+sin(phase*.47)*zoom*.12;
-        if(act==="seek"){
-          foot+=(H*Math.max(waterY-.026,Math.min(waterY+.04,target[1]))-foot)*ease;
-          cx+=(target[0]*W-cx)*ease;
-        }
-        const [center,half]=river(foot/H);
-        cx=Math.max(w*.51,Math.min(W-w*.51,Math.max(V.S.X(center-half*.58)*G.cw,Math.min(V.S.X(center+half*.58)*G.cw,cx))));
-        if(act==="dive")visible*=1-.84*ease;
-        if(act==="fish"){visible*=1-.43*ease;tilt=-.58*ease;}
-        if(act==="preen")tilt=.22*ease*(1+.28*sin(phase*6));
-        visible+=active*.08;
-        for(let i=0;i<9;i++){
-          const u=(cx+w*(i/10-.4))/G.cw;
-          for(let j=1;j<6;j++){
-            const v=Math.round(foot/G.ch)+j;
-            if(V.S.wet[v*G.cols+Math.round(u)])V.tint(u+sin(j+phase),v,cast[id].color,.32*visible*(1-j/6));
-          }
-        }
-      }else{
-        cx=W*(spots[index][0]+(m.roamX || 0));
-        foot=H*(spots[index][1]+(m.roamY || 0));
-        if (!act && !m.react) {
-          flip=m.right ?? flip;
-          stride=m.walk || 0;
-          lift+=h*Math.abs(stride)*(id===7?.075:.024);
-          tilt+=.022*stride;
-        }
-        const walk=act==="chase" || act==="sniff" || act==="inspect";
-        if(walk){
-          const reach=act==="inspect"?Math.max(-.34,Math.min(.34,(target[0]*W-cx)/zoom)):facing*.28;
-          cx+=zoom*reach*ease;
-          stride=sin(p*25)*arc;
-          tilt=.04*stride;
-        }
-        if(act==="sniff" || act==="peck" || act==="dig"){
-          const dip=ease*(.75+.25*sin(p*(act==="peck"?38:18)));
-          tilt+=facing*dip*.24; sy-=dip*.19;
-          if(act==="dig")for(let i=0;i<6;i++)mark(cx-facing*w*(.43+i*p*.18),foot-h*.26*Math.abs(sin(i+p*8))*arc,",",0xe2b386);
-          else if(act==="sniff" || p<.5)mark(cx+facing*w*.54,foot-h*(.12-.07*dip),"*",0xfad670);
-        }
-        if(act==="chase")mark(cx+facing*w*.54,foot-h*(.54+.3*sin(p*8)),"%",0xffbe8b);
-        if(act==="nap"){
-          sy-=.18*ease;
-          if(ease>.4)mark(cx+w*.48,foot-h*(.95+p*.3),"z",0xfff9cd);
-        }
-        if(act==="sprout"){
-          for(let i=0;i<ease*14;i++){
-            const x=cx-facing*w*(.27+.046*i),y=foot-h*(.44+.22*sin(i*.33));
-            mark(x,y,i%4===3?"v":"~",0xb3e256);
-          }
-        }
-        if(act==="bloom"){
-          for(let i=1;i<=6;i++){
-            const x=cx+w*(i%2?1:-1)*(.5+.06*i);
-            for(let j=0;j<ease*(i%3+2);j++)mark(x,foot-G.ch*j,"|",0x96cc60);
-            if(ease>.48)mark(x,foot-G.ch*Math.ceil(ease*(i%3+2)),"*",0xffb6c6);
-          }
-        }
-        if(act==="brace"){tilt-=.17*ease;sy-=.12*ease;}
-        if(act==="duck")sy-=.32*arc;
-        if(act==="cheer")lift=h*.24*Math.abs(sin(p*6.28));
-        if(id===3){
-          lift=h*(.16+.07*sin(phase*1.6));
-          if(act==="orbit"){cx+=w*.29*sin(p*6.28);lift+=h*.47*ease;tilt=.2*sin(p*6.28);}
-        }
-        if(id===8){
-          lift=h*(.09+.18*wind+.05*sin(phase));
-          cx-=w*.14*wind;
-          if(act==="drift"){
-            cx-=w*.24*ease;lift+=h*.38*ease;
-            for(let i=0;i<6;i++)mark(cx+w*.68*sin(i+phase),foot-lift-h*(.5+.58*Math.cos(i+phase)),"o",0xfff6d4);
-          }
-        }
-        lift+=active*h*(id===6?.04:id===7?.42:.15);
-        if(act==="skip"){
-          const bank=river(.8);
-          const tx=Math.max(.07*W,V.S.X(bank[0]-bank[1]*.28)*G.cw),ty=.8*H;
-          for(let i=0;i<3;i++){
-            const q=Math.min(1,p*3-i);
-            if(q<0 || q>=1)continue;
-            const f=(i+q)/3;
-            mark(cx+(tx-cx)*f,foot+(ty-foot)*f-h*.29*sin(q*Math.PI),"o",0xffefd0);
-            if(q>.5 && m.skip!==i){m.skip=i;V.ring((cx+(tx-cx)*f)/G.cw,(foot+(ty-foot)*f)/G.ch);}
-          }
-        }
-        const bank=river(foot/H);
-        const boundary=V.S.X(bank[0]+(index===1?-1:1)*(bank[1]+.008))*G.cw;
-        cx=Math.min(W-w*.51,Math.max(w*.51,index===1?Math.min(cx,boundary-w*.27):Math.max(cx,boundary+w*.27)));
-        if(travel){
-          const edge=index===1?-w:W+w;
-          cx+=(edge-cx)*travel;
-          flip=(edge>W/2)===(transition<passage);
-          stride=sin(t*.75); lift+=Math.abs(stride)*h*.038;
-        }
-        for(let j=-w*.4;j<=w*.4;j+=G.cw)
-          V.tint((cx+j)/G.cw,foot/G.ch,[9,14,18],.66*(1-travel)*(1-Math.abs(j)/w)/(1+lift/h*3));
-      }
-      m.home = [cx, foot];
-      if (m.drop) {
-        const fade = Math.max(0, 1 - (t - m.drop.start) / 120);
-        cx += m.drop.dx * fade;
-        foot += m.drop.dy * fade;
-        if (!fade) m.drop = null;
-      }
-      if (m.held) {
-        cx = m.held.x;
-        foot = m.held.y;
-        lift = 0;
-        tilt = V.quiet ? 0 : Math.sin(phase) * .065;
-        visible = 1;
-      }
-      const x=cx-w/2,y=foot-h*visible-lift;
-      tilt+=active*sin(phase*3)*.09;
-      // The waterline breaks into short foam trails behind the moving swimmer.
-      if(water){
-        const trail=Math.cos(phase*.47)>0?-1:1;
-        for(let j=1;j<=9;j++){
-          const u=Math.round((cx+trail*(w*.34+j*G.cw))/G.cw);
-          const v=Math.round(foot/G.ch+Math.sin(phase+j*.4));
-          if(u>=0 && u<G.cols && V.S.wet[v*G.cols+u] && Math.sin(phase*2+j*.65)>-.35)
-            G.putRgb(u,v,j<4?"~":".",0xc9effa);
-        }
-      }
-      const look=act==="listen"?sin(p*6.28):sin(phase*.57)*.44;
-      const blink=(t+m.phase*13)%59<2;
-      A.actor(def,x,y,scale,{t,visible,phase,wind,stride,look,flight,blink,
-        effort:(act==="preen" || act==="brace"?ease:active),
-        mood:active || act==="cheer"?"happy":act==="nap" && ease>.32?"sleep":"idle",
-        flap:sin(t*.44)*(.18+.82*Math.max(active,Math.max(0,sin(phase*.7))))},
-        {flip,rot:tilt,sy});
-      m.box=[x,y,w,h*visible];
-      if(water){
-        for(let j=-4;j<=4;j++){
-          const u=Math.round((cx+j*w*.115)/G.cw),v=Math.round(foot/G.ch);
-          if(u>=0 && u<G.cols && V.S.wet[v*G.cols+u])G.putRgb(u,v,Math.sin(t*.25+j)>.1?"~":"-",0xc9effa);
-        }
-      }
-    });
+    return P;
   }
-  const at=(x,y)=>guests.find(m=>{
-    if(!m.box || (transition && m===residents[rotating]))return false;
-    const [l,u,w,h]=m.box;
-    return Math.abs(x-l-w/2)<Math.max(22,w/2) && Math.abs(y-u-h/2)<Math.max(22,h/2);
-  });
+  // s: which way it's facing and how squarely, from -1 (left) to 1
+  function turning(m) {
+    if (!m.turn) return { s: m.dir, up: 0, rot: 0, sy: 1, dx: 0, sink: 0, look: 0 };
+    const { p, from, to, style } = m.turn, arc = sin(p * PI), e = ease(p), T = { s: from + (to - from) * e, up: 0, rot: 0, sy: 1, dx: 0, sink: 0, look: 0 };
+    switch (style) {
+      case "shuffle": T.s = from + (to - from) * floor(e * 4 + 0.001) / 4; T.rot = 0.16 * sin(p * TAU * 2); T.up = 0.05 * abs(sin(p * TAU * 2)); break;
+      case "skid": T.rot = -0.3 * sin(min(1, p * 1.7) * PI); T.s = from + (to - from) * ease((p - 0.35) / 0.65); T.sy = 1 - 0.14 * arc; break;
+      case "circle": T.dx = 0.3 * sin(p * TAU) * from; T.up = 0.07 * abs(sin(p * PI * 4)) + 0.05 * arc; break;
+      case "twirl": T.s = from * cos(p * PI * 3); T.up = 0.22 * arc; break;
+      case "step": T.rot = 0.09 * sin(p * TAU); T.sy = 1 - 0.09 * arc; T.up = 0.03 * abs(sin(p * TAU * 1.5)); break;
+      case "skip": T.up = 0.3 * arc; T.rot = -0.2 * sin(p * TAU); break;
+      case "stamp": T.s = p < 0.4 ? from : p < 0.7 ? from + (to - from) * 0.3 * (p < 0.55 ? 1 : 2.3) : to; T.up = 0.1 * abs(sin(p * PI * 3)); T.sy = 1 - 0.1 * abs(cos(p * PI * 3)) * arc; break;
+      case "hop": T.up = 0.55 * arc; T.sy = 1 + 0.13 * arc; T.s = from + (to - from) * ease((p - 0.25) / 0.5); break;
+      case "tumble": T.up = 0.34 * arc; T.rot = TAU * e; T.s = p < 0.5 ? from : to; T.sy = 1; break;
+      case "dive": T.sink = min(1, arc * 1.25); T.s = p < 0.5 ? from : to; T.rot = 0.3 * sin(p * TAU); break;
+      case "flare": T.up = 0.17 * arc; T.sy = 1 + 0.12 * arc; T.rot = -0.17 * arc; break;
+      case "bank": T.rot = -0.42 * arc; T.up = 0.16 * arc; T.sy = 1 - 0.1 * arc; break;
+      case "swivel": T.look = p < 0.4 ? sin(p / 0.4 * PI / 2) * 1.6 : 1.6 * (1 - p) / 0.6; T.s = from + (to - from) * ease((p - 0.4) / 0.6); break;
+    }
+    return T;
+  }
+
+  function draw() {
+    const { W, H } = G, t = V.t, dt = clamp(t - was, 0, 3); was = t;
+    if (V.quiet || !guests[0]?.pose) { const keep = V.quiet; if (keep) advance(0); else advance(max(dt, 0.001)); } else advance(dt);
+    const order = [...sky, ...residents.slice().sort((a, b) => a.y - b.y)];
+    for (const m of order) {
+      const who = cast[m.id], def = art[m.id], w = m.w, h = m.h, water = m.kind === "river", P = gait(m, t), T = turning(m), M = m.pose || {};
+      let cx = m.x * W, foot = m.y * H, visible = water ? (m.id === 10 ? 0.8 : 0.9) : 1, up = P.up * (1 - m.wet) + T.up + (M.up || 0) + (m.jolt ? 0.3 * sin(m.jolt * PI) : 0), rot = P.rot + T.rot, sy = P.sy * T.sy * (M.sy || 1), s = T.s, step = P.step;
+      if (m.wet > 0.02) {
+        if (who.over === "swim") { visible = 1 - 0.34 * m.wet; up = 0.02 * sin(t * 0.3) * m.wet; rot = 0.06 * sin(m.g) + T.rot; }
+        else if (who.over === "leap") { up = m.wet * 0.55 * abs(sin(m.g)) + (M.up || 0); rot = -0.24 * cos(m.g) * sign(sin(m.g) || 1) * m.wet; }
+        else { up += m.fly * (0.62 + 0.08 * sin(t * 0.4)); rot += 0.13 * m.fly; }
+      }
+      if (water) {
+        visible *= 1 - 0.92 * T.sink; if (M.rise) visible = min(1, visible + 0.12 * M.rise);
+        if (m.gone) { if (m.id === 9) visible *= 1 - m.gone; else { m.fly = max(m.fly, min(1, m.gone * 5)); up += m.gone * 4.4; cx += m.dir * m.gone * m.gone * W * 0.5; visible = 1; rot += 0.12; } }
+        if (m.id === 10) visible = min(1, visible + min(0.2, up));
+      }
+      if (m.kind === "sky" && m.id === 12 && m.fly > 0.2) rot += 0.22 * m.fly;
+      cx += ((M.dx || 0) + T.dx * h) ;
+      if (M.sx != null) s = M.keepx ? s * M.sx : (s < 0 ? -1 : 1) * M.sx;
+      const hold = m.held; if (hold) { cx = hold.x; foot = hold.y; up = 0; visible = 1; rot = V.quiet ? 0 : 0.1 * sin(t * 0.5); s = m.dir; step = V.quiet ? null : t * 1.2; }
+      // (never quite edge on: a sliver of somebody looks like a mistake)
+      const right = s > 0, sx = max(0.64, abs(s)), lean = (right ? 1 : -1) * rot + (M.rot || 0);
+      // (a roll goes round its middle, not its feet)
+      const roll = m.turn?.style === "tumble" ? h / 2 : 0, lift = up * h + (1 - cos(lean)) * roll;
+      cx -= sin(lean) * roll;
+      const x = cx - w / 2, y = foot - h * visible - lift;
+
+      // What's under it: shade on the grass, or its colours and a line of foam in the water
+      if (water || m.wet > 0.3) {
+        const swim = water ? (m.gone && m.id === 10 ? 0 : visible) : who.over === "swim" ? 0.8 : 0.35;
+        const tone = parseInt(who.c[0].slice(1), 16), c = [tone >> 16, (tone >> 8) & 255, tone & 255];
+        for (let i = -4; i <= 4; i++) for (let j = 1; j < 7; j++) { const u = (cx + w * i / 11) / G.cw, v = round(foot / G.ch) + j; if (wetAt(u * G.cw, v * G.ch)) V.tint(u + sin(j * 1.1 + t * 0.25), v, c, 0.36 * swim * (1 - j / 7) * (1 - abs(i) / 6)); }
+        if (swim > 0.2 && who.over !== "leap" && who.over !== "fly") {
+          const v = round(foot / G.ch);
+          for (let i = -5; i <= 5; i++) if (wetAt(cx + i * w * 0.1, foot)) G.putRgb((cx + i * w * 0.1) / G.cw, v, sin(t * 0.3 + i) > 0 ? "~" : "-", 0xd6f3ff);
+          // (a wake opening out behind it)
+          if (m.going) for (let j = 1; j < 12; j++) for (const o of [-1, 1]) { const u = cx - m.dir * (w * 0.42 + j * G.cw * 1.4), q = foot + o * j * G.ch * 0.26; if (wetAt(u, q) && sin(t * 0.7 - j * 0.9) > -0.3) G.putRgb(u / G.cw, q / G.ch, j < 6 ? "~" : ".", 0xc9effa); }
+        }
+      } else if (m.kind === "land" && !hold) for (let j = -w * 0.42; j <= w * 0.42; j += G.cw) V.tint((cx + j) / G.cw, foot / G.ch, [9, 14, 18], 0.62 * (1 - abs(j) / w) / (1 + up * 2.5));
+
+      const beat = m.id === 11 ? (m.flap || 0) : sin(t * (m.id === 7 ? 1.5 : 1.05) + (hold ? t : 0));
+      if (who.tile != null) def.pad = who.wing && m.fly > 0.05 ? def.h * who.wing.len * 0.8 : 14;
+      A.actor(def, x, y, m.k, {
+        t, visible, phase: m.phase, wind: V.wind(cx / G.cw), step: m.wet > 0.5 && who.over === "swim" ? t * 0.8 : step, walk: m.going || hold ? (hold ? t * 1.2 : m.g) : null, swing: P.swing || 0,
+        look: T.look || (m.id === 12 ? sin(m.phase * 0.57) * 0.5 : 0), fly: m.fly, beat, flap: beat, effort: M.effort || 0, blink: (t + m.phase * 3) % 59 < 2, mood: M.happy || hold ? "happy" : "idle",
+      }, { flip: right !== (m.id === 0), rot: lean, sx, sy });
+      m.box = [x, y, w, h * visible]; m.home = [cx, foot];
+    }
+    for (const m of birds) if (!sky.includes(m)) m.box = null;
+  }
+
+  const at = (x, y) => guests.find((m) => { if (!m.box || m.leaving) return false; const [l, u, w, h] = m.box; return abs(x - l - w / 2) < max(22, w / 2) && abs(y - u - h / 2) < max(22, h / 2); });
   function pickup(m) {
     if (!m.box || m.leaving) return false;
-    const [x,y,w,h] = m.box;
-    m.held = {x:x+w/2, y:y+h};
-    m.action = null;
-    hold = 35;
-    sfx("pop");
-    return true;
+    const [x, y, w, h] = m.box;
+    m.held = { x: x + w / 2, y: y + h }; m.act = null; m.to = null; m.turn = null; m.back = [m.x, m.y];
+    sfx("pop"); return true;
   }
-  function moveHeld(m,x,y) {
+  function moveHeld(m, x, y) {
     if (!m.held) return;
-    const [, ,w,h] = m.box;
-    m.held.x = Math.max(w/2, Math.min(G.W-w/2,x));
-    m.held.y = Math.max(h, Math.min(G.H,y));
+    const [, , w, h] = m.box, nx = clamp(x, w / 2, G.W - w / 2);
+    if (abs(nx - m.held.x) > 3) m.dir = sign(nx - m.held.x);
+    m.held.x = nx; m.held.y = clamp(y, h, G.H);
   }
-  function release(m,cancel=false) {
+  // Let go: it stays where you put it, on land, in the water, or back up in the air
+  function release(m, cancel = false) {
     if (!m.held) return;
-    let {x,y} = m.held;
-    m.held = null;
-    if (cancel || !m.home) return;
-    const water = m===residents[3], air = birds.includes(m);
-    const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
-    if (air) y=clamp(y,G.H*.18,G.H*.45);
-    else {
-      y=clamp(y,G.H*(water?.70:.60),G.H*.91);
-      const [center,half]=river(y/G.H);
-      const left=V.S.X(center-half)*G.cw,right=V.S.X(center+half)*G.cw;
-      if(water) x=clamp(x,left+.2*(right-left),right-.2*(right-left));
-      else if(x>left-8 && x<right+8) x=x<(left+right)/2?left-8:right+8;
-    }
-    x=clamp(x,m.box[2]/2,G.W-m.box[2]/2);
-    m.drop={dx:x-m.home[0],dy:y-m.home[1],start:V.t};
-    m.react=18;
-    if(water && !V.quiet) V.ring(x/G.cw,y/G.ch);
-    sfx(water?"drip":"rustle",undefined,2*x/G.W-1);
+    let { x, y } = m.held; m.held = null;
+    if (cancel) { [m.x, m.y] = m.back; return; }
+    if (m.kind === "sky") { if (m.id === 11) { m.x = x / G.W; m.y = clamp(y / G.H, 0.14, 0.45); } else if (!V.quiet) { m.act = { name: "round", p: 0.86, long: 120, n: 0 }; m.fly = 1; } sfx("rustle"); return; }
+    if (m.kind === "river") { y = clamp(y, G.H * 0.68, G.H * 0.88); const [l, r] = banks(y / G.H), room = (r - l) * 0.22; x = clamp(x, l + room, r - room); }
+    else y = clamp(y, G.H * 0.61, G.H * 0.9);
+    m.x = clamp(x, m.w / 2, G.W - m.w / 2) / G.W; m.y = y / G.H; m.rest = 20;
+    if (V.quiet) return;
+    if (wetAt(x, y)) { splash(x, y, m.w, 14); sfx("splash", 5, 2 * x / G.W - 1); if (m.kind === "land") m.rest = 0; } else { dust(x, y, m.w, 8); m.jolt = 0.8; sfx("rustle", undefined, 2 * x / G.W - 1); }
   }
-  return {pickup,moveHeld,release,visitors:()=>guests,name:m=>cast[m.id].name,touch,loaded,size,step,draw,greet,at,boxes:()=>guests.map(m=>m.box).filter(Boolean)};
+  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, touch, loaded, size, step, draw, fx, greet, at, boxes: () => guests.map((m) => m.box).filter(Boolean) };
 }
