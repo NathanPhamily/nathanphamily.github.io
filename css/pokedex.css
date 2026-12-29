@@ -308,20 +308,22 @@
   .loghead + .page__lede { margin-block: .1rem 1rem; }
 }
 
+/* (wide enough that every name fits beside its Pokémon) */
+@media (min-width: 721px) and (max-width: 1020px) { .dexscreen.dexscreen { width: calc(100vw - 2.5rem); margin-inline: calc(50% - 50vw + 1.25rem); box-sizing: border-box; } }
 /* ---------- Smaller screens: the list across the top, then the tabs, then the page ---------- */
 @media (max-width: 1020px) {
   .dexscreen { grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: .5rem; min-height: 0; width: auto; margin-inline: 0; }
   .dexlist { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; padding: 0; }
-  .dexlist__tab { align-content: center; grid-template-rows: auto; min-height: 72px; padding: .5rem .3rem .5rem 4.1rem; }
+  .dexlist__tab { align-content: center; grid-template-rows: auto; min-height: 72px; padding: .5rem .2rem .5rem 3.75rem; }
   .dexlist__no, .dexlist__line, .hatchling__say, .hatchling.is-egg::after { display: none; }
-  .dexlist__name { font-size: .8rem; }
+  .dexlist__name { font-size: .78rem; }
   .dexlist .dexlist__tab::before { content: none; }
-  .hatchling { left: .2rem; top: calc(50% - 32px); width: 60px; height: 60px; }
+  .hatchling { left: .1rem; top: calc(50% - 30px); width: 56px; height: 56px; }
 }
 @media (max-width: 720px) {
   .dexscreen { width: calc(100vw - 1.25rem); margin-inline: calc(50% - 50vw + .625rem); box-sizing: border-box; }
   .dexlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dexlist__tab { min-height: 58px; padding-left: 3.5rem; }
+  .dexlist__tab { min-height: 58px; padding-left: 3.4rem; }
   .hatchling { top: calc(50% - 27px); width: 50px; height: 50px; }
   .is-dex .project:not([hidden]) { grid-template: "head" auto "tabs" auto "pages" 1fr "steps" auto / minmax(0, 1fr); }
   .is-dex .entry__head { padding: .75rem .9rem; }
@@ -357,3 +359,4 @@
   .trivia__said { top: .7rem; column-gap: .9rem; width: calc(100% - 1.4rem); max-width: none; padding: .8rem 1rem .9rem; }
   .trivia__said .trivia__points { font-size: 2.1rem; }
 }
+@media (max-width: 370px) { .dexlist__tab { padding-left: 2.75rem; } .dexlist__name { font-size: .74rem; } .hatchling { left: 0; width: 42px; height: 42px; top: calc(50% - 23px); } }

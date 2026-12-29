@@ -2,6 +2,7 @@
 // close up, with the light shut out inside it, and opens on the other side. A signpost at each end
 import { createVale } from "./vale.js";
 import { sfx, ambience } from "./sound.js";
+import { foldable } from "./fold.js";
 
 const hero = document.querySelector(".hero"), pond = document.querySelector(".pond"), root = document.documentElement;
 const MS = 1900, CW = 3.6, CH = 7, calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -68,8 +69,9 @@ const vale = el("div", "vale"), world = el("div", "vale__world");
 world.innerHTML = '<canvas class="vale__wash" aria-hidden="true"></canvas><canvas class="vale__art" role="img" aria-label="An ASCII-art mountain valley at the time of day it is in Ann Arbor. Tall peaks stand over a wood and a river winds through the meadow. Wooper and visiting Pokémon live beside the river."></canvas>';
 const go = sign("side--go", "Mountains", "Walk right, to the mountains", "peaks", true), back = sign("side--back", "Pond", "Walk left, back to the pond", "lily", false);
 const valleyIntro = el("section", "vale__intro", { innerHTML:
-  "<h2>Last Light Valley</h2><p>East of the pond, a river winds through the pines. Click a Pokémon to see its moves, or pick one up and set it down beside a friend.</p>"
+  "<h2>Last Light Valley</h2><p>Click a Pokémon to see its moves, or pick one up and set it down beside a friend.</p>"
 });
+foldable(valleyIntro, "Last Light Valley", "fold-valley");
 world.append(back); vale.append(world, valleyIntro);
 const wood = el("div", "wood", { ariaHidden: "true" }), shade = el("div", "wood__shade"), air = el("canvas", ""), layers = [el("canvas", ""), el("canvas", ""), el("canvas", "")];
 wood.append(layers[0], shade, air, layers[1], layers[2]);

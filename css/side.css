@@ -69,20 +69,25 @@
   .side__arrow, .side__stand, .side__banner, .side__banner.is-on, .hero .intro, .hero .hero__foot, .hero .textbox { transition: none; }
 }
 
-/* The valley's name, in the same box as the pond's (css/intro.css), so the sky behind never matters */
+/* The valley's name, in the same box as the pond's (css/intro.css): small, up in the corner off the peaks */
 .vale__intro {
   display: none; box-sizing: border-box; position: absolute; z-index: 4; pointer-events: none;
-  top: clamp(4.9rem, 10.4vh, 6.6rem); left: clamp(1rem, 5vw, 4.5rem); width: min(33rem, 100% - 2rem);
-  padding: 0.95rem 1.5rem 1.1rem; --box: #f4ead6; --in: #2a6ea3; color: #12242f; background: var(--box);
+  top: clamp(4.9rem, 10.4vh, 6.6rem); left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, 100% - 2rem);
+  padding: 0.7rem 1.1rem 0.8rem; --box: #f4ead6; --in: #2a6ea3; color: #12242f; background: var(--box);
   border: 3px solid currentColor; border-radius: 11px;
   box-shadow: inset 0 0 0 3px var(--box), inset 0 0 0 5px color-mix(in oklab, var(--in) 70%, transparent);
 }
 :root[data-side="vale"] .vale__intro { display: block; }
-.vale__intro h2 { margin: 0; font: 400 clamp(1.8rem, 3.6vw, 3.1rem)/1.08 var(--serif-display); letter-spacing: -0.025em; }
-.vale__intro p { margin: 0.4rem 0 0; font: 400 1.08rem/1.48 var(--serif); text-wrap: pretty; }
+/* (between its links, the bar across the top lets a click through to what's under it) */
+:root[data-side="vale"] .hero > .nav { pointer-events: none; }
+:root[data-side="vale"] .hero > .nav > * { pointer-events: auto; }
+.vale__intro h2 { margin: 0; font: 400 1.7rem/1.1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; }
+.vale__intro p { margin: 0.25rem 0 0; font: 400 0.98rem/1.4 var(--serif); text-wrap: pretty; }
+.vale__intro.is-folded { width: auto; padding: 0.35rem 1.7rem 0.45rem 0.9rem; }
+.vale__intro.is-folded h2 { font-size: 1.15rem; }
+.vale__intro.is-folded p { display: none; }
 :root[data-vale="night"] .vale__intro { --box: #0d1c30; --in: #4aa3dc; color: #fff6e6; }
-@media (max-width: 600px) { .vale__intro { top: 4.6rem; left: 1rem; padding: 0.7rem 1rem 0.8rem; } .vale__intro p { font-size: 0.98rem; line-height: 1.42; } }
-@media (max-height: 640px) { .vale__intro { padding-block: 0.6rem 0.7rem; } .vale__intro p { font-size: 0.98rem; } }
+@media (max-width: 600px) { .vale__intro { top: 4.9rem; left: 1rem; } .vale__intro:not(.is-folded) { padding: 0.55rem 0.95rem 0.65rem; } .vale__intro h2 { font-size: 1.45rem; } .vale__intro p { font-size: 0.92rem; line-height: 1.35; } }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-side="vale"] .vale__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
   @keyframes vale-in { from { opacity: 0; translate: -26px 0; } }

@@ -32,11 +32,13 @@ const MOON = [0.462, 0.15];
 const GROUND = [[128, 124, 70], [106, 112, 60], [84, 98, 52], [64, 84, 46], [48, 70, 40], [36, 56, 35], [26, 43, 30], [18, 32, 25]];
 // (where NOCTOWL sits: the broken top of an old tree)
 const PERCH = [0.84, 0.405];
-const MEADOW = 0.47, HAZE = 0.455, RIVER = 0.537;
+const MEADOW = 0.47, HAZE = 0.455, RIVER = 0.537, SPRING = 0.476;
 // Peaks: where, how high (as a share of the height down), how wide. The tall one stands off centre
 const PEAKS = [[-0.09, 0.33, 0.08], [0.02, 0.3, 0.09], [0.115, 0.335, 0.07], [0.3, 0.285, 0.075], [0.365, 0.33, 0.05], [0.47, 0.245, 0.07], [0.545, 0.135, 0.12], [0.6, 0.215, 0.07], [0.665, 0.18, 0.105], [0.735, 0.255, 0.09], [0.86, 0.32, 0.08], [0.95, 0.285, 0.1], [1.08, 0.31, 0.08]];
-// The river: where its middle is and how wide, from the far bend down to the near bank
+// The river: where its middle is and how wide, from the far bend down to the near bank. Above that it's a
+// stream, one more bend off and out from among the trees
 function river(v) {
+  if (v < RIVER) { const k = cl((RIVER - v) / (RIVER - SPRING)); return [0.5783 - 0.027 * Math.sin(k * 4.1), 0.012 * (1 - 0.62 * k)]; }
   const t = cl((v - RIVER) / (1 - RIVER));
   return [0.52 + 0.17 * Math.sin(t * 5.6 + 0.35) * Math.pow(1 - t, 0.75) - 0.3 * Math.pow(t, 1.5), 0.012 + 0.17 * Math.pow(t, 0.95) + 0.13 * t * t];
 }
@@ -134,10 +136,10 @@ function build(cols, rows, asp, { left, span }, L) {
   tidy(glass, cols, rows - y0, 4, 3);
   for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const u = U(x), v = y / rows, r = hs(x, y), t = cl((v - MEADOW) / (1 - MEADOW)), i = y * cols + x;
-    const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 26, u < mid ? 1 : 9) - 0.5) * 0.009;
-    if (v > RIVER && off < half) {
+    const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 26, u < mid ? 1 : 9) - 0.5) * Math.min(0.009, half * 0.5);
+    if (v > SPRING && off < half) {
       // (the sky lies in it, pale upstream and darker near, and the peaks in bands under them)
-      const bank = cl((half - off) / (0.022 + 0.03 * t)), step = Math.round(cl(t * 1.05 + (vn(x * 0.02, y * 0.8) - 0.5) * 0.12) * 9) / 9;
+      const bank = cl((half - off) / Math.min(0.022 + 0.03 * t, half * 1.3)), step = Math.round(cl(t * 1.05 + (vn(x * 0.02, y * 0.8) - 0.5) * 0.12) * 9) / 9;
       let w = mix(mix(L.water[0], L.water[1], st(0, 0.5, step)), L.water[2], st(0.4, 1, step) * 0.85);
       const k = glass[(y - y0) * cols + x];
       if (k !== 255) { w = mix(w, TONES[Math.max(2, k)], 0.62 * (1 - st(0.62, 0.84, v))); S.hot[i] = 1; }
@@ -148,17 +150,19 @@ function build(cols, rows, asp, { left, span }, L) {
     }
     const j = (y - y0) * cols + x, k = land[j], above = y > y0 ? land[j - cols] : k, n2 = fbm(x * 0.35, y * 0.7);
     let w = GROUND[k], g = " ", col = mix(w, [8, 16, 14], 0.35);
-    if (v > 0.535 && off < half + (t < 0.1 ? 0.005 : 0.009)) { w = mix(w, [30, 24, 24], 0.55); g = x % 3 ? "_" : ","; col = [156, 132, 98]; }
+    if (v > SPRING && off < half + (v < RIVER ? 0.003 : t < 0.1 ? 0.005 : 0.009)) { w = mix(w, [30, 24, 24], 0.55); g = x % 3 ? "_" : ","; col = [156, 132, 98]; }
     else if (k > above && t > 0.03) { g = x % 2 ? "v" : "w"; w = mix(w, GROUND[above], 0.35); col = mix(w, [206, 190, 104], 0.4); S.tips.push([i, x, y]); }
     else if (hs(x * 3.1, y * 5.7) < 0.006 * (0.4 + t) * (vn(u * 12, v * 14) > 0.5 ? 3 : 0.3)) { g = t > 0.4 ? "*" : "."; col = [[236, 190, 120], [214, 140, 150], [226, 214, 180]][Math.floor(hs(x, y * 2) * 3)]; }
     else if (n2 > 0.66 && r > 0.55) { g = "'"; S.tips.push([i, x, y]); } else if (n2 < 0.3 && r > 0.85) g = ",";
     set(x, y, w, g, col);
   }
   // shapes in the meadow, outlined like the pond's trees
+  // (the wood stands in front of the stream where it comes out)
+  const far = Math.ceil(rows * 0.505);
   const shape = (x0, x1, y0, y1, inside, paint) => {
     for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
-      if (!inside(x, y) || x < 0 || x >= cols || y < 0 || y >= rows || wet[y * cols + x]) continue;
-      paint(x, y, !inside(x - 1, y), !inside(x + 1, y), !inside(x, y - 1), !inside(x, y + 1));
+      if (!inside(x, y) || x < 0 || x >= cols || y < 0 || y >= rows || (wet[y * cols + x] && y > far)) continue;
+      wet[y * cols + x] = 0; paint(x, y, !inside(x - 1, y), !inside(x + 1, y), !inside(x, y - 1), !inside(x, y + 1));
       S.sky[y * cols + x] = 0;
     }
   };
@@ -204,7 +208,7 @@ function build(cols, rows, asp, { left, span }, L) {
     const u = i / 25 + (hs(i, 6) - 0.5) * 0.03, g = gap(u, 0.105); if (hs(i, 14) < 0.16 + g * 0.45) continue;
     pine(u, 0.497 + hs(i, 9) * 0.036, (0.07 + hs(i, 7) * 0.07 + stand(u) * 0.09 + (hs(i, 8) > 0.75 ? 0.05 : 0)) * (1 - g * 0.55), 2, i + 90);
   }
-  for (const [u, v, r] of [[0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
+  for (const [u, v, r] of [[0.572, 0.492, 0.011], [0.625, 0.494, 0.012], [0.6, 0.486, 0.014], [0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
   for (let i = 0; i < 34; i++) { const v = 0.565 + Math.pow(hs(i, 83), 0.8) * 0.33, [mid, half] = river(v), side = hs(i, 84) < 0.5 ? -1 : 1; if (side > 0 && v > 0.64 && v < 0.76) continue; tuft(mid + side * (half + 0.008 + hs(i, 85) * hs(i, 86) * 0.2), v, 2 + Math.round((v - 0.5) * 7)); }
   // NOCTOWL's tree: long dead and broken off, wide enough at the top to sit on
   {
@@ -340,7 +344,7 @@ export function createVale(canvas, washCanvas) {
     }
     for (let i = 0; i < mist.length; i++) if (mist[i]) { const x = i % cols, y = m0 + ((i / cols) | 0); tint(x, y, L.mist, mist[i] * 0.12); if (mist[i] > 1) G.putRgb(x, y, " ", 0); }
     // the river slipping by, in short dashes
-    for (let y = Math.floor(rows * RIVER) + 1; y < rows; y++) for (let x = 0; x < cols; x++) {
+    for (let y = Math.floor(rows * SPRING) + 1; y < rows; y++) for (let x = 0; x < cols; x++) {
       const i = y * cols + x; if (!S.wet[i]) continue;
       const xx = x + Math.floor(t * (0.1 + 0.16 * (y / rows - RIVER))) * 1, a = Math.floor(xx / 7), k = hs(a, y);
       if (k > 0.075 || xx % 7 >= 3 + k * 40) continue;

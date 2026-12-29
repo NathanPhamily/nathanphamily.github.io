@@ -1,5 +1,7 @@
 // Home's menu: the question becomes what the choice under the cursor does, and the arrow keys
 // move between the choices the way they do in a battle
+import { foldable } from "./fold.js";
+
 const menu = document.querySelector(".cmd"), ask = menu?.querySelector("[data-ask]");
 if (menu && ask) {
   const items = [...menu.querySelectorAll("[data-say]")], question = ask.textContent;
@@ -30,3 +32,6 @@ if (menu && ask) {
     if (items[i + by]) items[i + by].focus();
   });
 }
+
+const plate = document.querySelector(".plate");
+if (plate) foldable(plate, "name", "fold-home", plate.closest(".intro"));
