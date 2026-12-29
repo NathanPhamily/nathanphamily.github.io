@@ -142,7 +142,7 @@ export function createMeadow(V,river) {
     const target=[x/G.W,y/G.H];
     if(moon){
       start(birds[1],"moon",target,76);
-      V.say("Moonlight catches on NOCTOWL’s feathers.");
+      V.say("Moonlight catches on NOCTOWLï¿½s feathers.");
       sfx("hoot");
     }else if(wet){
       start(residents[3],"seek",target);
@@ -189,8 +189,28 @@ export function createMeadow(V,river) {
     start(m,act,null,act==="patrol"?78:act==="nap"?68:48);
   }
   let lastLead;
+  // Roam between nearby points, then rest before picking a new destination.
+  // Coordinates are fractions of the viewport so resizing preserves each walk.
+  function roam(m,water) {
+    if (m.held || m.leaving || m.action || m.react || V.quiet) return;
+    let path=m.path;
+    if (!path || ++path.age >= path.duration + path.rest) {
+      const x=m.roamX || 0, y=m.roamY || 0;
+      const speed=[1,1.45,.78,1.25,.87,.98,.65,1.16,.96,1.24,1][m.id] || 1;
+      path=m.path={x,y,toX:(Math.random()-.5)*(water?.2:.24),toY:(Math.random()-.5)*(water?.135:.085),
+        duration:Math.round((46+Math.random()*39)/speed),rest:20+Math.random()*45,age:0};
+    }
+    const t=Math.min(1,path.age/path.duration), ease=t*t*(3-2*t);
+    m.roamX=path.x+(path.toX-path.x)*ease;
+    m.roamY=path.y+(path.toY-path.y)*ease;
+    m.walk=Math.sin(t*Math.PI)*Math.sin(path.age*.69);
+    m.right=path.toX>path.x;
+  }
+  const passage=34;
   function step(){
     behavior();
+    residents.forEach((m,i)=>roam(m,i===3));
+    if (guests.some(m=>m.held)) return;
     for(const m of guests)if(m.react>0)m.react--;
     if(hold>0){hold--;if(!transition)return;}
     if(transition===0){
@@ -198,23 +218,30 @@ export function createMeadow(V,river) {
       rotating=rotating%3+1;
       wait=delay();
       transition=1;
+      residents[rotating].action=null;
+      residents[rotating].leaving=true;
       burst(residents[rotating],9);
       sfx(rotating===3?"drip":"rustle");
       return;
     }
     wait--;
-    if(++transition===15){
+    if(++transition===passage+1){
       const m=residents[rotating];
       if(rotating===3)m.id=m.id===9?10:9;
-      else {queue.push(m.id);m.id=queue.shift();}
+      else {
+        if (!queue.length) queue.push(...shuffle([1,2,3,4,5,6,7,8]));
+        const next=queue.findIndex(id=>!residents.some(guest=>guest.id===id));
+        m.id=queue.splice(next,1)[0];
+      }
+      m.drop=null; m.path=null; m.roamX=0; m.roamY=0; m.walk=0;
       m.action=null; m.box=null;
       describe();
     }
-    if(transition===24){burst(residents[rotating],10);sfx(rotating===3?"bubble":"pop");}
-    if(transition>=30)transition=0;
+    if(transition===passage*2-4){burst(residents[rotating],10);sfx(rotating===3?"bubble":"pop");}
+    if(transition>=passage*2){residents[rotating].leaving=false;transition=0;}
   }
   function greet(m){
-    if(!m)return;
+    if(!m || m.leaving)return;
     const c=cast[m.id];
     V.say(c.name.toUpperCase()+" "+c.line);
     sfx(c.sound,c.sound==="cry"?"braviary":undefined,(2*m.box[0]+m.box[2])/G.W-1);
@@ -256,8 +283,8 @@ export function createMeadow(V,river) {
     guests.forEach((m,index)=>{
       const id=m.id, def=art[id], air=index>=4, water=index===3;
       const phase=t*.092+m.phase, active=Math.sin(m.react*Math.PI/24);
-      const travel=index===rotating && transition?Math.sin(transition*Math.PI/30)**2:0;
-      if(travel>.985){m.box=null;return;}
+      const progress=index===rotating && transition ? 1-Math.abs(transition-passage)/passage : 0;
+      const travel=progress*progress*(3-2*progress);
       const span=zoom*(air?1.02:water?1.08:index===1 ? .89 : 1);
       const scale=span/Math.max(def.w,def.h), w=def.w*scale,h=def.h*scale;
       const act=m.action, p=act?Math.min(1,(t-m.start)/m.duration):0;
@@ -265,7 +292,7 @@ export function createMeadow(V,river) {
       const facing=index===1?1:-1, wind=V.wind((air?perch:water?waterX:W*spots[index][0])/G.cw);
       const target=m.target;
       let cx,foot,lift=0,stride=0,tilt=0,sy=1+.014*sin(phase*1.6),flight=0;
-      let visible=(1-travel)*(water ? id===10?.76:.87 : 1);
+      let visible=water ? id===10?.76:.87 : 1;
       let flip=index===1;
       const mark=(x,y,g,color)=>G.putRgb(x/G.cw,y/G.ch,g,color);
       if(id===12){
@@ -291,8 +318,10 @@ export function createMeadow(V,river) {
           foot+=(Math.max(h,target[1]*H)-foot)*ease;
         }
       }else if(water){
-        cx=waterX+sin(phase*.47)*zoom*.18;
-        foot=H*waterY+sin(phase*1.7)*2;
+        foot=H*(waterY+(m.roamY || 0))+sin(phase*1.7)*2;
+        foot+=(H+h*1.25-foot)*travel;
+        const [bend]=river(foot/H);
+        cx=V.S.X(bend)*G.cw+(m.roamX || 0)*W+sin(phase*.47)*zoom*.12;
         if(act==="seek"){
           foot+=(H*Math.max(waterY-.026,Math.min(waterY+.04,target[1]))-foot)*ease;
           cx+=(target[0]*W-cx)*ease;
@@ -311,8 +340,14 @@ export function createMeadow(V,river) {
           }
         }
       }else{
-        cx=W*spots[index][0];
-        foot=H*spots[index][1];
+        cx=W*(spots[index][0]+(m.roamX || 0));
+        foot=H*(spots[index][1]+(m.roamY || 0));
+        if (!act && !m.react) {
+          flip=m.right ?? flip;
+          stride=m.walk || 0;
+          lift+=h*Math.abs(stride)*(id===7?.075:.024);
+          tilt+=.022*stride;
+        }
         const walk=act==="chase" || act==="sniff" || act==="inspect";
         if(walk){
           const reach=act==="inspect"?Math.max(-.34,Math.min(.34,(target[0]*W-cx)/zoom)):facing*.28;
@@ -374,8 +409,28 @@ export function createMeadow(V,river) {
         const bank=river(foot/H);
         const boundary=V.S.X(bank[0]+(index===1?-1:1)*(bank[1]+.008))*G.cw;
         cx=Math.min(W-w*.51,Math.max(w*.51,index===1?Math.min(cx,boundary-w*.27):Math.max(cx,boundary+w*.27)));
+        if(travel){
+          const edge=index===1?-w:W+w;
+          cx+=(edge-cx)*travel;
+          flip=(edge>W/2)===(transition<passage);
+          stride=sin(t*.75); lift+=Math.abs(stride)*h*.038;
+        }
         for(let j=-w*.4;j<=w*.4;j+=G.cw)
           V.tint((cx+j)/G.cw,foot/G.ch,[9,14,18],.66*(1-travel)*(1-Math.abs(j)/w)/(1+lift/h*3));
+      }
+      m.home = [cx, foot];
+      if (m.drop) {
+        const fade = Math.max(0, 1 - (t - m.drop.start) / 120);
+        cx += m.drop.dx * fade;
+        foot += m.drop.dy * fade;
+        if (!fade) m.drop = null;
+      }
+      if (m.held) {
+        cx = m.held.x;
+        foot = m.held.y;
+        lift = 0;
+        tilt = V.quiet ? 0 : Math.sin(phase) * .065;
+        visible = 1;
       }
       const x=cx-w/2,y=foot-h*visible-lift;
       tilt+=active*sin(phase*3)*.09;
@@ -410,5 +465,41 @@ export function createMeadow(V,river) {
     const [l,u,w,h]=m.box;
     return Math.abs(x-l-w/2)<Math.max(22,w/2) && Math.abs(y-u-h/2)<Math.max(22,h/2);
   });
-  return {touch,loaded,size,step,draw,greet,at,boxes:()=>guests.map(m=>m.box).filter(Boolean)};
+  function pickup(m) {
+    if (!m.box || m.leaving) return false;
+    const [x,y,w,h] = m.box;
+    m.held = {x:x+w/2, y:y+h};
+    m.action = null;
+    hold = 35;
+    sfx("pop");
+    return true;
+  }
+  function moveHeld(m,x,y) {
+    if (!m.held) return;
+    const [, ,w,h] = m.box;
+    m.held.x = Math.max(w/2, Math.min(G.W-w/2,x));
+    m.held.y = Math.max(h, Math.min(G.H,y));
+  }
+  function release(m,cancel=false) {
+    if (!m.held) return;
+    let {x,y} = m.held;
+    m.held = null;
+    if (cancel || !m.home) return;
+    const water = m===residents[3], air = birds.includes(m);
+    const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
+    if (air) y=clamp(y,G.H*.18,G.H*.45);
+    else {
+      y=clamp(y,G.H*(water?.70:.60),G.H*.91);
+      const [center,half]=river(y/G.H);
+      const left=V.S.X(center-half)*G.cw,right=V.S.X(center+half)*G.cw;
+      if(water) x=clamp(x,left+.2*(right-left),right-.2*(right-left));
+      else if(x>left-8 && x<right+8) x=x<(left+right)/2?left-8:right+8;
+    }
+    x=clamp(x,m.box[2]/2,G.W-m.box[2]/2);
+    m.drop={dx:x-m.home[0],dy:y-m.home[1],start:V.t};
+    m.react=18;
+    if(water && !V.quiet) V.ring(x/G.cw,y/G.ch);
+    sfx(water?"drip":"rustle",undefined,2*x/G.W-1);
+  }
+  return {pickup,moveHeld,release,visitors:()=>guests,name:m=>cast[m.id].name,touch,loaded,size,step,draw,greet,at,boxes:()=>guests.map(m=>m.box).filter(Boolean)};
 }

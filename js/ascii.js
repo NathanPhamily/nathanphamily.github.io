@@ -186,7 +186,9 @@ export function createGrid(canvas, inkNames, opts = {}) {
     ctx.clearRect(0, 0, G.W, G.H);
     // Keep the original colours under the pond's heavier character texture.
     if (mask) {
+      if (vale) ctx.globalAlpha = scene === "night" ? .72 : .56;
       for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
+      ctx.globalAlpha = 1;
       // Grade only the painted silhouettes. Keep the ink layer crisp above them.
       if (depth || scene) {
         ctx.globalCompositeOperation = "source-atop";

@@ -67,7 +67,10 @@ function carve(COLS, text, icon, right) {
 const vale = el("div", "vale"), world = el("div", "vale__world");
 world.innerHTML = '<canvas class="vale__wash" aria-hidden="true"></canvas><canvas class="vale__art" role="img" aria-label="An ASCII-art mountain valley at the time of day it is in Ann Arbor. Tall peaks stand over a wood and a river winds through the meadow. Wooper and visiting Pokémon live beside the river."></canvas>';
 const go = sign("side--go", "Mountains", "Walk right, to the mountains", "peaks", true), back = sign("side--back", "Pond", "Walk left, back to the pond", "lily", false);
-world.append(back); vale.append(world);
+const valleyIntro = el("section", "vale__intro", { innerHTML:
+  "<h2>Last Light Valley</h2><p>East of the pond, a river winds through the pines. Pick up a visitor and see where it settles.</p>"
+});
+world.append(back); vale.append(world, valleyIntro);
 const wood = el("div", "wood", { ariaHidden: "true" }), shade = el("div", "wood__shade"), air = el("canvas", ""), layers = [el("canvas", ""), el("canvas", ""), el("canvas", "")];
 wood.append(layers[0], shade, air, layers[1], layers[2]);
 const banner = el("div", "deep__banner side__banner", { innerHTML: "<small></small><b></b>" });
@@ -207,7 +210,7 @@ function arrive(to, held) {
   if (!to) { view.stop(); vale.classList.remove("on"); }
   ambience(to); sfx(to ? "valley" : "pondside");
   banner.firstChild.textContent = to ? "EAST OF THE POND" : "ANN ARBOR"; banner.lastChild.textContent = to ? "Last Light Valley" : "Wooper Pond";
-  banner.classList.add("is-on"); clearTimeout(away); away = setTimeout(() => banner.classList.remove("is-on"), 3000);
+  banner.classList.toggle("is-on", !to); clearTimeout(away); away = setTimeout(() => banner.classList.remove("is-on"), 3000);
 }
 
 const HASH = "#mountains", here = () => location.hash === HASH, bare = () => location.pathname + location.search;
