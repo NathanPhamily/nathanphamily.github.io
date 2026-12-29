@@ -116,7 +116,7 @@ function wayTo(u) {
   if (u.origin !== location.origin) return null;
   const page = file(u);
   if (page === "contact") return "ring";
-  if (page === "projects" && !u.search) return TO[u.hash] || "dex";
+  if (page === "projects" && !u.search) return TO[u.hash.split("/")[0]] || "dex";
   return page === "index" && u.hash === "#map" ? "leaf" : null;
 }
 
@@ -129,7 +129,7 @@ function tidy() {
 function travel(a, u, name) {
   going = true;
   const r = a.getBoundingClientRect(), o = [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight].map((v) => Math.max(0, Math.min(1, v)));
-  const here = file(u) === file(location) && document.getElementById(u.hash.slice(1) || "projects");
+  const here = file(u) === file(location) && document.getElementById(u.hash.slice(1).split("/")[0] || "projects");
   let gone = false;
   const go = (canvas) => {
     if (gone) return;
@@ -161,7 +161,7 @@ document.addEventListener("click", (e) => {
   // (the cove's door has a scene of its own, and the water its own pages)
   if (a.target || a.hasAttribute("download") || a.matches("[data-tide], [data-surface], .daydoor, .wreck")) return;
   const u = new URL(a.href), same = file(u) === file(location), name = wayTo(u);
-  if (!name || (same && !a.closest(".nav, .dive-nav")) || (same && !document.getElementById(u.hash.slice(1) || "projects"))) return;
+  if (!name || (same && !a.closest(".nav, .dive-nav")) || (same && !document.getElementById(u.hash.slice(1).split("/")[0] || "projects"))) return;
   e.preventDefault(); e.stopPropagation();
   if (!going) travel(a, u, name);
 }, true);

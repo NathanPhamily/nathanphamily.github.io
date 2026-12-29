@@ -78,35 +78,6 @@
  .mail:is(:hover,:focus-visible) .paper{translate:0 -4px}
  @keyframes unfold-note{from{transform:perspective(160px) translateY(12px) rotateX(-83deg);opacity:0}60%{opacity:1}}
 }
-.vote-live{display:grid;grid-template-columns:auto 1fr;gap:1rem;align-items:center}
-.vote-live .sensor-vote__inputs{display:grid;gap:0}
-.vote-map{display:grid;grid-template-columns:minmax(56px,1fr) auto minmax(68px,1fr);grid-template-rows:repeat(3,44px);align-items:center;font:600 13px var(--mono);color:var(--muted)}
-.wire{display:flex;align-items:center;grid-column:1}
-.wire:after,.signal:before{content:"";height:2px;background:currentColor;flex:1}
-.wire b{padding:4px 7px;border:1px solid;border-radius:4px;white-space:nowrap}
-.vote-map .active,.signal.brake{color:var(--text)}
-.vote-map .active b,.signal.brake{color:#122a40;background:#ffd478}
-.gate{grid-column:2;grid-row:1/4;display:grid;place-items:center;align-self:stretch;margin:10px 0;padding:6px;border:2px solid var(--link);border-radius:5px 50% 50% 5px;color:var(--text)}
-.signal{grid-column:3;grid-row:2;display:flex;align-items:center;padding:5px 4px 5px 0;gap:5px}
-.pcb-tour{margin:1rem 0;border-block:1px solid var(--rule);padding-block:.45rem}
-.pcb-tour summary{font:600 .95rem/44px var(--mono);cursor:pointer;color:var(--link)}
-.pcb-strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-color:var(--link) var(--rule)}
-.pcb-strip figure{flex:0 0 100%;margin:0;scroll-snap-align:start;display:grid;grid-template-columns:48% 1fr;gap:1rem;align-items:center;padding:0 0 1rem}
-.pcb-strip figure div{background-repeat:no-repeat;border-radius:6px}
-.pcb-strip figcaption{font:1rem/1.55 var(--serif,serif)}
-.pcb-strip strong{display:block;font:600 .8rem var(--mono);color:var(--link);margin-bottom:.6rem}
-@media(prefers-reduced-motion:no-preference){.pcb-strip{scroll-behavior:smooth}.wire b,.signal{transition:background-color .16s,color .16s}}
-@media(max-width:570px){
- .vote-live,.pcb-strip figure{grid-template-columns:1fr}
- .vote-live .sensor-vote__inputs{display:flex;justify-content:space-between}
- .vote-live label{font-size:.82rem}
- .pcb-strip figure{align-content:start}
-}
-.pcb-stops{display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0 1rem}
-.pcb-stops button{min-height:44px;border:1px solid var(--rule);border-radius:5px;padding-inline:.7rem}
-.pcb-stops button:is(:hover,:focus-visible){background:var(--text);color:var(--bg)}
-.sensor-vote__pairs .is-active{background:var(--text);color:var(--bg)}
-@media(max-width:400px){.pcb-stops button{padding-inline:.45rem;font-size:.75rem}}
 
 #links .mix-control { display:flex; gap:1em; align-items:center; justify-content:space-between; padding:.3em .85em; font-size:14px; }
 #links .mix-control input { width:7em; height:32px; accent-color:currentColor; cursor:pointer; }
