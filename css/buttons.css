@@ -115,3 +115,6 @@ canvas.press { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; b
 }
 /* The 404 page has no Menu button, so on a phone its links take a row of their own */
 @media (max-width: 520px) { .nav:not(:has(.menuKey)) .nav__pages { grid-column: 1 / -1; justify-self: start; gap: 1.25rem; } }
+/* (a link that's a button keeps its own ink, not the link blue) */
+a.key:hover { color: var(--cream); }
+a.key--gold:hover { color: #0a2c41; }
