@@ -1,3 +1,4 @@
+import { meadowControls } from "./meadow-controls.js";
 // The mountains beside the pond: a river bending through a meadow at the end of the day, with the
 // last sun on the peaks. Drawn by the route's rules (js/route.js): a character and a colour for
 // each cell over a flat wash, stepped tones, an outline round each shape and few marks inside.
@@ -219,7 +220,7 @@ export function createVale(canvas, washCanvas) {
   // scenery, so a face stays a face at this size
   const sheet = document.createElement("canvas"), sg = sheet.getContext("2d");
   sheet.className = "vale__cast"; sheet.setAttribute("aria-hidden", "true"); canvas.after(sheet);
-  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, letters: true, fine: true, fontSize: (w) => (w < 520 ? 3.6 : w < 1600 ? 4 : 4.6) });
+  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, fine: true, fontSize: (w) => (w < 520 ? 4.5 : w < 900 ? 5 : w < 1600 ? 5.5 : 6.5) });
   let front = [];
   let S = null, frame = null, blades = [], cloud = null, cloudAt = -99, mist = null, mistAt = 0, t = 0, ready = false, raf = 0, last = 0, still = false;
   let rings = [], bits = [], flies = [], ptr = { x: -99, y: -99, on: 0, want: 0 };
@@ -325,7 +326,7 @@ export function createVale(canvas, washCanvas) {
         if (x >= 0 && x < cols && y >= 0 && y < rows && S.wet[i]) G.putRgb(x, y, Math.abs(Math.sin(q / 10.2)) > 0.7 ? "~" : q > 16 && q < 48 ? "(" : ")", pack(mix(washAt(i), L.glint, a * 0.85)));
       }
     }
-    if (ready) meadow.draw();
+    if (ready) { meadow.draw(); controls.sync(); }
     grass();
     for (const f of flies) {
       const lit = Math.pow(Math.max(0, Math.sin(t * 0.05 + f.ph)), 3); if (lit < 0.05) continue;
@@ -409,7 +410,8 @@ export function createVale(canvas, washCanvas) {
   calm.addEventListener("change", go);
   document.addEventListener("visibilitychange", () => { if (wanted) go(); });
   document.addEventListener("themechange", () => { if (lookNow() !== look) { size(); draw(); } });
+  const controls = meadowControls(canvas, meadow, G, draw);
   size();
   const loaded = meadow.loaded.then(() => { ready = true; draw(); });
-  return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, loaded, meadow, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
+  return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; controls.cancel(); stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, loaded, meadow, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
 }

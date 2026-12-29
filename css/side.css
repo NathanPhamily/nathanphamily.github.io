@@ -68,3 +68,10 @@
   .side__board, .side:is(:hover, :focus-visible) .side__board { animation: none; }
   .side__arrow, .side__stand, .side__banner, .side__banner.is-on, .hero .intro, .hero .hero__foot, .hero .textbox { transition: none; }
 }
+
+.vale__intro { display:none; position:absolute; top:clamp(4.7rem,14vh,9rem); left:clamp(1rem,8vw,8rem); max-width:min(28rem,80vw); pointer-events:none; color:#13232b; text-shadow:0 0 5px #ffeedb; }
+:root[data-side="vale"] .vale__intro { display:block; }
+.vale__intro h2 { font:400 clamp(1.85rem,4.6vw,4.5rem)/1.04 var(--serif-display); margin:0; letter-spacing:-.045em; }
+.vale__intro p { font:500 clamp(.92rem,1.5vw,1.3rem)/1.4 var(--serif); margin:.4em 0 0; max-width:34ch; }
+:root[data-vale="night"] .vale__intro { color:#fff3dc; text-shadow:0 1px 4px #091424; }
+@media(max-width:600px){.vale__intro{top:4.6rem;left:1rem;max-width:75vw}}

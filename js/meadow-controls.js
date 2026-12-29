@@ -1,0 +1,95 @@
+// Buttons follow the painted hitboxes. Only a visitor captures a touch, so swiping
+// anywhere else in the landscape still scrolls the page.
+export function meadowControls(canvas, meadow, grid, redraw) {
+  const layer = document.createElement("div");
+  layer.className = "vale__visitors";
+  layer.style.cssText = "position:absolute;inset:0;pointer-events:none";
+  canvas.parentElement.append(layer);
+  // A gesture on a character belongs to that visitor. The scene switcher
+  // still receives swipes and arrow keys elsewhere in the valley.
+  for (const type of ["touchstart","touchend","keydown"]) {
+    layer.addEventListener(type, e => e.stopPropagation());
+  }
+  const buttons = new Map();
+  let gesture;
+  const point = e => {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX-r.left)*grid.W/r.width,(e.clientY-r.top)*grid.H/r.height];
+  };
+  function finish(cancelled) {
+    if (!gesture) return;
+    const {m,moved} = gesture;
+    gesture = null;
+    if (moved) meadow.release(m,cancelled);
+    if (moved) redraw();
+  }
+  function create(m) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.cssText = "position:absolute;left:0;top:0;padding:0;border:0;border-radius:16%;background:transparent;color:inherit;pointer-events:auto;touch-action:none;cursor:grab";
+    let suppress = false;
+    b.addEventListener("pointerdown", e => {
+      if (gesture || !e.isPrimary || e.button !== 0 || !m.box || m.leaving) return;
+      const [x,y] = point(e);
+      suppress = false;
+      gesture = {m,id:e.pointerId,x,y,dx:m.box[0]+m.box[2]/2-x,dy:m.box[1]+m.box[3]-y};
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener("pointermove", e => {
+      const g = gesture;
+      if (!g || g.id !== e.pointerId || g.m !== m) return;
+      const [x,y] = point(e);
+      if (!g.moved && Math.hypot(x-g.x,y-g.y)<5) return;
+      if (!g.moved && !meadow.pickup(m)) return finish(true);
+      g.moved = suppress = true;
+      meadow.moveHeld(m,x+g.dx,y+g.dy);
+      redraw();
+    });
+    for (const kind of ["pointerup","pointercancel","lostpointercapture"]) {
+      b.addEventListener(kind,e => {
+        if (gesture?.id===e.pointerId) finish(kind!=="pointerup");
+      });
+    }
+    b.addEventListener("click",e => {
+      if (!suppress && !gesture && m.box && !m.leaving) { meadow.greet(m); redraw(); }
+      suppress = false;
+    });
+    b.addEventListener("keydown",e => {
+      if (e.key === " " && !e.repeat && !gesture && meadow.pickup(m)) {
+        gesture={m,moved:true}; e.preventDefault(); redraw(); return;
+      }
+      if (!gesture || gesture.m!==m || gesture.id!==undefined) return;
+      const delta={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+      if (delta) { meadow.moveHeld(m,m.held.x+delta[0],m.held.y+delta[1]); redraw(); }
+      else if ([" ","Enter","Escape"].includes(e.key)) finish(e.key==="Escape");
+      else return;
+      e.preventDefault();
+    });
+    b.addEventListener("blur",()=>{if(gesture?.m===m && gesture.id===undefined)finish(true);});
+    layer.append(b);
+    return b;
+  }
+  function sync() {
+    const visitors = meadow.visitors();
+    for (const [m,b] of buttons) if (!visitors.includes(m)) {
+      if(gesture?.m===m)finish(true);
+      b.remove(); buttons.delete(m);
+    }
+    for (const m of visitors) {
+      if (!buttons.has(m)) buttons.set(m,create(m));
+      const b=buttons.get(m);
+      b.hidden=!m.box || !!m.leaving;
+      if (b.hidden) continue;
+      const name=meadow.name(m);
+      if(b.dataset.name!==name) {
+        b.dataset.name=name;
+        b.setAttribute("aria-label",name+". Enter to greet. Space to pick up or drop. Arrow keys to move.");
+      }
+      const [x,y,w,h]=m.box;
+      b.style.transform="translate("+Math.round(x)+"px,"+Math.round(y)+"px)";
+      b.style.width=w+"px";b.style.height=h+"px";
+      b.style.cursor=m.held?"grabbing":"grab";
+    }
+  }
+  return {sync,cancel:()=>finish(true)};
+}
