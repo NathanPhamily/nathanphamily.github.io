@@ -4,18 +4,19 @@
 :where(button:enabled, a[href]):active { opacity: 0.86; }
 :root { --press: cubic-bezier(0.2, 0.8, 0.3, 1); --step: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px)); }
 
-/* ---------- The main button: View projects ---------- */
-:root[data-theme] .hero .paths a:first-child {
-  --face: #092e4b; --lit: #4d83a9; --low: #03131f; --edge: 4px;
-  position: relative; isolation: isolate; background: none; border-radius: 0; text-decoration: none;
+/* ---------- The plates: Next, Flip it over, Open email draft. Gold is the main one ---------- */
+.key {
+  --face: #14405a; --lit: #4d83a9; --low: #06192a; --edge: 4px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; box-sizing: border-box; min-height: 46px; padding: 0 1.1rem 2px;
+  font: 700 0.95rem/1 var(--mono); white-space: nowrap; text-decoration: none; color: #fff8e7; cursor: pointer;
+  background: var(--face); border: 0; border-radius: 5px; corner-shape: notch;
+  box-shadow: inset 0 2px 0 var(--lit), inset 0 calc(0px - var(--edge)) 0 var(--low);
 }
-:root[data-theme="dark"] .hero .paths a:first-child { --face: #f9d26d; --lit: #fff3c9; --low: #b98a2b; }
-.hero .paths a:first-child::before {
-  content: ""; position: absolute; inset: 0; z-index: -2; clip-path: var(--step);
-  background: linear-gradient(var(--lit) 0 2px, transparent 2px), linear-gradient(0deg, var(--low) 0 var(--edge), transparent var(--edge)), var(--face);
-}
+.key--gold { --face: #f9d26d; --lit: #fff3c9; --low: #c08d2c; color: #0a2c41; }
+.key[hidden] { display: none; }
+
 /* (a glint of characters going by: they're all there, and only a slanted band of them shows) */
-.hero .paths a:first-child::after, .to-water::after {
+.to-water::after {
   content: "/·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·."; content: "/·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·./·:/·'/·:/·." / "";
   position: absolute; inset: 3px 6px 5px; z-index: -1; overflow: hidden; pointer-events: none;
   font: 700 0.62rem/1.05 var(--mono); letter-spacing: 0.06em; word-break: break-all; color: var(--lit); opacity: 0;
@@ -23,14 +24,13 @@
 }
 
 /* ---------- Smaller plates: stepped corners where the browser can, a lit top and a dark lower edge ---------- */
-.menuKey, .pdf, .entry__go button, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .board__layers button,
+.menuKey, .pdf, .entry__go button, .delivery, .card__foot button, .board__layers button,
 .prize, .daydoor, .dive-nav, .dive-nav :is(a, select), .dexlist__tab, .entry__tab, .entry__step, .roll button, .trivia button, .nav #links :is(a, button), .icon-btn {
   corner-shape: notch;
 }
 .menuKey, .delivery { border-radius: 5px; box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent); }
 .delivery { box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent), 0 5px 22px #00151e40; }
-.entry__go button, .compose button[type="submit"] { border-radius: 5px; box-shadow: inset 0 2px 0 #fff1c9, inset 0 -4px 0 #d9a544; }
-.gear__btn:not([type="submit"]), .gear__yesno button { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink-wooper) 34%, transparent); }
+.entry__go button { border-radius: 5px; box-shadow: inset 0 2px 0 #fff1c9, inset 0 -4px 0 #d9a544; }
 .card__foot button, .board__layers button { border-radius: 4px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 13%, transparent); }
 .board__layers button[aria-pressed="true"] { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 20%, transparent); }
 .prize, .daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
@@ -39,35 +39,29 @@
 .pdf { border-radius: 5px; }
 
 /* ---------- The menu cursor ---------- */
-.hero .paths a:not(:first-child), .hero .intro .trainerLink, .nav #links :is(a, .cue-toggle), .dexlist__tab { position: relative; }
-.hero .paths a:not(:first-child)::before, .hero .intro .trainerLink::before, .nav #links :is(a, .cue-toggle)::before, .dexlist__tab::before {
-  content: ""; position: absolute; left: -11px; top: calc(50% - 6px); width: 6px; height: 12px; pointer-events: none;
+.nav #links :is(a, .cue-toggle), .dexlist__tab { position: relative; }
+.nav #links :is(a, .cue-toggle)::before, .dexlist__tab::before {
+  content: ""; position: absolute; left: 3px; top: calc(50% - 6px); width: 6px; height: 12px; pointer-events: none;
   background: currentColor; opacity: 0; translate: -5px 0;
   clip-path: polygon(0 0, 1px 0, 1px 1px, 2px 1px, 2px 2px, 3px 2px, 3px 3px, 4px 3px, 4px 4px, 5px 4px, 5px 5px, 6px 5px, 6px 7px, 5px 7px, 5px 8px, 4px 8px, 4px 9px, 3px 9px, 3px 10px, 2px 10px, 2px 11px, 1px 11px, 1px 12px, 0 12px);
 }
-.nav #links :is(a, .cue-toggle)::before, .dexlist__tab::before { left: 3px; }
 .dexlist__tab::before { left: 2px; }
-.hero .intro .trainerLink::before { left: -9px; }
-.hero .paths a:not(:first-child):focus-visible::before, .hero .intro .trainerLink:focus-visible::before, .nav #links :is(a, .cue-toggle):focus-visible::before, .dexlist__tab:is(:focus-visible, [aria-selected="true"])::before { opacity: 1; translate: 0 0; }
-
-/* (a slim ring, so the cursor stands clear of it) */
-.hero .paths a:not(:first-child):focus-visible, .hero .intro .trainerLink:focus-visible { outline-width: 2px; outline-offset: 1px; }
+.nav #links :is(a, .cue-toggle):focus-visible::before, .dexlist__tab:is(:focus-visible, [aria-selected="true"])::before { opacity: 1; translate: 0 0; }
 .nav #links :focus-visible { outline-width: 2px; }
 
 /* ---------- Underlines that draw themselves in ---------- */
-.hero .paths a:not(:first-child), .hero .intro .trainerLink, .hero__dive {
+.hero__dive {
   background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.78em) / 0 1.5px no-repeat;
 }
-.hero .paths a:not(:first-child):focus-visible, .hero .intro .trainerLink:focus-visible, .hero__dive:focus-visible { background-size: 100% 1.5px; }
-:is(.workline, .lost, .gear__links) a, .gear__save, .echo button, .sensor-vote button, #tour footer a { text-decoration-thickness: 1px; }
+.hero__dive:focus-visible { background-size: 100% 1.5px; }
+:is(.workline, .lost) a, .vcf, .echo button, .sensor-vote button { text-decoration-thickness: 1px; }
 
 @media (hover: hover) {
-  .hero .paths a:not(:first-child):hover, .hero .intro .trainerLink:hover { text-decoration: none; border-bottom-color: transparent; }
-  .hero .paths a:not(:first-child):hover::before, .hero .intro .trainerLink:hover::before, .nav #links :is(a, .cue-toggle):hover::before, .dexlist__tab:hover::before { opacity: 1; translate: 0 0; }
-  .hero .paths a:not(:first-child):hover, .hero .intro .trainerLink:hover, .hero__dive:hover { background-size: 100% 1.5px; }
-  :root[data-theme="light"] .hero .paths a:first-child:hover { --face: #0f3f63; }
-  :root[data-theme="dark"] .hero .paths a:first-child:hover { --face: #ffe08c; }
-  :is(.workline, .lost, .gear__links) a:hover, .gear__save:hover, .echo button:hover, .sensor-vote button:hover, #tour footer a:hover { text-decoration-thickness: 2px; }
+  .key:hover { --face: #1d587a; }
+  .key--gold:hover { --face: #ffe08c; }
+  .nav #links :is(a, .cue-toggle):hover::before, .dexlist__tab:hover::before { opacity: 1; translate: 0 0; }
+  .hero__dive:hover { background-size: 100% 1.5px; }
+  :is(.workline, .lost) a:hover, .vcf:hover, .echo button:hover, .sensor-vote button:hover { text-decoration-thickness: 2px; }
   :is(.prize, .daydoor):hover { background: #14405a; }
   .card__foot button:hover, .board__layers button:hover { border-color: var(--text); background: color-mix(in srgb, var(--ink-water) 18%, transparent); }
 }
@@ -78,57 +72,46 @@
 
 /* ---------- Movement ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .hero .paths a:first-child, .menuKey, .entry__go button, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .board__layers button, .prize, .daydoor, .to-water, #links :is(a, button), .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .trainerLink, .paths a {
+  .key, .menuKey, .entry__go button, .delivery, .card__foot button, .board__layers button, .prize, .daydoor, .to-water, #links :is(a, button), .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .cmd__list :is(a, button), .plate__resume {
     transition: translate 120ms var(--press), color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, text-decoration-color 150ms, background-size 200ms var(--press);
   }
-  .paths a::before, .trainerLink::before, #links :is(a, button)::before, .dexlist__tab::before { transition: translate 160ms var(--press), opacity 120ms; }
+  #links :is(a, button)::before, .dexlist__tab::before { transition: translate 160ms var(--press), opacity 120ms; }
   /* (pressed: down a step, and the lower edge goes with it) */
-  :is(.menuKey, .entry__go button, .delivery, .card__foot button, .gear__btn, .gear__yesno button, .board__layers button, .prize, .daydoor, .to-water, .hero .paths a:first-child):active { translate: 0 2px; scale: 1; opacity: 1; }
-  :is(#links a, #links button, .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .trainerLink, .paths a:not(:first-child), .hero__dive):active { translate: 0 1px; scale: 1; }
-  :root[data-theme] .hero .paths a:first-child:active { --edge: 1px; }
-  .menuKey:active, .card__foot button:active, .gear__btn:not([type="submit"]):active, .gear__yesno button:active, .prize:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
-  .entry__go button:active, .compose button[type="submit"]:active { box-shadow: inset 0 2px 0 #d9a544; }
+  :is(.key, .menuKey, .entry__go button, .delivery, .card__foot button, .board__layers button, .prize, .daydoor, .to-water):active { translate: 0 3px; scale: 1; opacity: 1; transition-duration: 40ms; }
+  :is(#links a, #links button, .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .hero__dive, .plate__resume):active { translate: 0 2px; scale: 1; transition-duration: 40ms; }
+  .key:active { --edge: 1px; }
+  .menuKey:active, .card__foot button:active, .prize:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
+  .entry__go button:active { box-shadow: inset 0 2px 0 #d9a544; }
 
-  .hero .paths a:first-child span { display: inline-block; }
-  :is(.hero .paths a:first-child, .to-water):focus-visible::after { animation: glint 620ms linear both; }
-  .hero .paths a:first-child:focus-visible span { animation: walk 480ms steps(1) infinite; }
+  .key span { transition: translate 160ms var(--press); }
+  .to-water:focus-visible::after { animation: glint 620ms linear both; }
   @media (hover: hover) {
-    :is(.hero .paths a:first-child, .to-water):hover::after { animation: glint 620ms linear both; }
-    .hero .paths a:first-child:hover span { animation: walk 480ms steps(1) infinite; }
-    [data-card-open]:hover svg { animation: tilt 440ms ease-in-out; }
-    .tour-open:hover svg path { animation: pulse 520ms ease-in-out 2; }
+    .to-water:hover::after { animation: glint 620ms linear both; }
+    .key:hover span { translate: 3px 0; }
     .icon-btn[data-theme-toggle]:hover svg { transform: rotate(24deg); }
     .icon-btn[data-sound]:hover svg { animation: ring 360ms ease-in-out; }
     .icon-btn[data-term-open]:hover svg path { animation: type 700ms steps(1) 2; }
     .icon-btn[data-talk-toggle]:hover svg { animation: hop 320ms var(--press); }
-    #tour form button:hover, .term header button:hover { rotate: 90deg; }
+    :is(.tour__x, .term header button):hover { rotate: 90deg; }
     .menuKey:hover kbd { border-color: currentColor; }
   }
-  [data-card-open]:focus-visible svg { animation: tilt 440ms ease-in-out; }
-  .tour-open:focus-visible svg path { animation: pulse 520ms ease-in-out 2; }
-  .trainerLink svg path { transform-box: fill-box; transform-origin: center; }
-  .hero .intro .trainerLink:hover svg { transform: none; }
-  #tour form button, .term header button { transition: rotate 200ms var(--press), background-color 150ms; }
-  :is(.workline, .lost, .gear__links) a, .gear__save, .echo button, .sensor-vote button { transition: text-decoration-thickness 140ms, text-decoration-color 140ms, color 140ms; }
+  .tour__x, .term header button { transition: rotate 200ms var(--press), background-color 150ms; }
+  :is(.workline, .lost) a, .vcf, .echo button, .sensor-vote button { transition: text-decoration-thickness 140ms, text-decoration-color 140ms, color 140ms; }
 }
 @keyframes glint { from { opacity: 1; mask-position: 130% 0; } to { opacity: 1; mask-position: -30% 0; } }
-@keyframes walk { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(2px) translateY(-1px); } 50% { transform: translateX(4px); } 75% { transform: translateX(2px) translateY(-1px); } }
-@keyframes tilt { 35% { transform: perspective(60px) rotateY(-38deg); } 70% { transform: perspective(60px) rotateY(22deg); } }
-@keyframes pulse { 50% { transform: scale(1.4); } }
 @keyframes ring { 25% { transform: rotate(-9deg); } 60% { transform: rotate(7deg); } }
 @keyframes type { 50% { opacity: 0.25; } }
 @keyframes hop { 45% { transform: translateY(-3px); } 75% { transform: translateY(1px); } }
 
-@media (prefers-reduced-motion: reduce) {
-  :is(.paths a, .trainerLink, #links a, #links button, .dexlist__tab)::before { translate: 0 0; }
-  .hero .paths a:hover span { transform: none; }
-}
+/* The canvas a press is drawn on (js/press.js) */
+canvas.press { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; z-index: 80; }
+
+@media (prefers-reduced-motion: reduce) { :is(#links a, #links button, .dexlist__tab)::before { translate: 0 0; } }
 /* (with the system's own colours there are no plates: a plain edge, and the cursor in its highlight) */
 @media (forced-colors: active) {
-  .hero .paths a:first-child { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .hero .paths a:first-child:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
-  .hero .paths a:first-child:is(*)::before, .hero .paths a:first-child::after, .to-water::after { display: none; }
-  :is(.paths a, .trainerLink, #links a, #links button, .dexlist__tab)::before { forced-color-adjust: none; background: Highlight; }
+  .key { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .to-water::after { display: none; }
+  :is(#links a, #links button, .dexlist__tab)::before { forced-color-adjust: none; background: Highlight; }
 }
 /* The 404 page has no Menu button, so on a phone its links take a row of their own */
 @media (max-width: 520px) { .nav:not(:has(.menuKey)) .nav__pages { grid-column: 1 / -1; justify-self: start; gap: 1.25rem; } }

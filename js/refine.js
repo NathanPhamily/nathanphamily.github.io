@@ -50,15 +50,5 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1232';
-
-// Native clicks include keyboard activation. Keep hover transforms independent.
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-document.addEventListener('click', event => {
-  const control = event.target.closest('button:enabled, a[href], summary');
-  if (!control || !event.isTrusted) return;
-  const frames = reducedMotion.matches
-    ? [{opacity: .86}, {}]
-    : [{scale: '.975'}, {scale: '1.008', offset: .65}, {scale: '1'}];
-  control.animate(frames, {duration: 180, easing: 'ease-out'});
-}, true);
+import './hints.js?v=1233';
+import './press.js?v=1233';

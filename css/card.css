@@ -9,7 +9,8 @@
   box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 7px var(--ink);
 }
 .tcard__face--back { transform: rotateY(180deg); }
-/* (the foil: a band of light that goes where the pointer does) */
+.tcard__face > * { position: relative; z-index: 1; }
+/* (the foil: a band of light under everything, that goes where the pointer does) */
 .tcard__face::after { content: ""; position: absolute; inset: 7px; border-radius: 11px; pointer-events: none; mix-blend-mode: soft-light; background: linear-gradient(112deg, transparent 38%, #fff 46%, #ffe48f 50%, #b5f5ea 54%, transparent 63%) var(--shine, 30%) 0 / 260% 100%; }
 .tcard__face > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.1rem; padding: 0 1.3rem; background: var(--ink); color: var(--cream); border-radius: 11px 11px 0 0; }
 .tcard__face h2 { margin: 0; font: 700 1.02rem var(--mono); }
@@ -18,7 +19,7 @@
 .tcard__who { display: grid; grid-template-columns: 1fr 14rem; gap: 1.2rem; padding: 1.1rem 1.3rem 0.9rem; }
 .tcard__who h3 { margin: 0 0 0.8rem; font: 400 2.7rem/1 var(--serif-display); letter-spacing: -0.02em; }
 .tcard .card__info { margin: 0; display: grid; gap: 6px; }
-.tcard .card__info div { display: grid; grid-template-columns: 4rem 1fr; gap: 0.6rem; padding: 0.42rem 0.7rem; font-size: 0.83rem; line-height: 1.4; background: #ffffff80; border-radius: 4px; corner-shape: notch; }
+.tcard .card__info div { display: grid; grid-template-columns: 4.7rem 1fr; gap: 0.5rem; padding: 0.42rem 0.7rem; font-size: 0.83rem; line-height: 1.4; background: #ffffff80; border-radius: 4px; corner-shape: notch; }
 .tcard dt { font-weight: 700; color: #0f3d62; }
 .tcard dd { margin: 0; font-weight: 500; }
 .tcard__partner { position: relative; margin: 0; min-height: 13.4rem; overflow: hidden; border-radius: 9px; background: linear-gradient(#0f2f4b 0 70%, #1b4f74 70%); box-shadow: 0 0 0 3px var(--ink); }
@@ -37,16 +38,16 @@
 .badge--star::before { clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%); }
 .badge--leaf::before { clip-path: polygon(0 0, 60% 0, 100% 40%, 100% 100%, 40% 100%, 0 60%); }
 .badge--none::before { background: none; border: 2px dashed #7f9cb5; border-radius: 50%; box-sizing: border-box; }
-.tcard .tcard__earned { margin: 0 0.9rem; padding: 0.5rem 0.9rem 0.6rem; font-size: 0.82rem; line-height: 1.45; text-align: center; color: var(--cream); background: #133e5e; border-radius: 0 0 9px 9px; }
-.tcard__stats { margin: 0; padding: 1.1rem 1.3rem 0.4rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-.tcard__stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.2rem; padding: 0.7rem 1rem 0.75rem; background: #ffffff85; border-radius: 4px; corner-shape: notch; }
+.tcard .tcard__earned { margin: 0 0.9rem; padding: 0.5rem 0.9rem 0.6rem; font-size: 0.82rem; line-height: 1.45; text-align: center; text-wrap: balance; color: var(--cream); background: #133e5e; border-radius: 0 0 9px 9px; }
+.tcard__stats { flex: 1; margin: 0; padding: 1.1rem 1.3rem 0.4rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.tcard__stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.6rem; padding: 2.5rem 1rem 1.2rem; background: #ffffff85; border-radius: 4px; corner-shape: notch; }
 .tcard__stats dt { font-weight: 500; font-size: 0.84rem; line-height: 1.42; color: var(--ink); }
-.tcard__stats dd { font: 400 2.15rem/1.05 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; }
+.tcard__stats dd { font: 400 3.1rem/1.05 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; }
 .tcard__stats span { font-variant-numeric: tabular-nums; }
-.tcard__sub { margin: auto 1.3rem 0.5rem; padding-top: 0.5rem; font: 700 0.95rem var(--mono); }
+.tcard__sub { margin: 0 1.3rem 0.6rem; padding-top: 0.7rem; font: 700 0.95rem var(--mono); }
 .tcard__party { list-style: none; margin: 0; padding: 0 1.3rem 0.3rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
 .tcard__party a { display: block; padding: 6px 6px 0.55rem; font-size: 0.79rem; font-weight: 600; text-align: center; text-decoration: none; color: var(--cream); background: var(--ink); border-radius: 4px; corner-shape: notch; }
-.tcard__party img { display: block; width: 100%; height: 5rem; object-fit: cover; margin-bottom: 0.45rem; }
+.tcard__party img { display: block; width: 100%; height: 7.4rem; object-fit: cover; margin-bottom: 0.45rem; }
 .tcard__party a:is(:hover, :focus-visible) { background: #1d4766; color: var(--gold); }
 .tcard__foot { display: flex; justify-content: center; gap: 0.7rem; padding: 1rem 0 0.5rem; }
 .tcard :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
@@ -61,7 +62,9 @@
   .badge { min-height: 4.6rem; }
   .tcard__stats { padding: 0.8rem 0.8rem 0.2rem; gap: 0.45rem; }
   .tcard__stats div { padding: 0.55rem 0.7rem; }
-  .tcard__stats dd { font-size: 1.7rem; }
+  .tcard__stats { grid-template-columns: 1fr; }
+  .tcard__stats dd { font-size: 2rem; }
+  .tcard__party img { height: 5.2rem; }
   .tcard__stats dt { font-size: 0.78rem; }
   .tcard__sub { margin-inline: 0.8rem; }
   .tcard__party { grid-template-columns: 1fr 1fr; padding-inline: 0.8rem; }

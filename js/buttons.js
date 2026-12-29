@@ -2,7 +2,7 @@
 // plays the press). The looks: css/buttons.css
 import { sfx } from "./sound.js";
 
-const MENU = ".hero .paths a:not(:first-child), .hero .intro .trainerLink, #links a, #links button, .dexlist__tab, .nav__pages a, .dive-nav a";
+const MENU = ".cmd__list :is(a, button), #links a, #links button, .dexlist__tab, .nav__pages a, .dive-nav a";
 const mouse = matchMedia("(hover: hover)");
 let over = null;
 document.addEventListener("pointerover", (e) => {

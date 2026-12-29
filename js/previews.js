@@ -6,8 +6,8 @@ const rules=[
  ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.menuKey','menu'],
  ['[data-weather]','weather'],['[data-pelipper]','delivery'],['.mail,.delivery','openMail'],
  ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','projects'],['.to-water','dive'],
- ['[data-copy]','copy'],['.compose button','draft'],['.gear__save','vcard'],['[download]','download'],
- ['[data-close],.card button[type=submit]','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
+ ['[data-copy]','copy'],['#compose [type=submit]','draft'],['.vcf','vcard'],['[download]','download'],
+ ['[data-close],.tour__x,.card button[type=submit],.tcard button[type=submit]','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
  
  ['[data-layer=top]','top'],['[data-layer=bottom]','bottom'],['[data-spot=power]','power'],['[data-spot=u2]','u2'],['[data-spot=vias]','vias'],
@@ -140,7 +140,7 @@ export function bindHints(tip,details){
   const el=find(e);
   if(!el)return;
   stop();
-  if(!el.matches('[data-sound],.treasure,[data-pelipper]'))sfx('button');
+  if(!el.matches('button,a[href]'))sfx('button'); // (theirs are in press.js)
   if(el.isConnected && el.matches('.cue-toggle,[data-sound],[data-theme-toggle],[data-pause],[data-talk-toggle],#toggle')){
    start(el,10);timer=setTimeout(stop,2100);
   }

@@ -102,6 +102,13 @@ function realCry(key) {
 
 const SOUNDS = {
   button:()=>tone(590,0,.065,{type:'sine',vol:.23,to:790}),
+  // (a press: yes, a pick, no thanks, a switch, the card turning, and paper)
+  confirm: () => { tone(784, 0, 0.05, { vol: 0.2 }); tone(1175, 0.055, 0.11, { vol: 0.2 }); },
+  select: () => tone(988, 0, 0.05, { vol: 0.16, to: 1175 }),
+  back: () => { tone(784, 0, 0.05, { vol: 0.17 }); tone(523, 0.055, 0.09, { vol: 0.17 }); },
+  toggle: () => { hiss(0, 0.03, 3600, 1600, 0.2); tone(660, 0.02, 0.05, { type: "triangle", vol: 0.35 }); },
+  flip: () => { hiss(0, 0.2, 900, 5200, 0.22, "bandpass"); tone(392, 0.03, 0.2, { type: "triangle", vol: 0.32, to: 784 }); tone(1175, 0.28, 0.12, { type: "triangle", vol: 0.28 }); },
+  paper: () => { hiss(0, 0.07, 5200, 2600, 0.16, "bandpass"); hiss(0.06, 0.09, 3400, 5600, 0.12, "bandpass"); },
   trail:()=>run([523,784],.065,{type:'triangle',vol:.25}),
   stamp:()=>run([659,830,988,1318],.10,{type:'triangle',vol:.42}),
   text: () => tone(1180, 0, 0.03, { vol: 0.12 }),
@@ -144,7 +151,7 @@ const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,tra
 
 // (nothing until a click or key press has started the sound; until then ac is null)
 export function sfx(name, arg, pan = 0) {
-  if(!cues && ['button','stamp','trail','cursor'].includes(name))return;
+  if(!cues && ['button','confirm','select','back','toggle','flip','paper','stamp','trail','cursor'].includes(name))return;
   if (!on || !ac || document.hidden || !SOUNDS[name]) return;
   const now = performance.now();
   if (now - (last[name] || 0) < (GAP[name] || 0)) return;
@@ -155,7 +162,7 @@ export function sfx(name, arg, pan = 0) {
     bus.connect(effects);
   }
   try { SOUNDS[name](arg); } finally { bus = effects; }
-  if (air && levels.effects && !["cursor","trail"].includes(name)) {
+  if (air && levels.effects && !["cursor","trail","select","toggle"].includes(name)) {
     const gain = air.gain.gain, t = ac.currentTime;
     gain.cancelScheduledValues(t);
     gain.setTargetAtTime(.48, t, .035);
