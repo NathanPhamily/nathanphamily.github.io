@@ -213,7 +213,7 @@ function paintScene(G,H,day,{reef,chest,ruins}){
         const X=x/coarse,Y=y/coarse,face=vn(X*.05+Y*.065+seed,X*.012-Y*.024+seed*7);
         const k=max(0,min(4,round((.02+face*.72+(c<2?.42:c<5?.2:0)+lift)*4)));
         const tone=T.k[k],r=hs(x,y+seed);
-        const g=!up[i]?"_":!now[i-1]?(up[i-1]?"\\":"/"):!now[i+1]?(up[i+1]?"/":"\\"):last>=0&&k!==last&&r<.4?(k>last?"/":"\\"):"";
+        const g=!up[i]?"_":l.p<1?"":!now[i-1]?(up[i-1]?"\\":"/"):!now[i+1]?(up[i+1]?"/":"\\"):last>=0&&k!==last&&r<.4?(k>last?"/":"\\"):"";
         l.set(x,y,tone,1-gone,marks&&g&&gone<.5?g:"",mix(tone,!up[i]?[214,240,226]:[4,14,34],!up[i]?.22:day?.3:.42));
         last=k;
       }

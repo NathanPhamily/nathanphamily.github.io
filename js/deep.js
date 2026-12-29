@@ -48,7 +48,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
   let waves = [], snow = []; // (the water's sines along a row, and the marine snow, see drawWater)
   const tides = createTides(G, sfx);
-  const water = createWater(G), scene = createScene(G, canvas.parentElement);
+  const water = createWater(G, canvas.parentElement), scene = createScene(G, canvas.parentElement);
   let around = []; // (who was just drawn, by their middles, and the way they're going)
   let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
   const shoals = createShoals(G, { others: () => swimmers.map((m) => m.box).filter(Boolean), say: (...a) => say(...a), quiet: () => performance.now() < (say.until || 0), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }) }); // (everyone else who lives down here, in groups)
@@ -959,20 +959,30 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // Route 28 nods to the class of 2028. Boundaries use the same world grid as reef.js.
   const PRESS = matchMedia("(hover: none)").matches ? "Tap" : "Click", SUNK = { 1: "this-pond", 2: "michillion", 3: "caleb", 4: "thermistordaq" };
   const habitats = [
-    [0, "Sunlit Shallows", .053, "Four of my projects sank down here. Look for them at stops 2 to 5."],
-    [.13, "Fan Reef", .21, PRESS + " the hologram to swim into This Pond."],
-    [.30, "Kelp Forest", .40, PRESS + " the hologram to swim into MICHILLION."],
-    [.48, "Sunken Arch", .555, PRESS + " the hologram to swim into CALEB."],
-    [.62, "Glow Vents", .67, PRESS + " the hologram to swim into ThermistorDAQ."],
+    [0, "Sunlit Shallows", .053, "Four of my projects sank down here. " + PRESS + " a gold diamond on the map to swim to one."],
+    [.13, "Fan Reef", .21, "This pond is a project too. It's drawn live, right in your browser."],
+    [.30, "Kelp Forest", .40, "MICHILLION: name something in Michigan that nobody else would say."],
+    [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
+    [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
     [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
     [.92, "Lantern Cove", .95, "Open the golden chest, then say hi in the dome."]
   ];
   const nav = document.createElement("nav");
   nav.className = "dive-nav";
   nav.setAttribute("aria-label", "Underwater route 28");
-  const picker = document.createElement("select");
-  picker.setAttribute("aria-label", "Choose a dive stop");
-  habitats.forEach(([, name], i) => picker.add(new Option("0" + (i + 1) + "  " + name, i)));
+  // The way down, as a map: every stop on one line, a diamond for each project, and a marker where you are
+  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Abyss", 6: "Cove" };
+  route.className = "route";
+  route.append(...habitats.map(([, name], i) => {
+    const li = document.createElement("li"), b = document.createElement("button"), id = SUNK[i], title = id && wrecks.list.find((w) => w.id === id).name;
+    b.type = "button"; b.dataset.stop = i; if (id) b.dataset.to = id;
+    b.setAttribute("aria-label", `Stop ${i + 1}, ${name}${title ? ": " + title : ""}`);
+    b.innerHTML = `<i></i><span>${title || short[i]}</span>`;
+    b.onclick = () => { if (id) wrecks.wake(id); swimTo(i); };
+    li.append(b);
+    return li;
+  }));
+  const stops = [...route.querySelectorAll("button")];
   const projects = document.createElement("a");
   projects.href = "projects.html";
   projects.textContent = "Projects →";
@@ -984,26 +994,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   resume.target = "_blank";
   resume.rel = "noopener";
   resume.setAttribute("aria-label", "Résumé (PDF, opens in a new tab)");
-  // Straight to each project that sank, with its hologram lit when you get there
-  const sunk = document.createElement("div");
-  sunk.className = "dive-nav__sunk"; sunk.setAttribute("role", "group"); sunk.setAttribute("aria-label", "Swim to a project");
-  for (const [stop, id] of Object.entries(SUNK)) {
-    const b = document.createElement("button");
-    b.type = "button"; b.dataset.to = id; b.textContent = wrecks.list.find((w) => w.id === id).name;
-    b.onclick = () => { wrecks.wake(id); swimTo(+stop); };
-    sunk.append(b);
-  }
-  nav.append(picker, sunk, projects, resume);
+  nav.append(route, projects, resume);
   view.append(nav);
-  picker.addEventListener("change", () => swimTo(+picker.value));
+  // How far down the middle of the view is at each stop
+  const stopAt = (stop, H, height) => Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
   function swimTo(stop) {
     const {H} = depthAt(), height = G.H || view.clientHeight;
-    const destination = Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
-    window.scrollTo({top: section.offsetTop + destination, behavior: reduceMotion.matches ? "instant" : "smooth"});
+    window.scrollTo({top: section.offsetTop + (stop === habitats.length - 1 ? H - height : stopAt(stop, H, height)), behavior: reduceMotion.matches ? "instant" : "smooth"});
   }
   const habitatAt = f => Math.max(0, habitats.findLastIndex(([limit]) => f >= limit));
   let currentStop = -1, shining = null;
-  if(hint) hint.textContent = habitats[0][3];
   let area = "", areaNext = "", areaT = 0;
   function banner(name,stop=currentStop) {
     if (!bannerEl) return;
@@ -1051,13 +1051,17 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         say.until = 0;
       }
       currentStop = z;
-      picker.value = z;
-      if(hint && !(say.until > performance.now())) hint.textContent = habitats[z][3];
+      stops.forEach((b, i) => { i === z ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
+      if(!(say.until > performance.now())) { quiet = Math.max(quiet, performance.now() + 9000); speak(habitats[z][3], 7000); }
     }
     const m = Math.round(meters(f, f0, 1 - f0) / 10) * 10;
     gauge.style.setProperty("--p", p.toFixed(4));
     gauge.querySelector("b").textContent = `${m.toLocaleString()} m`;
-    gauge.querySelector("i").textContent = "0" + (z+1) + " / 07";
+    // (and where that is on the map, part of the way from one stop to the next)
+    let n = 0;
+    const at = stops.map((_, i) => i === 6 ? H - G.H : stopAt(i, H, G.H));
+    while (n < 5 && top >= at[n + 1]) n++;
+    route.style.setProperty("--at", ((n + Math.max(0, Math.min(1, (top - at[n]) / Math.max(1, at[n + 1] - at[n])))) / 6).toFixed(4));
     // (the water gets bluer the deeper it goes, then lets up by the seabed)
     const colors=isLight()?WATER.light:WATER.dark;
     view.style.background="linear-gradient("+colors+") 0 "+(-top)+"px / 100% "+H+"px no-repeat";
@@ -1091,11 +1095,26 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
   }
   function say(line, ms = 3200) {
+    // (what they get up to by themselves is only mentioned now and then; what you did always is)
+    const now = performance.now(), asked = now - touched < 900;
+    if (!hint || !asked && (now < quiet || held)) return;
+    if (!asked) quiet = now + 30000;
+    say.until = now + ms;
+    speak(line, ms + 2400);
+  }
+  // The box at the bottom types out what it says, then gets out of the way of the water
+  const words = hint?.querySelector("span");
+  let typing = 0, resting = 0, touched = -1e9, quiet = performance.now() + 12000;
+  for (const type of ["pointerdown", "keydown"]) section.addEventListener(type, () => { touched = performance.now(); }, true);
+  function speak(line, ms) {
     if (!hint) return;
-    say.until = performance.now() + ms;
-    hint.textContent = line;
-    clearTimeout(say.t);
-    say.t = setTimeout(() => { hint.textContent = habitats[Math.max(0,currentStop)][3]; }, ms);
+    clearInterval(typing); clearTimeout(resting);
+    hint.classList.add("is-on");
+    let n = reduceMotion.matches ? line.length : 0;
+    const show = () => { words.innerHTML = ""; words.append(line.slice(0, n)); const rest = document.createElement("s"); rest.textContent = line.slice(n); words.append(rest); };
+    show();
+    if (n < line.length) typing = setInterval(() => { n += 2; show(); if (n >= line.length) clearInterval(typing); }, 28);
+    resting = setTimeout(() => hint.classList.remove("is-on"), ms);
   }
   const CODE = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
   let typed = [];
@@ -1508,7 +1527,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (reduceMotion.matches) { stepAbyss(top, H); for (let i = 0; i < 12; i++) roomy(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); secrets.still(top); } // (no ticking then, so it keeps up here)
     G.clear();
     wrecks.draw(top, H);
-    if (wrecks.on !== shining) { shining = wrecks.on; for (const b of sunk.children) b.classList.toggle("is-here", b.dataset.to === shining?.id); }
+    if (wrecks.on !== shining) { shining = wrecks.on; for (const b of stops) if (b.dataset.to) b.classList.toggle("is-here", b.dataset.to === shining?.id); }
     nest.draw(top, tick);
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
     const tide = tick + sub; // (time between ticks too, so the water glides; it stands still with reduced motion)
@@ -1711,7 +1730,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const p = depthAt().p;
     if (!section.hidden) waterDepth(Math.max(.001, p));
     drawGauge(top, H, p);
-    if (hint) hint.style.opacity = p > 0.97 ? "0" : "1";
     // (the view shakes by being laid over itself, a little to one side)
     if (quake) {
       const t2 = tick + sub, dx = Math.sin(t2 * 2.9) * quake * 0.5, dy = Math.cos(t2 * 3.7) * quake * 0.5;
@@ -1774,7 +1792,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     scrollTo({ top: section.offsetTop + spot * (section.offsetHeight - G.H), behavior: "instant" });
     if (!reduceMotion.matches) for (let i = 0; i < 6; i++) burst([G.W * (0.1 + i * 0.15), G.H * (0.2 + Math.random() * 0.6), 60, 20], 9, depthAt().top);
     draw(); start();
-    (spot > 0.97 ? door : wrecks.list.find((w) => w.id === from)?.link || picker).focus({ preventScroll: true });
+    (spot > 0.97 ? door : wrecks.list.find((w) => w.id === from)?.link || stops[Math.max(0, currentStop)]).focus({ preventScroll: true });
     from = null;
   });
   window.addEventListener("popstate", () => { if (from && section.hidden && !inPage()) document.dispatchEvent(new Event("underwater")); });

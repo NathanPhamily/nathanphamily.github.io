@@ -25,7 +25,7 @@
 
 /* ---------- Smaller plates: stepped corners where the browser can, a lit top and a dark lower edge ---------- */
 .menuKey, .pdf, .entry__go button, .delivery, .card__foot button, .board__layers button,
-.prize, .daydoor, .dive-nav, .dive-nav :is(a, select), .dexlist__tab, .entry__tab, .entry__step, .roll button, .trivia button, .nav #links :is(a, button), .icon-btn {
+.prize, .daydoor, .dexlist__tab, .entry__tab, .entry__step, .roll button, .trivia button, .nav #links :is(a, button), .icon-btn {
   corner-shape: notch;
 }
 .menuKey, .delivery { border-radius: 5px; box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent); }
@@ -34,7 +34,7 @@
 .card__foot button, .board__layers button { border-radius: 4px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 13%, transparent); }
 .board__layers button[aria-pressed="true"] { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 20%, transparent); }
 .prize, .daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
-.dive-nav, .dive-nav :is(a, select) { border-radius: 5px; }
+
 .nav #links :is(a, button), .dexlist__tab { border-radius: 4px; }
 .pdf { border-radius: 5px; }
 

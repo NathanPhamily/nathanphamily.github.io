@@ -3,6 +3,7 @@
 // swimming up to one (or pointing, tabbing or tapping) powers it up to shine a hologram of the project;
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
+import { show } from "./holo-art.js";
 import { seats } from "./reef.js?v=1232";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
@@ -11,11 +12,12 @@ import { sfx } from "./sound.js";
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const noise = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.floor(v); };
 const PAD = 44, TOUCH = matchMedia("(hover: none)");
+// line: what it does; tags: what it's made with; made, extra: what its hologram is drawn from
 const INFO = {
-  "this-pond": { line: "An ASCII pond drawn on Canvas" },
-  caleb: { line: "Automatic braking prototype", src: "assets/caleb-photo.webp" },
-  michillion: { line: "Daily Michigan trivia game", src: "assets/michillion-question.webp" },
-  thermistordaq: { line: "A two-layer STM32 board layout", src: "assets/thermistordaq-top.webp" },
+  "this-pond": { line: "A pond typed out in characters, drawn live in your browser", tags: ["Canvas", "JavaScript"] },
+  caleb: { line: "Hears something closing in too fast and calls the brakes", tags: ["Arduino", "Digital logic", "Sensors"], src: "assets/caleb-photo.webp" },
+  michillion: { line: "A daily Michigan trivia game where rare answers go farther", tags: ["Canvas", "Coming soon"], src: "assets/michillion-question.webp", made: "assets/michillion-street.webp", dye: 0.55, extra: "assets/michillion-squirrel.webp" },
+  thermistordaq: { line: "Reads a temperature sensor and sends it over the CAN bus", tags: ["Altium", "PCB design", "STM32"], src: "assets/thermistordaq-top.webp", made: "assets/thermistordaq-top.webp", dye: 1 },
 };
 
 export function createWrecks(view, G, { calm, light, leave }) {
@@ -28,7 +30,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     deck.append(canvas);
     link.className = "wreck"; link.href = `projects.html#${id}`; link.hidden = true; link.dataset.wreck = id;
     link.setAttribute("aria-label", `${name}: ${INFO[id].line}. Open this project`);
-    link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open &gt;</em></span>`;
+    link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open</em></span>`;
     view.append(link);
     const w = { id, art, canvas, ctx: canvas.getContext("2d"), link, name, no, ...INFO[id], g: createGrid(canvas, ["line"], { crisp: true, letters: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), box: null, on: false, at: -1e9, p: 0, painted: -1e9, shown: -1 };
     w.def = { w: art.w, h: art.h, parts: [1], pad: 30, draw(g, st) { art.draw(g, st); if (st.p < 1) { const a = (light() ? 0.26 : 0.36) * (1 - st.p); g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(${light() ? "28, 84, 128" : "12, 40, 80"}, ${a})`; g.fillRect(-60, -60, art.w + 120, art.h + 120); } } };
@@ -38,14 +40,14 @@ export function createWrecks(view, G, { calm, light, leave }) {
     return w;
   });
 
-  /* ---------- The hologram: the project's picture, tinted and scanned, over a card with its name ---------- */
+  /* ---------- The hologram: the project at work (js/holo-art.js), over a card with its name ---------- */
   const beam = document.createElement("canvas"), holo = document.createElement("div");
   beam.className = "holo-beam"; holo.className = "holo"; holo.hidden = beam.hidden = true;
   for (const e of [beam, holo]) e.setAttribute("aria-hidden", "true");
-  holo.innerHTML = '<canvas></canvas><p><small></small><b></b><span></span><em></em></p>';
+  holo.innerHTML = '<canvas></canvas><div class="holo__text"><p><small></small><b></b></p><span></span><ul></ul><em></em></div>';
   view.append(beam, holo);
   const pic = holo.firstChild, pg = pic.getContext("2d"), bg = beam.getContext("2d");
-  let on = null, hold = 0, going = false, tint = null, tintAt = 0;
+  let on = null, hold = 0, going = false;
   const pictures = {};
   function picture(w) {
     if (!w.src) {
@@ -60,37 +62,41 @@ export function createWrecks(view, G, { calm, light, leave }) {
   const size = (i) => [i.naturalWidth || i.width, i.naturalHeight || i.height];
   // (as much of the picture as fills the frame)
   const cover = (g, img, x, y, w, h) => { const [iw, ih] = size(img), s = Math.max(w / iw, h / ih); g.drawImage(img, (iw - w / s) / 2, (ih - h / s) / 2, w / s, h / s, x, y, w, h); };
-  function tinted(w, W, H) {
-    const img = picture(w), now = performance.now();
-    if (!img) return null;
-    if (tint?.for === w.id && tint.width === W && (w.src || now - tintAt < 90)) return tint;
-    if (!tint || tint.width !== W || tint.height !== H) tint = Object.assign(document.createElement("canvas"), { width: W, height: H });
-    tint.for = w.id; tintAt = now;
-    const g = tint.getContext("2d");
-    g.globalCompositeOperation = "source-over"; cover(g, img, 0, 0, W, H);
-    g.globalCompositeOperation = "color"; g.fillStyle = "#36a4f0"; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = "soft-light"; g.fillStyle = "#7fd0ff"; g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = "source-over";
-    return tint;
+  // What it's made of, dyed the colour of its light once
+  const dyed = {};
+  function dye(src, much) {
+    const img = pictures[src] ||= Object.assign(new Image(), { decoding: "async", src });
+    if (dyed[src] || !img.complete || !img.naturalWidth) return dyed[src] || null;
+    const c = dyed[src] = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    if (much) { g.globalAlpha = much; g.globalCompositeOperation = "color"; g.fillStyle = "#36a4f0"; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = "soft-light"; g.fillStyle = "#7fd0ff"; g.fillRect(0, 0, c.width, c.height); }
+    return c;
   }
+  const kit = (w) => ({ img: w.made && dye(w.made, w.dye), extra: w.extra && dye(w.extra, 0), live: () => picture(w) });
   const tick = () => (calm() ? 30 : performance.now() / 83);
 
+  // One frame of it, drawn aside and then thrown up a strip at a time
+  const film = document.createElement("canvas"), fg = film.getContext("2d");
+  function shoot(w, W, H, now) {
+    if (film.width !== W || film.height !== H) { film.width = W; film.height = H; }
+    const z = W / 500;
+    fg.setTransform(z, 0, 0, z, 0, 0); fg.globalAlpha = 1;
+    show[w.id](fg, 500, H / z, calm() ? 3 : Math.max(0, now - w.at) / 1000, kit(w));
+  }
   function scan(g, w, W, H, now, wild = 1) {
-    const src = tinted(w, W, H);
-    g.fillStyle = "#04253a"; g.fillRect(0, 0, W, H);
-    if (!src) return;
+    if (now - w.shot > 40 || !(w.shot > 0)) { w.shot = now; shoot(w, W, H, now); }
     const still = calm(), beat = Math.floor(now / 90);
-    if (still) g.drawImage(src, 0, 0);
+    if (still || wild < 2) g.drawImage(film, 0, 0);
     else for (let y = 0; y < H; y += 6) {
-      // (now and then a strip of it slips sideways)
+      // (strips of it slip sideways while it's finding its focus)
       const slip = noise(beat + Math.floor(y / 18) * 7) > 1 - 0.05 * wild ? (noise(beat * 3 + y) - 0.5) * 26 * wild : 0;
-      g.drawImage(src, 0, y, W, Math.min(6, H - y), slip, y, W, Math.min(6, H - y));
+      g.drawImage(film, 0, y, W, Math.min(6, H - y), slip, y, W, Math.min(6, H - y));
     }
-    g.fillStyle = "rgba(2, 22, 40, .38)";
-    for (let y = still ? 0 : Math.floor(now / 60) % 4; y < H; y += 4) g.fillRect(0, y, W, 1.6);
+    g.fillStyle = "rgba(2, 22, 40, .17)";
+    for (let y = still ? 0 : Math.floor(now / 60) % 4; y < H; y += 4) g.fillRect(0, y, W, 1.4);
     if (still) return;
-    const band = ((now / 1500) % 1.3) * H;
-    const s = g.createLinearGradient(0, band - H * 0.2, 0, band); s.addColorStop(0, "rgba(150, 246, 255, 0)"); s.addColorStop(1, "rgba(190, 252, 255, .34)");
+    const band = ((now / 2600) % 1.5) * H;
+    const s = g.createLinearGradient(0, band - H * 0.2, 0, band); s.addColorStop(0, "rgba(150, 246, 255, 0)"); s.addColorStop(1, "rgba(190, 252, 255, .16)");
     g.fillStyle = s; g.fillRect(0, band - H * 0.2, W, H * 0.2);
   }
 
@@ -113,7 +119,9 @@ export function createWrecks(view, G, { calm, light, leave }) {
     if (on) off(on, true);
     on = w; w.on = true; w.auto = false; w.link.classList.add("is-lit"); w.at = performance.now(); w.painted = -1e9;
     const [small, name, line, open] = holo.querySelectorAll("small, b, span, em");
-    small.textContent = w.no; name.textContent = w.name; line.textContent = w.line; open.textContent = TOUCH.matches ? "Tap to open >" : "Click to open >";
+    small.textContent = w.no; name.textContent = w.name; line.textContent = w.line; open.textContent = "Open project";
+    holo.querySelector("ul").replaceChildren(...w.tags.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+    w.shot = 0;
     holo.hidden = beam.hidden = false; holo.classList.remove("is-on"); void holo.offsetWidth; holo.classList.add("is-on");
     picture(w);
     sfx("power");
@@ -182,14 +190,16 @@ export function createWrecks(view, G, { calm, light, leave }) {
   }
   const card = { x: 0, y: 0, w: 0, h: 0, fx: 0, fy: 0 };
   function place(w) {
-    const small = G.W < 760, W = Math.min(G.W - 28, small ? 264 : clamp(G.W * 0.225, 290, 370)), ph = Math.round(W * (G.H < 700 ? 0.5 : 0.64));
+    const small = G.W < 760, W = Math.min(G.W - 28, small ? 264 : clamp(G.W * 0.25, 310, 410)), ph = Math.round(W * (G.H < 700 ? 0.5 : 0.62));
     if (holo.offsetWidth !== Math.round(W) || pic.clientHeight !== ph) { holo.style.width = Math.round(W) + "px"; pic.style.height = ph + "px"; pic.width = Math.round(W * 1.5); pic.height = Math.round(ph * 1.5); }
     const h = holo.offsetHeight, fx = w.box[0] + w.art.from[0] * w.z, fy = w.box[1] + w.art.from[1] * w.z, right = G.W - (small ? 14 : 90);
-    let x = clamp(fx - W / 2, 14, right - W), y = fy - 46 - h, roof = G.W <= 1000 ? 124 : 72;
+    let x = clamp(fx - W / 2, 14, right - W), y = fy - 46 - h, roof = G.W <= 1000 ? 134 : 92;
     // (no room above it: beside it, or as high as it goes)
-    if (y < roof) { const r = w.box[0] + w.w + 26, l = w.box[0] - W - 26; if (r + W < right) { x = r; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else if (l > 14) { x = l; y = clamp(fy - h * 0.62, 72, G.H - h - 70); } else y = roof; }
+    if (y < roof) { const r = w.box[0] + w.w + 26, l = w.box[0] - W - 26; if (r + W < right) { x = r; y = clamp(fy - h * 0.62, 92, G.H - h - 70); } else if (l > 14) { x = l; y = clamp(fy - h * 0.62, 92, G.H - h - 70); } else y = roof; }
+    // (it floats)
+    if (!calm()) y += Math.sin(performance.now() / 700) * 3;
     Object.assign(card, { x, y, w: W, h, fx, fy });
-    holo.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    holo.style.transform = `translate(${Math.round(x)}px, ${y.toFixed(1)}px)`;
   }
   function shineBeam(now, p) {
     const { x, y, w, h, fx, fy } = card, side = fx < x || fx > x + w, bx = Math.floor(Math.min(x, fx) - 6), by = Math.floor(Math.min(y, fy) - 6), W = Math.ceil(Math.max(x + w, fx) + 6 - bx), H = Math.ceil(Math.max(y + h, fy) + 6 - by);
@@ -219,7 +229,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
       const named = w.seen && y < G.H - 64 && y + w.h > 70;
       if (w.link.hidden === named) w.link.hidden = !named;
       if (named) { const [x, v, a, b] = w.art.body.map((n) => n * w.z); Object.assign(w.link.style, { width: a + "px", height: b + "px", transform: `translate(${Math.round(w.x + x)}px, ${Math.round(y + v)}px)` }); }
-      w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 178 : 124)); // (its tag hangs under it rather than behind the bar)
+      w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 190 : 140)); // (its tag hangs under it rather than behind the bar)
       w.canvas.style.visibility = w.seen ? "" : "hidden";
       if (!near && w.on) off(w);
       if (!w.seen) continue;
@@ -297,7 +307,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
         g.fillStyle = `rgba(3, 26, 48, ${0.75 * u})`; g.fillRect(0, 0, W, H);
         g.save(); g.beginPath(); g.rect(x, y, a, b); g.clip(); g.translate(x, y);
         const s = 1 + u * 0.35; g.translate(a / 2, b / 2); g.scale(s, s); g.translate(-a / 2, -b / 2);
-        const src = tinted(w, pic.width, pic.height); if (src) cover(g, src, 0, 0, a, b);
+        const src = film; if (src.width) cover(g, src, 0, 0, a, b);
         g.restore(); lines(g, x, y, a, b, now, 0.4); rush(g, W, H, e, u);
         g.strokeStyle = "#9df6ff"; g.lineWidth = 3; g.strokeRect(x, y, a, b);
         const flash = clamp((u - 0.72) / 0.28); if (flash) { g.fillStyle = `rgba(206, 253, 255, ${flash * 0.9})`; g.fillRect(0, 0, W, H); }
@@ -308,7 +318,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
         g.globalAlpha = 1 - gone;
         if (a > 1) {
           g.save(); g.beginPath(); g.rect(x, y, a, b); g.clip();
-          const src = tinted(w, pic.width, pic.height); if (src) cover(g, src, x, y, a, b);
+          const src = film; if (src.width) cover(g, src, x, y, a, b);
           if (real) { g.globalAlpha = (1 - gone) * clamp(u / 0.7); cover(g, real, x, y, a, b); }
           g.restore(); lines(g, x, y, a, b, now, 0.35 * (1 - clamp(u / 0.7)));
           g.strokeStyle = `rgba(157, 246, 255, ${1 - clamp(u / 0.8)})`; g.lineWidth = 3; g.strokeRect(x, y, a, b);

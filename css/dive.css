@@ -1,37 +1,57 @@
 /* A single world 9½ viewports deep, anchored to the small viewport on mobile. */
 .deep[data-deep]{height:950vh;height:950svh;--dive-glass:rgba(5,33,55,.9);--dive-text:#effff8;--dive-maize:#ffde7e}
-.dive-nav{position:absolute;top:max(env(safe-area-inset-top),.8rem);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 1rem);padding:.16rem;border:1px solid #b2f4eb57;box-shadow:0 2px 10px #021e322c;background:var(--dive-glass);color:var(--dive-text);border-radius:10px;font:500 clamp(.75rem,1.15vw,.875rem)/1 var(--mono);z-index:4}
-.dive-nav a,.dive-nav select{color:inherit;min-height:44px;font:inherit;border-radius:6px}
-.dive-nav a{display:flex;align-items:center;white-space:nowrap;text-decoration:none;padding:0 clamp(.38rem,1.5vw,1rem)}
-.dive-nav__sunk{display:flex;gap:.15rem;margin-inline:.35rem}
-.dive-nav__sunk button{min-height:44px;padding:0 clamp(.4rem,.9vw,.75rem);border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
-.dive-nav__sunk button:hover{background:#215973}
-.dive-nav__sunk button.is-here{background:var(--dive-maize);color:#0b2c42}
-.dive-nav a:not(.back-pond){font-weight:700;color:#a9dcff}
-.dive-nav select{min-width:0;text-overflow:ellipsis;background:#113e58;color:var(--dive-maize);cursor:pointer;border:0;padding:0 .3rem}
-.dive-nav :is(a,select):hover{background:#215973}
-.dive-nav :focus-visible{outline:2px solid var(--dive-maize);outline-offset:1px}
-.deep .deep__hint{bottom:max(env(safe-area-inset-bottom),1rem);font-size:clamp(.72rem,1vw,.83rem);background:var(--dive-glass);color:var(--dive-text);border:1px solid #becfd456;border-radius:7px;padding:.55rem .85rem;line-height:1.5}
-.deep .deep__banner{top:.9rem;min-width:0;z-index:2;background:var(--dive-glass);border:1px solid var(--dive-maize);box-shadow:inset 0 0 0 3px #0e3b51,inset 0 0 0 4px #96ddd957;color:var(--dive-text);padding:.55rem 1rem .65rem}
-.deep .deep__banner small{color:var(--dive-maize);margin-bottom:3px}
-.deep .deep__banner b{font-size:.84rem}
-.deep__track::after{position:absolute;content:"";inset:0 0 auto;width:2px;height:calc(var(--p) * 100%);background:var(--dive-maize)}
-.deep .deep__mark{gap:.15rem}
-.deep .deep__mark b,.deep .deep__mark i{font-size:.72rem;border-radius:3px;color:var(--dive-text);background:var(--dive-glass);padding:.25rem .35rem}
-.deep .deep__mark i{color:var(--dive-maize)}
-.deep .deep__mark::before{background:var(--dive-maize);margin-left:.2rem}
-@media(max-width:460px){
-  .dive-nav a{padding-inline:.35rem}
-  .dive-nav select{padding-inline:.15rem}
-}
-@media(max-width:1340px){.deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 56px)}}
+/* The bar, the message box, the gauge and the place signs, in the same box as everything on Home */
+.dive-nav,.deep .deep__hint,.deep .deep__banner{box-sizing:border-box;color:var(--text);background:color-mix(in oklab,var(--bg) 95%,transparent);border:3px solid var(--text);border-radius:11px;box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 5px color-mix(in oklab,var(--ink-wooper) 70%,transparent);font-family:var(--mono)}
+.dive-nav{position:absolute;top:max(env(safe-area-inset-top),.8rem);left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:.3rem;width:min(66rem,100% - 1.6rem);padding:.45rem .6rem;font-size:.84rem}
+.dive-nav a{display:flex;align-items:center;flex:none;min-height:44px;padding:0 .75rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;border-radius:5px;corner-shape:notch}
+.dive-nav a:hover{background:color-mix(in srgb,var(--ink-wooper) 26%,transparent)}
+.dive-nav :focus-visible{outline:3px solid var(--focus);outline-offset:0}
+/* The map: a line with a stop at each place, filled as far as you've come */
+.route{--at:0;position:relative;flex:1;display:grid;grid-template-columns:repeat(7,1fr);margin:0;padding:0;list-style:none}
+.route::before,.route::after{content:"";position:absolute;top:12px;left:7.143%;width:85.714%;height:4px;background:color-mix(in srgb,var(--text) 26%,var(--bg))}
+.route::after{background:var(--ink-wooper);transform:scaleX(var(--at));transform-origin:0 50%}
+.route button{position:relative;z-index:1;display:grid;justify-items:center;align-content:start;gap:4px;width:100%;min-height:44px;padding:5px 2px 2px;font:600 .76rem/1.2 var(--mono);color:var(--text);background:none;border:0;border-radius:5px;corner-shape:notch;cursor:pointer;white-space:nowrap}
+.route i{box-sizing:border-box;width:12px;height:12px;margin:3px;background:var(--bg);border:3px solid var(--text);border-radius:50%;transition:scale .15s}
+.route [data-to] i{width:16px;height:16px;margin:1px;background:#ffd45e;border-radius:3px;rotate:45deg}
+.route [data-to]{font-weight:700}
+.route button:hover i{scale:1.25}
+.route button:hover{background:color-mix(in srgb,var(--ink-wooper) 22%,transparent)}
+.route [aria-current] i{background:var(--ink-wooper);outline:3px solid color-mix(in oklab,var(--ink-wooper) 45%,transparent);outline-offset:1px}
+.route [data-to][aria-current] i{background:#ffd45e}
+.route [aria-current] span{padding:1px 6px;margin-top:-1px;color:var(--bg);background:var(--text);border-radius:3px;corner-shape:notch}
+.deep .deep__hint{bottom:max(env(safe-area-inset-bottom),1.1rem);z-index:3;width:min(38rem,100% - 2rem);max-width:none;min-height:4rem;padding:.95rem 2.6rem .95rem 1.25rem;font-size:.95rem;line-height:1.5;text-align:left;text-wrap:pretty;opacity:0;translate:0 1rem;transition:opacity .25s,translate .25s}
+.deep .deep__hint.is-on{opacity:1;translate:0 0}
+.deep__hint s{text-decoration:none;visibility:hidden}
+.deep__hint::after{content:"";position:absolute;right:1.15rem;bottom:.95rem;border:6px solid transparent;border-top:8px solid var(--ink-red);border-bottom:0;animation:nudge .9s steps(2,jump-none) infinite}
+.deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 78px);z-index:3;min-width:0;padding:.6rem 1.15rem .7rem;opacity:0;translate:-120% 0;transition:translate .42s cubic-bezier(.2,.9,.3,1.1),opacity .2s}
+.deep .deep__banner.is-on{opacity:1;translate:0 0}
+.deep .deep__banner small{color:var(--muted);font-size:.7rem;letter-spacing:.04em;margin-bottom:2px}
+.deep .deep__banner b{font:400 1.45rem/1.1 var(--serif-display);letter-spacing:-.02em}
+/* The gauge: a glass tube that fills on the way down */
+.deep .deep__gauge{width:12px}
+.deep .deep__track{overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,transparent);border:2px solid var(--text);border-radius:7px;box-shadow:0 0 0 2px color-mix(in srgb,var(--bg) 80%,transparent)}
+.deep .deep__track::after{position:absolute;content:"";inset:0;background:var(--ink-wooper);transform:scaleY(var(--p));transform-origin:50% 0}
+.deep .deep__track span{z-index:1;right:0;width:5px;height:2px;background:var(--text)}
+.deep .deep__mark{right:18px;gap:0}
+.deep .deep__mark::before{position:static;translate:none;width:0;height:0;margin:0;border:6px solid transparent;border-left:8px solid var(--text);border-right:0;border-radius:0;background:none}
+.deep .deep__mark b{margin:0;padding:.3rem .5rem;font:700 .8rem/1.2 var(--mono);color:var(--text);background:var(--bg);border:2px solid var(--text);border-radius:5px;corner-shape:notch}
 @media(max-width:1000px){
-  .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 108px);translate:0 -260%;transition:opacity .23s,translate .3s;opacity:0}
-  .deep .deep__banner.is-on{translate:0 0;opacity:1}
-  .deep .deep__mark i{display:none}
-  .deep .deep__mark b{font-size:.65rem}
+  .dive-nav{flex-wrap:wrap;justify-content:space-between;gap:.1rem;width:min(44rem,100% - 1.2rem)}
+  .route{order:9;flex:1 0 100%}
+  .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 126px)}
 }
-@media(prefers-reduced-motion:reduce){.deep .deep__banner,.deep .deep__hint{transition:none}}
+@media(max-width:1000px){.deep__view:has(>.holo:not([hidden])) .deep__banner{opacity:0}}
+/* (on a phone only the place you're at has room for its name) */
+@media(max-width:700px){
+  .route button span{position:absolute;top:28px;visibility:hidden}
+  .route [aria-current] span{visibility:visible}
+  .route li:first-child span{left:0}.route li:last-child span{right:0}
+  .dive-nav{font-size:.8rem}.dive-nav a{padding:0 .6rem}
+  .deep .deep__hint{font-size:.86rem;padding:.8rem 2.2rem .8rem 1.05rem}
+  .deep .deep__banner b{font-size:1.25rem}
+  .deep .deep__mark{flex-direction:row-reverse;align-items:center}
+}
+@media(prefers-reduced-motion:reduce){.deep .deep__banner,.deep .deep__hint,.route i{transition:none}.deep__hint::after{animation:none}}
 /* The seabed is the bottom of the dive: the page below it is only there once you've left the water
    (by the cove's door or a link, see js/deep.js). The menu can still be opened with its keys */
 .deep-in .deep:not([hidden])~:is(.sky-band,main,.footer){display:none}
@@ -59,38 +79,37 @@
 .deep .wrecks canvas{position:absolute;top:0}
 .wreck{position:absolute;left:0;top:0;z-index:3;border-radius:14px;pointer-events:none}
 .wreck:focus{outline:none}
-.wreck__tag{position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0;display:flex;align-items:baseline;gap:.5rem;padding:.6rem .8rem;white-space:nowrap;pointer-events:auto;background:#04233aeb;color:#fff;border:1px solid #6fe3f5;border-radius:5px;corner-shape:notch;box-shadow:0 0 18px #46dcff73;font:500 .82rem/1.3 var(--mono)}
-.wreck__tag::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:16px;background:#6fe3f5}
+.wreck__tag{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;display:flex;align-items:center;gap:.6rem;min-height:44px;box-sizing:border-box;padding:0 .5rem 0 .85rem;white-space:nowrap;pointer-events:auto;background:#052a44f5;color:#fff;border:3px solid #9df6ff;border-radius:6px;corner-shape:notch;font:500 .82rem/1.3 var(--mono)}
+.wreck__tag::after{content:"";position:absolute;left:50%;top:calc(100% + 3px);translate:-50% 0;border:7px solid transparent;border-top:9px solid #9df6ff;border-bottom:0}
 .wreck.is-low .wreck__tag{bottom:auto;top:calc(100% + 14px)}
-.wreck.is-low .wreck__tag::after{top:-16px}
+.wreck.is-low .wreck__tag::after{top:auto;bottom:calc(100% + 3px);rotate:180deg}
 .wreck__tag small{color:#8fdcf0;font-size:.74rem}
-.wreck__tag em{font-style:normal;font-weight:700;color:var(--dive-maize)}
+.wreck__tag em{padding:.3rem .55rem;font-style:normal;font-weight:800;color:#2b1c00;background:#ffd45e;border-radius:3px;corner-shape:notch}
 .wreck__tag:hover{background:#0e4564;border-color:#fff}
 .wreck.is-lit .wreck__tag{visibility:hidden}
 .wreck:focus-visible{outline:3px solid var(--dive-maize);outline-offset:4px}
 .deep .deep__view>.holo-beam{position:absolute;left:0;top:0;z-index:2;pointer-events:none;mix-blend-mode:screen;filter:none}
-.holo{--holo:#9df6ff;position:absolute;left:0;top:0;z-index:3;box-sizing:border-box;padding:9px;cursor:pointer;background:#04233af2;color:#dffcff;font:500 .8rem/1.4 var(--mono);transform-origin:50% 100%;
-  border:1px dashed #6fe3f5a6;box-shadow:0 0 26px #46dcff59,inset 0 0 22px #46dcff26}
+.holo{--holo:#9df6ff;position:absolute;left:0;top:0;z-index:3;box-sizing:border-box;cursor:pointer;background:#052a44f5;color:#e6fdff;font:500 .82rem/1.45 var(--mono);transform-origin:50% 100%;border:3px solid var(--holo);border-radius:7px;corner-shape:notch;filter:drop-shadow(0 10px 22px #00131f80)}
 .holo[hidden],.holo-beam[hidden]{display:none!important}
-.holo::before,.holo::after{content:"";position:absolute;inset:-4px;pointer-events:none;--c:var(--holo);
-  background:linear-gradient(var(--c),var(--c)) 0 0/16px 3px,linear-gradient(var(--c),var(--c)) 0 0/3px 16px,linear-gradient(var(--c),var(--c)) 100% 0/16px 3px,linear-gradient(var(--c),var(--c)) 100% 0/3px 16px,linear-gradient(var(--c),var(--c)) 0 100%/16px 3px,linear-gradient(var(--c),var(--c)) 0 100%/3px 16px,linear-gradient(var(--c),var(--c)) 100% 100%/16px 3px,linear-gradient(var(--c),var(--c)) 100% 100%/3px 16px;background-repeat:no-repeat}
-.holo::after{inset:0;background:repeating-linear-gradient(#9df6ff12 0 1px,transparent 1px 4px)}
-.deep .holo canvas{display:block;width:100%;height:auto}
-.holo p{margin:.55rem .15rem .1rem;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .55rem}
-.holo small{color:#8fdcf0;font-size:.72rem}
-.holo b{font-size:1rem;letter-spacing:.02em;color:#fff}
-.holo span{flex-basis:100%;color:#cdf3fb}
-.holo em{font-style:normal;font-weight:700;color:var(--dive-maize)}
+.deep .holo canvas{display:block;width:100%;height:auto;border-bottom:3px solid var(--holo);border-radius:4px 4px 0 0;corner-shape:notch}
+.holo__text{display:grid;gap:.45rem;padding:.7rem .9rem .85rem}
+.holo p{margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:.6rem}
+.holo b{order:-1;font:400 1.5rem/1.1 var(--serif-display);letter-spacing:-.02em;color:#fff}
+.holo small{color:#9fe4f6;font-size:.76rem;font-weight:700}
+.holo span{text-wrap:pretty}
+.holo ul{display:flex;flex-wrap:wrap;gap:.35rem;margin:0;padding:0;list-style:none}
+.holo li{padding:.12rem .5rem;font-size:.72rem;font-weight:700;color:#052a44;background:#9df6ff;border-radius:3px;corner-shape:notch}
+.holo em{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:.15rem;padding:0 .9rem;font-style:normal;font-weight:800;font-size:.92rem;color:#2b1c00;background:#ffd45e;border-radius:5px;corner-shape:notch;box-shadow:inset 0 2px 0 #fff1c0,inset 0 -4px 0 #d49b2e}
+.holo em::after{content:"";border:6px solid transparent;border-left:9px solid;border-right:0;animation:holo-go .8s steps(2,jump-none) infinite}
+.holo:hover em{background:#ffe28f}
+@keyframes holo-go{to{translate:4px 0}}
 .holo.is-on{animation:holo-on .42s steps(9) both}
-.holo.is-on em{animation:holo-ask 1.3s 1s steps(2,jump-none) infinite}
 @keyframes holo-on{0%{opacity:0;clip-path:inset(48% 0 48% 0)}25%{opacity:.9;clip-path:inset(46% 0 46% 0)}40%{opacity:.25}55%{opacity:1;clip-path:inset(12% 0 12% 0)}70%{opacity:.45}100%{opacity:1;clip-path:inset(-8px)}}
-@keyframes holo-ask{0%,60%{opacity:1}100%{opacity:.8}}
 .holo-swim{position:fixed;inset:0;z-index:90;width:100%;height:100%;pointer-events:auto}
-@media(max-width:760px){.holo{font-size:.74rem;padding:7px}.holo b{font-size:.9rem}}
+@media(max-width:760px){.holo{font-size:.76rem}.holo b{font-size:1.25rem}.holo__text{gap:.35rem;padding:.5rem .7rem .65rem}}
 /* (where the bar's too narrow, the projects get a row of their own) */
-@media(max-width:1000px){.dive-nav{flex-wrap:wrap}.dive-nav__sunk{order:9;flex:1 0 100%;margin:.15rem 0 0;border-top:1px solid #b2f4eb2e}.dive-nav__sunk button{flex:1 0 auto}}
-@media(max-width:760px){.dive-nav select{flex:1 1 0;width:0;min-width:5.5rem}.dive-nav__sunk{gap:0}.dive-nav__sunk button{padding-inline:.3rem}.wreck__tag{font-size:.74rem;padding:.65rem .65rem}}
-@media(prefers-reduced-motion:reduce){.holo.is-on,.holo.is-on em{animation:none}}
+@media(max-width:760px){.wreck__tag{font-size:.74rem}}
+@media(prefers-reduced-motion:reduce){.holo.is-on,.holo em::after{animation:none}}
 /* The way back to the water, on the page */
 .to-water{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;min-height:48px;padding:0 1.35rem;border-radius:6px;corner-shape:notch;background:#0b4a72;color:#eafcff;font:700 .92rem var(--mono);text-decoration:none;white-space:nowrap;box-shadow:inset 0 2px 0 #7fdcec,inset 0 -4px 0 #06304f,0 6px 22px #0008;overflow:clip}
 .to-water[hidden]{display:none}
