@@ -3,6 +3,7 @@
 // default; a choice of day or dusk is kept in localStorage ("theme")
 import { annArbor } from "./weather.js";
 import { timeOfDay, moonAt } from "./sky.js";
+import { bit } from "./bits.js?v=1240";
 
 const root = document.documentElement;
 const toggle = document.querySelector("[data-theme-toggle]");
@@ -58,7 +59,9 @@ function apply() {
 toggle.addEventListener("click", () => {
   mode = NEXT[mode];
   try { mode === "auto" ? localStorage.removeItem("theme") : localStorage.setItem("theme", mode); } catch {}
-  apply();
+  // (the light it's leaving goes down as the one it's going to comes up, and the page turns over behind them)
+  const night = (m) => (m === "auto" ? time === "night" : m === "dark");
+  if (!bit("sky", document.documentElement, { mid: apply, at: { to: night(mode) ? "moon" : "sun", was: root.dataset.theme === "light" ? "sun" : "moon" } })) apply();
 });
 
 // Checking Ann Arbor's sky when the forecast answers, then every minute

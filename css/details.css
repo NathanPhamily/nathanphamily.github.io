@@ -26,9 +26,6 @@
 #pond-tip span:empty,#pond-tip small:empty{display:none}
 #pond-tip small:not(:empty){line-height:1.5}
 @media(prefers-reduced-motion:reduce){#pond-tip{animation:none}}
-#links .cue-toggle{display:block;cursor:pointer;width:100%;padding:.85rem .7rem;text-align:left;border:0;border-top:1px solid var(--rule);font:inherit;color:var(--text);background:none}
-#links .cue-toggle:hover{background:var(--rule)}
-#links{max-height:calc(100dvh - 5.25rem);overflow:auto}
 #pond-tip{box-shadow:0 5px 15px #00182924;border:1px solid #457083;background:#0b2c43;color:#f1f7ef;padding:10px 14px 10px 63px;min-height:54px;line-height:1.45}
 #pond-tip canvas{width:42px;height:35px}
 #pond-tip::after{background:#0b2c43}
@@ -53,7 +50,3 @@
  @keyframes unfold-note{from{transform:perspective(160px) translateY(12px) rotateX(-83deg);opacity:0}60%{opacity:1}}
 }
 
-#links .mix-control { display:flex; gap:1em; align-items:center; justify-content:space-between; padding:.3em .85em; font-size:14px; }
-#links .mix-control input { width:7em; height:32px; accent-color:currentColor; cursor:pointer; }
-#links .mix-control input:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-#links:popover-open { max-height:85dvh; overflow-y:auto; }

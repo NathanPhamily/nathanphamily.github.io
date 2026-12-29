@@ -146,6 +146,24 @@ const SOUNDS = {
   plunge: () => { hiss(0, 0.3, 3400, 300, 0.42); hiss(0.18, 1.1, 1600, 160, 0.34); for (let i = 0; i < 6; i++) tone(300 + i * 70, 0.34 + i * 0.08, 0.09, { type: "sine", vol: 0.3, to: 700 + i * 110 }); },
   dexopen: () => { hiss(0, 0.42, 420, 3600, 0.4); hiss(0.2, 0.34, 2800, 420, 0.2); hiss(0.27, 0.05, 4200, 1600, 0.34); tone(196, 0.27, 0.22, { type: "triangle", vol: 0.4, to: 392 }); [784, 988, 1318].forEach((f, i) => tone(f, 0.36 + i * 0.06, 0.09, { vol: 0.18 })); hiss(0.48, 0.5, 500, 5600, 0.28, "bandpass"); tone(220, 0.48, 0.5, { type: "triangle", vol: 0.3, to: 880 }); },
   dexshut: () => { hiss(0, 0.45, 5200, 500, 0.26, "bandpass"); tone(880, 0, 0.42, { type: "triangle", vol: 0.28, to: 220 }); hiss(0.46, 0.05, 3000, 900, 0.36); tone(147, 0.46, 0.14, { type: "triangle", vol: 0.45, to: 98 }); },
+  // (the scenes between pages: a letter dropping and opening, brakes, a board humming by, the page falling
+  // into characters, and a curtain going up; the trainer card out of the water, and the camera going down to it)
+  letter: () => { for (let i = 0; i < 4; i++) hiss(i * 0.11, 0.09, 900, 420, 0.3 - i * 0.04, "bandpass"); tone(988, 0.46, 0.34, { type: "sine", vol: 0.2, to: 392 }); hiss(0.78, 0.09, 5200, 2200, 0.24, "bandpass"); hiss(0.9, 0.16, 2600, 6200, 0.2, "bandpass"); [784, 988, 1318].forEach((f, i) => tone(f, 1.02 + i * 0.07, 0.16, { type: "triangle", vol: 0.24 })); },
+  brakes: () => { tone(82, 0, 0.5, { type: "sawtooth", vol: 0.24, to: 147 }); hiss(0, 0.5, 300, 1500, 0.24, "bandpass"); tone(1760, 0.46, 0.28, { type: "sawtooth", vol: 0.07, to: 1240 }); hiss(0.46, 0.34, 4800, 2200, 0.24, "bandpass"); tone(98, 0.8, 0.14, { type: "triangle", vol: 0.5, to: 55 }); },
+  hum: () => { tone(110, 0, 0.9, { type: "sawtooth", vol: 0.16, to: 220 }); [659, 880, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.1 + i * 0.13, 0.07, { vol: 0.12 })); hiss(0.6, 0.45, 600, 4200, 0.24, "bandpass"); },
+  fizz: () => { for (let i = 0; i < 14; i++) tone(520 + ((i * 397) % 1500), i * 0.045, 0.035, { vol: 0.1 }); hiss(0.1, 0.8, 5200, 700, 0.16, "bandpass"); tone(262, 0.62, 0.4, { type: "sine", vol: 0.3, to: 784 }); },
+  curtain: () => { hiss(0, 0.4, 500, 2600, 0.24, "bandpass"); [523, 659, 784, 659, 1046].forEach((f, i) => tone(f, 0.34 + i * 0.1, i === 4 ? 0.4 : 0.1, { vol: 0.2 })); tone(1318, 0.74, 0.4, { type: "triangle", vol: 0.2 }); },
+  rise: () => { hiss(0, 0.4, 420, 3600, 0.4); hiss(0.2, 0.5, 2800, 300, 0.24); tone(294, 0.12, 0.5, { type: "triangle", vol: 0.32, to: 1175 }); tone(1568, 0.66, 0.24, { type: "triangle", vol: 0.24 }); },
+  sink: () => { tone(1175, 0, 0.4, { type: "triangle", vol: 0.24, to: 294 }); hiss(0.36, 0.5, 3400, 260, 0.4); },
+  glide: () => { hiss(0, 1.1, 300, 2200, 0.24, "bandpass"); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.16 + i * 0.16, 0.7, { type: "sine", vol: 0.2 })); hiss(1.0, 0.12, 1400, 300, 0.3); },
+  screen: () => { tone(70, 0, 0.12, { type: "triangle", vol: 0.5 }); tone(2200, 0.05, 0.3, { type: "sine", vol: 0.1, to: 3400 }); hiss(0.04, 0.18, 6000, 2400, 0.14, "highpass"); },
+  screenoff: () => { tone(2600, 0, 0.2, { type: "sine", vol: 0.12, to: 200 }); tone(70, 0.16, 0.1, { type: "triangle", vol: 0.4 }); },
+  // (and the small ones: paper into a tray or off into the sky, a stamp, a branch growing, two things joined)
+  tray: () => { hiss(0, 0.16, 5200, 1800, 0.2, "bandpass"); tone(196, 0.42, 0.09, { type: "triangle", vol: 0.5, to: 110 }); tone(988, 0.5, 0.05, { vol: 0.14 }); tone(1318, 0.56, 0.1, { vol: 0.14 }); },
+  mailoff: () => { hiss(0, 0.09, 5200, 2600, 0.16, "bandpass"); hiss(0.2, 0.4, 900, 5200, 0.26, "bandpass"); tone(523, 0.24, 0.32, { type: "sine", vol: 0.2, to: 1568 }); },
+  thump: () => { tone(165, 0.17, 0.09, { type: "triangle", vol: 0.7, to: 82 }); hiss(0.17, 0.06, 1800, 500, 0.26); },
+  branch: () => [392, 494, 587, 784, 988].forEach((f, i) => tone(f, i * 0.085, 0.09, { type: "triangle", vol: 0.32 })),
+  link: () => { hiss(0, 0.14, 3400, 1600, 0.14, "bandpass"); tone(784, 0.3, 0.05, { vol: 0.2 }); tone(1046, 0.34, 0.18, { type: "triangle", vol: 0.34 }); },
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)
@@ -264,12 +282,14 @@ label();
 
 const options=document.getElementById('links');
 if(options){
+ const group=document.createElement('div');
+ group.className='menu__sound';
  const button=document.createElement('button');
  button.type='button';
  button.className='cue-toggle';
  const describe=()=>{
   button.setAttribute('aria-pressed',String(cues));
-  button.textContent='Button sounds · '+(cues?'On':'Off');
+  button.innerHTML='Button sounds <b>'+(cues?'On':'Off')+'</b>';
  };
  button.onclick=()=>{
   cues=!cues;
@@ -277,13 +297,16 @@ if(options){
   describe();
  };
  describe();
- options.append(button);
+ group.append(button);
  for (const key in levels) {
    const label = document.createElement("label"), slider = document.createElement("input");
    label.className = "mix-control";
    label.textContent = key === "effects" ? "Effects" : "Ambience";
    slider.type = "range"; slider.value = Math.round(levels[key]*100);
+   const fill = () => slider.style.setProperty("--at", slider.value + "%");
+   fill();
    slider.oninput = () => {
+     fill();
      levels[key] = slider.valueAsNumber / 100;
      try { localStorage.setItem("mix-" + key, levels[key]); } catch {}
      if (ac) {
@@ -291,6 +314,7 @@ if(options){
        refresh();
      }
    };
-   label.append(slider); options.append(label);
+   label.append(slider); group.append(label);
  }
+ options.append(group);
 }

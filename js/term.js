@@ -3,6 +3,7 @@
 // to pond.js as a "pond:cmd" event, which answers in e.detail.reply
 import { annArbor, WORDS } from "./weather.js";
 import { setSound, soundOn } from "./sound.js";
+import { onStage } from "./bits.js?v=1240";
 
 const opener = document.querySelectorAll("[data-term-open]");
 const onHome = !!document.querySelector("[data-textbox]");
@@ -158,16 +159,16 @@ input.addEventListener("keydown", (e) => {
 });
 box.addEventListener("click", (e) => {
   const r = box.getBoundingClientRect();
-  if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box.close();
+  if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) stage.shut();
   else if (!getSelection().toString()) input.focus();
 });
 
-function open() {
-  if (box.open) return;
+const stage = onStage(box, "term", () => {
   box.showModal();
   if (!out.childElementCount) print(["Welcome to the pond terminal.", "Type help to see what it can do."], "dim");
   input.focus();
-}
+}, { from: () => [...opener].find((b) => b.offsetWidth) || document.querySelector(".nav"), sounds: ["screen", "screenoff"] }).listen();
+const open = () => stage.open();
 for (const b of opener) b.addEventListener("click", open);
 document.addEventListener("keydown", (e) => {
   const t = e.target;

@@ -34,6 +34,7 @@ function details(el){
  if(el.matches('.menuKey'))return ['Menu','Projects, contact and links'];
 }
 const render=bindHints(tip,details);
+new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-mode']});
 const station=document.querySelector('[data-weather]');
 function clock(){
  if(station&&!preview)station.textContent='Ann Arbor · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+WORDS[reading.kind]:' · offline');

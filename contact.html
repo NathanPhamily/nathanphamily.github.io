@@ -71,17 +71,18 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1233">
-  <link rel="stylesheet" href="css/details.css?v=1232">
-  <link rel="stylesheet" href="css/contact.css?v=1233">
-  <script src="js/scene.js?v=1238"></script>
-  <script src="js/ways.js?v=1238"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1234">
+  <link rel="stylesheet" href="css/style.css?v=1240">
+  <link rel="stylesheet" href="css/details.css?v=1240">
+  <link rel="stylesheet" href="css/intro.css?v=1235">
+  <link rel="stylesheet" href="css/contact.css?v=1240">
+  <script src="js/scene.js?v=1240"></script>
+  <script src="js/scenes.js?v=1240"></script>
+  <script src="js/ways.js?v=1240"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1240">
+  <link rel="stylesheet" href="css/menu.css?v=1240">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-
-  <div class="sky-band sky-band--strip" data-sky-band aria-hidden="true"><canvas></canvas></div>
 
   <header class="nav">
     <div>
@@ -112,23 +113,35 @@
     <a download href="assets/nathan-pham-resume.pdf">Download PDF ↓</a></nav></div>
   </header>
 
-  <main id="main" class="page post">
+  <main id="main" class="post">
     <section class="post__who">
-      <h1>Contact</h1>
-      <p class="post__lead">Hiring, working on something for a hackathon, or just curious how the pond works? Write to me.</p>
-      <div class="mailrow">
-        <a class="mailrow__to" href="mailto:napham@umich.edu" data-email>napham@umich.edu</a>
-        <button class="key" type="button" data-copy hidden>Copy</button>
+      <div class="plate">
+        <h1>Contact</h1>
+        <p class="post__lead">Hiring, working on something for a hackathon, or just curious how the pond works? Write to me.</p>
+        <div class="mailrow">
+          <a class="mailrow__to" href="mailto:napham@umich.edu" data-email>napham@umich.edu</a>
+          <button class="key" type="button" data-copy hidden>Copy</button>
+        </div>
       </div>
-      <p class="post__said" data-said role="status" aria-atomic="true"></p>
-      <ul class="post__links">
-        <li><a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v6M8 7v.5M12 17v-6M12 13q0-2 2.5-2T17 13v4"/></svg></i><span><b>LinkedIn</b><small>My profile</small></span><em aria-hidden="true">↗</em></a></li>
-        <li><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12M6 14q12 0 12-6"/><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="6" r="2"/></svg></i><span><b>GitHub</b><small>The code behind this pond</small></span><em aria-hidden="true">↗</em></a></li>
-        <li><a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6M14 3v4h4"/></svg></i><span><b>Résumé</b><small>PDF</small></span><em aria-hidden="true">↗</em></a></li>
-      </ul>
-      <p class="post__foot"><a class="vcf" download="nathan-pham.vcf" href="assets/nathan-pham.vcf">Download contact card (.vcf)</a><span>It’s <span data-clock></span> in Ann Arbor.</span></p>
+      <div class="cmd">
+        <p class="cmd__ask">It’s <span data-clock></span> in Ann Arbor.</p>
+        <p class="post__said" data-said role="status" aria-atomic="true"></p>
+        <ul class="cmd__list">
+          <li><button type="button" data-letter hidden>Write a letter</button></li>
+          <li><a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener">LinkedIn</a></li>
+          <li><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a></li>
+          <li><a class="vcf" download="nathan-pham.vcf" href="assets/nathan-pham.vcf">Contact card ↓</a></li>
+        </ul>
+      </div>
     </section>
-    <div class="post__desk">
+    <div class="dock" data-dock>
+      <button class="dock__box" type="button" data-letter hidden aria-label="Take the letter from the mailbox"></button>
+      <div class="peli" aria-hidden="true"><canvas></canvas></div>
+      <div class="woop" aria-hidden="true"><canvas></canvas></div>
+    </div>
+    <dialog class="letterbox" id="letter" aria-labelledby="letter-title">
+      <button class="letter__shut" type="button" data-shut aria-label="Put the letter back">×</button>
       <form class="letter" id="compose" method="post" hidden aria-labelledby="letter-title">
         <div class="letter__mark" aria-hidden="true">
           <svg class="postmark" viewBox="0 0 104 104"><circle cx="52" cy="52" r="40"/><circle cx="52" cy="52" r="29"/><text x="52" y="51" data-postdate></text><text class="postmark__town" x="52" y="63">ANN ARBOR</text></svg>
@@ -164,16 +177,13 @@
         </div>
         <p class="letter__said" role="status" aria-live="polite"></p>
       </form>
-      <div class="peli" aria-hidden="true"><canvas></canvas></div>
-    </div>
+    </dialog>
     <script type="module" src="js/compose.js?v=1233"></script>
-    <script type="module" src="js/letter.js?v=1233"></script>
+    <script type="module" src="js/letter.js?v=1240"></script>
   </main>
 
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/pokegear.js?v=1233"></script>
-  <script type="module" src="js/skyband.js"></script>
-  <script type="module" src="js/throw.js"></script>
   <script type="module" src="js/tide.js"></script>
-<script type="module" src="js/refine.js?v=1237"></script><script type="module" src="js/buttons.js?v=1233"></script></body>
+<script type="module" src="js/refine.js?v=1240"></script><script type="module" src="js/buttons.js?v=1233"></script></body>
 </html>

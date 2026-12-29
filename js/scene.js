@@ -2,7 +2,8 @@
 // of the picture into a shaded character, so it's ASCII however close the camera gets, and quick.
 // A scene is one run from 0 (the page being left) to 1 (the page arrived at): the first page plays up
 // to `cut`, the next page plays the rest, and going back plays the same run the other way.
-// (Not a module, and in the head: the next page needs it for its first frame. js/ways.js uses it)
+// (Not a module, and in the head: the next page needs it for its first frame. js/ways.js uses it.
+// The Pokédex is here; the others are in js/scenes.js, and the small ones a press sets off in js/bits.js)
 (() => {
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), part = (t, a, b) => cl((t - a) / (b - a)), mix = (a, b, t) => a + (b - a) * t;
 const soft = (t) => t * t * (3 - 2 * t), out = (t) => 1 - (1 - t) ** 3, into = (t) => t * t * t;
@@ -13,7 +14,7 @@ const rnd = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.54
 const GLYPHS = " .:-+=*%#/\\|_";
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-uniform sampler2D art, set; uniform vec2 cell, grid, size;
+uniform sampler2D art, set; uniform vec2 cell, grid, size; uniform float bold;
 float lum(vec4 c){ return dot(c.rgb, vec3(.3,.59,.11)) + c.a * .25; }
 float hash(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
@@ -28,7 +29,7 @@ void main(){
   if (edge) { float t = abs(gy) / (abs(gx) + .0001); n = t < .45 ? 11. : t > 2.2 ? (gy > 0. ? 12. : 3.) : gx * gy > 0. ? 9. : 10.; }
   else { n = floor(l * 7.4 + hash(c) * 1.5 - .35); n = l < .07 ? 0. : clamp(n, 0., 8.); }
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
-  vec3 face = ink * .84, mark = edge && l > .34 ? ink * .46 : ink * 1.22 + .045;
+  vec3 face = ink * (1. - .16 * bold), mark = edge && l > .34 ? ink * .46 : ink * (1. + .22 * bold) + .045 * bold;
   float al = floor(m.a * 9. + .5) / 9.;
   gl_FragColor = vec4(mix(face, min(mark, 1.), on) * al, al);
 }`;
@@ -48,13 +49,13 @@ function make() {
     return t;
   });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.uniform1i(u("art"), 0); gl.uniform1i(u("set"), 1);
+  gl.uniform1i(u("art"), 0); gl.uniform1i(u("set"), 1); gl.uniform1f(u("bold"), 1);
   const small = document.createElement("canvas"), g = small.getContext("2d", { willReadFrequently: true });
-  const s = { canvas, g, w: 0, h: 0, fit() {
-    const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), key = [W, H, dpr].join();
+  const s = { canvas, g, w: 0, h: 0, fit(cell = 6, W = innerWidth, H = innerHeight) {
+    const dpr = Math.min(2, devicePixelRatio || 1), key = [W, H, dpr, cell].join();
     if (s.key === key) return;
     s.key = key;
-    const cw = Math.round((W < 760 ? 5 : 6) * dpr), ch = cw * 2;
+    const cw = Math.round((W < 760 ? Math.min(5, cell) : cell) * dpr), ch = cw * 2;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     const cols = Math.ceil(canvas.width / cw), rows = Math.ceil(canvas.height / ch);
     s.w = small.width = cols * 2; s.h = small.height = rows * 4;
@@ -69,7 +70,8 @@ function make() {
   }, show() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, small);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }, lost: () => gl.isContextLost() };
+  // (how strongly the characters stand out from the colour they're drawn in)
+  }, bold: (v) => gl.uniform1f(u("bold"), v), lost: () => gl.isContextLost() };
   canvas.className = "way way--scene"; canvas.setAttribute("aria-hidden", "true");
   s.fit();
   return s;
@@ -219,10 +221,9 @@ const SCENES = {
   dex: {
     ms: 1250, cut: 0.6,
     paint(g, w, h, T, run, day) {
-      g.clearRect(0, 0, w, h);
       const sea = SEA[day ? "light" : "dark"], up = part(T, 0, 0.27), rise = spring(up), turn = soft(part(T, 0.2, 0.47)) * 2.9, near = part(T, 0.33, 0.6), inside = T >= 0.6;
-      const go = run * 9 + 40, glow = part(T, 0.26, 0.5) * (1 - part(T, 0.62, 0.78)), gate = T > 0.6 ? 0.045 + 1.2 * into(part(T, 0.6, 1)) + 0.12 * part(T, 0.6, 0.85) : 0;
-      if (inside) { tunnel(g, w / 2, h / 2, w * 0.56, h * 0.56, go, glow, gate); return; }
+      const go = run * 9 + 40, glow = part(T, 0.26, 0.5) * (1 - part(T, 0.62, 0.78)), hole = T > 0.6 ? gate(T) : 0;
+      if (inside) { tunnel(g, w / 2, h / 2, w * 0.56, h * 0.56, go, glow, hole); return; }
       const dark = 0.62 * soft(part(T, 0, 0.24));
       g.fillStyle = day ? `rgb(18 62 92 / ${dark})` : `rgb(3 12 26 / ${dark})`; g.fillRect(0, 0, w, h);
       // how close the camera is: at arm's length, then right through the glass
@@ -251,36 +252,54 @@ const SCENES = {
 };
 
 /* ---------- Playing one, from a to b ---------- */
-// The page itself moves too: it comes closer as it's left, and grows out of the frame as it's arrived at
-let live = null, seen = 1;
+// The page itself moves too: it comes closer as it's left, and grows out of the frame as it's arrived at.
+// A scene says how with `page(T)`: [how big, how far right, how far down], in screens
+let live = null, seen = null;
 // (the page is only drawn nearer or further: anything on it that measures itself meanwhile, as the pond
 // does while it loads, is given its real size)
 const measure = Element.prototype.getBoundingClientRect;
 function fair() {
   const r = measure.call(this);
-  if (seen === 1 || !document.body || !document.body.contains(this)) return r;
-  const x = innerWidth / 2, y = innerHeight / 2;
-  return new DOMRect(x + (r.x - x) / seen, y + (r.y - y) / seen, r.width / seen, r.height / seen);
+  if (!seen || !document.body || !document.body.contains(this) || this.closest("dialog[open], :popover-open")) return r;
+  const [s, dx, dy] = seen, x = innerWidth / 2, y = innerHeight / 2;
+  return new DOMRect(x + (r.x - dx - x) / s, y + (r.y - dy - y) / s, r.width / s, r.height / s);
 }
-function hold(T, cut) {
+const nearer = (T, cut) => [T > cut ? Math.min(1, 1.12 * gate(T)) : 1 + 0.16 * soft(part(T, 0, 0.5)), 0, 0];
+const gate = (T) => 0.045 + 1.2 * into(part(T, 0.6, 1)) + 0.12 * part(T, 0.6, 0.85);
+function hold(T, sc) {
   const b = document.body; if (!b) return;
-  const far = T > cut, s = far ? Math.min(1, 1.12 * (0.045 + 1.2 * into(part(T, 0.6, 1)) + 0.12 * part(T, 0.6, 0.85))) : 1 + 0.16 * soft(part(T, 0, 0.5));
-  seen = s; Element.prototype.getBoundingClientRect = fair;
-  b.style.transformOrigin = `50vw ${scrollY + innerHeight / 2}px`; b.style.transform = s === 1 ? "" : `scale(${s.toFixed(4)})`; b.style.willChange = "transform";
+  const at = sc.page === null ? null : sc.page ? sc.page(T) : nearer(T, sc.cut);
+  if (!at) return;
+  const [s, dx, dy] = at, x = dx * innerWidth, y = dy * innerHeight;
+  const skip = document.querySelector(".skip"); if (skip) skip.style.visibility = s < 1 ? "hidden" : ""; // (it's kept just off the top)
+  seen = [s, x, y]; Element.prototype.getBoundingClientRect = fair;
+  b.style.transformOrigin = `50vw ${scrollY + innerHeight / 2}px`; b.style.transform = s === 1 && !x && !y ? "" : `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`; b.style.willChange = "transform";
 }
-function let_go() { seen = 1; Element.prototype.getBoundingClientRect = measure; const b = document.body; if (b) for (const p of ["transform", "transformOrigin", "willChange"]) b.style[p] = ""; document.documentElement.style.overflowX = ""; }
-// (`here`, if given, says when what it opens onto has been drawn: it goes slower until then)
-function play(name, from, to, done, here) {
+function let_go() { seen = null; Element.prototype.getBoundingClientRect = measure; const b = document.body, skip = document.querySelector(".skip"); if (skip) skip.style.visibility = ""; if (b) for (const p of ["transform", "transformOrigin", "willChange"]) b.style[p] = ""; document.documentElement.style.overflowX = ""; }
+const lift = (canvas) => { if (!canvas.showPopover) return; canvas.popover = "manual"; try { if (canvas.matches(":popover-open")) canvas.hidePopover(); canvas.showPopover(); } catch { /* gone already */ } };
+const isDay = () => document.documentElement.dataset.theme === "light" && !document.documentElement.dataset.time?.match(/evening|night/);
+// (a place on the screen, in the painting's own measure: its middle, half its size, and what a pixel is)
+const place = (r, k) => (r ? { x: (r.left + r.width / 2) * k, y: (r.top + r.height / 2) * k, w: (r.width / 2) * k, h: (r.height / 2) * k, k, to: r.to, was: r.was, which: r.which, from: place(r.from, k) } : null);
+// `here`, if given, says when what it opens onto has been drawn: it goes slower until then. `mid` is
+// called at the cut, for one that stays on its page, and `at` is where on the screen it's about
+function play(name, from, to, done, { here, mid, at, light } = {}) {
   const sc = SCENES[name], s = ready();
   if (!sc || !s) return null;
   live?.stop();
-  s.fit(); const { canvas, g } = s, back = to < from, ms = sc.ms * Math.abs(to - from) * (back ? 0.86 : 1), day = document.documentElement.dataset.theme === "light" && !document.documentElement.dataset.time?.match(/evening|night/);
-  document.documentElement.append(canvas); document.documentElement.style.overflowX = "clip";
-  if (canvas.showPopover) { canvas.popover = "manual"; try { canvas.showPopover(); } catch { /* already up */ } }
+  s.fit(sc.cell); s.bold(sc.bold ?? 1); const { canvas, g } = s, back = to < from, ms = sc.ms * Math.abs(to - from) * (back ? 0.86 : 1), day = light ?? isDay();
+  document.documentElement.append(canvas); canvas.style.opacity = "";
+  if (sc.page !== null) document.documentElement.style.overflowX = "clip";
+  lift(canvas);
   let gone = 0, last = 0, held = 0, told = false, raf = 0;
-  const draw = (T) => { sc.paint(g, s.w, s.h, T, (gone / 1000) * (back ? -1 : 1), day); s.show(); hold(T, sc.cut); };
+  const draw = (T) => {
+    if (mid && (back ? T <= sc.cut : T >= sc.cut)) { const f = mid; mid = null; f(); lift(canvas); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, s.w, s.h);
+    sc.paint(g, s.w, s.h, T, (gone / 1000) * (back ? -1 : 1), day, place(typeof at === "function" ? at() : at, s.w / innerWidth)); s.show(); hold(T, sc);
+    if (sc.fade) canvas.style.opacity = sc.fade(T);
+  };
   const me = live = {
-    stop() { cancelAnimationFrame(raf); canvas.remove(); let_go(); if (live === me) live = null; },
+    big: ms > 700,
+    stop() { cancelAnimationFrame(raf); canvas.remove(); let_go(); if (live === me) live = null; if (mid) { const f = mid; mid = null; f(); } },
     skip() { gone = Math.max(gone, ms); },
   };
   const frame = (now) => {
@@ -290,7 +309,7 @@ function play(name, from, to, done, here) {
     gone += d;
     const u = cl(gone / ms);
     draw(mix(from, to, u));
-    if (u >= 1 && !told) { told = true; done(); }
+    if (u >= 1 && !told) { told = true; done?.(); }
     // (it keeps moving until the next page is here)
     if (live === me) raf = requestAnimationFrame(frame);
   };
@@ -298,5 +317,12 @@ function play(name, from, to, done, here) {
   raf = requestAnimationFrame(frame);
   return me;
 }
-window.scenes = { play, stop: () => live?.stop(), skip: () => live?.skip(), has: (n) => !!SCENES[n], cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms, warm: () => { if (ready()) lid(); }, still(n, T, run = T * 1.25) { const s = ready(); s.fit(); s.canvas.popover = null; document.documentElement.append(s.canvas); SCENES[n].paint(s.g, s.w, s.h, T, run, document.documentElement.dataset.theme === "light"); s.show(); hold(T, SCENES[n].cut); } };
+window.scenes = {
+  play, stop: () => live?.stop(), skip: () => live?.skip(), busy: () => !!live?.big,
+  has: (n) => Object.hasOwn(SCENES, n), cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms,
+  add: (more) => Object.assign(SCENES, more),
+  warm: () => { if (ready()) { lid(); for (const n in SCENES) SCENES[n].warm?.(); } },
+  still(n, T, run = T * 1.25, at) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth)); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
+  kit: { make, cl, part, mix, soft, out, into, spring, rnd, box, poly, fade, disc, swell, spray, tunnel, CARDS, SEA },
+};
 })();

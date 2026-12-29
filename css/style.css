@@ -625,16 +625,8 @@ a:hover { color: var(--link); }
   * { transition: none !important; }
 }
 
-/* the Poké Ball thrown from a clicked link (js/throw.js) */
-.ball, .ball__star {
-  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
-  font: 700 0.85rem/1 var(--mono); white-space: pre;
-}
-.ball { display: grid; color: var(--text); }
-.ball i { font-style: normal; }
-.ball i:first-child { color: var(--ink-red); }
-.ball.is-shut i:nth-child(2) { color: var(--ink-gold); }
-.ball__star { color: var(--ink-gold); }
+/* A dialog that comes and goes by a scene (js/bits.js) is simply there, or not: the scene does the moving */
+dialog.by-scene, dialog.by-scene[open], dialog.by-scene::backdrop { transition: none; animation: none; }
 
 /* PELIPPER's letter on the bank (Home): the canvas draws it, this is what gets clicked */
 .mail {
@@ -657,9 +649,6 @@ a:hover { color: var(--link); }
 
 .menuKey,.pdf,.delivery{color:var(--text);font: .83rem var(--mono);background:color-mix(in srgb,var(--ink-water) 12%,var(--bg));border:1px solid var(--rule);border-radius:9px;cursor:pointer}
 .menuKey,.delivery{min-height:44px;padding:.8rem 1rem}
-#links{inset:0 auto auto 0;margin:0;position:fixed;top:4.7rem;left:auto;right:5vw;padding:.55rem;width:min(23rem,90vw);max-height:calc(100dvh - 6rem);overflow:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:0 14px 40px #0003}
-.nav #links a{display:block;padding:.8rem;color:var(--text);border-radius:6px}
-.nav #links a:hover,.menuKey:hover,.pdf a:hover{background:color-mix(in srgb,var(--ink-water) 28%,var(--bg))}
 .delivery{position:fixed;bottom:1rem;right:1rem;z-index:20;box-shadow:0 5px 22px #00151e40}
 .loghead,.pdf{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.7rem}
 .page:has(.loghead){padding-top:clamp(1rem,4vh,3rem)}
@@ -672,9 +661,8 @@ a:hover { color: var(--link); }
 .pdf a{padding:.85rem;color:inherit;text-decoration:none}
 .pdf a+a{border-left:1px solid var(--rule)}
 @media(max-width:720px){.nav .nav__social{grid-column:auto;justify-self:end}.nav:has(.menuKey){display:flex;justify-content:space-between;flex-wrap:wrap;gap:.65rem;padding:1rem}.nav .nav__pages{gap:.8rem}.menuKey{padding:.65rem}.loghead+.page__lede{margin-bottom:1.2rem}}
-@media(prefers-reduced-motion:no-preference){#links:popover-open,.delivery:not([hidden]){animation:revealLink .16s ease-out}@keyframes revealLink{from{opacity:0;transform:translateY(-5px)}}}
-.nav #links a::after{display:none!important}
-@media(max-width:720px){.nav:has(.menuKey) .nav__social{margin-left:auto}.nav:has(.menuKey) .nav__pages{display:none}.nav:has(.menuKey){flex-wrap:nowrap}.nav #links{top:4rem}.nav:has(.menuKey) .menuKey{white-space:nowrap}}
+@media(prefers-reduced-motion:no-preference){.delivery:not([hidden]){animation:revealLink .16s ease-out}@keyframes revealLink{from{opacity:0;transform:translateY(-5px)}}}
+@media(max-width:720px){.nav:has(.menuKey) .nav__social{margin-left:auto}.nav:has(.menuKey) .nav__pages{display:none}.nav:has(.menuKey){flex-wrap:nowrap}.nav:has(.menuKey) .menuKey{white-space:nowrap}}
 canvas.pond{filter:saturate(1.13) contrast(1.025)}
 .deep__view>canvas{filter:saturate(1.16) brightness(1.07)}
 
@@ -694,18 +682,8 @@ body:has(.loghead) .sky-band{height:18rem;opacity:.46}
 }
 
 .menuKey kbd{font:inherit;font-size:.75rem;color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:.13rem .35rem;margin-left:.25rem}
-.nav #links:popover-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem;font-size:.83rem}
-.nav #links a{min-height:44px;border-radius:6px;display:flex;align-items:center;padding:.6rem}
-.nav #links :focus-visible{outline-offset:-2px}
-.quick-work{grid-column:1/-1;border-block:1px solid var(--rule);padding-block:.35rem}
-.nav #links .quick-work a{gap:.9rem;padding:.45rem .6rem;font-weight:600}
-.quick-work img{width:56px;height:43px;object-fit:cover;border-radius:4px}
-.quick-work small{display:block;color:var(--muted);font:400 .75rem/1.5 var(--mono)}
-.nav #links [download]{color:var(--link)}
-@media(max-width:720px){.menuKey kbd{display:none}.nav #links a{font-size:.78rem;padding:.45rem}}
+@media(max-width:720px){.menuKey kbd{display:none}}
 @media(prefers-reduced-motion:no-preference){
- .quick-work img{transition:transform .18s ease-out}
- .quick-work a:is(:hover,:focus-visible) img{transform:rotate(-3deg) scale(1.06)}
 }
 
 :is(a,button,select,input,[tabindex]):focus-visible {

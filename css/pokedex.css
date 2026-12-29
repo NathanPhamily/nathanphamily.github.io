@@ -71,8 +71,10 @@
 .is-dex .entry__page.is-on { visibility: visible; }
 .entry__page:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .is-dex .entry__page.is-on { animation: dex-draw .24s steps(8); }
-  @keyframes dex-draw { from { clip-path: inset(0 -1rem 100%); } to { clip-path: inset(0 -1rem -1rem); } }
+  /* (a page comes in from the side its tab is on, wiped across a column at a time) */
+  .is-dex .entry__page.is-on { --by: 28px; animation: dex-draw .3s cubic-bezier(.2, .8, .3, 1); }
+  .is-dex .entry__page.is-on.from-left { --by: -28px; }
+  @keyframes dex-draw { from { opacity: 0; translate: var(--by) 0; } }
 }
 .entry__tabs { grid-area: tabs; justify-self: start; display: flex; gap: .4rem; padding: .85rem 1.25rem 0; }
 .entry__steps { grid-area: tabs; justify-self: end; display: flex; padding: .85rem .5rem 0 0; }

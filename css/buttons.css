@@ -103,8 +103,12 @@
 @keyframes type { 50% { opacity: 0.25; } }
 @keyframes hop { 45% { transform: translateY(-3px); } 75% { transform: translateY(1px); } }
 
-/* The canvas a press is drawn on (js/press.js) */
-canvas.press { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; z-index: 80; }
+/* Light going over a plate as it's pressed (js/press.js) */
+.gleam {
+  position: fixed; inset: auto; z-index: 80; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; pointer-events: none;
+  font: 700 0.62rem/1.05 var(--mono); letter-spacing: 0.06em; word-break: break-all; opacity: 0.8;
+  mask: linear-gradient(105deg, transparent 36%, #000 47% 53%, transparent 64%) 130% 0 / 260% 100% no-repeat;
+}
 
 @media (prefers-reduced-motion: reduce) { :is(#links a, #links button, .dexlist__tab)::before { translate: 0 0; } }
 /* (with the system's own colours there are no plates: a plain edge, and the cursor in its highlight) */

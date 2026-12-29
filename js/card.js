@@ -4,6 +4,7 @@ import { WOOPER, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { countUp } from "./count.js";
 import { sfx } from "./sound.js";
+import { onStage } from "./bits.js?v=1240";
 
 const card = document.querySelector("[data-card]"), opener = document.querySelector("[data-card-open]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -49,14 +50,14 @@ if (card?.showModal && opener) {
     card.setAttribute("aria-labelledby", over ? "card-back" : "card-title");
   }
 
-  opener.addEventListener("click", async () => {
-    side(false, false);
+  const stage = onStage(card, "card", async () => {
     card.showModal();
     ready ||= Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), (WOOPER.base ? null : loadCast([WOOPER]))]); // (the pond has usually loaded it already)
     await ready;
     G.readPalette(); size(); draw();
     if (!reduceMotion.matches) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); }
-  });
+  }, { sounds: ["rise", "sink"] }).listen();
+  opener.addEventListener("click", () => { side(false, false); stage.open(); });
   // (measured by its layout box: while the card is turning, how it looks is narrower)
   function size() {
     const look = canvas.getBoundingClientRect;
@@ -93,7 +94,7 @@ if (card?.showModal && opener) {
 
   card.addEventListener("click", (e) => {
     const r = card.getBoundingClientRect();
-    if (e.target === card && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) card.close();
+    if (e.target === card && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) stage.shut();
   });
   card.addEventListener("close", () => cancelAnimationFrame(rafId));
   document.addEventListener("themechange", () => { if (card.open) { G.readPalette(); draw(); } });

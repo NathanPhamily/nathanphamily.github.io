@@ -3,6 +3,7 @@
 // it is if anything here goes wrong (and with no JavaScript at all). Both rows of tabs take arrow
 // keys. Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page" on a page
 import { showPond, stopPond } from "./dex-sprite.js?v=1232";
+import { bit } from "./bits.js?v=1240";
 
 const list = document.querySelector("ul.projects");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -84,7 +85,7 @@ function build() {
         const b = button("entry__step"), o = items[to];
         b.append(el("span", "entry__way", word), el("span", null, o.name));
         b.setAttribute("aria-label", `${word} project: ${o.name}`);
-        b.addEventListener("click", () => select(o, { chosen: true, scroll: true }));
+        b.addEventListener("click", () => show(o, () => select(o, { chosen: true, scroll: true })));
         return b;
       };
       const steps = el("div", "entry__steps"), N = items.length;
@@ -156,6 +157,12 @@ function select(item, { chosen = false, focus = false, scroll = false, hash = tr
   }
 }
 
+// Another project comes up out of the Pokédex's screen (js/bits.js), over the entry it takes the place of
+function show(item, swap) {
+  const on = current && current !== item && !narrow.matches && current.li;
+  if (!on || !bit("slot", on, { mid: swap, at: { which: items.indexOf(item) } })) swap();
+}
+
 // Arriving at #its-id or #its-id/a-page (or following a link to one) chooses it
 function fromHash(quiet = false) {
   let id = "", page = "";
@@ -183,7 +190,7 @@ if (list) {
     items = build();
     for (const i of items) {
       i.tab.addEventListener("click", (event) => {
-        select(i, { chosen: true, scroll: true });
+        show(i, () => select(i, { chosen: true, scroll: true }));
         if (narrow.matches && event.detail === 0) {
           const heading = i.li.querySelector("h2");
           heading.tabIndex = -1;
@@ -191,7 +198,7 @@ if (list) {
         }
       });
       i.li.addEventListener("dex:choose", () => select(i, { chosen: true, scroll: true }));
-      i.pages.forEach((p, n) => p.tab.addEventListener("click", () => turn(i, n, { chosen: true })));
+      i.pages.forEach((p, n) => p.tab.addEventListener("click", () => { p.page.classList.toggle("from-left", n < i.at); turn(i, n, { chosen: true }); }));
       keys(i.pages[0].tab.parentNode, i.pages.map((p) => p.tab), () => true, (n) => turn(i, n, { focus: true }));
       // (the big button on an entry's first page goes to the page it names)
       i.li.addEventListener("click", (e) => {

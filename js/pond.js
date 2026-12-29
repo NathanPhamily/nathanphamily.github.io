@@ -4061,7 +4061,11 @@ reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
-window.addEventListener("resize", () => { if (!L) return; resize(); sonar.aim = null; placeAim(); frame(); });
+window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return; // (out of sight, over in the mountains: it fits itself when it's back)
+  resize(); sonar.aim = null; placeAim(); frame(); });
+// (its room can change with the window the same size: a scrollbar going, the page growing. Not measured
+// again, the characters would stretch away from their colours)
+new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.contentRect.width - W) + Math.abs(e.contentRect.height - H) > 0.6) window.dispatchEvent(new Event("resize")); }).observe(canvas);
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up

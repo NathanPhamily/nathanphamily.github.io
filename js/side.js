@@ -269,6 +269,9 @@ addEventListener("resize", () => {
   stand(); go.fit(); clearTimeout(sized);
   sized = setTimeout(() => { if (!view) { W = hero.clientWidth; return place(at); } drawWood(); const z = zoom; zoom = 1; place(at); view.size(); zoom = z; place(at); }, 120);
 });
+// (the page growing taller, with the window the same size)
+let tall = 0;
+new ResizeObserver(([e]) => { const h = e.contentRect.height; if (tall && Math.abs(h - tall) > 0.6) dispatchEvent(new Event("resize")); tall = h; }).observe(hero);
 W = hero.clientWidth; H = hero.clientHeight;
 stand(); state("pond"); place(0);
 if (here()) move(true, { now: true });

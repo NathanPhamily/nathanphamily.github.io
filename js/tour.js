@@ -2,6 +2,7 @@
 // arrow keys and Next go anywhere. With reduced motion nothing plays until it's asked to
 import { sfx } from "./sound.js";
 import { countUp } from "./count.js";
+import { bit, onStage } from "./bits.js?v=1240";
 
 const tour = document.querySelector("#tour"), opener = document.querySelector(".tour-open");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -39,10 +40,11 @@ if (tour?.showModal && opener) {
     bars.forEach((b, j) => { b.classList.toggle("is-done", j < i); b.classList.toggle("is-now", j === i); if (j === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
     // (read out only when someone asked for it, not every time it moves on)
     tour.querySelector(".tour__scenes").setAttribute("aria-live", asked || held ? "polite" : "off");
+    const was = now;
     now = i;
     at.textContent = `${i + 1} of ${scenes.length}`;
     countUp(scenes[i]);
-    if (asked) sfx("trail");
+    if (asked) { sfx("trail"); if (was >= 0) bit(i < was ? "filmBack" : "filmOn", tour); }
     run();
   }
   row.addEventListener("animationend", (e) => { if (e.animationName === "fill" && now < scenes.length - 1) show(now + 1); });
@@ -58,16 +60,17 @@ if (tour?.showModal && opener) {
   });
   document.addEventListener("visibilitychange", () => { if (tour.open) run(); });
   opener.hidden = false;
-  opener.addEventListener("click", () => {
+  const stage = onStage(tour, "tour", () => {
     now = -1; held = calm.matches;
     tour.showModal();
     show(0);
     play.focus({ focusVisible: false });
-  });
+  }, { sounds: ["glide", "sink"] }).listen();
+  opener.addEventListener("click", () => stage.open());
   tour.addEventListener("click", (e) => {
     if (e.target !== tour) return;
     const r = tour.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) tour.close();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) stage.shut();
   });
   tour.addEventListener("close", run);
 }
