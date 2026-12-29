@@ -1,122 +1,414 @@
-// Who lives in the valley beside the pond (js/vale.js draws the place itself): Sawsbuck at the edge
-// of the wood, Bibarel and its dam, Oddish in the grass, Jumpluff on the wind and Braviary round
-// the peaks. Each has a turn of its own, and an answer when clicked
-import { SAWSBUCK, ODDISH, JUMPLUFF, BIBAREL, BRAVIARY, loadCast, stroke } from "./cast.js";
+import { WOOPER, BRAVIARY, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
 
-const rnd = (a, b) => a + Math.random() * (b - a), cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), any = (l) => l[Math.floor(Math.random() * l.length)];
-const COTTON = [[250, 240, 214], [236, 220, 186]], PETALS = [[244, 164, 188], [252, 206, 214], [232, 120, 150]], CHIPS = [[196, 150, 100], [150, 106, 70]], LEAVES = [[96, 160, 84], [150, 190, 96]];
+// Tile number on Nathan's sheet, name, greeting, sound, ASCII particles, tint.
+const cast = [
+  [0,"Wooper","splashed the bank!","bubble","o.*",[123,224,255]],
+  [3,"Leafeon","sent leaves spinning!","rustle","/,'",[183,235,108]],
+  [4,"Shaymin","scattered petals!","hatch","*+.",[255,167,191]],
+  [5,"Celebi","left a trail of starlight!","shiny","*+:",[157,255,215]],
+  [6,"Bulbasaur","shook pollen from its bulb!","pop",":.*",[252,222,114]],
+  [7,"Chikorita","fanned the meadow!","rustle","~-'",[196,245,144]],
+  [8,"Turtwig","stomped the turf!","knock",",':",[238,194,115]],
+  [9,"Rowlet","took a little flight!","pop","'<.",[255,237,191]],
+  [12,"Whimsicott","released a cloud of cotton!","bubble","oO.",[255,250,226]],
+  [24,"Dragonair","lit up the current!","shiny","*o+",[134,208,255]],
+  [25,"Swanna","ruffled its feathers!","splash","~o'",[218,247,255]],
+  [26,"Braviary","caught an updraft!","cry","/~-",[255,185,136]],
+  [27,"Noctowl","called across the valley!","hoot","))'",[255,220,153]]
+].map(([tile,name,line,sound,marks,color])=>({tile,name,line,sound,marks,color}));
 
-export function createMeadow(V, river) {
-  const { G, A } = V;
-  let k = 1, phone = false, ready = false;
-  const saw = { def: SAWSBUCK, size: 0.38, x: 0, from: 0, to: 0, n: -1, look: 0, want: 0, wait: 90, ear: 0, side: 0, rest: 420 };
-  const odd = { def: ODDISH, size: 0.29, x: 0, up: 0, want: 0, wait: 160, dir: -1, step: 0, sway: 0 };
-  const bib = { def: BIBAREL, size: 0.42, chew: 0, n: 0, slap: -1, logs: 0, wait: 60 };
-  const bra = { def: BRAVIARY, size: 0.36, a: 2.2, flap: 0, amp: 1, ph: 0, dive: -1, flip: false };
-  const fluff = [{ def: JUMPLUFF, size: 0.3, x: 0.42, y: 0.4, ph: 0, kick: 0 }, { def: JUMPLUFF, size: 0.18, x: 0.95, y: 0.345, ph: 3, kick: 0 }];
-  const all = [bra, fluff[1], fluff[0], saw, odd, bib];
-  for (const m of all) { m.box = null; m.blink = 0; }
-
-  // Places: sizes and spots go by the screen's height and by where the river runs in view
-  function size() {
-    const { S } = V, H = G.H, W = G.W, px = (u) => S.X(u) * G.cw;
-    phone = W < 620; k = H / 860;
-    const bank = (v, side) => { const [mid, half] = river(v); return px(mid + side * half); };
-    if (phone) { saw.size = 0.24; saw.spots = [W * 0.72, W * 0.86]; saw.y = 0.557 * H; bib.x = Math.max(96, bank(0.86, 1) + 86); bib.y = 0.842 * H; bib.size = 0.3; odd.spots = [W * 0.76, W * 0.86]; odd.y = 0.815 * H; }
-    else {
-      const l = 175, r = Math.max(l + 90, bank(0.6, -1) - 40);
-      saw.size = 0.38; saw.spots = [l + (r - l) * 0.16, l + (r - l) * 0.56]; saw.y = 0.607 * H;
-      bib.x = Math.max(110, bank(0.735, -1) - 122 * k); bib.y = 0.762 * H; bib.size = 0.42;
-      odd.spots = [Math.min(W - 150, px(0.8)), Math.min(W - 60, px(0.9))]; odd.y = 0.672 * H;
+// Sample the supplied six-column contact sheet only once. The stepped green
+// backdrop repeats along the outer edge of every tile, including in gaps.
+function cut(sheet, tile) {
+  const surface=document.createElement("canvas"), g=surface.getContext("2d");
+  const W=surface.width=246, H=surface.height=232;
+  g.drawImage(sheet, (tile-1)%6*250+2, Math.floor((tile-1)/6)*266+3, W,H,0,0,W,H);
+  const image=g.getImageData(0,0,W,H), a=image.data, background=new Set();
+  const key=i=>(a[i]<<16)|(a[i+1]<<8)|a[i+2];
+  for(let y=0;y<H;y++) for(const x of [1,5,W-5,W-2])background.add(key(4*(y*W+x)));
+  let l=W,r=0,u=H,b=0;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=4*(y*W+x);
+    if(background.has(key(i))) { a[i+3]=0; continue; }
+    l=Math.min(l,x);r=Math.max(r,x);u=Math.min(u,y);b=Math.max(b,y);
+  }
+  g.putImageData(image,0,0);
+  const w=r-l+1,h=b-u+1;
+  return {w,h,pad:28,parts:[],draw(ctx,st){
+    ctx.save();
+    ctx.beginPath();ctx.rect(-28,0,w+56,h*st.visible);ctx.clip();
+    const {phase,wind,effort,stride,look,flight}=st;
+    // Anchor each band at its joint. The clipped pixels stay in source space.
+    const band=(x,y,width,height,dx=0,dy=0)=>{
+      ctx.drawImage(surface,l+x,u+y,width,height,x+Math.round(dx),y+dy,width,height);
+    };
+    const sin=Math.sin;
+    if(tile===24){
+      for(let y=0;y<h;y+=4)band(0,y,w,Math.min(4,h-y),w*.054*sin(phase-y/h*5));
+    }else{
+      const joint=Math.round(h*({3:.53,5:.41,6:.37,7:.34,8:.3,25:.46,27:.43}[tile]||0));
+      for(let y=0;y<joint;y+=4){
+        const arm=1-y/joint;
+        let dx=wind*.065+sin(phase*1.65)*.034+effort*.08;
+        if(tile===25)dx=sin(phase)*.05-effort*.16;
+        if(tile===27)dx=look*.075;
+        band(0,y,w,Math.min(4,joint-y),arm*w*dx);
+      }
+      const legs=stride?Math.round(h*.84):h;
+      if(tile===27 && flight){
+        for(let x=0;x<w;x+=3){
+          const spread=Math.max(0,Math.abs(x/w-.5)-.24)*flight;
+          band(x,joint,Math.min(3,w-x),h-joint,0,-h*spread*(.47+.33*sin(phase*6)));
+        }
+      }else band(0,joint,w,legs-joint);
+      if(stride){
+        const split=Math.floor(w/2);
+        band(0,legs,split,h-legs,0,-Math.max(0,stride)*h*.052);
+        band(split,legs,w-split,h-legs,0,-Math.max(0,-stride)*h*.052);
+      }
+      if(tile===27 || tile===9){
+        const owl=tile===27;
+        if(st.blink){
+          ctx.fillStyle=owl?"#856651":"#f2e0c7";
+          for(const ex of owl?[.255,.46]:[.245,.62]){
+            const x=w*ex+(owl?look*w*.024:0), y=h*(owl?.317:.315);
+            ctx.fillRect(x-w*.066,y-h*.075,w*.132,h*.15);
+            ctx.fillStyle="#412f30";
+            ctx.fillRect(x-w*.066,y,w*.132,h*.021);
+            ctx.fillStyle=owl?"#856651":"#f2e0c7";
+          }
+        }
+      }
     }
-    saw.x = saw.from = saw.to = saw.spots[saw.side]; saw.n = -1; odd.x = odd.spots[1];
+    ctx.restore();
+  }};
+}
+
+function shuffle(list) {
+  const result=list.slice();
+  for(let j=result.length-1;j>0;j--){
+    const k=Math.floor(Math.random()*(j+1));
+    [result[k],result[j]]=[result[j],result[k]];
   }
+  return result;
+}
 
-  const s = (m) => m.size * k, burst = (m, n, colors, marks, o = {}) => {
-    const [x, y, w, h] = m.box || [m.x, m.y, 10, 10];
-    for (let i = 0; i < n; i++) V.bit({ x: (x + w * rnd(o.x0 ?? 0.1, o.x1 ?? 0.9)) / G.cw, y: (y + h * rnd(o.y0 ?? 0, o.y1 ?? 0.6)) / G.ch, vx: rnd(-0.8, 0.5) * (o.v ?? 1), vy: rnd(-0.5, 0.05) * (o.v ?? 1), g: any(marks), c: any(colors), life: rnd(30, 70) });
-  };
-  const leap = () => { saw.side = 1 - saw.side; saw.from = saw.x; saw.to = saw.spots[saw.side]; saw.n = 0; saw.rest = rnd(420, 900); };
-
-  function step() {
-    for (const m of all) m.blink = m.blink > 0 ? m.blink - 1 : Math.random() < 0.008 ? 3 : 0;
-    // Sawsbuck looks about and flicks an ear; now and then it bounds along the edge of the wood
-    if (--saw.wait < 0) { saw.want = any([-0.24, -0.08, 0, 0.12]); saw.wait = rnd(50, 160); saw.ear = 1; }
-    saw.look += (saw.want - saw.look) * 0.12; saw.ear *= 0.78;
-    if (--saw.rest < 0 && saw.n < 0) leap();
-    if (saw.n >= 0) { saw.n++; const hops = phone ? 2 : 4, q = cl(saw.n / (hops * 9)); saw.x = saw.from + (saw.to - saw.from) * q; if (saw.n % 9 === 0) burst(saw, 3, LEAVES, "',\"", { y0: 0.9, y1: 1, v: 0.7 }); if (q >= 1) saw.n = -1; }
-    // Oddish keeps to the ground with its leaves up, then walks about on its own feet
-    if (--odd.wait < 0) { odd.want = 1 - odd.want; odd.wait = odd.want ? rnd(120, 220) : rnd(150, 320); odd.dir = odd.x > (odd.spots[0] + odd.spots[1]) / 2 ? -1 : 1; if (odd.want) dig(); }
-    odd.up += (odd.want - odd.up) * 0.2; odd.sway *= 0.86;
-    if (odd.want && odd.up > 0.9 && odd.wait > 16) { odd.step += 0.62; odd.x += odd.dir * 0.75 * k; if (odd.x < odd.spots[0]) odd.dir = 1; if (odd.x > odd.spots[1]) odd.dir = -1; }
-    // Bibarel gnaws at a log, a bout at a time
-    bib.n++; if (--bib.wait < -60) bib.wait = rnd(50, 170);
-    bib.chew = bib.wait < 0 && bib.slap < 0 ? Math.abs(Math.sin(bib.n * 1.3)) : bib.chew * 0.6;
-    if (bib.wait < 0 && bib.n % 6 === 0 && bib.box) V.bit({ x: (bib.box[0] + bib.box[2] * 0.62) / G.cw, y: (bib.box[1] + bib.box[3] * 0.42) / G.ch, vx: rnd(-0.5, 0.5), vy: 0.16, g: any(",'."), c: any(CHIPS), life: 12 });
-    if (bib.slap >= 0 && ++bib.slap > 34) bib.slap = -1;
-    if (bib.slap === 14) { sfx("splash", 6); for (let i = 0; i < 3; i++) V.ring((bib.x + (phone ? -1 : 1) * (120 * k + i * 26)) / G.cw, (bib.y - 10 + i * 9) / G.ch); burst(bib, 14, [[214, 236, 244], [150, 190, 214]], "'.*,", { x0: phone ? 0.85 : -0.15, x1: phone ? 1.15 : 0.15, y0: 0.6, y1: 0.95, v: 1.5 }); }
-    // Braviary rides the air round the peaks: a few beats, then a long glide
-    bra.a += 0.011; bra.amp += ((Math.sin(bra.a * 3.1) > 0.1 || bra.dive >= 0 ? 1 : 0.06) - bra.amp) * 0.12; bra.ph += 0.62; bra.flap = stroke(bra.ph) * bra.amp;
-    if (bra.dive >= 0 && ++bra.dive > 74) bra.dive = -1;
-    if (bra.dive === 37 && bra.box) { const x = (bra.box[0] + bra.box[2] / 2) / G.cw, y = (bra.box[1] + bra.box[3] + 6) / G.ch; sfx("northwind"); if (V.wet(x, y)) for (let i = 0; i < 2; i++) V.ring(x + i * 6, y); burst(bra, 12, LEAVES.concat(COTTON), "',~-", { y0: 0.9, y1: 1.1, v: 1.8 }); }
-    // Jumpluff goes where the wind does
-    for (const f of fluff) { f.x -= (0.0007 + 0.0011 * V.gust(f.x * G.cols) + f.kick * 0.004) * (f.size > 0.15 ? 1 : 0.55); f.kick *= 0.95; if (f.x < -0.14) f.x = 1.14; if (Math.random() < 0.012 && f.box) V.bit({ x: (f.box[0] + f.box[2] / 2) / G.cw, y: (f.box[1] + f.box[3] * 0.3) / G.ch, vx: -0.4, vy: 0.03, g: "*", c: COTTON[0], life: 60 }); }
+export function createMeadow(V,river) {
+  const {G,A}=V, sheet=new Image();
+  const art=[WOOPER];
+  art[11]=BRAVIARY;
+  sheet.src="assets/mountain-sheet.png";
+  const loaded=Promise.all([loadCast([WOOPER,BRAVIARY]),sheet.decode()]).then(()=>{
+    cast.forEach(({tile},id)=>{if(!art[id])art[id]=cut(sheet,tile);});
+  });
+  const queue=shuffle([1,2,3,4,5,6,7,8]);
+  const slot=id=>({id,box:null,react:0,phase:Math.random()*6});
+  const residents=[slot(0),slot(queue.shift()),slot(queue.shift()),slot(Math.random()<.5?9:10)];
+  const birds=[slot(11),slot(12)];
+  let sky=[], guests=[], rotating=0, transition=0, hold=0;
+  // One departure at a time, measured in active 12 Hz ticks.
+  const delay=()=>240+Math.floor(Math.random()*181);
+  let wait=delay();
+  function describe(){
+    V.canvas.setAttribute("aria-label","ASCII mountain meadow. On land: "+residents.slice(0,3).map(m=>cast[m.id].name).join(", ")+". In the river: "+cast[residents[3].id].name+". Overhead: "+sky.map(m=>cast[m.id].name).join(" and ")+".");
   }
-  const dig = () => { burst(odd, 9, [[96, 74, 52], [132, 104, 70], [96, 140, 74]], ",'.*", { y0: 0.75, y1: 1, v: 0.9 }); sfx("rustle"); };
-
-  const shadow = (cx, y, w) => { for (let q = -w; q <= w; q++) for (let r = -1; r <= 1; r++) if ((q / w) ** 2 + (r / 1.5) ** 2 < 1) V.tint(cx / G.cw + q, y / G.ch + r, [10, 20, 22], 0.4); };
-  function put(m, x, y, pose, o) { const z = m.z ?? s(m); m.box = [x, y, m.def.w * z, m.def.h * z]; A.actor(m.def, x, y, z, { blink: m.blink > 0, t: V.t, ...pose }, o || {}); }
-
-  // layer 0 stands behind Suicune, layer 1 in front
-  function draw(layer) {
-    if (!ready) return;
-    const { W, H } = G;
-    if (!layer) {
-      const d = bra.dive < 0 ? 0 : Math.sin((bra.dive / 74) * Math.PI), rx = W * (phone ? 0.3 : 0.27), cx = W * (phone ? 0.52 : 0.6);
-      bra.z = s(bra) * (phone ? 0.8 : 1) * (1 + d * 0.5 + Math.sin(bra.a) * 0.12);
-      const bx = cx + Math.cos(bra.a) * rx + (V.S.X(phone ? 0.52 : 0.56) * G.cw - cx - Math.cos(bra.a) * rx) * d * 0.8, by = (phone ? 0.2 : 0.225) * H + Math.sin(bra.a) * 0.055 * H + d * d * 0.36 * H;
-      put(bra, bx - (bra.def.w * bra.z) / 2, by - (bra.def.h * bra.z) / 2, { flap: bra.flap }, { flip: Math.sin(bra.a) < 0, rot: (d ? Math.cos((bra.dive / 74) * Math.PI) * -0.3 : Math.cos(bra.a) * 0.08) });
-      for (const f of [fluff[1], fluff[0]]) { const y = (f.y + Math.sin(V.t * 0.03 + f.ph) * 0.018 - f.kick * 0.1) * H; put(f, f.x * W - (f.def.w * s(f)) / 2, y - (f.def.h * s(f)) / 2, { t: V.t + f.ph * 9 }, { rot: Math.sin(V.t * 0.025 + f.ph) * 0.2 + f.kick * 1.2 }); }
-      const hop = saw.n < 0 ? 0 : Math.abs(Math.sin((saw.n / 9) * Math.PI)), z = s(saw), w = saw.def.w * z, right = saw.n >= 0 ? saw.to > saw.from : saw.side === 0;
-      shadow(saw.x, saw.y, Math.round((w * 0.4) / G.cw)); // (its art walks to the right as drawn)
-      put(saw, saw.x - w / 2, saw.y - saw.def.h * z - hop * 26 * k, { look: saw.look, ear: Math.sin(saw.ear * 9) * saw.ear * 0.5 }, { flip: !right, rot: saw.n < 0 ? 0 : Math.cos((saw.n / 9) * Math.PI * 2) * 0.09 * (right ? -1 : 1) });
+  function size(){
+    const time=document.documentElement.dataset.vale;
+    sky=time==="day"?[birds[0]]:time==="night"?[birds[1]]:birds;
+    guests=[...residents,...sky];
+    for(const m of birds)if(!sky.includes(m)){m.box=null;m.action=null;}
+    describe();
+  }
+  function burst(m,n=16){
+    if(!m.box || V.quiet)return;
+    const [x,y,w,h]=m.box,{marks,color}=cast[m.id];
+    for(let j=0;j<n;j++){
+      const a=j*6.283/n, speed=.3+Math.random()*.5;
+      V.bit({x:(x+w*(.5+.39*Math.cos(a)))/G.cw,y:(y+h*(.5+.34*Math.sin(a)))/G.ch,
+        vx:speed*Math.cos(a),vy:speed*Math.sin(a)*.48-.19,g:marks[j%marks.length],c:color,life:17+Math.random()*15});
+    }
+    if(m===residents[3]) V.ring((x+w/2)/G.cw,(y+h)/G.ch);
+  }
+  // One ambient lead at a time. A direct gesture can interrupt its own target.
+  const habits=["nap","chase","bloom","orbit","sprout","sniff","dig","peck","drift","dive","fish","stoop","patrol"];
+  let next=43;
+  function start(m,action,target,duration=45){
+    if(!m?.box || V.quiet || (transition && residents[rotating]===m))return;
+    Object.assign(m,{action,target,duration,start:V.t});
+  }
+  function touch(x,y,wet,moon){
+    if(V.quiet)return;
+    const target=[x/G.W,y/G.H];
+    if(moon){
+      start(birds[1],"moon",target,76);
+      V.say("Moonlight catches on NOCTOWL’s feathers.");
+      sfx("hoot");
+    }else if(wet){
+      start(residents[3],"seek",target);
+    }else if(y>.55*G.H){
+      const m=residents.slice(0,3).find(({box})=>box && Math.hypot(x-box[0]-box[2]/2,y-box[1]-box[3])<G.H*.24);
+      if(m)start(m,"inspect",target);
+    }else if(y<G.H*.32 && sky.includes(birds[0])){
+      start(birds[0],"summit",target,55);
+      sfx("cry","braviary",target[0]*2-1);
+    }
+  }
+  function behavior(){
+    if(V.quiet)return;
+    for(const m of guests){
+      if(!m.action)continue;
+      const age=Math.floor(V.t-m.start);
+      if(age>=m.duration){m.action=null;continue;}
+      if(age<19 || m.mark===m.start)continue;
+      m.mark=m.start;
+      if(!m.box)continue;
+      const [x,y,w,h]=m.box, c=(x+w/2)/G.cw, r=(y+h)/G.ch;
+      if(m===residents[3]){
+        V.ring(c,r);
+        sfx("drip",undefined,c*2/G.cols-1);
+        if(m.action==="fish")start(residents[0],"cheer");
+      }
+      if(m.action==="dig" || m.action==="peck" || m.action==="sniff"){
+        sfx(m.action==="peck"?"knock":"rustle",undefined,c*2/G.cols-1);
+      }
+      if(m.action==="stoop")start(residents[2],"duck");
+      if(m.action==="patrol")sfx("hoot",undefined,c*2/G.cols-1);
+    }
+    if(--next>0 || transition || hold || wait<84)return;
+    next=75+Math.floor(Math.random()*60);
+    const choices=guests.filter(m=>m.box && !m.action && m!==lastLead);
+    const m=choices[Math.floor(Math.random()*choices.length)];
+    if(!m)return;
+    lastLead=m;
+    const high=V.wind(m.box[0]/G.cw)>.65;
+    const act=m.id===0 && Math.random()<.45?"skip":
+      m.id===12 && Math.random()<.42?"listen":
+      m.id===10 && Math.random()<.35?"preen":
+      high && [1,5,6].includes(m.id)?"brace":habits[m.id];
+    start(m,act,null,act==="patrol"?78:act==="nap"?68:48);
+  }
+  let lastLead;
+  function step(){
+    behavior();
+    for(const m of guests)if(m.react>0)m.react--;
+    if(hold>0){hold--;if(!transition)return;}
+    if(transition===0){
+      if(--wait>0)return;
+      rotating=rotating%3+1;
+      wait=delay();
+      transition=1;
+      burst(residents[rotating],9);
+      sfx(rotating===3?"drip":"rustle");
       return;
     }
-    const z = s(odd), wild = 184 * z, body = 254 * z * odd.up, ow = odd.def.w * z;
-    shadow(odd.x - ow * 0.2, odd.y, Math.round((ow * 0.24) / G.cw));
-    put(odd, odd.x - ow / 2, odd.y - wild - body, { up: odd.up, step: odd.step, sway: odd.sway + (odd.want && odd.up > 0.9 ? Math.sin(odd.step) * 0.06 : 0) }, { rot: odd.up > 0.9 ? Math.sin(odd.step) * 0.04 : 0 });
-    // (only what's above the ground can be clicked)
-    odd.box[3] = wild + body;
-    const bz = s(bib), bw = bib.def.w * bz, q = bib.slap;
-    shadow(bib.x + bw * 0.08, bib.y, Math.round((bw * 0.42) / G.cw));
-    put(bib, bib.x - bw / 2, bib.y - bib.def.h * bz, { chew: bib.chew, tail: q >= 0 ? (q < 10 ? (q / 10) * 0.24 : q < 14 ? 0.24 - ((q - 10) / 4) * 0.74 : -0.5 * (1 - (q - 14) / 20)) : Math.sin(V.t * 0.06) * 0.07, tilt: Math.sin(V.t * 0.02) * 0.04 }, { flip: phone });
-  }
-
-  // What goes over the drawn PokÃ©mon: Bibarel's logs and the grass round Oddish's foot
-  function over() {
-    if (!ready) return;
-    const { cw, ch } = G, lx = Math.round((bib.x + bib.def.w * s(bib) * (phone ? -0.42 : 0.46)) / cw) - (phone ? 25 : 0), ly = Math.round(bib.y / ch);
-    for (let i = 0; i < 3 + bib.logs; i++) {
-      const row = i < 3 ? 0 : i < 5 ? 1 : 2, n = i < 3 ? i : i < 5 ? i - 3 : i - 5, x0 = lx + n * 8 + row * 4 - 2, y = ly - row;
-      for (let q = 0; q < 8; q++) { const end = q === 7, c = end ? [214, 176, 122] : [[112, 78, 58], [96, 66, 50], [126, 88, 62]][i % 3]; V.tint(x0 + q, y, c, 1); G.putRgb(x0 + q, y, end ? "@" : q === 0 ? "(" : (q + i) % 3 ? "=" : "-", end ? 0x7a5638 : 0x4a3226); }
+    wait--;
+    if(++transition===15){
+      const m=residents[rotating];
+      if(rotating===3)m.id=m.id===9?10:9;
+      else {queue.push(m.id);m.id=queue.shift();}
+      m.action=null; m.box=null;
+      describe();
     }
-    const ox = Math.round((odd.x - odd.def.w * s(odd) * 0.22) / cw), oy = Math.round(odd.y / ch);
-    if (odd.up < 0.7) for (let q = -5; q <= 5; q++) { V.front(ox + q, oy); V.tint(ox + q, oy, [58, 84, 46], 0.9); G.putRgb(ox + q, oy, "\\|/v"[(q + 8) % 4], 0x9aa85a); if (q % 2) G.putRgb(ox + q, oy - 1, q < 0 ? "\\" : "/", 0x8a9a50); }
+    if(transition===24){burst(residents[rotating],10);sfx(rotating===3?"bubble":"pop");}
+    if(transition>=30)transition=0;
   }
-
-  const NAMES = new Map([[saw, "sawsbuck"], [odd, "oddish"], [bib, "bibarel"], [bra, "braviary"], [fluff[0], "jumpluff"], [fluff[1], "jumpluff"]]);
-  function greet(m) {
-    sfx("cry", NAMES.get(m));
-    if (m === saw) { if (saw.n < 0) leap(); burst(saw, 26, PETALS, "*'o,", { y0: -0.05, y1: 0.3, x0: 0.4, x1: 1 }); V.say("SAWSBUCK leapt, and shook its blossoms loose!"); }
-    else if (m === odd) { odd.want = 1 - odd.want; odd.wait = odd.want ? 200 : 260; odd.sway = 0.3; dig(); V.say(odd.want ? "ODDISH popped out of the ground!" : "ODDISH hid itself in the grass."); }
-    else if (m === bib) { if (bib.slap < 0) bib.slap = 0; bib.logs = Math.min(3, bib.logs + 1); V.say(bib.logs < 3 ? "BIBAREL slapped its tail and added a log to the dam." : "BIBAREL slapped its tail. Its dam is finished!"); }
-    else if (m === bra) { if (bra.dive < 0) bra.dive = 0; V.say("BRAVIARY swooped down over the river!"); }
-    else { m.kick = 1; burst(m, 22, COTTON, "*o'.", { v: 1.1 }); V.say("JUMPLUFF let its cotton fly on the wind."); }
+  function greet(m){
+    if(!m)return;
+    const c=cast[m.id];
+    V.say(c.name.toUpperCase()+" "+c.line);
+    sfx(c.sound,c.sound==="cry"?"braviary":undefined,(2*m.box[0]+m.box[2])/G.W-1);
+    if(V.quiet)return;
+    if(m.react>0){
+      if(m.id===0)start(m,"skip");
+      else if(m.id===12)start(m,"patrol",null,78);
+      else start(m,habits[m.id]);
+    }
+    hold=35;
+    m.react=24;
+    burst(m);
   }
-  // (front to back, a little inside each one's box)
-  const at = (x, y) => (ready ? [bib, odd, saw, fluff[0], fluff[1], bra].find(({ box: b }) => b && x > b[0] + b[2] * 0.06 && x < b[0] + b[2] * 0.94 && y > b[1] + b[3] * 0.04 && y < b[1] + b[3]) : null);
-
-  const loaded = loadCast([SAWSBUCK, ODDISH, JUMPLUFF, BIBAREL, BRAVIARY]).then(() => { ready = true; });
-  return { boxes: () => [odd.box, bib.box, saw.box], size, step, draw, over, at, greet, loaded, who: { saw, odd, bib, bra, fluff } };
+  function draw(){
+    const W=G.W,H=G.H,t=V.t,small=W/H<.84;
+    const zoom=Math.min(W*.245,H*.164,172);
+    const waterY=small ? .717 : .76;
+    const [mid]=river(waterY);
+    const perch=W*.83, limb=H*.43;
+    // A cedar trunk supports the roost down to the forest floor.
+    for(let j=0;j<G.rows*.2;j++){
+      const x=Math.round(.966*G.cols),y=Math.round(.32*G.rows)+j;
+      for(let k=-1;k<=1;k++)V.tint(x+k,y,[43,29,31],.94);
+      const r=Math.round(Math.min(.066*G.cols,j*.73+1)*(1-.35*(j%6)/6));
+      if(y<G.rows*.458)for(let k=-r;k<=r;k++){
+        V.tint(x+k,y,[23,55,45],.93);
+        if((j+k)%3===0)G.putRgb(x+k,y,"/",0x354d39);
+      }
+    }
+    for(let i=Math.floor((perch-zoom*.38)/G.cw);i<G.cols*.966;i++){
+      const d=(i*G.cw-perch)/(W-perch);
+      const y=Math.round((limb+Math.max(0,d)**2*H*.05)/G.ch);
+      V.tint(i,y,[43,29,31],.97);
+      G.putRgb(i,y,"_",0x241b25);
+      if(d>.33 && i%3)G.putRgb(i,y-1,"/",0x365336);
+    }
+    const waterX=Math.max(W*.17,Math.min(W*.77,V.S.X(mid)*G.cw));
+    const spots=small?[[.64,.842],[Math.min(.48,Math.max(.42, 162/W)),.59],[.829,.673]]:[[.63,.815],[Math.max(.234, (132+zoom*.45)/W),.624],[.82,.66]];
+    guests.forEach((m,index)=>{
+      const id=m.id, def=art[id], air=index>=4, water=index===3;
+      const phase=t*.092+m.phase, active=Math.sin(m.react*Math.PI/24);
+      const travel=index===rotating && transition?Math.sin(transition*Math.PI/30)**2:0;
+      if(travel>.985){m.box=null;return;}
+      const span=zoom*(air?1.02:water?1.08:index===1 ? .89 : 1);
+      const scale=span/Math.max(def.w,def.h), w=def.w*scale,h=def.h*scale;
+      const act=m.action, p=act?Math.min(1,(t-m.start)/m.duration):0;
+      const sin=Math.sin, arc=sin(p*Math.PI), ease=arc*arc;
+      const facing=index===1?1:-1, wind=V.wind((air?perch:water?waterX:W*spots[index][0])/G.cw);
+      const target=m.target;
+      let cx,foot,lift=0,stride=0,tilt=0,sy=1+.014*sin(phase*1.6),flight=0;
+      let visible=(1-travel)*(water ? id===10?.76:.87 : 1);
+      let flip=index===1;
+      const mark=(x,y,g,color)=>G.putRgb(x/G.cw,y/G.ch,g,color);
+      if(id===12){
+        flight=act==="patrol" || act==="moon"?ease:0;
+        cx=perch+flight*((act==="moon"?target[0]:sky.length===2?.6:.19)*W-perch);
+        foot=limb-H*flight*(act==="moon"?.23:.135+.065*sin(p*6.28))-h*active*.04;
+        tilt=flight*.14*sin(p*6.28)+active*.09;
+        sy-=active*.06;
+        flip=flight>.09 && p>.5;
+        if(act==="moon")for(let i=0;i<7;i++)mark(cx+w*.75*sin(i+t*.14),foot-h*(.5+.52*Math.cos(i+t*.14)),"+",0xfff7b9);
+      }else if(air){
+        const a=t*.012+m.phase;
+        cx=W*(.5+(sky.length===2?-.24+.095*sin(a):.29*sin(a)));
+        foot=H*(.32+.036*sin(a*1.7))-active*h*.42;
+        flip=Math.cos(a)>0;
+        if(act==="stoop"){
+          cx+=(W*(sky.length===2?.55:.78)-cx)*ease;
+          foot+=H*.21*ease;
+          tilt=.38*sin(p*6.28);
+        }
+        if(act==="summit"){
+          cx+=(W*Math.min(sky.length===2?.65:.86,Math.max(.14,target[0]))-cx)*ease;
+          foot+=(Math.max(h,target[1]*H)-foot)*ease;
+        }
+      }else if(water){
+        cx=waterX+sin(phase*.47)*zoom*.18;
+        foot=H*waterY+sin(phase*1.7)*2;
+        if(act==="seek"){
+          foot+=(H*Math.max(waterY-.026,Math.min(waterY+.04,target[1]))-foot)*ease;
+          cx+=(target[0]*W-cx)*ease;
+        }
+        const [center,half]=river(foot/H);
+        cx=Math.max(w*.51,Math.min(W-w*.51,Math.max(V.S.X(center-half*.58)*G.cw,Math.min(V.S.X(center+half*.58)*G.cw,cx))));
+        if(act==="dive")visible*=1-.84*ease;
+        if(act==="fish"){visible*=1-.43*ease;tilt=-.58*ease;}
+        if(act==="preen")tilt=.22*ease*(1+.28*sin(phase*6));
+        visible+=active*.08;
+        for(let i=0;i<9;i++){
+          const u=(cx+w*(i/10-.4))/G.cw;
+          for(let j=1;j<6;j++){
+            const v=Math.round(foot/G.ch)+j;
+            if(V.S.wet[v*G.cols+Math.round(u)])V.tint(u+sin(j+phase),v,cast[id].color,.32*visible*(1-j/6));
+          }
+        }
+      }else{
+        cx=W*spots[index][0];
+        foot=H*spots[index][1];
+        const walk=act==="chase" || act==="sniff" || act==="inspect";
+        if(walk){
+          const reach=act==="inspect"?Math.max(-.34,Math.min(.34,(target[0]*W-cx)/zoom)):facing*.28;
+          cx+=zoom*reach*ease;
+          stride=sin(p*25)*arc;
+          tilt=.04*stride;
+        }
+        if(act==="sniff" || act==="peck" || act==="dig"){
+          const dip=ease*(.75+.25*sin(p*(act==="peck"?38:18)));
+          tilt+=facing*dip*.24; sy-=dip*.19;
+          if(act==="dig")for(let i=0;i<6;i++)mark(cx-facing*w*(.43+i*p*.18),foot-h*.26*Math.abs(sin(i+p*8))*arc,",",0xe2b386);
+          else if(act==="sniff" || p<.5)mark(cx+facing*w*.54,foot-h*(.12-.07*dip),"*",0xfad670);
+        }
+        if(act==="chase")mark(cx+facing*w*.54,foot-h*(.54+.3*sin(p*8)),"%",0xffbe8b);
+        if(act==="nap"){
+          sy-=.18*ease;
+          if(ease>.4)mark(cx+w*.48,foot-h*(.95+p*.3),"z",0xfff9cd);
+        }
+        if(act==="sprout"){
+          for(let i=0;i<ease*14;i++){
+            const x=cx-facing*w*(.27+.046*i),y=foot-h*(.44+.22*sin(i*.33));
+            mark(x,y,i%4===3?"v":"~",0xb3e256);
+          }
+        }
+        if(act==="bloom"){
+          for(let i=1;i<=6;i++){
+            const x=cx+w*(i%2?1:-1)*(.5+.06*i);
+            for(let j=0;j<ease*(i%3+2);j++)mark(x,foot-G.ch*j,"|",0x96cc60);
+            if(ease>.48)mark(x,foot-G.ch*Math.ceil(ease*(i%3+2)),"*",0xffb6c6);
+          }
+        }
+        if(act==="brace"){tilt-=.17*ease;sy-=.12*ease;}
+        if(act==="duck")sy-=.32*arc;
+        if(act==="cheer")lift=h*.24*Math.abs(sin(p*6.28));
+        if(id===3){
+          lift=h*(.16+.07*sin(phase*1.6));
+          if(act==="orbit"){cx+=w*.29*sin(p*6.28);lift+=h*.47*ease;tilt=.2*sin(p*6.28);}
+        }
+        if(id===8){
+          lift=h*(.09+.18*wind+.05*sin(phase));
+          cx-=w*.14*wind;
+          if(act==="drift"){
+            cx-=w*.24*ease;lift+=h*.38*ease;
+            for(let i=0;i<6;i++)mark(cx+w*.68*sin(i+phase),foot-lift-h*(.5+.58*Math.cos(i+phase)),"o",0xfff6d4);
+          }
+        }
+        lift+=active*h*(id===6?.04:id===7?.42:.15);
+        if(act==="skip"){
+          const bank=river(.8);
+          const tx=Math.max(.07*W,V.S.X(bank[0]-bank[1]*.28)*G.cw),ty=.8*H;
+          for(let i=0;i<3;i++){
+            const q=Math.min(1,p*3-i);
+            if(q<0 || q>=1)continue;
+            const f=(i+q)/3;
+            mark(cx+(tx-cx)*f,foot+(ty-foot)*f-h*.29*sin(q*Math.PI),"o",0xffefd0);
+            if(q>.5 && m.skip!==i){m.skip=i;V.ring((cx+(tx-cx)*f)/G.cw,(foot+(ty-foot)*f)/G.ch);}
+          }
+        }
+        const bank=river(foot/H);
+        const boundary=V.S.X(bank[0]+(index===1?-1:1)*(bank[1]+.008))*G.cw;
+        cx=Math.min(W-w*.51,Math.max(w*.51,index===1?Math.min(cx,boundary-w*.27):Math.max(cx,boundary+w*.27)));
+        for(let j=-w*.4;j<=w*.4;j+=G.cw)
+          V.tint((cx+j)/G.cw,foot/G.ch,[9,14,18],.66*(1-travel)*(1-Math.abs(j)/w)/(1+lift/h*3));
+      }
+      const x=cx-w/2,y=foot-h*visible-lift;
+      tilt+=active*sin(phase*3)*.09;
+      // The waterline breaks into short foam trails behind the moving swimmer.
+      if(water){
+        const trail=Math.cos(phase*.47)>0?-1:1;
+        for(let j=1;j<=9;j++){
+          const u=Math.round((cx+trail*(w*.34+j*G.cw))/G.cw);
+          const v=Math.round(foot/G.ch+Math.sin(phase+j*.4));
+          if(u>=0 && u<G.cols && V.S.wet[v*G.cols+u] && Math.sin(phase*2+j*.65)>-.35)
+            G.putRgb(u,v,j<4?"~":".",0xc9effa);
+        }
+      }
+      const look=act==="listen"?sin(p*6.28):sin(phase*.57)*.44;
+      const blink=(t+m.phase*13)%59<2;
+      A.actor(def,x,y,scale,{t,visible,phase,wind,stride,look,flight,blink,
+        effort:(act==="preen" || act==="brace"?ease:active),
+        mood:active || act==="cheer"?"happy":act==="nap" && ease>.32?"sleep":"idle",
+        flap:sin(t*.44)*(.18+.82*Math.max(active,Math.max(0,sin(phase*.7))))},
+        {flip,rot:tilt,sy});
+      m.box=[x,y,w,h*visible];
+      if(water){
+        for(let j=-4;j<=4;j++){
+          const u=Math.round((cx+j*w*.115)/G.cw),v=Math.round(foot/G.ch);
+          if(u>=0 && u<G.cols && V.S.wet[v*G.cols+u])G.putRgb(u,v,Math.sin(t*.25+j)>.1?"~":"-",0xc9effa);
+        }
+      }
+    });
+  }
+  const at=(x,y)=>guests.find(m=>{
+    if(!m.box || (transition && m===residents[rotating]))return false;
+    const [l,u,w,h]=m.box;
+    return Math.abs(x-l-w/2)<Math.max(22,w/2) && Math.abs(y-u-h/2)<Math.max(22,h/2);
+  });
+  return {touch,loaded,size,step,draw,greet,at,boxes:()=>guests.map(m=>m.box).filter(Boolean)};
 }

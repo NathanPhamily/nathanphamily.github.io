@@ -1,4 +1,6 @@
 // The dive's scenery, on the same world rows and character cells as the swimmers.
+export const STREAMS=[[.26,.19],[.38,.83],[.58,.27],[.69,.7],[.91,.14],[.97,.59]];
+export {FANS,BEDS,VENTS};
 const FANS=[[.18,.19,1,18],[.219,.83,-1,16],[.273,.17,1,13]];
 const BEDS=[[.327,1],[.366,0],[.405,1],[.459,0]];
 const VENTS=[[.647,.2],[.685,.77],[.715,.17]];
@@ -120,7 +122,7 @@ export function seabed(G,top,H,t,day){
     }
   }
   // Bubble streams rise from individual vents, never from the viewport edge.
-  for(const [f,x] of [[.26,.19],[.38,.83],[.58,.27],[.69,.7],[.91,.14],[.97,.59]]){
+  for(const [f,x] of STREAMS){
     const bottom=row(f);
     if(bottom<0||bottom>R+45)continue;
     for(let i=0;i<17;i++){

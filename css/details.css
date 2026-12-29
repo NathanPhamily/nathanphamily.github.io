@@ -107,3 +107,8 @@
 .pcb-stops button:is(:hover,:focus-visible){background:var(--text);color:var(--bg)}
 .sensor-vote__pairs .is-active{background:var(--text);color:var(--bg)}
 @media(max-width:400px){.pcb-stops button{padding-inline:.45rem;font-size:.75rem}}
+
+#links .mix-control { display:flex; gap:1em; align-items:center; justify-content:space-between; padding:.3em .85em; font-size:14px; }
+#links .mix-control input { width:7em; height:32px; accent-color:currentColor; cursor:pointer; }
+#links .mix-control input:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+#links:popover-open { max-height:85dvh; overflow-y:auto; }

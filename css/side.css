@@ -54,7 +54,7 @@
 
 /* The valley after dark: light ink on its sky, and everyone in it in the moon's light */
 .vale__cast { transition: filter 0.6s; }
-:root[data-vale="night"] .vale__cast { filter: brightness(0.66) saturate(0.78) hue-rotate(8deg); }
+:root[data-vale="night"] .vale__cast { filter: brightness(0.89) saturate(0.91); }
 :root[data-vale="day"] .vale__cast { filter: brightness(1.06); }
 :root[data-vale="night"][data-side="vale"] .hero > .nav.nav, :root[data-vale="night"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: #f4f1e4; --muted: #d5deea; --link: #f4f1e4; --bg: #14223c; color: var(--text); }
 

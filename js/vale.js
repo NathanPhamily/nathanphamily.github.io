@@ -3,7 +3,6 @@
 // each cell over a flat wash, stepped tones, an outline round each shape and few marks inside.
 // The scenery is worked out once; the clouds, mist, water, grass and whoever's there move over it
 import { createGrid } from "./ascii.js";
-import { RIVER_SUICUNE, SWABLU, loadCast } from "./cast.js";
 import { createMeadow } from "./meadow.js";
 import { sfx } from "./sound.js";
 
@@ -224,13 +223,18 @@ export function createVale(canvas, washCanvas) {
   let front = [];
   let S = null, frame = null, blades = [], cloud = null, cloudAt = -99, mist = null, mistAt = 0, t = 0, ready = false, raf = 0, last = 0, still = false;
   let rings = [], bits = [], flies = [], ptr = { x: -99, y: -99, on: 0, want: 0 };
-  const sui = { act: "idle", n: 0, sip: 0, wait: 70, hop: 0, box: null };
-
-  const here = { G, A, tint: (...a) => tint(...a), say, gust: (x) => gust(x), bit: (b) => bits.push({ n: 0, vx: 0, vy: 0, ...b }), front: (x, y) => front.push([x, y]), ring: (x, y) => rings.push({ x, y, n: 0 }), wet: (x, y) => !!S.wet[Math.floor(y) * G.cols + Math.floor(x)], get S() { return S; }, get t() { return t; } };
+  const here = {
+    G, A, canvas, say, get S() { return S; }, get t() { return t; },
+    get quiet() { return still || calm.matches; },
+    wind: x => gust(x),
+    tint: (...args) => tint(...args),
+    bit: b => { if (bits.length < 110) bits.push({n:0, ...b}); },
+    ring: (x,y) => { if (rings.length < 24) rings.push({x,y,n:0}); }
+  };
   const meadow = createMeadow(here, river);
 
   // (the site's time of day; on a fixed theme, that theme's)
-  const root = document.documentElement, lookNow = () => (LOOKS[root.dataset.time] ? root.dataset.time : root.dataset.theme === "light" ? "day" : "evening");
+  const root = document.documentElement, lookNow = () => (LOOKS[root.dataset.time] ? root.dataset.time : root.dataset.theme === "light" ? "day" : "night");
   let look = "", L = LOOKS.evening;
   function size() {
     look = lookNow(); L = LOOKS[look]; root.dataset.vale = look;
@@ -321,8 +325,7 @@ export function createVale(canvas, washCanvas) {
         if (x >= 0 && x < cols && y >= 0 && y < rows && S.wet[i]) G.putRgb(x, y, Math.abs(Math.sin(q / 10.2)) > 0.7 ? "~" : q > 16 && q < 48 ? "(" : ")", pack(mix(washAt(i), L.glint, a * 0.85)));
       }
     }
-    if (sui.act === "wind" && sui.box) northwind();
-    if (ready) cast();
+    if (ready) meadow.draw();
     grass();
     for (const f of flies) {
       const lit = Math.pow(Math.max(0, Math.sin(t * 0.05 + f.ph)), 3); if (lit < 0.05) continue;
@@ -335,33 +338,6 @@ export function createVale(canvas, washCanvas) {
     due = true; if (later !== true) finish();
   }
 
-  // The north wind: a cold front out from Suicune, streaks behind it and the water gone clear blue
-  function northwind() {
-    const { cols, rows } = G, cx = sui.box[0] / G.cw + 4, cy = rows * 0.68, R = sui.n * S.wide * 0.02, fade = 1 - st(26, 56, sui.n);
-    for (let y = Math.floor(rows * 0.5); y < rows; y++) for (let x = 0; x < cols; x++) {
-      const q = Math.hypot(x - cx, (y - cy) * 2.6), k = R - q + (hs(x >> 2, y) - 0.5) * 7;
-      if (k < 0) continue;
-      const i = y * cols + x, edge = k < 9 ? 1 - k / 9 : 0, a = Math.round((edge * 0.5 + (S.wet[i] ? 0.4 : 0.1) * fade) * 6) / 6;
-      if (a) tint(x, y, [176, 226, 240], a);
-      const run = Math.floor((x + sui.n * 3 + hs(y, 5) * 60) / 11), h = hs(run, y);
-      if (h < 0.1 * fade && (x + sui.n * 3) % 11 < 7) G.putRgb(x, y, h < 0.05 ? "~" : "-", 0xeafaff);
-    }
-  }
-
-  function cast() {
-    meadow.draw(0);
-    const { cols, rows, cw, ch } = G, s = (0.36 * G.H) / 860, [mid, half] = river(0.7), w = RIVER_SUICUNE.w * s;
-    const x = Math.min(S.X(mid + half * 0.9) * cw, G.W - w - 10), y = rows * ch * 0.715 - RIVER_SUICUNE.h * s - sui.hop * 26 * s;
-    // (standing on something: a shadow in the grass)
-    for (let q = 0; q < w / cw; q++) for (let r = -1; r <= 1; r++) if (((q / (w / cw) - 0.52) / 0.5) ** 2 + (r / 1.6) ** 2 < 1) tint(x / cw + q, rows * 0.712 + r, [10, 20, 22], 0.4);
-    A.actor(RIVER_SUICUNE, x, y, s, { sip: sui.sip, t }, { rot: -sui.sip * 0.07, sy: 1 + Math.sin(t * 0.05) * 0.006, glow: sui.act === "wind" ? Math.max(0, 0.5 - sui.n * 0.03) : 0 });
-    sui.box = [x, y, w, RIVER_SUICUNE.h * s];
-    const f = (t * 0.0011) % 1.4;
-    for (const [dx, dy, z, ph] of [[0, 0, 0.15, 0], [0.05, 0.03, 0.12, 2], [0.085, -0.012, 0.1, 4]]) A.actor(SWABLU, (1.12 - f + dx * (1.6 - f * 0.4)) * G.W, (0.13 + dy + Math.sin(t * 0.03 + ph) * 0.008 + Math.sin(f * 4) * 0.02) * G.H, (z * G.H) / 860, { flap: Math.sin(t * 0.38 + ph), t }, {});
-    meadow.draw(1);
-    meadow.over();
-  }
-
   // (only the cells somebody stands behind need cutting)
   const masked = (x, y) => { const px = x * G.cw, py = y * G.ch; for (const b of boxes) if (px > b[0] - 12 && px < b[0] + b[2] + 12 && py > b[1] - 12 && py < b[1] + b[3] + 12) return true; return false; };
   let boxes = [];
@@ -369,12 +345,12 @@ export function createVale(canvas, washCanvas) {
   // Each blade solid, leaning with the wind and out of your pointer's way
   function grass() {
     const { cols, rows } = G;
-    boxes = ready ? [sui.box, ...meadow.boxes()].filter(Boolean) : [];
+    boxes = ready ? meadow.boxes() : [];
     const tipC = L.grade([120, 126, 62]), earC = L.grade([206, 166, 100]);
     for (const b of blades) {
       const away = b.x - ptr.x, near = ptr.y > b.y - b.tall - 6 ? Math.max(0, 1 - Math.abs(away) / 13) * ptr.on : 0;
       b.bend += ((away < 0 ? -1 : 1) * near * 0.85 - b.bend) * 0.2;
-      const sway = b.lean + b.bend + 0.12 * Math.sin(t * 0.045 + b.ph * 0.35 + b.x * 0.03) + 0.07 * Math.sin(t * 0.13 + b.ph) - gust(b.x) * 0.42 - (sui.act === "wind" ? 0.9 * Math.sin(Math.PI * cl((sui.n - 4) / 48)) * (0.8 + 0.2 * Math.sin(t * 0.9 + b.x)) : 0);
+      const sway = b.lean + b.bend + 0.12 * Math.sin(t * 0.045 + b.ph * 0.35 + b.x * 0.03) + 0.07 * Math.sin(t * 0.13 + b.ph) - gust(b.x) * 0.42;
       let px = null;
       for (let j = 0; j < b.tall; j++) {
         const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round(b.y - j), k = px == null ? 0 : x - px, ear = b.seed && f > 0.86; px = x;
@@ -389,20 +365,8 @@ export function createVale(canvas, washCanvas) {
     }
   }
 
-  // One tick: Suicune's turn (it drinks, looks about, or answers you), and everything loose moves on
   function step() {
-    const mx = sui.box && sui.box[0] / G.cw, my = G.rows * 0.7;
-    sui.n++; if (ready) meadow.step();
-    if (sui.act === "idle") { sui.sip *= 0.8; if (--sui.wait <= 0) { sui.act = "drink"; sui.n = 0; if (Math.random() < 0.4) say("SUICUNE is drinking from the river."); } }
-    else if (sui.act === "drink") {
-      sui.sip += ((sui.n < 74 ? 1 : 0) - sui.sip) * 0.16;
-      if (sui.n > 14 && sui.n < 70 && sui.n % 16 === 0 && mx != null) { rings.push({ x: mx - 1, y: my, n: 0 }); sfx("drip"); }
-      if (sui.n > 92) { sui.act = "idle"; sui.wait = 130 + Math.random() * 160; }
-    } else {
-      sui.sip *= 0.7; sui.hop = sui.n < 10 ? Math.sin((sui.n / 10) * Math.PI) : 0;
-      if (sui.n < 40 && mx != null) for (let i = 0; i < 3; i++) bits.push({ x: mx + Math.random() * 30, y: my - Math.random() * 22, vx: -1.6 - Math.random() * 2, vy: (Math.random() - 0.6) * 0.3, g: "~*+'~-"[Math.floor(Math.random() * 6)], c: [[190, 236, 244], [240, 250, 255], [206, 178, 232]][i], n: 0, life: 26 + Math.random() * 26 });
-      if (sui.n > 60) { sui.act = "idle"; sui.wait = 90; }
-    }
+    if (ready) meadow.step();
     for (const r of rings) r.n++;
     rings = rings.filter((r) => r.n < 34);
     // (now and then a seed head lets go)
@@ -412,29 +376,23 @@ export function createVale(canvas, washCanvas) {
     for (const f of flies) { f.a += (Math.random() - 0.5) * 0.5; f.x += Math.cos(f.a) * 0.22; f.y += Math.sin(f.a) * 0.09; if (f.x < 0) f.x = G.cols; if (f.x > G.cols) f.x = 0; f.y = Math.max(G.rows * 0.55, Math.min(G.rows * 0.95, f.y)); }
   }
 
-  // The pointer: grass parts for it, a click ripples the water, and Suicune answers
+  // The pointer: grass parts for it, a click ripples the water, and visitors respond
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const onSui = (x, y) => sui.box && x > sui.box[0] && x < sui.box[0] + sui.box[2] && y > sui.box[1] && y < sui.box[1] + sui.box[3];
   canvas.addEventListener("pointermove", (e) => {
     const [x, y] = at(e), was = ptr.x; ptr.x = x / G.cw; ptr.y = y / G.ch; ptr.want = 1;
     if (Math.abs(ptr.x - was) > 1.5 && blades.some((b) => Math.abs(b.x - ptr.x) < 3 && ptr.y > b.y - b.tall)) sfx("rustle");
-    canvas.style.cursor = meadow.at(x, y) || onSui(x, y) ? "pointer" : "";
+    canvas.style.cursor = meadow.at(x, y) ? "pointer" : "";
   });
   for (const n of ["pointerleave", "pointerup", "pointercancel"]) canvas.addEventListener(n, (e) => { if (n === "pointerleave" || e.pointerType !== "mouse") ptr.want = 0; });
   canvas.addEventListener("click", (e) => {
     const [x, y] = at(e), c = Math.floor(x / G.cw), r = Math.floor(y / G.ch);
     const who = meadow.at(x, y);
     if (who) { meadow.greet(who); if (still || calm.matches) draw(); return; }
-    if (onSui(x, y)) return greet();
-    if (S.wet[r * G.cols + c]) { rings.push({ x: c, y: r, n: 0 }, { x: c, y: r, n: -7 }); sfx("splash", 5); if (sui.act === "drink" && Math.random() < 0.5) { sui.n = 74; say("SUICUNE looked up."); } }
+    if (ready) meadow.touch(x,y,S.wet[r * G.cols + c],S.sky[r * G.cols + c]===2);
+    if (S.wet[r * G.cols + c]) { here.ring(c, r); sfx("splash", 5); }
     else if (y > G.H * 0.55) { sfx("rustle"); for (let i = 0; i < 9; i++) bits.push({ x: c, y: r, vx: (Math.random() - 0.5) * 1.6, vy: -0.3 - Math.random() * 0.4, g: "'\"*,"[i % 4], c: i % 3 ? [150, 160, 84] : [240, 222, 180], n: 0, life: 18 + Math.random() * 14 }); }
-    if (still) draw();
+    if (still || calm.matches) draw();
   });
-  function greet() {
-    if (sui.act === "wind") return;
-    sui.act = "wind"; sui.n = 0; sfx("cry", "suicune"); sfx("northwind"); say("SUICUNE called up the north wind!");
-  }
-
   // (hurried: while you're walking the view slides past too fast to need every frame of it)
   let owed = 0, hurried = false;
   function loop(now) {
@@ -448,9 +406,10 @@ export function createVale(canvas, washCanvas) {
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
   let wanted = false;
   const go = () => { stop(); if (wanted && !still && !calm.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } else draw(); };
+  calm.addEventListener("change", go);
   document.addEventListener("visibilitychange", () => { if (wanted) go(); });
   document.addEventListener("themechange", () => { if (lookNow() !== look) { size(); draw(); } });
   size();
-  const loaded = Promise.all([loadCast([RIVER_SUICUNE, SWABLU]), meadow.loaded]).then(() => { ready = true; draw(); });
-  return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, greet, loaded, meadow, get sui() { return sui; }, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
+  const loaded = meadow.loaded.then(() => { ready = true; draw(); });
+  return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, loaded, meadow, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
 }

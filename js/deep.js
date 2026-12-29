@@ -17,7 +17,8 @@ import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
 import { keepApart, nudge, clear } from "./space.js";
 import { createWater } from "./water.js";
-import { sfx } from "./sound.js";
+import { createTides } from "./depth-events.js";
+import { sfx, waterDepth } from "./sound.js";
 import { sunAt, moonAt, lightOf } from "./sky.js";
 import { annArbor } from "./weather.js";
 
@@ -46,6 +47,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false, gone: 0, v: null, turn: m.dir, pitch: 0 });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
   let waves = [], snow = []; // (the water's sines along a row, and the marine snow, see drawWater)
+  const tides = createTides(G, sfx);
   const water = createWater(G), scene = createScene(G, canvas.parentElement);
   let around = []; // (who was just drawn, by their middles, and the way they're going)
   let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
@@ -459,12 +461,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function stepPlankton(top) {
     const R = Math.max(48, 80 * k), stir = ptr && ptr.fresh ? ptr : null, L = lan.on ? lure() : null, LR = lightR() * 0.55;
     if (ptr) ptr.fresh = false;
+    const radius = pulse ? (tick-pulse.start)*94/12+8 : 0;
     const by = around.map((b) => ({ x: b.x, y: b.y - top, rx: b.w / 2 + 26 * k, ry: b.h / 2 + 22 * k })).filter((b) => b.y > -G.H * 0.3 && b.y < G.H * 1.3);
     for (const p of plankton) {
       p.x += Math.sin(tick * 0.011 + p.ph) * 0.03; p.y += Math.cos(tick * 0.009 + p.ph) * 0.02;
       p.g *= 0.92;
       if (Math.random() < 0.0006) p.g = Math.max(p.g, 0.55); // (now and then one flickers on its own)
       const px = p.x * G.cw, py = p.y * G.ch - top;
+      if (pulse && Math.abs(py - pulse.y + top) < 115 &&
+          Math.abs(Math.hypot(px-pulse.x, py-pulse.y+top)-radius)<10) p.g=1;
       if (stir) { const d = Math.hypot(px - stir.x, py - stir.y); if (d < R) p.g = Math.max(p.g, 1 - (d / R) * 0.6); }
       if (py > -20 && py < G.H + 20) for (const b of by) { const u = (px - b.x) / b.rx, v = (py - b.y) / b.ry; if (u * u + v * v < 1) p.g = Math.max(p.g, 0.75 + 0.25 * Math.sin(p.ph)); }
       if (L) { const d = Math.hypot(px - L.x, py - L.y); if (d < LR) p.g = Math.max(p.g, 0.45 * (1 - d / LR)); }
@@ -581,8 +586,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       if (kp.front !== front) continue;
       const base = Math.round(kp.wy - row0);
       if (base - kp.h > G.rows || base < 0) continue;
+      // A passing body folds the fronds downstream, the base stays rooted.
+      const tip = (kp.wy-kp.h)*G.ch;
+      const body = !reduceMotion.matches && around.find(b =>
+        Math.abs(b.x-kp.x*G.cw)<b.w*.52 && Math.abs(b.y-tip)<b.h*.6);
+      const drift = body ? (body.dir||1)*4*Math.cos((body.x-kp.x*G.cw)*3/body.w) : 0;
       for (let j = 1; j <= kp.h; j++) {
-        const sway = Math.round(Math.sin(t * 0.07 + kp.ph + j * 0.3) * (j / kp.h) * 3);
+        const sway = Math.round((Math.sin(t * 0.07 + kp.ph + j * 0.3)*3 + drift) * (j/kp.h));
         const leaf = j % 5 === 2 ? (j % 10 === 2 ? "~(" : ")~") : null;
         G.put(kp.x + sway, base - j, j === kp.h ? "'" : (j + Math.floor(t / 7)) % 2 ? "(" : ")", j > kp.h - 4 ? INK.leaf : INK.grass);
         if (leaf) G.put(kp.x + sway + (leaf[0] === "~" ? -1 : 1), base - j, "~", INK.leaf);
@@ -623,10 +633,17 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const f of snow) {
       const y = ((((f.y + t * f.v - row0 * f.par) % tall) + tall) % tall) - 2, d = (row0 + y) / floor;
       if (f.show > (d - 0.12) * 3.2) continue;
-      const x = (((f.x + Math.sin(t * 0.021 + f.ph) * (f.near ? 3 : 1.6) + Math.sin(y * 0.16 + t * 0.031) * 1.2 + t * 0.012) % wide) + wide) % wide;
+      let x = (((f.x + Math.sin(t * 0.021 + f.ph) * (f.near ? 3 : 1.6) + Math.sin(y * 0.16 + t * 0.031) * 1.2 + t * 0.012) % wide) + wide) % wide;
+      // Loose grains spiral around the finger as it stirs the water.
+      let lift=0;
+      if (here>0 && f.near) {
+        const dx=x-ptr.x/G.cw,dy=(y-ptr.y/G.ch)*2;
+        const pull=Math.max(0,1-Math.hypot(dx,dy)/19)*here;
+        x-=dy*pull; lift=dx*pull*.5;
+      }
       // (each one catches the light as it turns over)
       const turn = Math.sin(t * 0.045 + f.ph * 5) > 0.55, pale = day && d < 0.45, dark = d > DARK[0];
-      G.putRgb(x, y, f.near ? (turn ? "," : "'") : ".", f.near ? (pale ? 0xf4fffb : turn || dark ? 0xc6dfe8 : 0x6f94a8) : pale ? 0xc4e9e6 : dark ? 0x7f9fb4 : 0x3d5f7c);
+      G.putRgb(x, y+lift, f.near ? (turn ? "," : "'") : ".", f.near ? (pale ? 0xf4fffb : turn || dark ? 0xc6dfe8 : 0x6f94a8) : pale ? 0xc4e9e6 : dark ? 0x7f9fb4 : 0x3d5f7c);
     }
   }
   function shimmer(row0, floor, t, sl) {
@@ -1248,7 +1265,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         if (((p.x - x - w / 2) / (w / 2)) ** 2 + ((p.y - y - h / 2) / (h / 2)) ** 2 < 0.8) {
           secrets.found("wailord"); sfx("whale");
           if (spout < 0 && !reduceMotion.matches) { spout = 0; quake = 5; used("WAILORD", "WATER SPOUT", 321); } else dexSay(321, "WAILORD");
+          return;
         }
+      }
+      if (!hit && !reduceMotion.matches && initialized) {
+        const { top, H } = depthAt();
+        tides.tap(p.x/G.cw, (p.y+top)/G.ch, H/G.ch, tick);
       }
       return;
     }
@@ -1445,7 +1467,17 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (held) { held.hold.vx *= 0.7; held.hold.vy *= 0.7; }
     for (const s of sparks) s.age++;
     sparks = sparks.filter((s) => s.age < SHINE.length * 2);
-    for (const b of bubbles) { b.y -= b.v; if (b.life) b.life--; }
+    for (const b of bubbles) {
+      b.y -= b.v;
+      if (b.life) b.life--;
+      for (const s of shocks) {
+        const dx=b.x*G.cw-s.x, dy=b.y*G.ch-s.wy;
+        if (Math.abs(dy)<s.power*3 && Math.hypot(dx,dy)<s.power*3) {
+          b.x+=Math.sign(dx)*.7;
+          b.y-=.32;
+        }
+      }
+    }
     bubbles = bubbles.filter((b) => b.life !== 0 && b.y > -2);
     const rows = section.offsetHeight / G.ch;
     while (bubbles.length < Math.round(G.cols / 6)) bubbles.push({ x: Math.random() * G.cols, y: rows - Math.random() * 10, v: 0.15 + Math.random() * 0.35 });
@@ -1493,6 +1525,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       }
     }
     seabed(G,top,H,tide,isLight());
+    tides.draw(row0,floor,tide,{day:isLight(),lit,weather:wx?.kind,still:reduceMotion.matches});
     drawKelp(row0, tide, false);
     drawCritters(row0, fy, t);
     drawRuins(row0, H, tide);
@@ -1571,6 +1604,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     drawKelp(row0, tide, true);
     drawSeaweed(row0, tide);
     wrecks.clear(top);
+    const lamp = lan.on ? lure() : null;
+    G.lighting?.(top / Math.max(1, H - G.H), lamp?.x ?? 0, lamp?.y ?? 0, lamp ? lightR() : 0);
     G.sample();
     acts?.paint(G.putRgb);
     abyss?.paint(G.putRgb);
@@ -1624,7 +1659,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       // Keep short-lived bursts close to their source.
       const sway = b.life ? .6 : 3 - 2 * b.y / floor;
       const x = b.x + sway * Math.sin(b.y * .16 + tide * .031) + .7 * Math.sin(b.x + tide * .14);
-      G.put(x, y, b.v > .4 ? "o" : b.v > .28 ? "'" : ".", INK.foam);
+      G.put(x, y, !b.life && b.v>.38 && y+row0<floor*.17 ? "O" : b.v > .4 ? "o" : b.v > .28 ? "'" : ".", INK.foam);
     }
 
     drawChest(row0,H);
@@ -1663,6 +1698,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       ctx.fillText(l.on ? "@" : "o", Math.floor(l.x / G.cw) * G.cw, Math.floor(l.y / G.ch) * G.ch);
     }
     const p = depthAt().p;
+    if (!section.hidden) waterDepth(Math.max(.001, p));
     drawGauge(top, H, p);
     if (hint) hint.style.opacity = p > 0.97 ? "0" : "1";
     // (the view shakes by being laid over itself, a little to one side)
@@ -1712,6 +1748,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const u = new URL(location.href);
     u.searchParams.delete("dive"); u.searchParams.delete("depth");
     history.replaceState(null, "", u);
+    waterDepth(0);
     section.hidden = true;
     window.dispatchEvent(new Event("resize")); // (the page is laid out only now)
   }
