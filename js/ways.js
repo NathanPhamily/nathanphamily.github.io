@@ -103,13 +103,25 @@ function wayTo(u) {
   return null;
 }
 
+// A painted scene, where there is one and the browser can draw it (js/scene.js): [its name, where it starts, where it ends]
+function sceneTo(a, u) {
+  if (!window.scenes || u.origin !== location.origin || u.search || u.hash) return null;
+  const page = file(u), at = file(location), dry = !root.classList.contains("deep-in") || !!document.querySelector("[data-deep][hidden]");
+  if (page === "projects" && (at !== "projects" || !dry)) return ["dex", 0, 1];
+  // (back out the way it came. Scrolling up off the page is still the water)
+  if (page === "index" && at === "projects" && dry && a.closest(".nav")) return ["dex", 1, 0];
+  return null;
+}
+window.sceneOf = (a) => (a.matches("a[href]") && !a.target && !reduceMotion.matches ? sceneTo(a, new URL(a.href)) : null);
+
 let going = false;
 function tidy() {
   going = false;
+  window.scenes?.stop();
   root.classList.remove("way-in");
   document.querySelectorAll("canvas.way").forEach((c) => c.remove());
 }
-function travel(a, u, name) {
+function travel(a, u, name, scene) {
   going = true;
   const r = a.getBoundingClientRect(), o = [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight].map((v) => Math.max(0, Math.min(1, v)));
   const here = file(u) === file(location) && document.getElementById(u.hash.slice(1).split("/")[0] || "projects");
@@ -124,26 +136,30 @@ function travel(a, u, name) {
       here.scrollIntoView({ block: "start", behavior: "instant" });
       if (!here.matches("a, button, [tabindex]")) here.setAttribute("tabindex", "-1");
       here.focus({ preventScroll: true });
-      play(name, o, false, tidy);
-      canvas?.remove();
+      if (scene) window.scenes.play(scene[0], window.scenes.cut(scene[0]), scene[2], tidy);
+      else { play(name, o, false, tidy); canvas?.remove(); }
       return;
     }
-    try { sessionStorage.setItem("way", JSON.stringify([name, ...o])); } catch { /* storage blocked */ }
+    try { sessionStorage.setItem("way", JSON.stringify(scene || [name, ...o])); } catch { /* storage blocked */ }
     location.href = u.href;
     // (still here seconds later, the connection must have dropped)
     setTimeout(tidy, 8000);
   };
-  play(name, o, true, go);
+  if (scene && !window.scenes.play(scene[0], scene[1], window.scenes.cut(scene[0]), go)) scene = null;
+  if (!scene) play(name || "dex", o, true, go);
   // (a page that's stopped animating, in a busy or hidden tab, still goes where it was told)
-  setTimeout(go, COVER_MS + 600);
+  setTimeout(go, (scene ? window.scenes.ms(scene[0]) : COVER_MS) + 600);
 }
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href]");
   if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reduceMotion.matches) return;
   // (the cove's door has a scene of its own, and the water its own pages)
-  if (a.target || a.hasAttribute("download") || a.matches("[data-tide], [data-surface], .daydoor, .wreck")) return;
-  const u = new URL(a.href), same = file(u) === file(location), name = wayTo(u);
+  if (a.target || a.hasAttribute("download")) return;
+  const u = new URL(a.href), scene = sceneTo(a, u);
+  if (scene) { e.preventDefault(); e.stopPropagation(); if (!going) travel(a, u, "dex", scene); return; }
+  if (a.matches("[data-tide], [data-surface], .daydoor, .wreck")) return;
+  const same = file(u) === file(location), name = wayTo(u);
   if (!name || (same && !a.closest(".nav, .dive-nav")) || (same && !document.getElementById(u.hash.slice(1).split("/")[0] || "projects"))) return;
   e.preventDefault(); e.stopPropagation();
   if (!going) travel(a, u, name);
@@ -153,19 +169,33 @@ document.addEventListener("click", (e) => {
 if (root.classList.contains("way-in")) {
   let from = null;
   try { from = JSON.parse(sessionStorage.getItem("way")); sessionStorage.removeItem("way"); } catch { /* storage blocked */ }
-  if (from && Object.hasOwn(WAYS, from[0]) && !reduceMotion.matches) { play(from[0], from.slice(1), false, tidy); requestAnimationFrame(() => root.classList.remove("way-in")); }
+  const clear = () => requestAnimationFrame(() => root.classList.remove("way-in"));
+  if (from && window.scenes?.has(from[0]) && from.length === 3 && !reduceMotion.matches && window.scenes.play(from[0], window.scenes.cut(from[0]), from[2] ? 1 : 0, tidy, from[2] ? null : () => document.querySelector("[data-water-row]"))) clear();
+  else if (from && Object.hasOwn(WAYS, from[0]) && !reduceMotion.matches) { play(from[0], from.slice(1), false, tidy); clear(); }
   else tidy();
 }
 // (coming back with the browser's back button shows the page)
 addEventListener("pageshow", (e) => { if (e.persisted) tidy(); });
+// A press while one is playing skips to its end
+addEventListener("pointerdown", () => window.scenes?.skip(), true);
+addEventListener("load", () => (window.requestIdleCallback || setTimeout)(() => { if (!reduceMotion.matches) window.scenes?.warm(); }));
 // A page is fetched as soon as its link is pointed at, so it's there by the time it's covered
 const asked = new Set();
+const ask = (href) => { if (!asked.has(href)) { asked.add(href); document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href })); } };
+// (and the page a scene opens onto, with its styles and scripts, once this one has settled: it arrives mid-scene)
+addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || setTimeout)(async () => {
+  if (reduceMotion.matches || navigator.connection?.saveData) return;
+  const a = document.querySelector(`.nav a[href$="${file(location) === "projects" ? "index" : "projects"}.html"]`);
+  if (!a) return;
+  try {
+    const page = new DOMParser().parseFromString(await (await fetch(a.href)).text(), "text/html");
+    for (const el of page.querySelectorAll('link[rel="stylesheet"], script[src]')) ask(new URL(el.getAttribute("href") || el.getAttribute("src"), a.href).href);
+  } catch { /* offline: it loads when it's opened */ }
+}), 1500));
 document.addEventListener("pointerover", (e) => {
   const a = e.target.closest?.("a[href]");
   if (!a || a.target || a.hasAttribute("download") || a.origin !== location.origin) return;
   const href = a.href.split("#")[0];
-  if (href === location.href.split("#")[0] || asked.has(href)) return;
-  asked.add(href);
-  document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href }));
+  if (href !== location.href.split("#")[0]) ask(href);
 }, { passive: true });
 })();

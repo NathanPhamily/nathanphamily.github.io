@@ -144,6 +144,8 @@ const SOUNDS = {
   unpower: () => { tone(330, 0, 0.32, { type: "triangle", vol: 0.24, to: 82 }); tone(988, 0, 0.08, { type: "sine", vol: 0.12, to: 494 }); },
   warp: () => { hiss(0, 0.75, 300, 5200, 0.34, "bandpass"); tone(110, 0, 0.62, { type: "sawtooth", vol: 0.22, to: 880 }); [523, 784, 1046, 1568].forEach((f, i) => tone(f, 0.5 + i * 0.06, 0.34, { type: "triangle", vol: 0.34 })); },
   plunge: () => { hiss(0, 0.3, 3400, 300, 0.42); hiss(0.18, 1.1, 1600, 160, 0.34); for (let i = 0; i < 6; i++) tone(300 + i * 70, 0.34 + i * 0.08, 0.09, { type: "sine", vol: 0.3, to: 700 + i * 110 }); },
+  dexopen: () => { hiss(0, 0.42, 420, 3600, 0.4); hiss(0.2, 0.34, 2800, 420, 0.2); hiss(0.27, 0.05, 4200, 1600, 0.34); tone(196, 0.27, 0.22, { type: "triangle", vol: 0.4, to: 392 }); [784, 988, 1318].forEach((f, i) => tone(f, 0.36 + i * 0.06, 0.09, { vol: 0.18 })); hiss(0.48, 0.5, 500, 5600, 0.28, "bandpass"); tone(220, 0.48, 0.5, { type: "triangle", vol: 0.3, to: 880 }); },
+  dexshut: () => { hiss(0, 0.45, 5200, 500, 0.26, "bandpass"); tone(880, 0, 0.42, { type: "triangle", vol: 0.28, to: 220 }); hiss(0.46, 0.05, 3000, 900, 0.36); tone(147, 0.46, 0.14, { type: "triangle", vol: 0.45, to: 98 }); },
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)

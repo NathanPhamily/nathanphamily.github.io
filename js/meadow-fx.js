@@ -1,12 +1,35 @@
-import { prop } from "./meadow-props.js";
-// Moves and dust, over everyone in the valley: characters, and the props (js/meadow-props.js), that fly,
-// fall and fade. Each has a dark edge, so it's clear on grass, water and sky alike. All in pixels, and
-// in ticks (12 a second)
+import { prop, tallness } from "./meadow-props.js";
+// Moves and dust, over everyone in the valley: beams, ribbons, drops, sparks, and the props
+// (js/meadow-props.js), that fly, fall and fade. All of it is painted in with the Pokémon and read into
+// characters with them (js/vale.js, `finish`), so it's in the same hand as they are. In pixels, and in
+// ticks (12 a second)
 const TAU = Math.PI * 2, { sin, cos, random, min, max, abs, round, ceil, floor, hypot, atan2 } = Math;
-const EDGE = "rgba(9, 18, 30, 0.8)", FONT = `"JetBrains Mono", Consolas, monospace`;
+const FONT = `"JetBrains Mono", Consolas, monospace`;
 
-// (the same whichever way up, so their characters stay level)
-const ROUND = ["orb", "burst", "sun", "moon", "bubble", "cloud", "heartcloud", "puff"];
+const tones = new Map(), tone = (c, f, w) => { const k = c + f + w; let d = tones.get(k); if (!d) { const n = parseInt(c.slice(1), 16); tones.set(k, d = `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((v) => round(v * f * (1 - w) + 255 * w)).join()})`); } return d; };
+// The small things: what each mark stands for, r across from the middle
+const LEAN = { "-": 0, "=": 0, "_": 0, "\\": 0.96, "|": Math.PI / 2, "/": -0.96 };
+const blob = (g, x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
+const line = (g, pts, w, c) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+function spark(g, r, c, thin) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 8; i++) { const q = i / 8 * TAU, k = i % 2 ? r * thin : r; g.lineTo(cos(q) * k, sin(q) * k); } g.closePath(); g.fill(); }
+function small(g, ch, r, c, turn) {
+  const lit = tone(c, 1, 0.55);
+  g.lineCap = g.lineJoin = "round";
+  if (ch in LEAN) { g.rotate(turn ?? LEAN[ch]); line(g, [[-r * 0.72, 0], [r * 0.72, 0]], r * 0.42, c); line(g, [[-r * 0.35, -r * 0.05], [r * 0.5, -r * 0.05]], r * 0.16, lit); return; }
+  switch (ch) {
+    case ".": blob(g, 0, 0, r * 0.32, r * 0.32, c); break;
+    case ",": case "'": case "\"": g.rotate(0.5); blob(g, 0, 0, r * 0.24, r * 0.46, c); blob(g, -r * 0.05, -r * 0.12, r * 0.1, r * 0.18, lit); break;
+    case "o": case "O": case "@": case "\u00b0": { const k = r * (ch === "o" ? 0.48 : ch === "O" ? 0.68 : 0.62); blob(g, 0, 0, k, k, c); blob(g, k * 0.12, k * 0.2, k * 0.66, k * 0.6, tone(c, 0.86, 0)); blob(g, -k * 0.3, -k * 0.34, k * 0.3, k * 0.24, "#ffffff"); break; }
+    case "*": spark(g, r * 0.95, c, 0.34); spark(g, r * 0.5, "#ffffff", 0.5); break;
+    case "+": spark(g, r * 0.7, c, 0.3); blob(g, 0, 0, r * 0.17, r * 0.17, "#ffffff"); break;
+    case "~": g.beginPath(); g.moveTo(-r * 0.8, r * 0.15); g.bezierCurveTo(-r * 0.3, -r * 0.6, r * 0.3, r * 0.6, r * 0.8, -r * 0.15); g.lineWidth = r * 0.36; g.strokeStyle = c; g.stroke(); break;
+    case "(": case ")": g.rotate(turn ?? 0); g.beginPath(); g.arc(ch === "(" ? r * 0.7 : -r * 0.7, 0, r, ch === "(" ? 2.3 : -0.85, ch === "(" ? 3.99 : 0.85); g.lineWidth = r * 0.4; g.strokeStyle = c; g.stroke(); break;
+    case "<": case ">": { const d = ch === "<" ? -1 : 1; line(g, [[-d * r * 0.3, -r * 0.6], [d * r * 0.4, 0], [-d * r * 0.3, r * 0.6]], r * 0.36, c); break; }
+    case "#": g.rotate(0.4); g.fillStyle = c; g.fillRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.9); g.fillStyle = lit; g.fillRect(-r * 0.45, -r * 0.45, r * 0.9, r * 0.3); break;
+    default: words(g, ch, r * 2, c);
+  }
+}
+function words(g, s, size, c) { g.font = `800 ${size}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size * 0.16; g.strokeStyle = "#1b2637"; g.strokeText(s, 0, 0); g.fillStyle = c; g.fillText(s, 0, 0); }
 
 export function createFx() {
   let list = [], big = 1;
@@ -16,35 +39,6 @@ export function createFx() {
   const spray = (n, make) => { for (let i = 0; i < n; i++) add(fling(make(i, i / n, random()))); };
   const now = (o) => add({ life: 0.01, ...o });
 
-  // Every picture is made once, at the size and in the colours it's wanted, and copied from then on
-  const made = new Map();
-  function print(lines, size, c, c2, lit, dpr, bare) {
-    const key = lines.join("\n") + "|" + size + c + c2 + lit + dpr + (bare || "");
-    let s = made.get(key);
-    if (s) return s;
-    if (made.size > 900) made.clear();
-    const cw = size * 0.6, lh = lines.length > 1 ? size * 0.98 : size * 1.2, pad = ceil(size * 0.2) + 1, w = max(...lines.map((l) => l.length)) * cw + pad * 2, h = lines.length * lh + pad * 2;
-    s = document.createElement("canvas"); s.width = ceil(w * dpr); s.height = ceil(h * dpr); s.w = s.width / dpr; s.h = s.height / dpr;
-    const g = s.getContext("2d"); g.scale(dpr, dpr); g.font = `800 ${size}px ${FONT}`; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = max(2, size * 0.24); g.strokeStyle = EDGE;
-    for (const pass of bare ? [1] : [0, 1]) lines.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] !== " ") {
-      const X = pad + x * cw, Y = pad + (y + 0.5) * lh;
-      if (pass) { g.fillStyle = lit && lit.includes(l[x]) ? c2 : c; g.fillText(l[x], X, Y); } else g.strokeText(l[x], X, Y);
-    } });
-    made.set(key, s);
-    return s;
-  }
-  const deep = new Map(), ink = (c) => { let d = deep.get(c); if (!d) { const n = parseInt(c.slice(1), 16); deep.set(c, d = `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((v) => round(v * 0.62)).join()})`); } return d; };
-  const mixes = new Map(), mixed = (c, f, w) => { const k = c + f + w; let d = mixes.get(k); if (!d) { const n = parseInt(c.slice(1), 16); mixes.set(k, d = `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((v) => round(v * f * (1 - w) + 255 * w)).join()})`); } return d; };
-  // Beams, rings and ribbons are laid out in characters too: every place on the grid they cross is
-  // filled, and what's written on them sits in those places
-  const CW = 5, CH = 8;
-  function places(p) {
-    const seen = new Map(), half = max(0, p.band / 2 - 2), put = (x, y, k) => { if (x < 0 || y < 0) return; const q = floor(x / CW) + 4096 * floor(y / CH), had = seen.get(q); if (had == null || k < had) seen.set(q, k); };
-    const along = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, d = hypot(dx, dy) || 1, n = max(1, ceil(d / 3)); for (let i = 0; i <= n; i++) for (let j = -half; ; j = min(half, j + 3.5)) { put(x0 + dx * i / n - dy / d * j, y0 + dy * i / n + dx / d * j, half < 5 ? 0.6 : abs(j) / half); if (j >= half) break; } };
-    if (p.at) for (let i = 1; i < p.at.length; i++) along(...p.at[i - 1], ...p.at[i]);
-    else { const n = max(6, ceil(abs(p.a1 - p.a0) * max(p.rx, p.ry) / 9)), at = (i) => { const q = p.a0 + (p.a1 - p.a0) * i / n; return [p.x + cos(q) * max(0, p.rx), p.y + sin(q) * max(0, p.ry)]; }; for (let i = 1; i <= n; i++) along(...at(i - 1), ...at(i)); }
-    return seen;
-  }
   // The stroke that runs along a slope
   const slope = (dx, dy) => { const q = ((atan2(dy, dx) % Math.PI) + Math.PI) % Math.PI; return q < 0.4 || q > 2.74 ? "-" : q < 1.2 ? "\\" : q < 1.95 ? "|" : "/"; };
 
@@ -62,7 +56,7 @@ export function createFx() {
       if (typeof a !== "function" && o.band !== 0) now({ x, y, rx, ry, a0, a1, c, band: size * big * (o.band || 0.55), a, back: o.back });
       const on = typeof a !== "function" && o.band !== 0;
       const long = abs(a1 - a0) * (rx + ry) / 2, n = max(3, round(long / (size * big * 0.86)));
-      for (let i = 0; i <= n; i++) { const q = a0 + (a1 - a0) * i / n; now({ x: x + cos(q) * rx, y: y + sin(q) * ry, ch: slope(-sin(q) * rx, cos(q) * ry), c, bare: on ? 1 : 0, size, a: typeof a === "function" ? a(i / n) : a, ...o }); }
+      for (let i = 0; i <= n; i++) { const q = a0 + (a1 - a0) * i / n; now({ x: x + cos(q) * rx, y: y + sin(q) * ry, ch: slope(-sin(q) * rx, cos(q) * ry), q: atan2(cos(q) * ry, -sin(q) * rx), c, bare: on ? 1 : 0, size, a: typeof a === "function" ? a(i / n) : a, ...o }); }
     },
     // a line along a path: fn(k) gives where it is. wide: strands to each side; flow: light running along it
     path(fn, k0, k1, c, size, o = {}) {
@@ -76,18 +70,12 @@ export function createFx() {
         const k = k0 + (k1 - k0) * i / n, [x, y] = fn(k), [u, v] = fn(min(k1, k + 0.01)), [s, t] = fn(max(k0, k - 0.01)), dx = u - s, dy = v - t, d = hypot(dx, dy) || 1; run = i;
         for (let j = -wide; j <= wide; j++) {
           const lit = flow ? ((run + abs(j) * 1.5 - flow) % 5 + 5) % 5 < 1.6 : j === 0;
-          now({ x: x - dy / d * j * size * big * 0.66, y: y + dx / d * j * size * big * 0.66, ch: marks ? marks[(run + (j & 1)) % marks.length] : slope(dx, dy), c: lit ? core : c, bare: band ? 1 : 0, size, a: typeof a === "function" ? a(k) : a, back: o.back });
+          now({ x: x - dy / d * j * size * big * 0.66, y: y + dx / d * j * size * big * 0.66, ch: marks ? marks[(run + (j & 1)) % marks.length] : slope(dx, dy), q: atan2(dy, dx), lit, c: lit ? core : c, bare: band ? 1 : 0, size, a: typeof a === "function" ? a(k) : a, back: o.back });
         }
       }
     },
-    // a sweep of strokes: from angle a0, as far as a1
-    arc(x, y, r, a0, a1, c, size, thick = 3, a = 1) {
-      const n = max(4, round(abs(a1 - a0) * r / size * 1.2));
-      for (let i = 0; i <= n; i++) {
-        const k = i / n, q = a0 + (a1 - a0) * k, wide = ceil(thick * 0.6 * sin(k * Math.PI));
-        for (let j = 0; j < wide; j++) now({ x: x + cos(q) * (r - j * size * 0.62), y: y + sin(q) * (r - j * size * 0.62), ch: slope(-sin(q), cos(q)), c, size, a: a * (1 - j * 0.22) });
-      }
-    },
+    // a sweep: from angle a0, as far as a1, thickest in the middle
+    arc(x, y, r, a0, a1, c, size, thick = 3, a = 1) { now({ x, y, r, a0, a1, c, sweep: size * big * thick * 0.34, a }); },
     advance(dt) {
       for (const p of list) {
         p.n += dt; p.vy += p.g * dt; const d = p.drag === 1 ? 1 : Math.pow(p.drag, dt);
@@ -96,44 +84,55 @@ export function createFx() {
       }
       list = list.filter((p) => p.n < p.life);
     },
-    draw(g) {
-      const dpr = min(2, g.getTransform().a || 1);
-      let taken = new Set();
-      for (const back of [true, false]) {
-        // (what goes behind them is slipped in under what's already drawn)
-        g.globalCompositeOperation = back ? "destination-over" : "source-over";
-        taken = new Set();
-        for (const p of list) {
-          if (!!p.back !== back) continue;
-          if (p.band) {
-            if (!(p.a > 0.03) || (p.at && p.at.length < 2)) continue;
-            const cells = places(p), al = min(1, p.a), under = () => { g.globalAlpha = al * 0.6; g.fillStyle = EDGE; for (const q of cells.keys()) g.fillRect((q & 4095) * CW - 1.2, (q >> 12) * CH - 1.2, CW + 2.4, CH + 2.4); }, over = () => {
-              // (lightest down the middle; the characters are thickest there too)
-              g.globalAlpha = al * 0.92;
-              for (const [tone, from, to] of [[ink(p.c), 0.8, 2], [mixed(p.c, 0.84, 0), 0.42, 0.8], [mixed(p.c, 1, 0.42), -1, 0.42]]) { g.fillStyle = tone; for (const [q, k] of cells) if (k >= from && k < to) g.fillRect((q & 4095) * CW, (q >> 12) * CH, CW, CH); }
-              if (p.band < 14) return;
-              for (const [q, k] of cells) { const s = print([k < 0.42 ? "=" : k < 0.8 ? "+" : "-"], 8.5, k < 0.42 ? "#ffffff" : p.c, p.c, "", dpr, 1); g.drawImage(s, (q & 4095) * CW + (CW - s.w) / 2, (q >> 12) * CH + (CH - s.h) / 2, s.w, s.h); }
-            };
-            if (back) { over(); under(); } else { under(); over(); }
-            continue;
-          }
-          const k = p.n / p.life, size = max(7, round((p.size || 10) * big * 1.3)), sc = (p.sc ?? 1) * (p.grow ? min(1, 0.35 + p.n / 5) : 1);
-          const a = (p.a ?? 1) * (p.life < 1 ? 1 : k > 0.6 ? (1 - k) / 0.4 : 1);
-          if (a < 0.03 || sc < 0.05) continue;
-          if (p.bare) {
-            // (written on a band: one to a place)
-            if (p.x < 0 || p.y < 0) continue; const q = floor(p.x / CW) + 4096 * floor(p.y / CH); if (taken.has(q)) continue; taken.add(q);
-            const s = print([p.ch], 8.5, p.c, p.c, "", dpr, 1); g.globalAlpha = min(1, a);
-            g.drawImage(s, (q & 4095) * CW + (CW - s.w) / 2, (q >> 12) * CH + (CH - s.h) / 2, s.w, s.h); continue;
-          }
-          const s = p.prop ? prop(p.prop, p.wide, p.c, p.c2 || p.c, dpr) : print(p.art || [p.spin ? p.ch[floor(p.n * p.spin) % p.ch.length] : p.ch], size, p.c, p.c2 || p.c, p.lit || "", dpr, p.bare);
-          g.globalAlpha = min(1, a);
-          if (p.prop) { const f = sc * p.wide / s.wide; g.save(); g.translate(p.x, p.y); if (p.rot && !ROUND.includes(p.prop)) g.rotate(p.rot); g.scale((p.flip ? -f : f) * (p.sx ?? 1), f); g.drawImage(s, -s.w / 2, -s.h / 2, s.w, s.h); g.restore(); continue; }
-          if (p.rot || sc !== 1 || p.flip || p.sx) { g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.scale((p.flip ? -sc : sc) * (p.sx ?? 1), sc); g.drawImage(s, -s.w / 2, -s.h / 2, s.w, s.h); g.restore(); }
-          else g.drawImage(s, round((p.x - s.w / 2) * dpr) / dpr, round((p.y - s.h / 2) * dpr) / dpr, s.w, s.h);
+    // Everything there is, painted in with the Pokémon on the grid A
+    draw(A) {
+      const g = A.brush, T = 72, spots = new Set();
+      const reached = (x0, y0, x1, y1) => { for (let y = max(0, floor(y0 / T)); y * T < min(A.H, y1); y++) for (let x = max(0, floor(x0 / T)); x * T < min(A.W, x1); x++) spots.add(y * 512 + x); };
+      const one = (p, back) => {
+        const k = p.n / p.life, a = min(1, (p.a ?? 1) * (p.life < 1 || p.band || p.sweep ? 1 : k > 0.6 ? (1 - k) / 0.4 : 1));
+        if (!(a > 0.03)) return;
+        if (p.band) {
+          if (p.at && p.at.length < 2) return;
+          const way = new Path2D(), w = p.band;
+          if (p.at) { p.at.forEach(([x, y], i) => (i ? way.lineTo(x, y) : way.moveTo(x, y))); const X = p.at.map((v) => v[0]), Y = p.at.map((v) => v[1]); reached(min(...X) - w, min(...Y) - w, max(...X) + w, max(...Y) + w); }
+          else { const rx = max(0.1, p.rx), ry = max(0.1, p.ry); way.ellipse(p.x, p.y, rx, ry, 0, min(p.a0, p.a1), max(p.a0, p.a1)); reached(p.x - rx - w, p.y - ry - w, p.x + rx + w, p.y + ry + w); }
+          g.lineCap = p.butt ? "butt" : "round"; g.lineJoin = "round"; g.globalAlpha = a;
+          // (darker down its sides, lightest along the middle, and a little above it)
+          const coats = [[tone(p.c, 0.6, 0), w, 0], [p.c, w * 0.76, -w * 0.05], [tone(p.c, 1, 0.45), w * 0.36, -w * 0.12]];
+          for (const [c, wide, up] of back ? coats.reverse() : coats) { g.save(); g.translate(0, up); g.strokeStyle = c; g.lineWidth = max(1, wide); g.stroke(way); g.restore(); }
+          return;
         }
-      }
-      g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+        if (p.sweep) {
+          const turn = p.a1 - p.a0, n = 16; if (abs(turn) < 0.05) return;
+          reached(p.x - p.r * 1.1, p.y - p.r * 1.1, p.x + p.r * 1.1, p.y + p.r * 1.1);
+          g.globalAlpha = a;
+          for (const [c, w] of [[tone(p.c, 0.62, 0), 1], [p.c, 0.72], [tone(p.c, 1, 0.55), 0.34]]) {
+            g.fillStyle = c; g.beginPath();
+            for (let i = 0; i <= n; i++) g.lineTo(p.x + cos(p.a0 + turn * i / n) * p.r, p.y + sin(p.a0 + turn * i / n) * p.r);
+            for (let i = n; i >= 0; i--) { const r = p.r - p.sweep * w * sin(i / n * Math.PI); g.lineTo(p.x + cos(p.a0 + turn * i / n) * r, p.y + sin(p.a0 + turn * i / n) * r); }
+            g.fill();
+          }
+          return;
+        }
+        // (what runs along a beam is only the light on it)
+        if (p.bare && !p.lit) return;
+        const sc = (p.sc ?? 1) * (p.grow ? min(1, 0.35 + p.n / 5) : 1); if (sc < 0.05) return;
+        const size = max(7, (p.size || 10) * big * 1.3), wide = p.prop ? p.wide : p.art ? p.art[0].length * size * 0.7 : size, half = max(wide, p.prop ? wide * tallness(p.prop) : size) * sc * (p.prop ? 0.72 : 0.62) + 2;
+        reached(p.x - half, p.y - half, p.x + half, p.y + half);
+        g.save(); g.globalAlpha = a; g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.scale((p.flip ? -sc : sc) * (p.sx ?? 1), sc);
+        if (p.prop) prop(g, p.prop, p.wide, p.c, p.c2 || p.c);
+        else if (p.art) words(g, p.art[0], size, p.c);
+        else if (p.bare) { g.rotate(p.q || 0); g.lineCap = "round"; line(g, [[-size * 0.3, 0], [size * 0.3, 0]], size * 0.2, p.c); }
+        else small(g, p.spin ? p.ch[floor(p.n * p.spin) % p.ch.length] : p.ch, size / 2, p.c, p.q);
+        g.restore();
+      };
+      g.save();
+      // (what goes behind them is slipped in under what's already painted, the nearest first)
+      g.globalCompositeOperation = "destination-over"; for (let i = list.length; i--;) if (list[i].back) one(list[i], true);
+      g.globalCompositeOperation = "source-over"; for (const p of list) if (!p.back) one(p, false);
+      g.restore();
+      // where the paint went, in runs along each row
+      for (const q of [...spots].sort((a, b) => a - b)) { if (spots.has(q - 1) && q % 512) continue; let e = q; while (spots.has(e + 1)) e++; const x = q % 512, y = floor(q / 512); A.reached(x * T, y * T, (e % 512 + 1) * T, (y + 1) * T); }
       // (what's set for one frame goes once it's drawn)
       list = list.filter((p) => p.life > 0.5);
     },

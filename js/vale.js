@@ -280,8 +280,8 @@ export function createVale(canvas, washCanvas) {
     blades = [];
     for (let i = -Math.round(S.wide * 0.2); i < S.wide * 1.7; i++) {
       const u = hs(i, 21) * 1.3 - 0.15, x = S.X(u), right = st(0.4, 0.95, u), clump = vn(u * 13 + 9, 5);
-      if (x < -20 || x > cols + 20 || hs(i, 23) > 0.1 + right * 0.75 + (clump - 0.5) * 1.1) continue;
-      const tall = (0.05 + (0.12 + 0.12 * hs(i, 22)) * (0.35 + clump * 0.8) + right * 0.1 * hs(i, 30)) * rows;
+      if (x < -20 || x > cols + 20 || hs(i, 23) > 0.08 + right * 0.52 + (clump - 0.5) * 1.1) continue;
+      const tall = (0.05 + (0.12 + 0.12 * hs(i, 22)) * (0.35 + clump * 0.7) + right * 0.05 * hs(i, 30)) * rows * 0.86;
       blades.push({ x, y: rows + hs(i, 24) * 5 - right * hs(i, 25) * 0.13 * rows, tall, lean: (hs(i, 26) - 0.5) * 0.7, ph: hs(i, 27) * 6, c: L.grade(mix([9, 17, 13], [88, 106, 44], Math.pow(hs(i, 28), 2.2))), seed: hs(i, 29) < 0.1, bend: 0 });
     }
     blades.sort((a, b) => a.y - b.y);
@@ -312,11 +312,12 @@ export function createVale(canvas, washCanvas) {
   let due = false;
   function finish() {
     if (!due) return;
-    due = false; A.sample(); A.render();
+    due = false;
+    if (ready) meadow.fx.draw(A);
+    A.sample(); A.render();
     // (what grows in front of them is cut out of their sheet)
     sg.setTransform(A.dpr, 0, 0, A.dpr, 0, 0);
     for (const [x, y] of front) sg.clearRect(x * G.cw, y * G.ch, G.cw, G.ch);
-    if (ready) meadow.fx.draw(sg);
   }
 
   function draw(later) {
@@ -423,9 +424,9 @@ export function createVale(canvas, washCanvas) {
   canvas.addEventListener("click", (e) => {
     const [x, y] = at(e), c = Math.floor(x / G.cw), r = Math.floor(y / G.ch);
     const who = meadow.at(x, y);
-    if (who) { meadow.greet(who); if (still || calm.matches) draw(); return; }
+    if (who) { meadow.greet(who, x, y); if (still || calm.matches) draw(); return; }
     if (ready) meadow.touch(x,y,S.wet[r * G.cols + c],S.sky[r * G.cols + c]===2);
-    if (S.wet[r * G.cols + c]) { here.ring(c, r); sfx("splash", 5); }
+    if (S.wet[r * G.cols + c]) { here.ring(c, r); sfx("splash", 5); meadow.play.glint(x, y); }
     else if (y > G.H * 0.55) { sfx("rustle"); for (let i = 0; i < 9; i++) bits.push({ x: c, y: r, vx: (Math.random() - 0.5) * 1.6, vy: -0.3 - Math.random() * 0.4, g: "'\"*,"[i % 4], c: i % 3 ? [150, 160, 84] : [240, 222, 180], n: 0, life: 18 + Math.random() * 14 }); }
     if (still || calm.matches) draw();
   });
@@ -433,10 +434,12 @@ export function createVale(canvas, washCanvas) {
   let owed = 0, hurried = false;
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    if (now - last < (hurried ? 110 : 31)) { finish(); return; }
+    // (while somebody's in your hand or in the air, every frame counts)
+    const lively = ready && meadow.lively;
+    if (now - last < (hurried ? 110 : lively ? 14 : 31)) { finish(); return; }
     const dt = Math.min(3, ((now - last) / 1000) * 12); last = now; t += dt; owed += dt;
     while (owed >= 1) { owed--; step(); }
-    draw(true);
+    draw(!lively);
   }
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -445,7 +448,7 @@ export function createVale(canvas, washCanvas) {
   calm.addEventListener("change", go);
   document.addEventListener("visibilitychange", () => { if (wanted) go(); });
   document.addEventListener("themechange", () => { if (lookNow() !== look) { size(); draw(); } });
-  const controls = meadowControls(canvas, meadow, G, draw);
+  const controls = meadowControls(canvas, meadow, G, () => { if (!raf) draw(); });
   size();
   const loaded = meadow.loaded.then(() => { ready = true; draw(); });
   return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; controls.cancel(); stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, loaded, meadow, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };

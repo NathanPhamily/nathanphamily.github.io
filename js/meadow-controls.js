@@ -18,9 +18,11 @@ export function meadowControls(canvas, meadow, grid, redraw) {
   };
   function finish(cancelled) {
     if (!gesture) return;
-    const {m,moved} = gesture;
+    const {m,moved,vx=0,vy=0,at=0} = gesture;
     gesture = null;
-    if (moved) meadow.release(m,cancelled);
+    // (thrown as fast as it was going; held still a moment, it just drops)
+    const still = performance.now()-at > 90;
+    if (moved) meadow.release(m,cancelled,still?0:vx,still?0:vy);
     if (moved) redraw();
   }
   function create(m) {
@@ -42,7 +44,11 @@ export function meadowControls(canvas, meadow, grid, redraw) {
       if (!g.moved && Math.hypot(x-g.x,y-g.y)<5) return;
       if (!g.moved && !meadow.pickup(m)) return finish(true);
       g.moved = suppress = true;
-      meadow.moveHeld(m,x+g.dx,y+g.dy);
+      const now = performance.now(), dt = Math.max(1,now-(g.at||now-16)), tick = 1000/12;
+      g.vx = (g.vx||0)+((x-(g.px??x))/dt*tick-(g.vx||0))*.5;
+      g.vy = (g.vy||0)+((y-(g.py??y))/dt*tick-(g.vy||0))*.5;
+      Object.assign(g,{px:x,py:y,at:now});
+      meadow.moveHeld(m,x+g.dx,y+g.dy,g.vx,g.vy);
       redraw();
     });
     for (const kind of ["pointerup","pointercancel","lostpointercapture"]) {
@@ -51,7 +57,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
       });
     }
     b.addEventListener("click",e => {
-      if (!suppress && !gesture && m.box && !m.leaving) { meadow.greet(m); redraw(); }
+      if (!suppress && !gesture && m.box && !m.leaving) { meadow.greet(m,...(e.detail?point(e):[])); redraw(); }
       suppress = false;
     });
     b.addEventListener("keydown",e => {

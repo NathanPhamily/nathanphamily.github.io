@@ -42,7 +42,7 @@ export function createActs({ fx, V, G, sfx, splash, dust, wetAt }) {
       { name: "rain", line: "WOOPER used Rain Dance!", long: 96, run(c) {
         const { A, p, t, dt } = c, up = pop(p * 6) * (p > 0.9 ? (1 - p) * 10 : 1), [x, y] = [A.x, A.y - A.h * 1.72], wide = A.w * 1.45;
         A.pose({ rot: 0.17 * sin(t * 0.52), up: 0.12 * bounce(t * 0.083 * 2), step: t * 1.1, happy: true });
-        if (p > 0.12 && p < 0.86) for (let i = 0; i < 15; i++) { const k = (t * 0.085 + i * 0.381) % 1, u = x + (((i * 7) % 15) / 14 - 0.5) * wide * 0.86, v = mix(y + 16, A.y + 6, k); fx.now({ x: u - k * 6, y: v, ch: k > 0.93 ? "\"" : i % 3 ? "|" : "/", c: i % 3 ? AQUA : FOAM, size: i % 2 ? 13 : 16, back: i % 3 === 0 }); if (k > 0.92 && random() < dt * 0.5) fx.add({ x: u, y: A.y + 5, vx: random() * 2 - 1, vy: -1.2, g: 0.25, ch: ".", c: FOAM, size: 13, life: 7 }); }
+        if (p > 0.12 && p < 0.86) for (let i = 0; i < 15; i++) { const k = (t * 0.085 + i * 0.381) % 1, u = x + (((i * 7) % 15) / 14 - 0.5) * wide * 0.86, v = mix(y + 16, A.y + 6, k); fx.now({ x: u - k * 6, y: v, ch: k > 0.93 ? "\"" : i % 3 ? "|" : "/", c: i % 3 ? AQUA : FOAM, size: i % 2 ? 21 : 27, back: i % 3 === 0 }); if (k > 0.92 && random() < dt * 0.5) fx.add({ x: u, y: A.y + 5, vx: random() * 2 - 1, vy: -1.2, g: 0.25, ch: ".", c: FOAM, size: 20, life: 7 }); }
         art("cloud", x + sin(t * 0.12) * 7, y, wide * up, "#dceaf7", { a: up });
         if (c.every(11)) play("drip", A.x);
       } },
@@ -206,7 +206,7 @@ export function createActs({ fx, V, G, sfx, splash, dust, wetAt }) {
       { name: "hurricane", room: 1.6, line: "SWANNA used Hurricane!", long: 104, run(c) {
         const { A, p, t, d } = c, on = min(pop(p * 4), (1 - p) * 6), x = A.x + d * A.w * (1.25 + 0.15 * sin(t * 0.12)), y = A.y + 4, H = A.h * 1.75;
         A.m.fly = max(A.m.fly, c.hump(0, 0.95) * 1.2 > 1 ? 1 : c.hump(0, 0.95) * 1.2); A.pose({ up: 0.14 * c.hump(0, 1), rot: d * 0.07 * sin(t * 0.8), effort: 1 });
-        for (let j = 0; j < 11; j++) { const k = j / 10, r = A.w * (0.1 + 0.55 * k ** 1.25) * clamp(on), yy = y - H * k * clamp(on), s = sin(t * 0.3 + k * 5) * 9 * k, a = t * 1.0 + k * 4.4; fx.oval(x + s, yy, r, r * 0.23, a, a + TAU * 0.4, j % 3 ? AQUA : WHITE, 14, 1); fx.oval(x + s, yy, r, r * 0.23, a + PI, a + PI + TAU * 0.36, j % 2 ? "#9fc6e8" : FOAM, 14, 0.9); }
+        for (let j = 0; j < 11; j++) { const k = j / 10, r = A.w * (0.1 + 0.55 * k ** 1.25) * clamp(on), yy = y - H * k * clamp(on), s = sin(t * 0.3 + k * 5) * 9 * k, q = ((t * 0.9 + k * 4.4) % PI + PI) % PI; if (r < 4) continue; fx.oval(x + s, yy, r, r * 0.23, PI, TAU, "#7fa9cf", 14, 0.55, { band: 2.1, back: true }); fx.oval(x + s, yy, r, r * 0.23, 0, PI, j % 2 ? "#a9cdea" : "#c3def2", 14, 0.8, { band: 2.3 }); fx.oval(x + s, yy, r, r * 0.23, max(0, q - 0.6), min(PI, q + 0.6), WHITE, 14, 1, { band: 0.8 }); }
         for (let i = 0; i < 5; i++) { const q = t * 0.75 + i * 1.3, k = (t * 0.03 + i / 5) % 1; fx.now({ x: x + cos(q) * A.w * (0.18 + k * 0.58), y: y - H * k + sin(q) * 8, ch: "o*'"[i % 3], c: WHITE, size: 15, a: on, back: sin(q) < 0 }); }
         if (c.every(5)) V.ring(x / G.cw, y / G.ch); if (c.every(12)) { splash(x, y, A.w * 0.5, 5); play("splash", x, 4); }
       } },
@@ -320,7 +320,7 @@ export function createActs({ fx, V, G, sfx, splash, dust, wetAt }) {
     { name: "stare", gap: 1.55, long: 116, line: (a, b) => `${a} and ${b} are having a staring contest!`, run(c) {
       const { A, B, p, t, d } = c, on = ease(c.seg(0.02, 0.16)) * (1 - c.seg(0.76, 0.82)), a = A.at(0.42, 0.66), b = B.at(0.42, 0.66), shake = p > 0.4 && p < 0.76;
       A.pose({ dx: d * 0.09 * on, rot: d * 0.12 * on, up: p > 0.82 ? 0.24 * bounce(c.seg(0.82, 1) * 3) : 0 }); B.pose({ dx: -d * 0.09 * on + (shake ? 0.016 * sin(t * 3.2) : 0), rot: -d * 0.12 * on + d * 0.18 * c.hump(0.76, 0.96), sy: 1 - 0.08 * c.seg(0.78, 0.84) });
-      if (on > 0.8) fx.path((k) => [mix(a[0], b[0], k), mix(a[1], b[1], k) + (((k * 7 + t * 0.4) % 1 + 1) % 1 < 0.5 ? -1 : 1) * (5 + 5 * p)], 0, 1, GOLD, 13, { flow: t * 1.6, core: WHITE }); if (on > 0.8) art("burst", (a[0] + b[0]) / 2, a[1], A.w * (0.36 + 0.06 * sin(t * 1.3)), GOLD, { rot: t * 0.1 });
+      if (on > 0.8) fx.path((k) => [mix(a[0], b[0], k), mix(a[1], b[1], k) + sin(k * 9 - t * 0.9) * (3 + 4 * p)], 0, 1, GOLD, 13, { flow: t * 1.6, core: WHITE }); if (on > 0.8) art("burst", (a[0] + b[0]) / 2, a[1], A.w * (0.36 + 0.06 * sin(t * 1.3)), GOLD, { rot: t * 0.1 });
       if (shake) for (let i = 0; i < 2; i++) { const k = (t * 0.05 + i / 2) % 1, [x, y] = B.top(-0.3 + i * 0.5); fx.now({ x, y: y + 4 + k * B.h * 0.3, ch: ",", c: AQUA, size: 18, a: 1 - k }); } if (p > 0.77) { balloon(B, "...", c.seg(0.77, 1)); balloon(A, "star", c.seg(0.8, 1)); } if (c.once("w", p > 0.78)) play("caught", A.x); if (on > 0.8 && c.every(14)) play("cursor", A.x);
     } },
     { name: "story", gap: 1.5, long: 156, line: (a, b) => `${a} is telling ${b} a story.`, run(c) {

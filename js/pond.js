@@ -3760,7 +3760,6 @@ function compose(a) {
   if (peeking) peeking.actors = { chars: chars.slice(), rgb: rgb.slice(), boxes: now.map((d) => ({ wooper: d.def === SPRITES.wooper, box: actorBox(d) })) };
   action?.paint((x,y,c,n)=>{if(!inIntro(x,y))putRgb(x,y,c,n)});
   drawGem(a);
-  reflect(tick + a);
   if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; if (route && inks[i] === DIRECT) rgb[i] = overRgb[i]; }
 
@@ -3779,32 +3778,6 @@ export function peek() {
     drops: (L.fall || []).map((d) => [d.x, d.y, d.drawn ? 1 : 0]), fogBands: fogCells, leaned, feel: { ...feel, want: undefined } };
   peeking = null;
   return out;
-}
-
-// Everyone above the water shows in it, faint, upside down and broken up by the waves. Near
-// the surface it's a true mirror; further down, more and more of the sky above is squeezed
-// in, so the birds overhead show up deep in the pond
-const FLIP = { "/": "\\", "\\": "/", "'": ",", ",": "'", ".": "'", "`": ",", "^": "v", "v": "^", "_": "¯", "¯": "_" };
-function reflect(t) {
-  const top = L.waterRow, depth = rows - top;
-  if (depth < 3 || top < 3) return;
-  const squeeze = Math.max(0, top / depth - 1);
-  for (let k = 1; k < depth; k++) {
-    const y = top + k, f = k / depth, src = top - Math.round(k * (1 + squeeze * f * f));
-    if (src < 0) break;
-    const fade = 0.42 + 0.4 * f, wob = Math.round(Math.sin(k * 0.8 + t * 0.3) * (0.6 + f * 1.6));
-    for (let x = 0; x < cols; x++) {
-      const i = y * cols + x, sx = x + wob;
-      if (sx < 0 || sx >= cols || !isWater(x, y) || (route && route.ice[i]) || chars[i] !== baseChars[i] || inks[i] !== baseInks[i]) continue;
-      const j = src * cols + sx, c = chars[j];
-      if (c === 32 || (c === baseChars[j] && inks[j] === baseInks[j])) continue; // (only the Pokémon)
-      if (Math.sin(x * 0.45 + k * 1.9 + t * 0.25) > 0.5 - f * 0.45 || rippled(x, y)) continue;
-      const g = FLIP[String.fromCharCode(c)];
-      chars[i] = g ? g.charCodeAt(0) : c;
-      rgb[i] = blend(unpack(inks[j] === DIRECT ? rgb[j] : paletteNum[inks[j]]), tone.water, fade);
-      inks[i] = DIRECT;
-    }
-  }
 }
 
 function styleFor(i) {

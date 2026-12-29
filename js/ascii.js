@@ -125,6 +125,11 @@ export function createGrid(canvas, inkNames, opts = {}) {
     return [x, y, def.w * s, def.h * s];
   };
 
+  // Paint of any other kind goes in with the puppets, and is read into characters along with them:
+  // `reached` says where it was put (in the grid's own pixels)
+  G.brush = pg;
+  G.reached = (x0, y0, x1, y1) => { reach.push([x0 / G.cw * SX, y0 / G.ch * SY, x1 / G.cw * SX, y1 / G.ch * SY]); };
+
   // Noting where a puppet about to be painted reaches: its art and margin, as pg has it turned
   function cover(def, more) {
     const t = pg.getTransform(), pad = (def.pad || 0) + more;
@@ -188,7 +193,9 @@ export function createGrid(canvas, inkNames, opts = {}) {
     // Keep the original colours under the pond's heavier character texture.
     if (mask) {
       if (vale) ctx.globalAlpha = .96;
-      for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
+      // (patches can overlap here, and what's see-through mustn't be laid down twice)
+      if (vale && reach.length) { const a = reach.reduce((b, [x, y, w, h]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + w), Math.max(b[3], y + h)], [1e9, 1e9, 0, 0]), w = a[2] - a[0], h = a[3] - a[1]; ctx.drawImage(paint, a[0] * SX, a[1] * SY, w * SX, h * SY, a[0] * cw, a[1] * ch, w * cw, h * ch); }
+      else for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
       ctx.globalAlpha = 1;
       // Grade only the painted silhouettes. Keep the ink layer crisp above them.
       if (depth || scene) {

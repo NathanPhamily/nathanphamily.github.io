@@ -165,13 +165,15 @@ function play(name, box, paper) {
 document.addEventListener("click", (event) => {
   const el = event.target.closest?.("button:enabled, a[href], summary");
   if (!el || el.matches(OWN)) return;
-  const [art, sound] = pressOf(el);
-  if (sound) sfx(sound);
+  // (one with a scene of its own has nothing loose come off it: see js/scene.js)
+  const scene = window.sceneOf?.(el), [art, sound] = pressOf(el);
+  if (scene) sfx(scene[2] ? "dexopen" : "dexshut");
+  else if (sound) sfx(sound);
   if (!event.isTrusted) return;
   if (calm.matches) { el.animate([{ opacity: 0.8 }, {}], { duration: 180 }); return; }
   const box = el.getBoundingClientRect(), big = box.width > 300;
   if (!box.width) return;
   if (art === "menu") el.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, easing: "steps(4)" });
   else el.animate([{ scale: big ? "0.985" : "0.93" }, { scale: big ? "1.004" : "1.05", offset: 0.55 }, { scale: "1" }], { duration: 260, easing: "ease-out" });
-  play(art, box, !!el.closest(".letter"));
+  if (!scene) play(art, box, !!el.closest(".letter"));
 }, true);
