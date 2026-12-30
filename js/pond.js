@@ -51,6 +51,9 @@ under.setAttribute("aria-hidden", "true");
 canvas.before(under);
 const people = createGrid(under, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => (document.documentElement.dataset.time ? phase : light ? "day" : "night") }), pg = people.brush;
 let behind; // (the cells someone is in front of)
+// (where the graphics card colours the Pokémon, the scenery's characters are a picture laid under them)
+const backdrop = people.card && grid ? glGrid(document.createElement("canvas")) : null;
+if (backdrop) people.scenery(backdrop.canvas);
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
 let chars, inks, rgb, palette = [], paletteNum = [], light = false;
@@ -94,6 +97,7 @@ function resize(grown = 0) {
   cw = measure.measureText("M").width;
   ch = Math.round(fontSize * 1.2);
   if (grid) grid.resize(FONT, fontSize, cw, ch, dpr);
+  if (backdrop) { backdrop.canvas.width = canvas.width; backdrop.canvas.height = canvas.height; backdrop.resize(FONT, fontSize, cw, ch, dpr); }
   else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
   cols = Math.ceil(W / cw);
   rows = Math.ceil(H / ch);
@@ -3328,6 +3332,7 @@ function sampleActors(list, more) {
   for (const d of list) people.reached(...actorBox(d));
   if (more) people.reached(...more);
   people.sample();
+  if (backdrop) return;
   behind.fill(0);
   people.covered((x, y) => { const i = Math.min(rows - 1, ((y + 0.5) * people.ch / ch) | 0) * cols + Math.min(cols - 1, ((x + 0.5) * people.cw / cw) | 0); chars[i] = 32; behind[i] = 1; });
 }
@@ -3738,7 +3743,8 @@ function playPondPair(list, time) {
 
 // One frame, a of the way from last tick to this one
 function compose(a) {
-  chars.set(baseChars); inks.set(baseInks); rgb.set(baseRgb);
+  if (backdrop) chars.fill(0); // (0: nothing in front of the scenery there)
+  else { chars.set(baseChars); inks.set(baseInks); rgb.set(baseRgb); }
   people.clear();
   const before = new Map(drawnBefore.map((d) => [d.def, d]));
   const now = drawn.map((c) => between(before.get(c.def), c, a));
@@ -3755,7 +3761,7 @@ function compose(a) {
   for (const d of now) { if (shine && d === shine.d) shine.paint(false); paintActor(d.def, d.x, d.y, d.s, d.st, d.opt); if (shine && d === shine.d) shine.paint(true); }
   sampleActors(now, shine?.box);
   action?.paint((x,y,c,n)=>{if(!inIntro(x,y))putRgb(x,y,c,n)});
-  if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32 && !behind[i]) { chars[i] = fogChars[i]; inks[i] = INK.line; }
+  if (fogOn && !backdrop) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32 && !behind[i]) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; if (route && inks[i] === DIRECT) rgb[i] = overRgb[i]; }
 
 }
@@ -3764,6 +3770,7 @@ function frame() { update(); compose(1); render(); }
 export function peek() {
   if (!L) return null;
   compose(1);
+  if (backdrop) for (let i = 0; i < chars.length; i++) if (!chars[i]) { chars[i] = baseChars[i]; inks[i] = baseInks[i]; rgb[i] = baseRgb[i]; }
   const out = { cols, rows, cw, ch, waterRow: L.waterRow, bankEnd: L.bankEnd, base: { chars: baseChars.slice(), rgb: baseRgb.slice() },
     over: { chars: overChars.slice(), inks: overInks.slice() }, frame: { chars: chars.slice(), rgb: rgb.slice() }, DIRECT,
     route: route && { chars: route.base.slice(), rgb: route.rgb.slice(), sky: route.sky.slice(), snow: route.snow.slice(), snowRows: route.snowRows, ice: route.ice.slice(), wash: route.wash.slice() },
@@ -3782,6 +3789,10 @@ function styleFor(i) {
 let flashed = "";
 // Painting runs of same-colored characters
 function render() {
+  if (backdrop) {
+    backdrop.clear(); backdrop.letters(baseChars, cols, baseInks, baseRgb, paletteNum, DIRECT, null, chars);
+    if (fogOn) { behind.fill(INK.line); backdrop.letters(fogChars, cols, behind, baseRgb, paletteNum, DIRECT, null, baseChars.map((c, i) => (c === 32 ? chars[i] : 1))); }
+  }
   people.render();
   // (a flash of lightning, or the dark of a Mega Evolution's held beat, is behind everyone)
   const flash = bolt.t >= 3 ? (light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)") : gem.n > 0 && megaPose(gem.n - 1).held ? "rgba(5, 13, 36, 0.6)" : "";

@@ -2,6 +2,7 @@
 // then every cell goes out in a single draw. (One fillText per run of characters was most
 // of what a frame cost: the grid is tens of thousands of cells.) Gives null where WebGL2
 // isn't there, and the pond draws its text itself
+import { flatCast, MARKS } from "./flat.js";
 const VS = `#version 300 es
 in vec2 corner;
 in vec3 cell; // column, row, character
@@ -32,7 +33,7 @@ export function glGrid(canvas) {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
   const sheet = document.createElement("canvas"), sg = sheet.getContext("2d");
-  let prog, buf, tex, vao, u = {}, lost = false;
+  let prog, buf, tex, vao, u = {}, lost = false, flat;
   let font = "", step = [1, 1], box = [1, 1], perRow = 1, glyphs = new Map(), sheetDirty = true;
   let data = new ArrayBuffer(0), u16, u8;
 
@@ -65,7 +66,7 @@ export function glGrid(canvas) {
     gl.uniform1i(u.tex, 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    sheetDirty = true;
+    sheetDirty = true; flat = undefined;
     return true;
   }
   if (!setup()) return null;
@@ -98,7 +99,59 @@ export function glGrid(canvas) {
   }
   function pen() { sg.font = font; sg.textBaseline = "top"; sg.fillStyle = "#fff"; }
 
+  // Every non-space cell of a grid cols wide, in its ink: palette[inks[i]], or rgb[i] where the ink is direct.
+  // Where `over` has something of its own (even a space), this one's is left out
+  function letters(chars, cols, inks, rgb, palette, direct, pigment, over) {
+    const n = chars.length;
+    if (data.byteLength < n * 12) { data = new ArrayBuffer(n * 12); u16 = new Uint16Array(data); u8 = new Uint8Array(data); }
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const c = chars[i];
+      if (c === 32 || c === 0 || (over && over[i])) continue;
+      const v = inks[i] === direct ? rgb[i] : palette[inks[i]];
+      const o = k * 6, b = k * 12 + 8;
+      u16[o] = i % cols; u16[o + 1] = (i / cols) | 0; u16[o + 2] = c < 256 && quick[c] >= 0 && !(pigment && pigment[i]) ? quick[c] : glyph(c, pigment?.[i]);
+      u8[b] = (v >> 16) & 255; u8[b + 1] = (v >> 8) & 255; u8[b + 2] = v & 255; u8[b + 3] = 255;
+      k++;
+    }
+    if (!k) return;
+    gl.useProgram(prog);
+    gl.bindVertexArray(vao);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    loadSheet();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(data, 0, k * 12), gl.STREAM_DRAW);
+    gl.uniform2f(u.step, step[0], step[1]);
+    gl.uniform2f(u.box, box[0], box[1]);
+    gl.uniform2f(u.view, canvas.width, canvas.height);
+    gl.uniform1f(u.pad, PAD);
+    gl.uniform1f(u.perRow, perRow);
+    gl.uniform2f(u.sheet, sheet.width, sheet.height);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
+  }
+  function loadSheet() { if (sheetDirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); sheetDirty = false; } }
+  function clear(flash) {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    if (flash) gl.clearColor(flash[0] * flash[3], flash[1] * flash[3], flash[2] * flash[3], flash[3]);
+    else gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
   return {
+    canvas,
+    get lost() { return lost; },
+    clear, letters,
+    // Everyone painted on a sheet, in the flat colouring (js/flat.js). False where the card can't
+    cast(paint, boxes, at) {
+      if (flat === undefined) flat = flatCast(gl);
+      if (!flat) return false;
+      if (!boxes.length) return true;
+      const slots = [0, ...[...MARKS].map((c) => glyph(c.charCodeAt(0), true))];
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); loadSheet();
+      flat(paint, boxes, { ...at, pace: step, box, sheet, perRow, pad: PAD, slots, letters: tex });
+      return true;
+    },
+    get able() { if (flat === undefined) flat = flatCast(gl); return !!flat; },
     // The grid's cell size and font, as the pond lays it out (in CSS pixels)
     resize(fontCss, fontSize, cw, ch, dpr) {
       const f = `${fontSize * dpr}px ${fontCss}`;
@@ -113,40 +166,10 @@ export function glGrid(canvas) {
         sheetDirty = true;
       }
     },
-    // Every non-space cell of a grid cols wide, in its ink: palette[inks[i]], or rgb[i] where the ink is direct.
-    // flash: [r, g, b, a] (0-1) laid over everything first, or null
+    // (flash: [r, g, b, a] (0-1) laid over everything first, or null)
     draw(chars, cols, inks, rgb, palette, direct, flash, pigment) {
       if (lost) return false;
-      const n = chars.length;
-      if (data.byteLength < n * 12) { data = new ArrayBuffer(n * 12); u16 = new Uint16Array(data); u8 = new Uint8Array(data); }
-      let k = 0;
-      for (let i = 0; i < n; i++) {
-        const c = chars[i];
-        if (c === 32 || c === 0) continue;
-        const v = inks[i] === direct ? rgb[i] : palette[inks[i]];
-        const o = k * 6, b = k * 12 + 8;
-        u16[o] = i % cols; u16[o + 1] = (i / cols) | 0; u16[o + 2] = c < 256 && quick[c] >= 0 && !(pigment && pigment[i]) ? quick[c] : glyph(c, pigment?.[i]);
-        u8[b] = (v >> 16) & 255; u8[b + 1] = (v >> 8) & 255; u8[b + 2] = v & 255; u8[b + 3] = 255;
-        k++;
-      }
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      if (flash) gl.clearColor(flash[0] * flash[3], flash[1] * flash[3], flash[2] * flash[3], flash[3]);
-      else gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!k) return true;
-      gl.useProgram(prog);
-      gl.bindVertexArray(vao);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      if (sheetDirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); sheetDirty = false; }
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(data, 0, k * 12), gl.STREAM_DRAW);
-      gl.uniform2f(u.step, step[0], step[1]);
-      gl.uniform2f(u.box, box[0], box[1]);
-      gl.uniform2f(u.view, canvas.width, canvas.height);
-      gl.uniform1f(u.pad, PAD);
-      gl.uniform1f(u.perRow, perRow);
-      gl.uniform2f(u.sheet, sheet.width, sheet.height);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
+      clear(flash); letters(chars, cols, inks, rgb, palette, direct, pigment);
       return true;
     },
   };

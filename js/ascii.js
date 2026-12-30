@@ -6,8 +6,6 @@ import { glGrid } from "./glyphs.js";
 
 export function createGrid(canvas, inkNames, opts = {}) {
   const ctx = canvas.getContext("2d");
-  const paint = document.createElement("canvas");
-  const pg = paint.getContext("2d", { willReadFrequently: true });
   const INK = Object.fromEntries(inkNames.map((n, i) => [n, i]));
   const styleCache = new Map();
   let palette = [], light = false;
@@ -19,6 +17,11 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // A big grid (opts.gl) has its characters drawn with WebGL on a sheet of their own, then laid
   // onto the canvas in one go; without WebGL they're written out as text, below
   const sheet = opts.gl ? document.createElement("canvas") : null, gl = sheet && glGrid(sheet);
+  // Everyone's flat colouring is the graphics card's to do where it can (js/flat.js); what was typed before
+  // they're sampled is `back`, behind them, and in `chars` a 0 is a cell nothing's been typed in since
+  const card = !!(opts.flat && gl?.able), paint = document.createElement("canvas");
+  const pg = paint.getContext("2d", { willReadFrequently: !card });
+  let back = null, backed = false, scenery = null;
   let paletteNum = [], reach = []; // (reach: the patches of painted pixels anyone could be in, this frame)
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0, pan: 0 }; // (pan: how far along a wider scene the view is, set before `clear`)
 
@@ -56,6 +59,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     if (gl) { sheet.width = canvas.width; sheet.height = canvas.height; gl.resize(`"JetBrains Mono", ui-monospace, monospace`, fontSize, G.cw, G.ch, dpr); }
     const n = G.cols * G.rows;
     if (n) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows * (opts.flat ? 2 : 1); flat = tg.createImageData(tile.width, tile.height); fill = new Uint32Array(flat.data.buffer); }
+    backed = false; back = card || cast?.card ? { chars: new Uint16Array(n), inks: new Uint8Array(n), rgb: new Uint32Array(n) } : null;
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
     paint.width = G.cols * SX;
     paint.height = G.rows * SY;
@@ -63,8 +67,8 @@ export function createGrid(canvas, inkNames, opts = {}) {
 
   G.clear = () => {
     cast?.clear();
-    chars.fill(32);
-    mask?.fill(0); fill?.fill(0);
+    chars.fill(32); backed = false;
+    if (!card) { mask?.fill(0); fill?.fill(0); }
     reach = [];
     pg.setTransform(1, 0, 0, 1, 0, 0);
     pg.clearRect(0, 0, paint.width, paint.height);
@@ -89,15 +93,15 @@ export function createGrid(canvas, inkNames, opts = {}) {
   G.dot = (x, Y, n) => {
     x = Math.round(x); Y = Math.round(Y); const y = Y >> 1;
     if (x < 0 || Y < 0 || x >= G.cols || y >= G.rows) return;
-    const i = y * G.cols + x, me = Y & 1 ? 0x2584 : 0x2580, was = inks[i] === DIRECT ? chars[i] : 0;
+    const i = y * G.cols + x, me = Y & 1 ? 0x2584 : 0x2580, from = backed && !chars[i] ? back : null, was = (from ? from.inks : inks)[i] === DIRECT ? (from ? from.chars : chars)[i] : 0;
     chars[i] = was === 0x2588 || (was !== me && (was === 0x2584 || was === 0x2580)) ? 0x2588 : me; inks[i] = DIRECT; rgb[i] = n;
   };
   // What's in a cell now: its character code and its color as a 0xRRGGBB number, and
   // whether a puppet was sampled into it (null off the grid)
   G.peek = (x, y) => {
     if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return null;
-    const i = y * G.cols + x, ink = inks[i];
-    return { c: chars[i], n: ink === DIRECT ? rgb[i] : parseInt((palette[ink] || "#cccccc").slice(1, 7), 16) || 0xcccccc, direct: ink === DIRECT };
+    const i = y * G.cols + x, from = backed && !chars[i], ink = from ? back.inks[i] : inks[i];
+    return { c: from ? back.chars[i] : chars[i], n: ink === DIRECT ? (from ? back.rgb[i] : rgb[i]) : parseInt((palette[ink] || "#cccccc").slice(1, 7), 16) || 0xcccccc, direct: ink === DIRECT };
   };
   G.text = (x, y, s, ink) => { for (let i = 0; i < s.length; i++) if (s[i] !== " ") G.put(x + i, y, s[i], ink); };
   // Writing a row including its spaces, so a bubble's inside stays clear
@@ -168,14 +172,17 @@ export function createGrid(canvas, inkNames, opts = {}) {
     lx = x; ly = y; radius = r;
     cast?.lighting(d, x, y, r);
   };
+  const behind = () => { back.chars.set(chars); back.inks.set(inks); back.rgb.set(rgb); chars.fill(0); backed = true; };
   G.sample = () => {
     if (cast) {
       cast.sample();
+      if (cast.card) return behind();
       // (what was typed where one of them is now is behind it)
       cast.covered((x, y) => { const i = Math.min(G.rows - 1, ((y + 0.5) * cast.ch / G.ch) | 0) * G.cols + Math.min(G.cols - 1, ((x + 0.5) * cast.cw / G.cw) | 0); chars[i] = 32; });
       return;
     }
     scene = valley ? document.documentElement.dataset.vale : opts.scene?.();
+    if (card) behind();
     if (!reach.length) return;
     const rx = Math.max(2, Math.round((6 / G.cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
     let list = [];
@@ -195,13 +202,16 @@ export function createGrid(canvas, inkNames, opts = {}) {
       list.push(b);
     }
     reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
+    if (card) return;
     for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, depth, scene, flat: opts.flat, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
   };
 
   G.covered = (f) => {
     for (const [x, y, w, h] of reach) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fill[(opts.flat ? j * 2 + 1 : j) * G.cols + i] >>> 24 > 200) f(i, j);
   };
-  G.sheet = canvas;
+  G.sheet = canvas; G.card = card;
+  // (a picture of what's behind everyone, laid under them: the pond's, whose letters are another size)
+  G.scenery = (pic) => { scenery = pic; };
   if (cast) { G.actor = cast.actor; G.brush = cast.brush; G.reached = cast.reached; }
 
   function styleFor(i) {
@@ -217,6 +227,17 @@ export function createGrid(canvas, inkNames, opts = {}) {
     const { cols, rows, cw, ch } = G;
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     ctx.clearRect(0, 0, G.W, G.H);
+    if (backed && gl.lost) { for (let i = 0; i < chars.length; i++) if (!chars[i]) { chars[i] = back.chars[i]; inks[i] = back.inks[i]; rgb[i] = back.rgb[i]; } backed = false; }
+    if (backed) {
+      const type = (what, over) => gl.letters(what.chars, cols, what.inks, what.rgb, paletteNum, DIRECT, null, over), lay = (pic) => ctx.drawImage(pic, 0, 0, G.W, G.H);
+      gl.clear();
+      if (scenery) lay(scenery);
+      type(back, chars);
+      if (cast) { lay(sheet); cast.render(); lay(cast.sheet); gl.clear(); }
+      else gl.cast(paint, reach, { cols, rows, cw, ch, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null });
+      type({ chars, inks, rgb }); lay(sheet);
+      return;
+    }
     if (cast) { cast.render(); ctx.drawImage(cast.sheet, 0, 0, G.W, G.H); }
     if (mask) {
       if (reach.length) { tg.putImageData(flat, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(tile, 0, 0, cols * cw, rows * ch); ctx.imageSmoothingEnabled = true; }
