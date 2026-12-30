@@ -34,4 +34,4 @@ if (menu && ask) {
 }
 
 const plate = document.querySelector(".plate");
-if (plate) foldable(plate, "name", "fold-home", plate.closest(".intro"));
+if (plate) foldable(plate, "name box", "fold-home", { hold: plate.closest(".intro") });

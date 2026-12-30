@@ -71,7 +71,7 @@ const go = sign("side--go", "Mountains", "Walk right, to the mountains", "peaks"
 const valleyIntro = el("section", "vale__intro", { innerHTML:
   "<h2>Last Light Valley</h2><p>Click a Pokémon to see its moves, or pick one up and set it down beside a friend.</p>"
 });
-foldable(valleyIntro, "Last Light Valley", "fold-valley");
+foldable(valleyIntro, "Last Light Valley box", "fold-valley");
 world.append(back); vale.append(world, valleyIntro);
 const wood = el("div", "wood", { ariaHidden: "true" }), shade = el("div", "wood__shade"), air = el("canvas", ""), layers = [el("canvas", ""), el("canvas", ""), el("canvas", "")];
 wood.append(layers[0], shade, air, layers[1], layers[2]);

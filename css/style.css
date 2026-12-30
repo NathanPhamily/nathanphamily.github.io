@@ -280,29 +280,27 @@ a:hover { color: var(--link); }
   touch-action: manipulation;
 }
 
-/* The route's colour wash, one pixel a cell, behind the pond's characters: Ann Arbor time only
+/* The route's colour wash, one pixel a cell, behind the pond's characters
    (sized to the grid in js/pond.js) */
 .pond-wash {
   position: absolute; left: 0; top: 0;
-  display: none;
   image-rendering: pixelated;
   pointer-events: none;
 }
-:root[data-mode="auto"] .pond-wash { display: block; }
 
 /* Keep the small type legible over the sky and the deep end of the lake. */
-:root[data-mode="auto"] .hero > :is(.nav, .intro, .hero__foot) {
+.hero > :is(.nav, .intro, .hero__foot) {
   --muted: color-mix(in srgb, var(--text) 88%, var(--bg));
   --link: color-mix(in srgb, var(--text) 70%, var(--ink-sky-foam));
 }
-:root[data-mode="auto"] .hero .nav::before {
+.hero .nav::before {
   content: ""; position: absolute; inset: 0 0 -2rem; z-index: -1; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--bg) 50%, transparent) 55%, transparent);
 }
-:root[data-mode="auto"][data-time="night"] .hero .nav::before {
+:root[data-theme="dark"] .hero .nav::before {
   background: linear-gradient(color-mix(in srgb, var(--bg) 75%, transparent) 65%, transparent);
 }
-:root[data-mode="auto"] .hero__foot::before {
+.hero__foot::before {
   content: ""; position: absolute; inset: -0.1rem -0.8rem -0.1rem -0.45rem;
   z-index: -1; pointer-events: none; border-radius: 1.5rem;
   background: color-mix(in srgb, var(--bg) 88%, transparent);

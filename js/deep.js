@@ -1,3 +1,4 @@
+import { foldable } from "./fold.js?v=1243";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { WATER, createScene, seabed } from "./reef.js?v=1243";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
@@ -1009,6 +1010,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   resume.setAttribute("aria-label", "Résumé (PDF, opens in a new tab)");
   nav.append(route, projects, resume);
   view.append(nav);
+  // Each of these folds down to a tab, to have the water to yourself. The map does it by itself, once seen
+  foldable(nav, "map", "fold-map", { tab: "Map", later: 7 });
+  if (hint) foldable(hint, "message box", "fold-says", { tab: "Messages" });
+  if (gauge) foldable(gauge, "depth meter", "fold-depth", { tab: "Depth" });
   // How far down the middle of the view is at each stop
   const stopAt = (stop, H, height) => Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
   function swimTo(stop) {

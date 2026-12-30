@@ -48,7 +48,7 @@ const under = document.createElement("canvas");
 under.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
 under.setAttribute("aria-hidden", "true");
 canvas.before(under);
-const people = createGrid(under, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => phase }), pg = people.brush;
+const people = createGrid(under, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => (document.documentElement.dataset.time ? phase : light ? "day" : "night") }), pg = people.brush;
 let behind; // (the cells someone is in front of)
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
@@ -145,16 +145,16 @@ function buildLayout() {
   // Wooper, Quagsire and Lapras all stand about as tall above the waterline
   const qs = (narrow ? 0.44 : 0.62) * k, qw = QUAGSIRE.w * qs;
   const lps = 0.58 * k, lw = LAPRAS.w * lps;
-  const swimL = bankEnd * cw - 70 * k, swimR = W - 24 * k;
+  // (the Mountains signpost stands on the far bank at the right: nobody swims in under it)
+  const signW = W < 520 ? 62 : narrow ? 104 : 126, swimL = bankEnd * cw - 70 * k, swimR = W - signW - 8 * k;
   // Lapras keeps to the middle of the pond, Quagsire to the right
-  // (on a phone, clear of the signpost on the far bank)
-  const signW = W < 520 ? 34 : 104, qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
+  const qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
   // Lanes by depth: Quagsire at the back, Lapras a little nearer
   const below = H - waterY;
   const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k));
 
   L = {
-    narrow, k, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
+    narrow, k, signW, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
     woopS, // (Wooper's scale before any evolving: the snow is measured on it)
     showLapras: !narrow, // no room for it on a phone
     reeds: [], pads: [],
@@ -187,8 +187,9 @@ function buildLayout() {
   L.floor = box ? box.getBoundingClientRect().top - cr.top : H;
   sonar.ring = null;
 
-  // Reeds at the bank edge and the far right
-  for (const x of [bankEnd - 4, bankEnd - 2, bankEnd + 1, bankEnd + 3, bankEnd + 4, cols - 7, cols - 5, cols - 2]) {
+  // Reeds at the bank edge and the far right, short of the signpost
+  const farReed = L.farReed = cols - Math.round((signW + 26) / cw);
+  for (const x of [bankEnd - 4, bankEnd - 2, bankEnd + 1, bankEnd + 3, bankEnd + 4, farReed - 2, farReed, farReed + 3]) {
     L.reeds.push({ x, h: 6 + Math.floor(rand() * 8), cat: rand() > 0.35 });
   }
   // Floating lily pads
@@ -209,7 +210,7 @@ let route = null, built = null, washed = "";
 let skyOnly = false;
 function syncRoute() {
   const set = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
-  if (document.documentElement.dataset.mode !== "auto" || !washG) {
+  if (!washG) {
     route = null; washed = "";
     for (const n of ["data-route", "data-snow-rows", "data-ice", "data-woop-rows", "data-open", "data-far-fade", "data-puddles", "data-mist", "data-sunny"]) canvas.removeAttribute(n);
     sayWeather();
@@ -223,7 +224,7 @@ function syncRoute() {
   const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
   const o = {
     cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: townTime(),
-    look: document.documentElement.dataset.time || timeOfDay(real), grass: L.grass,
+    look: document.documentElement.dataset.time || (document.documentElement.dataset.theme === "light" ? "day" : "night"), grass: L.grass, reed: L.farReed,
     woopRows: (WOOPER.h * L.woopS) / ch, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis, rain: n.rain,
     // (really sunny: by day, cover at most 30%, 500 W/m2 and up, richer the stronger)
     sunny: (n.day || sky.sun.alt > 0) && n.cloud <= 30 && n.sun >= 500 ? Math.min(1, n.sun / 800) : 0,
@@ -240,6 +241,7 @@ function syncRoute() {
     dressRoute(built);
   }
   route = built;
+  sowBlades();
   // The wash: a pixel a cell, stretched over exactly the grid's cells
   if (wash.width !== cols || wash.height !== rows) { wash.width = cols; wash.height = rows; washed = ""; }
   if (washed !== route.key) {
@@ -251,6 +253,47 @@ function syncRoute() {
   set("data-far-fade", route.far.toFixed(2));
   set("data-puddles", route.puddles); set("data-mist", route.mist.toFixed(2)); set("data-sunny", route.sunny.toFixed(2));
   sayWeather();
+}
+// The wash from the waterline down is painted afresh each tick, for what moves over it: the lily
+// pads, and the grass at your feet, thick on the bank and in the far corner, leaning with the wind
+let lap = null, lapY = 0, blades = [];
+function sowBlades() {
+  lapY = Math.max(0, L.waterRow - 8);
+  lap = new ImageData(new Uint8ClampedArray(route.wash.subarray(lapY * cols * 4)), cols, rows - lapY);
+  if (blades.key === route.key) return;
+  blades = []; blades.key = route.key;
+  const hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const deep = rows - L.waterRow, j = ((rows - 2) * cols + 3) * 4, ground = [route.wash[j], route.wash[j + 1], route.wash[j + 2]];
+  const dark = blend(ground, [6, 22, 20], 0.74), tip = blend(ground, [252, 246, 178], ground[1] > 110 ? 0.16 : 0.1);
+  const un = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255], from = un(dark), to = un(tip);
+  for (let i = -4; i < cols * 1.4; i++) {
+    const x = i / 1.4, left = Math.max(0, 1 - x / (L.bankEnd * 0.62)), right = Math.max(0, 1 - (cols - x) / (cols * 0.07)), thick = Math.max(left, right);
+    const clump = 0.5 + 0.5 * Math.sin(x * 0.21 + 1.7 * Math.sin(x * 0.053));
+    if (hs(i, 23) > thick * 0.75 + (thick ? 0.12 : 0) * clump) continue;
+    const tall = (0.16 + thick * 0.34 * (0.45 + clump * 0.55) + hs(i, 22) * 0.16) * deep, k = Math.pow(hs(i, 28), 1.8);
+    blades.push({ x, y: rows + hs(i, 24) * 3, tall, lean: (hs(i, 26) - 0.5) * 0.6, ph: hs(i, 27) * 6, c: from.map((v, q) => v + (to[q] - v) * k * 0.75), t: to, ear: hs(i, 29) < 0.08 });
+  }
+  blades.sort((a, b) => a.y - b.y);
+}
+function daub(x, y, c, a = 1) {
+  if (x < 0 || x >= cols || y < lapY || y >= rows) return;
+  const i = ((y - lapY) * cols + x) * 4, d = lap.data;
+  for (let q = 0; q < 3; q++) d[i + q] += (c[q] - d[i + q]) * a;
+}
+function drawBlades() {
+  const wind = live() ? lean * 0.3 : 0;
+  for (const b of blades) {
+    const sway = b.lean + wind + 0.13 * Math.sin(tick * 0.09 + b.ph * 0.35 + b.x * 0.03) + 0.2 * breeze(b.x);
+    let was = null;
+    for (let j = 0; j < b.tall; j++) {
+      const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round(b.y - j), k = was == null ? 0 : x - was, ear = b.ear && f > 0.84; was = x;
+      const s = (Math.round(f * 3) / 3) * 0.55, c = ear ? [b.t[0] * 0.95 + 12, b.t[1] * 0.78, b.t[2] * 0.6] : b.c.map((v, q) => v + (b.t[q] - v) * s);
+      for (let q = 0; q < (f < 0.45 ? 2 : 1); q++) {
+        const at = Math.round(x) + q; if (at < 0 || at >= cols || y < 0 || y >= rows) continue;
+        daub(at, y, c); putRgb(at, y, ear ? "*" : k > 0.24 ? "/" : k < -0.24 ? "\\" : "|", blend(c, [6, 18, 16], 0.4));
+      }
+    }
+  }
 }
 // What the pond needs from a new route besides the scene: the far hills' rows (for the heat shimmer)
 // and the grass tips (for frost)
@@ -279,7 +322,7 @@ function dressRoute(r) {
     if (x > 0 && r.mat[i - 1] === M.sky) edgeL.push(i);
   }
   r.blades = Int32Array.from(blades); r.edgeR = Int32Array.from(edgeR); r.edgeL = Int32Array.from(edgeL);
-  r.tipRgb = r.tips.map((i) => blend(unpack(r.rgb[i]), [240, 246, 250], 0.75));
+  r.tipRgb = r.tips.map((i) => blend(unpack(r.rgb[i]), [240, 246, 250], light ? 0.75 : 0.3));
   r.fadeOn = r.fade.some((k) => k > 0.02);
 }
 // The pond's label: in Ann Arbor time, with the weather there said at the end
@@ -499,6 +542,7 @@ function drawReeds() {
 }
 
 // Lily pads with the notch cut in, some with a flower
+const LEAF = [[[30, 92, 72], [66, 146, 82], [142, 200, 98]], [[14, 46, 54], [30, 82, 78], [62, 124, 104]]], BLOOM = [[238, 150, 186], [255, 226, 200]];
 function drawPads() {
   for (const p of L.pads) {
     // Nudged by nearby ripples and wakes, pulled back by its stem
@@ -515,6 +559,17 @@ function drawPads() {
     const half = Math.floor((p.w - 1) / 2);
     const ink = p.lit > 0 ? INK.firefly : INK.leaf;
     if (p.lit > 0 && running) p.lit--;
+    // (over the scenery a pad's solid: a round leaf, lit along the top, with its notch)
+    if (route) {
+      const w = p.w + 4, g = LEAF[light ? 0 : 1];
+      for (let k = 0; k < w; k++) for (let q = -1; q < 1; q++) {
+        if (q < 0 && (k < 2 || k > w - 3)) continue;
+        const notch = q < 0 && k === half + 3, c = p.lit > 0 ? [238, 214, 120] : g[notch ? 0 : q < 0 ? 2 : 1]; daub(x + k, y + q, c);
+        putRgb(x + k, y + q, notch ? "v" : k === (q < 0 ? 2 : 0) ? "(" : k === (q < 0 ? w - 3 : w - 1) ? ")" : q ? "-" : "_", blend(c, [8, 34, 34], 0.45));
+      }
+      if (p.flower) for (const [a, b, ch2, c] of [[2, -2, "(", 0], [3, -2, "@", 1], [4, -2, ")", 0]]) { daub(x + a, y + b, BLOOM[c]); putRgb(x + a, y + b, ch2, blend(BLOOM[c], [96, 30, 70], 0.5)); }
+      continue;
+    }
     text(x + 1, y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), ink);
     text(x, y, "(" + "_".repeat(p.w + 2) + ")", ink);
     if (p.flower) { put(x + 2, y - 2, "@", INK.pink); put(x + 1, y - 2, "(", INK.leaf); put(x + 3, y - 2, ")", INK.leaf); }
@@ -1669,7 +1724,7 @@ function startEntry() {
   gl.away = true; gl.box = null;
   al.away = true; al.box = null;
   // SWABLU waits in the reeds at the far bank
-  const reed = L.reeds.find((r) => r.x === cols - 5) || L.reeds[L.reeds.length - 1];
+  const reed = L.reeds.find((r) => r.x === L.farReed) || L.reeds[L.reeds.length - 1];
   Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1,
     x: reed.x * cw - (SWABLU.w * sb.s) / 2, y: L.waterY - reed.h * ch - SWABLU.h * sb.s * 0.55 });
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
@@ -3084,7 +3139,7 @@ function paintActors() {
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.008) {
       const ahead = gl.x + gl.dir * (120 + Math.random() * 160) * L.k;
       const clear = !["quag", "lapras"].some((key) => { const b = spanOf(key); return b && b[0] < ahead + glw + 40 * L.k && b[1] > ahead - 40 * L.k; });
-      if (clear && ahead > Math.max(left, L.bankEnd * cw) && ahead < W - glw) gl.skim = 1;
+      if (clear && ahead > Math.max(left, L.bankEnd * cw) && ahead < W - glw - L.signW) gl.skim = 1;
     }
     const skimY = L.waterY - glh * 0.78;
     if (gl.swipe) {
@@ -3533,7 +3588,7 @@ function row(x, y, s) {
 // One tick: the scenery, where everyone is, and what's drawn over them
 function update() {
   // (in Ann Arbor time, the route's scene underneath everything)
-  if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); }
+  if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); lap.data.set(route.wash.subarray(lapY * cols * 4)); }
   else chars.fill(32);
   stepWeather();
   if (live()) { heatAndFrost(); windPass(); }
@@ -3556,9 +3611,10 @@ function update() {
   drawFlies();
   drawPads();
   if (!route) drawBank();
-  drawReeds();
+  if (!route) drawReeds();
   drawRipples();
   drawSurf();
+  if (route) drawBlades();
   if (route && route.fadeOn) fadeTick();
   if (live()) drawFalls(); else drawRain();
   drawFog();
@@ -3566,6 +3622,7 @@ function update() {
   drawSeason();
   drawPrints();
   drawIce();
+  if (route) washG.putImageData(lap, 0, lapY);
   baseChars.set(chars); baseInks.set(inks); baseRgb.set(rgb);
   drawnBefore = drawn; drawn = [];
   paintActors();
@@ -3579,6 +3636,14 @@ function update() {
   chars = c; inks = k;
   stepTalk();
   updateTag();
+  clearSign();
+}
+// (anybody passing the signpost, or carried across it, is seen through it)
+const signpost = () => document.querySelector(".side--go");
+function clearSign() {
+  const el = signpost(); if (!el) return;
+  const x0 = W - (W < 520 ? 68 : 122), y0 = L.waterY - 91, y1 = L.waterY - 4;
+  el.classList.toggle("is-faint", drawn.some((d) => d.x + d.def.w * d.s * 0.88 > x0 && d.x < W && d.y + d.def.h * d.s * 0.88 > y0 && d.y + d.def.h * d.s * 0.12 < y1));
 }
 
 const pondDirector = director("Pond");

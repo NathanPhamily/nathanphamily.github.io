@@ -27,8 +27,23 @@
 .deep .deep__banner.is-on{opacity:1;translate:0 0}
 .deep .deep__banner small{color:var(--muted);font-size:.7rem;letter-spacing:.04em;margin-bottom:2px}
 .deep .deep__banner b{font:400 1.45rem/1.1 var(--serif-display);letter-spacing:-.02em}
+/* Folded away (js/fold.js): only a tab's left, with the way back up beside the map's */
+.dive-nav .fold,.deep__hint .fold{top:auto;bottom:-14px}
+.deep .deep__hint .fold{bottom:auto;top:-14px}
+.deep__gauge .fold{top:-34px;right:-8px}
+.dive-nav.is-folded{left:max(env(safe-area-inset-left),.8rem);transform:none;width:auto;gap:.35rem;padding:0;background:none;border:0;box-shadow:none}
+.dive-nav.is-folded :is(.route,a:not(.back-pond)){display:none}
+.deep .deep__hint.is-folded{opacity:1;translate:none;width:auto;min-height:0;padding:0;background:none;border:0;box-shadow:none}
+.deep__hint.is-folded>span,.deep__hint.is-folded::after,.deep__gauge.is-folded :is(.deep__track,.deep__mark){display:none}
+.deep .deep__gauge.is-folded{width:auto;height:auto}
+.dive-nav.is-folded .back-pond,.deep .is-folded>.fold{translate:none;position:relative;inset:auto;width:auto;height:auto;min-height:38px;box-sizing:border-box;padding:0 .8rem;font:700 .8rem/1 var(--mono);color:var(--text);background:color-mix(in oklab,var(--bg) 92%,transparent);border:3px solid var(--text);border-radius:7px;corner-shape:notch}
+.dive-nav.is-folded .back-pond:hover,.deep .is-folded>.fold:hover{background:color-mix(in srgb,var(--ink-wooper) 32%,var(--bg))}
+@media(prefers-reduced-motion:no-preference){.dive-nav.is-folded .fold,.deep .is-folded>.fold{animation:tucked .28s cubic-bezier(.2,.9,.3,1.2)}.dive-nav:not(.is-folded){animation:opened .26s cubic-bezier(.2,.9,.3,1)}}
+@keyframes tucked{from{opacity:0;transform:scale(1.5)}}
+@keyframes opened{from{opacity:0;clip-path:inset(0 60% 0 0)}}
 /* The gauge: a glass tube that fills on the way down */
-.deep .deep__gauge{width:12px}
+.deep .deep__gauge{width:12px;z-index:3}
+.deep__hint:not(.is-on,.is-folded) .fold{visibility:hidden}
 .deep .deep__track{overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,transparent);border:2px solid var(--text);border-radius:7px;box-shadow:0 0 0 2px color-mix(in srgb,var(--bg) 80%,transparent)}
 .deep .deep__track::after{position:absolute;content:"";inset:0;background:var(--ink-wooper);transform:scaleY(var(--p));transform-origin:50% 0}
 .deep .deep__track span{z-index:1;right:0;width:5px;height:2px;background:var(--text)}
