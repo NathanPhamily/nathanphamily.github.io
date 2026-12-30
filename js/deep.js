@@ -1,19 +1,19 @@
-import { foldable } from "./fold.js?v=1244";
+import { foldable } from "./fold.js?v=1245";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1244";
+import { WATER, createScene, seabed } from "./reef.js?v=1245";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1244";
+import { createShoals } from "./shoals.js?v=1245";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1244";
-import { createWrecks } from "./wrecks.js?v=1244";
-import { createNest } from "./nest.js?v=1244";
+import { createCove } from "./cove.js?v=1245";
+import { createWrecks } from "./wrecks.js?v=1245";
+import { createNest } from "./nest.js?v=1245";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets, GATE } from "./secrets.js?v=1244";
+import { createSecrets, GATE } from "./secrets.js?v=1245";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -964,13 +964,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
     [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
     [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
-    [.92, "Lantern Cove", .95, "Open the golden chest, then say hi in the dome."]
+    [.92, "Seabed", .95, "Open the golden chest, then say hi in the dome."]
   ];
   const nav = document.createElement("nav");
   nav.className = "dive-nav";
   nav.setAttribute("aria-label", "Underwater route 28");
   // The way down, as a map: every stop on one line, a diamond for each project, and a marker where you are
-  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Abyss", 6: "Cove" };
+  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Abyss", 6: "Seabed" };
   route.className = "route";
   route.append(...habitats.map(([, name], i) => {
     const li = document.createElement("li"), b = document.createElement("button"), id = SUNK[i], title = id && wrecks.list.find((w) => w.id === id).name;

@@ -134,3 +134,67 @@ a.key--gold:hover { color: #0a2c41; }
 .fold:active { translate: 0 2px; }
 .is-folded .fold { top: calc(50% - 12px); right: -15px; }
 .fold:focus-visible { outline: 2px solid var(--fold-on, var(--gold)); outline-offset: 3px; }
+
+/* ---------- Pointing at something ----------
+   Each place has a material of its own, wherever its link is: the pond's water comes up inside, the
+   Pokédex's screen comes on a line at a time, and an airmail edge runs along anything to do with post.
+   Every other button takes water. It's all in the background, so nothing moves out from under the pointer */
+@property --rise { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --drift { syntax: "<length>"; inherits: false; initial-value: 0px; }
+:root { --tide: #1b5470; --crest: #6fc4dc; }
+:root[data-theme="light"], :root[data-skytone="light"] .hero > .nav { --tide: #b9dcea; --crest: #3f8fb4; }
+.key, .prize, .daydoor, .to-water, .wreck__tag { --tide: #1f6a8e; --crest: #8fdcf0; }
+.key--gold, .entry__go button { --tide: #ffe7a6; --crest: #fffbe6; }
+
+.nav__pages a { margin-inline: -0.6rem; padding-inline: 0.75rem; border-radius: 5px; corner-shape: notch; }
+.nav .nav__pages a::after { content: none; }
+
+@media (hover: hover) {
+  :root:root :is(.nav__pages a, .nav #links :is(a, .cue-toggle), .cmd__list :is(a, button), .menuKey, .icon-btn, .key, .entry__go button, .entry__tab, .entry__step, .card__foot button, .board__layers button, .dexlist__tab, .prize, .daydoor, .to-water, .dive-nav a, .pdf a):hover { --rise: 100%; }
+}
+:root:root :is(.nav__pages a, .nav #links :is(a, .cue-toggle), .cmd__list :is(a, button), .menuKey, .icon-btn, .key, .entry__go button, .entry__tab, .entry__step, .card__foot button, .board__layers button, .dexlist__tab, .prize, .daydoor, .to-water, .dive-nav a, .pdf a):focus-visible { --rise: 100%; }
+
+/* Water: a stepped crest over a flat body, coming up from the foot */
+:root:root :is(.nav__pages a, .nav #links :is(a, .cue-toggle), .cmd__list :is(a, button), .menuKey, .icon-btn, .key, .entry__go button, .entry__tab, .entry__step, .card__foot button, .board__layers button, .dexlist__tab, .prize, .daydoor, .to-water, .dive-nav a, .pdf a) {
+  background-image:
+    linear-gradient(90deg, transparent 6px, var(--crest) 0 15px, transparent 0),
+    linear-gradient(90deg, var(--crest) 6px, transparent 0 15px, var(--crest) 0),
+    linear-gradient(var(--tide), var(--tide));
+  background-size: 24px min(3px, var(--rise)), 24px min(3px, var(--rise)), 100% var(--rise);
+  background-position: left var(--drift) bottom calc(var(--rise) + 1px), left var(--drift) bottom calc(var(--rise) - 6%), left bottom;
+  background-repeat: repeat-x, repeat-x, no-repeat;
+}
+
+/* Projects: the screen comes on from the top, with its lines showing */
+:root:root:root:root :is(.nav__pages, #links, .cmd__list) a[href^="projects.html"] {
+  background-image:
+    linear-gradient(var(--crest), var(--crest)),
+    repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--crest) 22%, transparent) 0 4px),
+    linear-gradient(var(--tide), var(--tide));
+  background-size: 100% min(2px, var(--rise)), 100% var(--rise), 100% var(--rise);
+  background-position: left top var(--rise), left top, left top;
+  background-repeat: no-repeat;
+}
+
+/* Contact, and anything posted: the striped edge of an airmail envelope, running along */
+:root:root:root:root :is(.nav__pages, #links, .cmd__list) :is(a[href^="contact.html"], a[href^="mailto:"], [data-letter]) {
+  --red: #e0675c; --blue: #5fa9d6; --paper: #fff3dc;
+  background-image:
+    linear-gradient(90deg, var(--red) 7px, var(--paper) 0 12px, var(--blue) 0 19px, var(--paper) 0),
+    linear-gradient(90deg, var(--red) 7px, var(--paper) 0 12px, var(--blue) 0 19px, var(--paper) 0),
+    linear-gradient(var(--tide), var(--tide));
+  background-size: 24px min(4px, var(--rise)), 24px min(4px, var(--rise)), var(--rise) 100%;
+  background-position: left var(--drift) top, left calc(0px - var(--drift)) bottom, left top;
+  background-repeat: repeat-x, repeat-x, no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:root :is(.nav__pages a, .nav #links :is(a, .cue-toggle), .cmd__list :is(a, button), .menuKey, .icon-btn, .key, .entry__go button, .entry__tab, .entry__step, .card__foot button, .board__layers button, .dexlist__tab, .prize, .daydoor, .to-water, .dive-nav a, .pdf a) {
+    transition: --rise 140ms steps(5), translate 120ms var(--press), color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, text-decoration-color 150ms;
+  }
+  :root:root :is(.nav__pages a, .nav #links :is(a, .cue-toggle), .cmd__list :is(a, button), .menuKey, .icon-btn, .key, .entry__go button, .entry__tab, .entry__step, .card__foot button, .board__layers button, .dexlist__tab, .prize, .daydoor, .to-water, .dive-nav a, .pdf a):is(:hover, :focus-visible) {
+    transition: --rise 260ms steps(8), translate 120ms var(--press), color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, text-decoration-color 150ms;
+    animation: drift 1.1s steps(8) infinite;
+  }
+}
+@keyframes drift { to { --drift: 24px; } }

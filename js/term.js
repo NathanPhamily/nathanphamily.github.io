@@ -3,7 +3,7 @@
 // to pond.js as a "pond:cmd" event, which answers in e.detail.reply
 import { annArbor, WORDS } from "./weather.js";
 import { setSound, soundOn } from "./sound.js";
-import { onStage } from "./bits.js?v=1244";
+import { onStage } from "./bits.js?v=1245";
 
 const opener = document.querySelectorAll("[data-term-open]");
 const onHome = !!document.querySelector("[data-textbox]");

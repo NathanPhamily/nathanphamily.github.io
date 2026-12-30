@@ -9,7 +9,7 @@ import { createHeights, sheet, cloud } from "./heights.js";
 import { airReady, onAir } from "./air.js";
 import { createFlock, MOUNTS } from "./flock.js";
 import { meadowControls } from "./meadow-controls.js";
-import { mix, hs } from "./flora.js?v=1244";
+import { mix, hs } from "./flora.js?v=1245";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;
@@ -22,7 +22,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   const view = el("div", "heights"), bank = el("div", "heights__bank"), sheetEl = el("canvas", "heights__cast"), near = el("div", "heights__near");
   sheetEl.setAttribute("aria-hidden", "true"); bank.setAttribute("aria-hidden", "true"); near.setAttribute("aria-hidden", "true");
   view.append(bank, sheetEl, near); host.append(view);
-  const A = createGrid(sheetEl, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => "day" });
+  const A = createGrid(sheetEl, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => "day" });
   const fx = createFx(), skies = {};
   let kind = "day", at = 0, over = 0, want = 0, mode = "", raf = 0, last = 0, t = 0, owed = 0, shone = 0, ride = null, off = null, ready = null, banks = {}, wasMount = "", sizing = false, again = false;
 

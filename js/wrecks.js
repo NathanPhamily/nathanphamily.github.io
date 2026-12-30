@@ -4,7 +4,7 @@
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1244";
+import { seats } from "./reef.js?v=1245";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
@@ -32,7 +32,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     link.setAttribute("aria-label", `${name}: ${INFO[id].line}. Open this project`);
     link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open</em></span>`;
     view.append(link);
-    const w = { id, art, canvas, ctx: canvas.getContext("2d"), link, name, no, ...INFO[id], g: createGrid(canvas, ["line"], { letters: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), box: null, on: false, at: -1e9, p: 0, painted: -1e9, shown: -1 };
+    const w = { id, art, canvas, ctx: canvas.getContext("2d"), link, name, no, ...INFO[id], g: createGrid(canvas, ["line"], { letters: true, flat: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), box: null, on: false, at: -1e9, p: 0, painted: -1e9, shown: -1 };
     w.def = { w: art.w, h: art.h, parts: [1], pad: 30, draw(g, st) { art.draw(g, st); if (st.p < 1) { const a = (light() ? 0.26 : 0.36) * (1 - st.p); g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(${light() ? "28, 84, 128" : "12, 40, 80"}, ${a})`; g.fillRect(-60, -60, art.w + 120, art.h + 120); } } };
     link.addEventListener("focus", () => { if (link.matches(":focus-visible")) power(w); });
     link.addEventListener("blur", () => { if (!keep(w)) off(w); });

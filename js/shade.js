@@ -123,6 +123,29 @@ export function createShader() {
         const j = (y + oy) * stride + x + ox, alpha = soft ? c0 * 0.55 : 1;
         out.inks[j] = DIRECT; out.mask[j] = 1;
 
+        // Drawn the way the skies' scenery is: flat stepped colour, two cells to a character's height, an
+        // edge round the outside, and only a mark here and there within
+        if (out.flat) {
+          const Lc = Math.max(0.02, lumOf(r, g, b)), gr = cr[i] || 1, gg = cg[i] || 1, gb = cb[i] || 1, tr = r / gr, tg = g / gg, tb = b / gb, fold = (lum[i] - blurL[i] / Math.max(0.05, blurA[i])) * 0.9, lift = 0.8 + 0.34 * lit;
+          let step = 0;
+          for (let h = 0; h < 2; h++) {
+            let a = 0, u = 0, v = 0, w = 0;
+            for (let k = h * 4; k < h * 4 + 4; k++) { const pa = sa[k]; a += pa; u += sr[k] * pa; v += sg[k] * pa; w += sb[k] * pa; }
+            const to = (2 * (y + oy) + h) * stride + x + ox;
+            if (a < (soft ? 0.4 : 1.7)) { out.fill[to] = 0; continue; }
+            u = u / a * tr; v = v / a * tg; w = w / a * tb;
+            const l = Math.max(0.02, lumOf(u, v, w)), t = (Math.max(0.35, Math.round((l + fold) * lift * 9))) / 9, f = Math.min(1.7, t / l);
+            out.fill[to] = abgr(q(u * f + 5), q(v * f + 5), q(w * f + 7), soft ? a / 4 * 0.55 : 1); step = Math.max(step, t);
+          }
+          out.chars[j] = 32;
+          if (rim) {
+            for (let k = 0; k < N; k++) { mx += sa[k] * (KX[k] - 0.5); my += sa[k] * (KY[k] - 1.5) / 1.5; }
+            const ex = ((cE - cW) * 0.5 + mx / N) / cw, ey = ((cS - cN) * 0.5 + my / N) / ch;
+            out.chars[j] = lineGlyph(Math.atan2(ey, ex) + Math.PI / 2, ey > 0 ? 1 - c0 : c0).charCodeAt(0); out.rgb[j] = pack(r * 0.5, g * 0.5, b * 0.55);
+          } else if (step > 0.3 && !soft && (x * 7 + y * 13) % 23 === 0) { out.chars[j] = step > 0.6 ? 39 : 46; const m = 0.82 * step / Lc; out.rgb[j] = pack(r * m, g * m, b * m); }
+          continue;
+        }
+
         // Dark strokes in the art (eye rims, mouths): the dark pixels' own line
         let dn = 0, dx = 0, dy = 0;
         const dark = Math.min(0.2, lmax * 0.42);

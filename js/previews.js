@@ -2,7 +2,7 @@ import {paint} from './films.js';
 import {sfx} from './sound.js';
 const control='button,a[href],.sensor-vote__inputs label,[data-weather],select[data-sky]';
 const rules=[
- ['.cove-link,.nest','cove'],['select[data-sky]','weather'],
+ ['.nest','cove'],['select[data-sky]','weather'],
  ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.menuKey','menu'],
  ['[data-weather]','weather'],['[data-pelipper]','delivery'],['.mail,.delivery','openMail'],
  ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','projects'],['.to-water','dive'],
@@ -37,7 +37,7 @@ const labels={
  contact:'Get in touch',profile:'View trainer card',draft:'Prepare email draft',vcard:'Save contact card',github:'View GitHub',linkedin:'View LinkedIn',
  openMail:'Open résumé',sonar:'Send a sonar pulse',vote:'Test two-of-three logic',reset:'Reset sensor vote',layers:'Inspect copper layers',top:'Show top copper',bottom:'Show bottom copper',power:'Trace board power',u2:'Find U2 capacitors',vias:'Follow the reset trace',
  alarm:'CALEB · sensor logic',projectBoard:'ThermistorDAQ · PCB',pixel:'How the pond works',
- route:'Choose a stop',treasure:'Open treasure chest',cove:'Visit Lantern Cove',dive:'Dive into Route 28',surface:'Return to the surface',
+ route:'Choose a stop',treasure:'Open treasure chest',cove:'Say hi to the babies',dive:'Dive into Route 28',surface:'Return to the surface',
  switchOn:'Enable sensor',switchOff:'Disable sensor',
  play:'Resume playback',pause:'Pause playback',close:'Close',egg:'Inspect this egg'
 };
@@ -68,7 +68,6 @@ export function bindHints(tip,details){
   const desc=details(active)||[];
   const title=active.getAttribute('aria-label')||active.textContent.trim().replace(/\s+/g,' ');
   if(active.matches('select[data-sky]'))desc.push('Change the sky',active.selectedOptions[0]?.textContent);
-  if(active.matches('.cove-link'))desc.push('Visit Lantern Cove','Say hi to the babies on the seabed');
   if(active.matches('.sensor-vote__inputs label'))desc.push(title,key==='switchOff'?'Turn this input off':'Turn this input on');
   if(active.matches('[data-night]'))desc.push(active.textContent);
   if(!desc.length)desc.push(active.matches('.treasure')?title:(labels[key]||title));
@@ -108,7 +107,8 @@ export function bindHints(tip,details){
   run(start);
  }
  function start(el,wait=260){
-  if(!el||el.disabled||!scene(el))return stop();
+  // (a plain link in a menu says where it goes already, and a tip there would cover the next one)
+  if(!el||el.disabled||!scene(el)||el.matches('#links a:not([data-pelipper]),.cmd__list a:not([data-pelipper])'))return stop();
   stop();active=el;
   owner=el.matches('.sensor-vote__inputs label')?el.querySelector('input'):el;
   original=owner.getAttribute('aria-describedby');

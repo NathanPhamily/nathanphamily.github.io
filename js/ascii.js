@@ -55,7 +55,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.rows = Math.ceil(G.H / G.ch);
     if (gl) { sheet.width = canvas.width; sheet.height = canvas.height; gl.resize(`"JetBrains Mono", ui-monospace, monospace`, fontSize, G.cw, G.ch, dpr); }
     const n = G.cols * G.rows;
-    if (n) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows; flat = tg.createImageData(G.cols, G.rows); fill = new Uint32Array(flat.data.buffer); }
+    if (n) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows * (opts.flat ? 2 : 1); flat = tg.createImageData(tile.width, tile.height); fill = new Uint32Array(flat.data.buffer); }
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
     paint.width = G.cols * SX;
     paint.height = G.rows * SY;
@@ -188,11 +188,11 @@ export function createGrid(canvas, inkNames, opts = {}) {
       list.push(b);
     }
     reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
-    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
+    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, depth, scene, flat: opts.flat, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
   };
 
   G.covered = (f) => {
-    for (const [x, y, w, h] of reach) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fill[j * G.cols + i] >>> 24 > 200) f(i, j);
+    for (const [x, y, w, h] of reach) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fill[(opts.flat ? j * 2 + 1 : j) * G.cols + i] >>> 24 > 200) f(i, j);
   };
   G.sheet = canvas;
   if (cast) { G.actor = cast.actor; G.brush = cast.brush; G.reached = cast.reached; }

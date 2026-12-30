@@ -13,7 +13,7 @@ if (links && menuButton) {
       <a href="projects.html#michillion"><img src="assets/michillion-question.webp" alt="" loading="lazy"><span>MICHILLION<small>Try a trivia question</small></span></a>
     </div>`);
   // (places first, then the projects, then the way out)
-  links.prepend(links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('.cove-link'), links.querySelector('.quick-work'));
+  links.prepend(links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('.quick-work'));
   links.querySelectorAll(':scope > *, .quick-work > a').forEach((el, n) => el.style.setProperty('--n', n));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && links.matches(':popover-open')) {
@@ -52,5 +52,5 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1244';
-import './press.js?v=1244';
+import './hints.js?v=1245';
+import './press.js?v=1245';

@@ -9,49 +9,53 @@ import { hurt } from "./tag.js";
 const { sin, cos, abs, min, max, PI, random, floor, hypot, sign, atan2 } = Math, TAU = PI * 2;
 const clamp = (n, a, b) => max(a, min(b, n)), seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, hump = (p, a = 0, b = 1) => sin(seg(p, a, b) * PI);
 
-// Who can take WOOPER up: only those who fly. seat: where it sits, across and down the art; tall: how tall
-// they are up there, in heights of the view
-export const MOUNTS = {
-  Altaria: { seat: [0.7, 0.47], tall: 0.3 }, "Mega Altaria": { seat: [0.66, 0.42], tall: 0.32 }, Swablu: { seat: [0.46, 0.27], tall: 0.19 }, Wingull: { seat: [0.45, 0.36], tall: 0.22 },
-  Celebi: { seat: [0.47, 0.2], tall: 0.19 }, Rowlet: { seat: [0.5, 0.08], tall: 0.18 }, Swanna: { seat: [0.62, 0.5], tall: 0.25 }, Braviary: { seat: [0.5, 0.44], tall: 0.27 }, Noctowl: { seat: [0.52, 0.16], tall: 0.22 },
-  Togekiss: { seat: [0.45, 0.34], tall: 0.19 }, Taillow: { seat: [0.5, 0.42], tall: 0.17 }, Starly: { seat: [0.6, 0.5], tall: 0.21 }, Pidove: { seat: [0.6, 0.46], tall: 0.21 }, Talonflame: { seat: [0.45, 0.56], tall: 0.2 }, Emolga: { seat: [0.34, 0.28], tall: 0.19 },
-  Honchkrow: { seat: [0.56, 0.42], tall: 0.19 }, Skarmory: { seat: [0.42, 0.6], tall: 0.23 }, Dragapult: { seat: [0.6, 0.2], tall: 0.3 }, Noivern: { seat: [0.52, 0.42], tall: 0.24 }, Minior: { seat: [0.46, 0.06], tall: 0.19 }, Corviknight: { seat: [0.45, 0.36], tall: 0.3 },
+// How tall they all really are, in metres. The sizes up there keep to these, so a big one is big beside
+// a small one; the giants are held in a little, or one of them would fill the view
+const METRES = {
+  Wooper: 0.4, Altaria: 1.1, "Mega Altaria": 1.5, Swablu: 0.4, Wingull: 0.6, Celebi: 0.6, Rowlet: 0.3, Swanna: 1.3, Braviary: 1.5, Noctowl: 1.6, Cleffa: 0.3, Articuno: 1.7, Togepi: 0.3, Pelipper: 1.2, Jumpluff: 0.8, Mantine: 2.1, Lugia: 5.2,
+  Togekiss: 1.5, Taillow: 0.3, Starly: 0.3, Pidove: 0.3, Talonflame: 1.2, Emolga: 0.4, Honchkrow: 0.9, Skarmory: 1.7, Dragapult: 3, Noivern: 1.5, Minior: 0.3, Corviknight: 2.2,
 };
-const RIDER = 0.12, ROAM = [0.28, 0.86, 0.26, 0.5];
+const real = (name, def) => 0.1 * Math.pow((METRES[name] || 1) / 0.4, 0.6) * min(1, Math.sqrt(def.h / def.w));
+
+// Who can take WOOPER up: only those who fly. seat: where it sits, across and down the art
+export const MOUNTS = {
+  Altaria: { seat: [0.7, 0.47] }, "Mega Altaria": { seat: [0.66, 0.42] }, Swablu: { seat: [0.46, 0.27] }, Wingull: { seat: [0.45, 0.36] },
+  Celebi: { seat: [0.47, 0.2] }, Rowlet: { seat: [0.5, 0.08] }, Swanna: { seat: [0.62, 0.5] }, Braviary: { seat: [0.5, 0.44] }, Noctowl: { seat: [0.52, 0.16] },
+  Togekiss: { seat: [0.45, 0.34] }, Taillow: { seat: [0.5, 0.42] }, Starly: { seat: [0.6, 0.5] }, Pidove: { seat: [0.6, 0.46] }, Talonflame: { seat: [0.45, 0.56] }, Emolga: { seat: [0.34, 0.28] },
+  Honchkrow: { seat: [0.56, 0.42] }, Skarmory: { seat: [0.42, 0.6] }, Dragapult: { seat: [0.6, 0.2] }, Noivern: { seat: [0.52, 0.42] }, Minior: { seat: [0.46, 0.06] }, Corviknight: { seat: [0.45, 0.36] },
+};
+const RIDER = real("Wooper", WOOPER), ROAM = [0.28, 0.86, 0.26, 0.5];
 
 const RAIN = ["#ff8f8f", "#ffc27a", "#fff08a", "#9be59a", "#8cc8ff", "#c5a5ff"];
 
-// The twelve from elsewhere. m: how tall they really are, in metres (WOOPER's 0.4), which is squeezed to fit one
-// view: the small ones still look small beside WOOPER, and the big ones big. span: how far its wings reach, in
-// widths of its art; beat: how fast they go; lands: it comes down for a rest now and then
+// The twelve from elsewhere. span: how far its wings reach, in widths of its art; beat: how fast they go; lands: it comes down for a rest now and then
 const TWELVE = {
   day: [
-    ["Togekiss", 52, 1.5, { beat: 0.95, pace: 0.55 }], ["Taillow", 12, 0.3, { beat: 2.1, pace: 1.15, span: 1.25, lands: 1 }], ["Starly", 9, 0.3, { beat: 2.1, pace: 1, span: 1.35, lands: 1 }],
-    ["Pidove", 8, 0.3, { beat: 1.8, pace: 0.8, span: 1.1, lands: 1 }], ["Talonflame", 48, 1.2, { beat: 1.15, pace: 0.95 }], ["Emolga", 28, 0.4, { beat: 0.8, pace: 0.8 }],
+    ["Togekiss", 52, { beat: 0.95, pace: 0.55 }], ["Taillow", 12, { beat: 2.1, pace: 1.15, span: 1.25, lands: 1 }], ["Starly", 9, { beat: 2.1, pace: 1, span: 1.35, lands: 1 }],
+    ["Pidove", 8, { beat: 1.8, pace: 0.8, span: 1.1, lands: 1 }], ["Talonflame", 48, { beat: 1.15, pace: 0.95 }], ["Emolga", 28, { beat: 0.8, pace: 0.8 }],
   ],
   night: [
-    ["Honchkrow", 45, 0.9, { beat: 1.1, pace: 0.6, lands: 1 }], ["Skarmory", 50, 1.7, { beat: 0.95, pace: 0.8 }], ["Dragapult", 64, 3, { beat: 0.7, pace: 0.7 }],
-    ["Noivern", 55, 1.5, { beat: 0.9, pace: 0.7 }], ["Minior", 30, 0.3, { beat: 0.5, pace: 0.4 }], ["Corviknight", 58, 2.2, { beat: 0.75, pace: 0.7, span: 1.55, lands: 1 }],
+    ["Honchkrow", 45, { beat: 1.1, pace: 0.6, lands: 1 }], ["Skarmory", 50, { beat: 0.95, pace: 0.8 }], ["Dragapult", 64, { beat: 0.7, pace: 0.7 }],
+    ["Noivern", 55, { beat: 0.9, pace: 0.7 }], ["Minior", 30, { beat: 0.5, pace: 0.4 }], ["Corviknight", 58, { beat: 0.75, pace: 0.7, span: 1.55, lands: 1 }],
   ],
 };
-const squeeze = (m, def) => 0.12 * Math.pow(m / 0.4, 0.4) * Math.sqrt(def.h / def.w);
 
 export function createFlock(sky, A, fx, say, extra = {}) {
-  const night = sky.night, make = (id, name, lv, def, tall, kind, more) => ({ id, name, lv, def, tall, kind, x: 0, y: 0, vx: 0, vy: 0, s: -1, dir: -1, ph: random() * 9, t0: random() * 60, amp: 0.7, rot: 0, sq: 0, vsq: 0, rest: random() * 40, pace: 0.5, pose: {}, box: null, did: -1, ...more });
+  const night = sky.night, make = (id, name, lv, def, kind, more) => ({ id, name, lv, def, tall: real(name, def), kind, x: 0, y: 0, vx: 0, vy: 0, s: -1, dir: -1, ph: random() * 9, t0: random() * 60, amp: 0.7, rot: 0, sq: 0, vsq: 0, rest: random() * 40, pace: 0.5, pose: {}, box: null, did: -1, ...more });
   const all = night ? [
-    make(110, "Cleffa", 6, CLEFFA, 0.1, "sit", { cry: "cleffa", spot: 0.525 }),
-    make(111, "Noctowl", 24, extra.noctowl, 0.15, "fly", { zone: [0.06, 0.5, 0.12, 0.42], pace: 0.5, pad: 1 }),
-    make(112, "Braviary", 54, BRAVIARY, 0.2, "fly", { cry: "braviary", zone: [0.5, 0.95, 0.12, 0.46], pace: 0.75 }),
-    make(113, "Articuno", 50, ARTICUNO, 0.27, "fly", { cry: "articuno", zone: [0.05, 0.95, 0.14, 0.4], pace: 0.5, rare: 1 }),
+    make(110, "Cleffa", 6, CLEFFA, "sit", { cry: "cleffa", spot: 0.525 }),
+    make(111, "Noctowl", 24, extra.noctowl, "fly", { zone: [0.06, 0.6, 0.12, 0.42], pace: 0.5, pad: 1, span: 2.5 }),
+    make(112, "Braviary", 54, BRAVIARY, "fly", { cry: "braviary", zone: [0.5, 0.95, 0.12, 0.46], pace: 0.75 }),
+    make(113, "Articuno", 50, ARTICUNO, "fly", { cry: "articuno", zone: [0.05, 0.95, 0.14, 0.4], pace: 0.5, rare: 1 }),
   ] : [
-    make(101, "Togepi", 5, TOGEPI, 0.13, "sit", { cry: "togepi", isle: 0, spot: 0.5 }),
-    make(102, "Pelipper", 26, PELIPPER, 0.19, "sit", { cry: "pelipper", isle: 1, spot: 0.5 }),
-    make(103, "Jumpluff", 30, JUMPLUFF, 0.13, "drift", { cry: "jumpluff", zone: [0, 1, 0.42, 0.66] }),
-        make(105, "Mantine", 25, MANTINE, 0.15, "fly", { cry: "mantine", zone: [0.05, 0.95, 0.12, 0.3], pace: 0.42 }),
-    make(106, "Swablu", 12, SWABLU, 0.115, "fly", { cry: "swablu", zone: [0.08, 0.92, 0.7, 0.88], pace: 0.6, flap: 1 }),
-    make(107, "Lugia", 70, LUGIA, 0.3, "fly", { cry: "lugia", zone: [0.08, 0.92, 0.16, 0.42], pace: 0.42, rare: 1 }),
+    make(101, "Togepi", 5, TOGEPI, "sit", { cry: "togepi", isle: 0, spot: 0.5 }),
+    make(102, "Pelipper", 26, PELIPPER, "sit", { cry: "pelipper", isle: 1, spot: 0.5 }),
+    make(103, "Jumpluff", 30, JUMPLUFF, "drift", { cry: "jumpluff", zone: [0, 1, 0.42, 0.66] }),
+        make(105, "Mantine", 25, MANTINE, "fly", { cry: "mantine", zone: [0.05, 0.95, 0.12, 0.3], pace: 0.42 }),
+    make(106, "Swablu", 12, SWABLU, "fly", { cry: "swablu", zone: [0.08, 0.92, 0.7, 0.88], pace: 0.6, flap: 1 }),
+    make(107, "Lugia", 70, LUGIA, "fly", { cry: "lugia", zone: [0.08, 0.92, 0.16, 0.42], pace: 0.42, rare: 1 }),
   ];
-  TWELVE[night ? "night" : "day"].forEach(([name, lv, m, more], i) => all.push(make(120 + i, name, lv, FLYERS[name], squeeze(m, FLYERS[name]), "fly", { cry: name.toLowerCase(), zone: [0.05, 0.95, 0.12, 0.6], fold: 0, ...more })));
+  TWELVE[night ? "night" : "day"].forEach(([name, lv, more], i) => all.push(make(120 + i, name, lv, FLYERS[name], "fly", { cry: name.toLowerCase(), zone: [0.05, 0.95, 0.12, 0.6], fold: 0, ...more })));
   // (three of them out at a time, and everybody gets a turn)
   let pair = null, placed = false, lead = 260, t = 0, last = null, soon = 420;
   const shuffled = all.filter((m) => !m.rare).map((m) => [random() + (m.id < 120 ? 0.2 : 0), m]).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
@@ -432,8 +436,8 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     get pair() { return pair; }, get all() { return here; },
     // who: { name, def, wooper, lv }, whoever's brought WOOPER up
     welcome(who) {
-      const M = MOUNTS[who.name] || MOUNTS.Altaria; pair = make(100, who.name, who.lv || 30, who.def, M.tall, "fly", { cry: who.cry, wooper: who.wooper, seat: M.seat, beat: Object.values(TWELVE).flat().find((v) => v[0] === who.name)?.[3].beat, fold: 0, pad: who.pad, zone: ROAM, pace: 0.42 });
-      fit(pair); Object.assign(pair, spot()); pair.rest = 90; pair.key = who.key; return pair;
+      const M = MOUNTS[who.name] || MOUNTS.Altaria; pair = make(100, who.name, who.lv || 30, who.def, "fly", { cry: who.cry, wooper: who.wooper, seat: M.seat, beat: Object.values(TWELVE).flat().find((v) => v[0] === who.name)?.[2].beat, fold: 0, pad: who.pad, zone: ROAM, pace: 0.42 });
+      pair.tall = max(pair.tall, 0.15); fit(pair); Object.assign(pair, spot()); pair.rest = 90; pair.key = who.key; return pair;
     },
     take(p) { pair = p; if (p) { p.id = 100; p.to = null; p.act = null; p.zone = ROAM; fit(p); } }, leave() { const p = pair; pair = null; return p; },
     get lively() { return here.some((m) => m.held || m.toss) || !!(pair?.held || pair?.toss); },
