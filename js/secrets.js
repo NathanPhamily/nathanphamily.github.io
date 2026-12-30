@@ -1,4 +1,4 @@
-// The dive's secrets: the sealed chamber in the ruins, items glinting on the reef's ledges, and the
+// The dive's secrets: the three faces asleep over the ruins' door, items glinting on the reef's ledges, and the
 // whirlpool LUGIA rises out of. Everything here is typed in characters except LUGIA itself
 import { LUGIA, HUNTAIL, GOREBYSS, MILOTIC, CLAMPERL, FEEBAS, RELICANTH, loadCast, makeShiny } from "./cast.js";
 import { MOVES } from "./moves.js";
@@ -9,13 +9,8 @@ const noise = (i) => { const v = Math.sin(i * 127.1) * 43758.5; return v - Math.
 const blend = (a, b, t) => (Math.round(a[0] + (b[0] - a[0]) * t) << 16) | (Math.round(a[1] + (b[1] - a[1]) * t) << 8) | Math.round(a[2] + (b[2] - a[2]) * t);
 const wants = (q) => new URLSearchParams(location.search).get(q);
 
-// The chamber's door, in cells, and who's behind it: the dots of each one's face
-export const GATE = { w: 28, h: 7 };
-const REGIS = [
-  { id: 377, name: "REGIROCK", x: 4, rgb: [255, 158, 74], dots: [[-1, -1], [-1, 0], [-1, 1], [0, 0], [1, -1], [1, 0], [1, 1]], at: 52 },
-  { id: 378, name: "REGICE", x: 14, rgb: [255, 236, 128], dots: [[0, -1], [0, 1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0]], at: 64 },
-  { id: 379, name: "REGISTEEL", x: 23, rgb: [255, 98, 86], dots: [[-0.5, -1], [0.5, -1], [-1, 0], [0, 0], [1, 0], [-0.5, 1], [0.5, 1]], at: 76 },
-];
+// The three who wake up over the door (js/door.js draws them), and when
+const REGIS = [{ id: 377, name: "REGIROCK", at: 52 }, { id: 378, name: "REGICE", at: 64 }, { id: 379, name: "REGISTEEL", at: 76 }];
 const GATE_END = 110;
 
 const ITEMS = [
@@ -48,7 +43,7 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
     });
   }
 
-  /* ---------- The sealed chamber: shining a light on RELICANTH and WAILORD opens it ---------- */
+  /* ---------- The three over the door: shining a light on RELICANTH and WAILORD wakes them ---------- */
   function found(who) {
     if (gate[who] || gate.n >= 0) return;
     gate[who] = true;
@@ -58,43 +53,17 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
   function stepGate() {
     const near = gate.box && gate.box[1] > -20 && gate.box[1] + gate.box[3] < G.H + 20;
     if (near && gate.n < 0 && gate.relicanth && gate.wailord) {
-      if (calm()) { gate.n = GATE_END; say("The ancient door is open! REGIROCK, REGICE and REGISTEEL are inside.", 5000); return; }
+      if (calm()) { gate.n = GATE_END; say("REGIROCK, REGICE and REGISTEEL are awake over the door!", 5000); return; }
       gate.n = 0;
     }
     if (gate.n < 0 || gate.n >= GATE_END || !near) return;
     if (calm()) { gate.n = GATE_END; return; }
     const n = ++gate.n, [x, y, w, h] = gate.box;
-    if (n === 2) { say("The ancient door is opening!", 4500); sfx("thunder"); }
+    if (n === 2) { say("The faces over the door are waking up!", 4500); sfx("thunder"); }
     if (n > 8 && n < 44) { shake(4); if (n % 3 === 0) burst([x + Math.random() * w, y + h, 1, 1], 2, top); }
     for (const r of REGIS) if (n === r.at) { sfx("sonar"); shake(5); }
     if (n === 90) { shake(12); shock(x + w / 2, y + h / 2, 14); sfx("mega"); say("REGIROCK, REGICE and REGISTEEL woke up!", 5000); }
   }
-  const slid = () => Math.round(ease((gate.n - 10) / 34) * (GATE.w / 2 - 1));
-  // Drawn with the ruins: its two stone slabs, sliding into the walls, and what's behind them
-  function drawGate(x, y, t, stone) {
-    gate.box = [x * G.cw, y * G.ch, GATE.w * G.cw, GATE.h * G.ch];
-    const half = GATE.w / 2, s = slid(), b = bg(), glow = gate.n < 0 ? 0 : ease((gate.n - 10) / 30);
-    for (let j = 0; j < GATE.h; j++) for (let i = 0; i < GATE.w; i++) {
-      const left = i < half, on = left ? i < half - s : i >= half + s;
-      if (on) {
-        const c = left ? i + s : i - s, row = Math.floor(j / 2), seam = j % 2 === 1, joint = (c + row * 4) % 8 === 0;
-        G.putRgb(x + i, y + j, c === half - 1 || c === half ? "|" : joint ? "|" : seam ? "_" : noise(c * 3 + j * 17) < 0.3 ? ":" : "#", blend(b, stone, joint || seam ? 0.42 : 0.55 + noise(c + j * 9) * 0.16));
-      } else if (noise(i * 5 + j * 23 + Math.floor(t / 5)) < 0.32 * glow) G.putRgb(x + i, y + j, noise(i + j) < 0.5 ? "." : ":", blend(b, [150, 120, 70], 0.75));
-    }
-    // (a seal on each slab, lit once its Pokémon has been found)
-    if (s < 6) for (const [who, c] of [["relicanth", 7 - s], ["wailord", 20 + s]]) {
-      const lit = gate[who] || gate.n >= 0;
-      ["(   )", "( @ )"].forEach((row, j) => j && [...row].forEach((ch, i) => G.putRgb(x + c - 2 + i, y + 3, ch === "@" && !lit ? "o" : ch, lit ? 0xffd76a : blend(b, stone, 0.95))));
-      if (lit) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + t * 0.06; G.putRgb(x + c + Math.cos(a) * 4, y + 3 + Math.sin(a) * 1.7, "*", 0xffe9a8); }
-    }
-    // (light spilling out of the gap as it opens)
-    if (gate.n > 8 && gate.n < GATE_END) for (let r = 0; r < 9; r++) {
-      const a = -Math.PI * (0.1 + (0.8 * r) / 8) + Math.sin(t * 0.05 + r) * 0.05, f = Math.min(1, (gate.n - 8) / 16) * Math.min(1, (GATE_END - gate.n) / 20), len = 34 * f * (0.6 + noise(r) * 0.4);
-      for (let i = 4; i < len; i++) if (noise(r * 31 + i + Math.floor(t / 2)) > i / len) G.putRgb(x + half + Math.cos(a) * i * 1.9, y + 1 + Math.sin(a) * i * 0.8, i < len * 0.4 ? "*" : ".", blend(b, [255, 220, 130], 1 - (i / len) * 0.6));
-    }
-  }
-  // How bright one face is: it flickers on, then blinks now and then
-  const lit = (r, i, t) => (gate.n < r.at ? 0 : gate.n < r.at + 9 ? (gate.n % 3 ? 1 : 0.25) : Math.sin(t * 0.045 + i * 2.1) > 0.97 ? 0.15 : 0.85 + Math.sin(t * 0.12 + i) * 0.15);
   // (over the dark, so they shine in it)
   function glowGate(ctx, t) {
     if (!gate.box || gate.n < 8) return;
@@ -110,16 +79,6 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(mid, y + h * 0.7); ctx.lineTo(mid + Math.cos(a - 0.06) * len, y + h * 0.6 + Math.sin(a - 0.06) * len); ctx.lineTo(mid + Math.cos(a + 0.06) * len, y + h * 0.6 + Math.sin(a + 0.06) * len); ctx.fill();
     }
     ctx.restore();
-    if (gate.n < REGIS[0].at) return;
-    REGIS.forEach((r, i) => {
-      const v = lit(r, i, t), cx = x + (r.x + 0.5) * G.cw, cy = y + 3.5 * G.ch, c = r.rgb.join(", ");
-      if (v <= 0) return;
-      const R = G.cw * 9, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-      g.addColorStop(0, `rgba(${c}, ${(0.34 * v).toFixed(2)})`); g.addColorStop(1, `rgba(${c}, 0)`);
-      ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-      ctx.fillStyle = `rgba(${c}, ${v.toFixed(2)})`;
-      for (const [dx, dy] of r.dots) ctx.fillText("@", x + (r.x + dx * 2) * G.cw, y + (3 + dy * 1.5) * G.ch);
-    });
   }
 
   /* ---------- Hidden items: each glints on its ledge; clicking the glint finds it ---------- */
@@ -251,7 +210,7 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
 
   const inBox = (b, p) => b && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3];
   return {
-    layout, found, drawGate, pool, clearing, gate, balls,
+    layout, found, pool, clearing, gate, balls, enter() {},
     seen() { gate.seen = true; },
     step(at) { tick++; top = at; stepGate(); stepBalls(); stepPool(); },
     // (with reduced motion nothing ticks, so a door that's ready opens as it's drawn)
@@ -275,8 +234,9 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
       const b = balls.find((o) => o.n < 0 && !o.done && inBox(o.box, p));
       if (b) return { box: b.box, hit: () => openBall(b) };
       if (inBox(pool.body, p)) return { box: pool.body, id: 249, name: "LUGIA" };
-      if (gate.n >= GATE_END && inBox(gate.box, p)) { const r = REGIS.reduce((a, c) => (Math.abs(gate.box[0] + a.x * G.cw - p.x) < Math.abs(gate.box[0] + c.x * G.cw - p.x) ? a : c)); return { box: gate.box, id: r.id, name: r.name }; }
-      if (gate.n < 0 && inBox(gate.box, p)) return { box: gate.box, hit: () => say(gate.seen ? "The door is shut tight. Its two seals seem to be waiting for RELICANTH and WAILORD..." : "It's too dark to make out what this is...", 5000) };
+      const face = gate.box && gate.faces.findIndex((b) => inBox(b, p));
+      if (gate.box && face >= 0) return { box: gate.faces[face], ...(gate.n >= GATE_END ? REGIS[face] : { hit: () => say("Three stone faces, fast asleep. The two seals on the door are waiting for RELICANTH and WAILORD...", 5000) }) };
+      if (inBox(gate.box, p)) return { box: gate.box, hit: () => this.enter() };
       if (pool.n < 0 && inBox(pool.box, p)) return { box: pool.box, hit: wind };
       return null;
     },

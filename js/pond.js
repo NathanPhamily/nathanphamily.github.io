@@ -11,6 +11,7 @@ import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, au
 import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
 import { createTag, hurt } from "./tag.js";
+import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
@@ -211,7 +212,7 @@ let skyOnly = false;
 function syncRoute() {
   const set = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
   if (!washG) {
-    route = null; washed = "";
+    route = null; washed = ""; gloom.style.opacity = 0; if (heaps) { heaps.box.remove(); heaps = null; }
     for (const n of ["data-route", "data-snow-rows", "data-ice", "data-woop-rows", "data-open", "data-far-fade", "data-puddles", "data-mist", "data-sunny"]) canvas.removeAttribute(n);
     sayWeather();
     return;
@@ -251,8 +252,23 @@ function syncRoute() {
   set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
   set("data-woop-rows", o.woopRows.toFixed(2)); set("data-open", o.open.join(","));
   set("data-far-fade", route.far.toFixed(2));
+  heapUp();
   set("data-puddles", route.puddles); set("data-mist", route.mist.toFixed(2)); set("data-sunny", route.sunny.toFixed(2));
   sayWeather();
+}
+// When it's cloudy, whole clouds go by between the sky and the hills (js/clouds.js, fetched the first time)
+let heaps = null, heaping = null;
+// (and the light goes out of a wet day: over the whole pond, under the words)
+const gloom = Object.assign(document.createElement("div"), { className: "pond-gloom" }); gloom.setAttribute("aria-hidden", "true"); canvas.after(gloom);
+const heaped = () => !!heaps && heaps.up;
+const heapsRun = () => heaps?.run(running && !resting && !document.hidden && !reduceMotion.matches);
+function heapUp() {
+  const air = airNow(), dark = document.documentElement.dataset.time === "night" ? 0.4 : 1;
+  gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
+  if (!heaps) { if (air.cover < 0.5 || air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
+  const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
+  heaps.set(air, { W, H, cols, rows, grid: [cw, ch], cell: [3.6, 7], open: (x, y) => R.sky[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.key);
+  heapsRun();
 }
 // The wash from the waterline down is painted afresh each tick, for what moves over it: the lily
 // pads, and the grass at your feet, thick on the bank and in the far corner, leaning with the wind
@@ -673,6 +689,7 @@ function setReal(wx) {
   } else if (rain.on && was) stopRain();
   else if (rain.on) rain.t = Math.min(rain.t, 200); // (a made-up shower winds down)
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
+  legend.wait = Math.min(legend.wait, LEGEND_WAIT());
 }
 // Snow settles in discrete steps so the terrain cache stays useful.
 let lastDrift = -1;
@@ -1016,6 +1033,7 @@ function drawMeteor(out) {
    cloudy, heavy and dark in the rain; lit by the sky, so pink and gold at golden hour ---------- */
 const clouds = [];
 function cloudsWanted() {
+  if (heaped()) return { puffs: 0, wisps: 2 };
   if (live()) return liveClouds();
   const few = L.narrow ? 0.5 : 1, kind = real ? real.kind : "clear";
   if (kind === "fog") return { puffs: 0, wisps: 0 };
@@ -1975,13 +1993,16 @@ function snatch() {
 // They aren't in the Pokédex and leave the save alone (?legend=articuno, lugia or suicune
 // in the address brings one right away)
 const LEGENDS = { articuno: ARTICUNO, lugia: LUGIA, suicune: SUICUNE };
-// One passes about every 5 minutes (4 to 6, at 12 ticks a second), each as likely
-const LEGEND_WAIT = () => rnd(2880, 4320);
+// One passes about every 5 minutes (4 to 6, at 12 ticks a second), each as likely. Weather over Ann Arbor
+// brings them sooner, and mostly the one whose weather it is: LUGIA a storm, SUICUNE the rain, ARTICUNO snow
+const OMEN = { storm: ["lugia", 900, 1700], rain: ["suicune", 1900, 2900], snow: ["articuno", 1700, 2700] };
+const LEGEND_WAIT = () => { const o = OMEN[real?.kind]; return o ? rnd(o[1], o[2]) : rnd(2880, 4320); };
+const nextLegend = () => { const o = OMEN[real?.kind], all = ["lugia", "articuno", "suicune"]; return o && Math.random() < 0.75 ? o[0] : all[Math.floor(Math.random() * 3)]; };
 const legend = { wait: LEGEND_WAIT(), on: null, box: null, ice: 0 };
 const stage = createLegends(canvas);
 const plateEnd = () => Math.max(0, L.introBox[2] * cw);
 const ICE_T = 230;
-function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.random() * 3)]) {
+function callLegend(who = nextLegend()) {
   if (legend.on || legend.coming || document.documentElement.dataset.pelipper === "flying") return;
   const def = LEGENDS[who];
   legend.coming = true;
@@ -1992,7 +2013,7 @@ function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.rando
     if (reduceMotion.matches || !running) { legend.wait = LEGEND_WAIT(); return; }
     legend.on = { who, n: 0, dur: VISITS[who].long, blink: 0 };
     stage.start(who, def, plateEnd(), L.waterY);
-    say({ lugia: "The pond is starting to churn...", suicune: "A cold wind is blowing from the north...", articuno: "It's getting colder..." }[who], true);
+    say({ lugia: real?.kind === "storm" ? "The storm is stirring something up..." : "The pond is starting to churn...", suicune: "A cold wind is blowing from the north...", articuno: "It's getting colder..." }[who], true);
     sfx({ lugia: "surf", suicune: "valley", articuno: "sonar" }[who]);
   });
 }
@@ -3793,7 +3814,7 @@ document.addEventListener("riders", (e) => {
   }
 });
 document.addEventListener("riding", (e) => { offUp.clear(); for (const key of e.detail) if (SPRITES[key]) offUp.add(SPRITES[key]); if (!running && L) frame(); });
-document.addEventListener("pond-rest", (e) => { if (resting === e.detail) return; resting = e.detail; cancelAnimationFrame(rafId); if (!resting && running) setRunning(true); });
+document.addEventListener("pond-rest", (e) => { if (resting === e.detail) return; resting = e.detail; cancelAnimationFrame(rafId); heapsRun(); if (!resting && running) setRunning(true); });
 
 /* ---------- Controls ---------- */
 function setRunning(on) {
@@ -3801,7 +3822,7 @@ function setRunning(on) {
   pauseBtn.setAttribute("aria-pressed", String(!on));
   pauseBtn.setAttribute("aria-label", on ? "Pause animation" : "Play animation");
   pauseBtn.dataset.state = on ? "playing" : "paused";
-  cancelAnimationFrame(rafId);
+  cancelAnimationFrame(rafId); heapsRun();
   if (on && L && !document.hidden && !resting) { last = performance.now(); rafId = requestAnimationFrame(loop); }
 }
 
@@ -4015,7 +4036,7 @@ pauseBtn.addEventListener("click", () => setRunning(!running));
 reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
+document.addEventListener("visibilitychange", () => { heapsRun(); if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return; // (out of sight, over in the mountains: it fits itself when it's back)
   resize(); sonar.aim = null; placeAim(); frame(); });
 // (its room can change with the window the same size: a scrollbar going, the page growing. Not measured

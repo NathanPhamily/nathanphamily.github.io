@@ -2,6 +2,12 @@
 // the one that takes its place, a handful for each. Only numbers: the art itself is recoloured as it's
 // needed (makeShiny in js/cast.js)
 const SHINY = {
+  arcper: "e6e6eef6e9b4 b4b4bddcc583 5a5a627a5f3a 837300238a86 dec53952cfc4 ffee5a9df5e6 141414141414 b64545b64545 ff6d75ff6d75 009c00d8415a 00e600ff7a8c",
+  goleper: "83cdcdf0c3dc 106a7b9a4f86 5aaca4d48fb8 106a627a3d6e ffeea4bdf5ff b8ab805f9fb8 101010101010 decd9494d8e8 0f4a44552a4e",
+  gooper: "e7cceaf3e7a8 826682857336 d1a8d1dcc878 ae86d68fc9a0 8766c35ca37c 2fb52fc058c8 1f831f8a3594 624a8c3d7558 dcfa9cf8c8ff f8f8f8ffffff 5f4b5f5f5430 101010101010 aad982df9ae6 a27aa2a89650",
+  krookoper: "c55252c9a14e 8b31418a6632 e67b73ebcf86 5229204f3a1c bdc5cdc8d8b4 8b948b8f9f76 202029202029 000000000000 ffffffffffff",
+  roper: "5ac5bdf0d15a 29acbdd8a02c c54a18a52a52 f19156ee7a86 ee7329d94f62 7b39205f1e36 0841ac2f7d3c 115ed03f9c4a 317bee74cf72 ffffffffffff bdf6eefff3b8 101010101010",
+  wailper: "315a947a4f9e 4a83b4aa78c8 629ccdcba0e4 2235534a2f63 cdb483cfc6a0 eed5a4f0ecc8 ffeecdfffbe6 62396a2f6a58 d55ad551c79a ee73e68cefc0 101010101010 9c8b629c9672",
   altaria: "7a9cada2a179 f8f9fbf8f9fa afdaf0ede49c 44819a97862d 55b5dad6ba30 aebdcab7c1b9 4f646d726d4d dbe1eadce4e4 41a0c4bfa21d 87cbebe7d669",
   articuno: "7fbce2cfe9f3 30434f515d63 316c93a5cddd a29e9ca7a3a1 5b6a76747b80 3a8fb5bbe9f1 bcd9e6edf5f7 28587484a5b2 6192b5a8c0cd 6ba8cbc3dde7 567e988ea1ab",
   wooper: "6a656e8b6d61 b3d4e3f0e8e5 0e0f0f14100e be96a8d59e7e 272b3146352c 98c9e3e8dcd8 6c8a9aa99791 9d7a89c2815d 4548516b5145 32466aa77857 84a5b8ceb8b0",

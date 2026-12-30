@@ -161,6 +161,8 @@ export function seats(C,N,small,cw){
     michillion:{x:round(C*(small?.5:.56)),y:round(N*(small?.405:.4)),rock:round((small?122:184)/cw),tall:small?40:56},
     caleb:{x:round(C*GATES[0][0]),y:round(N*GATES[0][2])+round(rx*.57)+15},
     thermistordaq:{x:round(C*(small?.62:.5)),y:round(N*(small?.664:.694)),rock:round((small?100:152)/cw),tall:small?40:56},
+    // (and the old temple front, js/door.js)
+    door:{x:round(C*(small?.42:.19)),y:round(N*(small?.735:.724)),rock:round((small?122:180)/cw),tall:small?40:56},
   };
 }
 
@@ -173,7 +175,7 @@ const TOWERS=[
   [.71,.8,.07,40,'garden'],[.752,.74,.09,46,'garden'],[.77,.26,.085,44,'garden'],[.812,.8,.08,46,'garden'],[.825,.24,.09,44,'garden'],[.872,.7,.09,44,'garden'],[.89,.3,.08,42,'garden'],[.925,.56,.09,40,'garden'],[.945,.2,.07,34,'garden'],
 ];
 
-function paintScene(G,H,day,{reef,chest,ruins}){
+function paintScene(G,H,day,{reef,chest}){
   const C=G.cols,R=G.rows,ch=G.ch,asp=G.cw/ch,view=G.H,N=H/ch,small=G.W<760,glows=[];
   const deep=stops(day?WATER.light:WATER.dark),lows=ROCKS.map((r)=>[r[0],r[day?1:3]]),highs=ROCKS.map((r)=>[r[0],r[day?2:4]]);
   const layer=(p,haze)=>{
@@ -502,13 +504,8 @@ function paintScene(G,H,day,{reef,chest,ruins}){
       halo(near,x,y-h,i?11:17,[255,138,80],day?.17:.2);
     }
   }
-  // what grows on the reef's own ledges, and the wall with the dots in it
+  // what grows on the reef's own ledges
   if(reef)for(const l of reef.ledges)if(l.coral&&!l.bed)grow(near,l.side?C-1-l.cx-2:l.cx+2,l.wy-1,l.wy/N,l.wy,.05,.8);
-  if(ruins?.rows){
-    const y=round(ruins.depth*N)-ruins.rows.length,w=ruins.rows[0].length,[gx,gy]=ruins.gate;
-    mass(near,ruins.x,ruins.x+w,y,y+ruins.rows.length-1,(X,Y)=>{const i=X-ruins.x,j=Y-y;return j>=(i<2||i>w-3?1:0)&&j<ruins.rows.length&&i>=0&&i<w&&(j<3||j>=gy||(i>0&&i<w-1))},{seed:61,lift:.05,marks:0});
-    for(let j=gy;j<ruins.rows.length;j++)for(let i=0;i<4;i++){const T=near.tones(y+j);near.set(ruins.x+gx-2-i,y+j,T.k[1]);}
-  }
   // the pillar the chest stands on
   if(chest){
     const y=row(chest),x=round(C*.68),foot=N-y-3;

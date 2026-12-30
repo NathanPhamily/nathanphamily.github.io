@@ -93,6 +93,13 @@ const CRIES = {
   noivern: () => { tone(622, 0, 0.18, { type: "sawtooth", vol: 0.3, to: 1245 }); tone(1245, 0.18, 0.4, { type: "sawtooth", vol: 0.26, to: 466 }); },
   minior: () => run([1568, 2093, 1865, 2349], 0.06, { type: "triangle", vol: 0.4 }),
   corviknight: () => { tone(392, 0, 0.2, { type: "sawtooth", vol: 0.34, to: 523 }); tone(440, 0.2, 0.46, { type: "sawtooth", vol: 0.32, to: 196 }); },
+  // The fusions: WOOPER's two notes, in the other one's voice
+  arcper: () => run([523, 784, 1046, 784], 0.1, { type: "triangle", vol: 0.6 }),
+  roper: () => { run([880, 1244, 988], 0.06, { type: "sawtooth", vol: 0.28 }); tone(1244, 0.2, 0.16, { to: 740, vol: 0.4 }); },
+  krookoper: () => { tone(294, 0, 0.14, { type: "sawtooth", vol: 0.34, to: 247 }); tone(247, 0.16, 0.24, { type: "sawtooth", vol: 0.34, to: 165 }); },
+  wailper: () => { tone(330, 0, 0.26, { type: "triangle", vol: 0.7, to: 392 }); tone(392, 0.24, 0.42, { type: "triangle", vol: 0.7, to: 262 }); },
+  goleper: () => { tone(220, 0, 0.1); tone(262, 0.12, 0.1); tone(196, 0.24, 0.26); },
+  gooper: () => { tone(392, 0, 0.14, { type: "triangle", vol: 0.6, to: 330 }); tone(330, 0.15, 0.3, { type: "triangle", vol: 0.6, to: 494 }); },
 };
 // A few have their real cry (PokeAPI/cries); if it can't load, the chiptune one plays instead
 const CRY_FILES = { wishiwashi: 746, kyogre: 382, suicune: 245, pelipper: 279 }, cryBuf = {};

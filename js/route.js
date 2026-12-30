@@ -5,7 +5,7 @@
 // (the drawing rules come from the route-lake and weather mockups, where the waterline sits at
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
-import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1246";
+import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1247";
 
 const sm = (t) => t * t * (3 - 2 * t);
 const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.03, y * 2.03) * 0.3 + vn(x * 4.1, y * 4.1) * 0.15;

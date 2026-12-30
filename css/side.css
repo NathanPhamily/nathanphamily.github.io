@@ -163,3 +163,9 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .sky__intro--day, :root[data-vale="night"] .sky__intro--day { --box: #f7fafc; --in: #4d8fc4; color: #12242f; }
 .sky__intro--night, :root[data-vale="night"] .sky__intro--night { --box: #131926; --in: #a8a27e; color: #fff6e6; }
 @media (prefers-reduced-motion: no-preference) { :root[data-high="sky"] .sky__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; } }
+.heights__dusk { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+/* (clouds behind the hills and trees, js/clouds.js) */
+.clouds { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.2s; mask-size: 100% 100%; mask-repeat: no-repeat; }
+.clouds.on { opacity: 1; }
+.clouds canvas { position: absolute; left: 0; will-change: transform; }
+.pond-gloom { position: absolute; inset: 0; background: #1b2a44; opacity: 0; pointer-events: none; transition: opacity 1.6s; }

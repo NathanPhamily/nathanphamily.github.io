@@ -1,7 +1,7 @@
 // The two skies: a snowy peak over a sea of cloud, above the pond ("day"), and the Milky Way over a dark
 // ridge, above the mountains ("night"). Each is a stack of sheets drawn once, a flat colour and a mark a
 // cell, that drift and bob; only the sheet of light (trails, twinkling, shooting stars) is drawn as it goes
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1246";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1247";
 import { airNow, dulled, createFalling } from "./air.js";
 import { moonAt } from "./sky.js";
 
@@ -91,14 +91,16 @@ export async function createHeights(kind, rest = () => {}) {
   box.dataset.sky = kind;
   let H, V, cw, ch, cols, rows, f, islands = [], fresh = [], laid = [], drifts = [], stars = [], crest = null, light, lit, lg, L, on = false, hung = null, air = airNow(), hour = HOURS[air.hour], pal = hour.cloud, ink = hour.ink;
   const fall = createFalling(), dull = (c, k) => dulled(air, c, k);
+  // (for what happens up there now and then, js/sky-events.js: the light going, and the cloud drawing back)
+  const dusk = el("heights__dusk"), gloom = el("heights__dusk"); let over = [];
   const X = (u) => 0.5 + (u - 0.5) / f; // (across the scene to across the view, both 0 to 1)
 
   // depth: how much it lags as the view comes down on it; v0, v1: how far down the view it reaches
   const layer = (canvas, depth, top = 0) => { const d = el("heights__layer"); d.style.setProperty("--d", depth); d.append(canvas); canvas.style.top = top + "px"; laid.push(d); return d; };
   // a strip of cloud that goes by for ever
-  function drift(S, depth, top, secs) {
-    const c = S.paint(cols + 1), d = layer(c, depth, top);
-    const a = c.animate({ transform: ["translate3d(0,0,0)", `translate3d(${-S.cols * cw}px,0,0)`] }, { duration: secs * 1000, iterations: Infinity });
+  function drift(S, depth, top, secs, back) {
+    const c = S.paint(cols + 1), d = layer(c, depth, top), way = ["translate3d(0,0,0)", `translate3d(${-S.cols * cw}px,0,0)`];
+    const a = c.animate({ transform: back ? way.reverse() : way }, { duration: secs * 1000, iterations: Infinity });
     if (!on) a.pause();
     a.currentTime = random() * secs * 500; drifts.push(a);
     return d;
@@ -111,10 +113,10 @@ export async function createHeights(kind, rest = () => {}) {
     cw = size * 0.6; ch = round(size * 1.2); cols = ceil(w / cw); rows = ceil(h / ch) * 2; f = max(0.42, min(1, w / h / R));
     const gone = drifts, before = [...box.children], same = before.length && w + "x" + h === box.dataset.size; box.dataset.size = w + "x" + h;
     air = airNow(); hour = HOURS[air.hour]; pal = (night && air.hour === "night" ? DUSK : hour.cloud).map((c) => dull(c)); ink = night && air.hour === "night" ? RIDGE : dull(hour.ink);
-    drifts = []; fresh = []; laid = []; stars = []; L = [];
+    drifts = []; fresh = []; laid = []; stars = []; L = []; over = [];
     if (night) await drawNight(); else await drawDay();
-    if (air.cover > 0.2) { deck(); await rest(); } if (air.fog) { mist(); await rest(); }
-    islands = fresh; hung.append(light); size2(); fall.set(air, w, h, dark());
+    if (air.cover > 0.2) { deck(); await rest(); await flotilla(); } if (air.fog) { mist(); await rest(); }
+    islands = fresh; hung.append(dusk, light); laid.push(gloom); size2(); fall.set(air, w, h, dark());
     // (a change in the weather comes on slowly, over what was there)
     if (same && on) { const old = el("heights__was"); old.append(...before.filter((d) => d !== fall.box && !d.classList.contains("heights__was"))); box.replaceChildren(...laid, fall.box, old); old.animate({ opacity: [1, 0] }, { duration: 1400, easing: "ease-in-out" }).onfinish = () => { old.remove(); for (const a of gone) a.cancel(); }; }
     else { box.replaceChildren(...laid, fall.box); for (const a of gone) a.cancel(); }
@@ -134,7 +136,17 @@ export async function createHeights(kind, rest = () => {}) {
     const under = pal.map((c, i) => mix(c, night && air.hour === "night" ? [40, 46, 62] : dull(hour.sky[0], 1.5), 0.34 - i * 0.05)).map((c) => { for (let k = 0; k < 40 && (dark() ? lum(c) > 0.12 : lum(c) < 0.27); k++) c = dark() ? c.map((q) => q * 0.95) : mix(c, [255, 255, 255], 0.05); return c; });
     if (full) for (let y = 0; y < h * 0.42; y++) for (let x = 0; x < P; x++) S.set(x, y, under[1]);
     for (let i = 0; i < n; i++) cloud(S, ((i + 0.6 * hs(i, 71)) / n) * P, (full ? 0.44 + 0.36 * hs(i, 72) : 0.36 + 0.4 * hs(i, 72)) * h, (0.1 + hs(i, 73) * 0.08) * span, (full ? 0.42 : 0.3) * h * (0.7 + 0.5 * hs(i, 74)), i + 140, under, ink, 1);
-    drift(S, 0.08, 0, 240 - abs(air.push) * 130);
+    over.push(drift(S, 0.08, 0, 150 - abs(air.push) * 80, air.push > 0));
+  }
+  // and what's under it: clouds one after another, going by with the wind at two heights, the nearer ones quicker
+  async function flotilla() {
+    const span = rows * (ch / 2 / cw) * R, slate = air.kind === "rain" || air.kind === "storm" ? 0.3 : 0;
+    for (const [i, [v0, v1, size, many, secs, pale]] of [[0.2, 0.36, 0.055, 7, 120, 0.4], [0.3, 0.52, 0.088, 4, 74, 0.12]].entries()) {
+      const P = round(cols * 1.45 + 60), h = round(rows * (v1 - v0 + 0.16) / 2) * 2, S = sheet(P, h, cw, ch, 1), n = max(2, round(many * air.cover * P / (cols * 1.45) * max(0.6, f)));
+      const tint = pal.map((c) => mix(mix(c, night && air.hour === "night" ? [40, 46, 62] : dull(hour.sky[1], 1.2), pale), ink, slate * 0.4));
+      for (let q = 0; q < n; q++) { const k = 0.75 + 0.6 * hs(q, i + 61); cloud(S, ((q + 0.6 * hs(q, i + 62)) / n) * P, (0.42 + 0.44 * hs(q, i + 63)) * h, size * k * span, size * k * 0.62 * rows * 1.35, q + 170 + i * 20, tint, ink, 0.5); }
+      over.push(drift(S, 0.1 + i * 0.1, (round(v0 * rows / 2 - rows * 0.02)) * ch, secs * (1 - abs(air.push) * 0.55), air.push > 0)); await rest();
+    }
   }
   // Fog, in long flat banks you can see through
   function mist() {
@@ -143,9 +155,12 @@ export async function createHeights(kind, rest = () => {}) {
     veil.style.background = `linear-gradient(${stops.join()})`; layer(veil, 0.2);
     const P = round(cols * 1.3 + 60), S = sheet(P, rows, cw, ch, 1), n = round(P / rows * 9);
     for (let i = 0; i < n; i++) { const y = round((0.3 + 0.62 * hs(i, 90)) * rows), long = rows * S.asp * (0.22 + 0.4 * hs(i, 91)), x0 = hs(i, 92) * P, tall = 2 + round(hs(i, 93) * rows * 0.018); for (let j = -tall; j <= tall; j++) { const w = long * sqrt(1 - (j / (tall + 1)) ** 2) * (0.8 + 0.2 * hs(j, i)); for (let x = -w; x < w; x++) S.set(floor(x0 + x + j * 3) + P, y + j, c); } }
-    drift(S, 0.2, 0, 200).style.opacity = 0.22 + 0.3 * air.fog;
+    over.push(veil, drift(S, 0.2, 0, 200)); over[over.length - 1].firstChild.style.opacity = 0.22 + 0.3 * air.fog;
   }
   // The sun or the moon, a flat disc with the glow round it in steps
+  // (on a phone, brought in from off the side, and out from under the sign up there)
+  const lower = (v) => (f < 0.7 ? 0.31 : v);
+  const inside = (u) => (f < 0.7 ? max(0.5 - f * 0.28, min(0.5 + f * 0.28, u)) : u);
   function orb(S, u, v, r, c, glow, wide, moon) {
     const { W, T } = S, cx = X(u) * cols, cy = v * rows, rr = r * rows, th = moon && 2 * PI * moon.age / 29.53;
     for (let y = max(0, floor(cy - rr * wide)); y < min(rows, cy + rr * wide); y++) for (let x = max(0, floor(cx - rr * wide * S.asp)); x < min(cols, cx + rr * wide * S.asp); x++) {
@@ -167,7 +182,7 @@ export async function createHeights(kind, rest = () => {}) {
     // (at night, the stars; toward either end of it, the last of them)
     const many = { night: 0.03, evening: 0.007, morning: 0.003 }[air.hour] * overhead();
     if (many > 0.0005) for (let y = 0; y < rows * 0.72; y++) for (let x = 0; x < cols; x++) { const h = hs(x * 1.7, y * 3.3), i = y * cols + x; if (h > many * (1.2 - y / rows)) continue; const q = h / many, c = hs(x, 3) > 0.7 ? [190, 214, 255] : [255, 250, 232]; if (q < 0.16) { W[i] = mix(W[i], c, 0.8); if (stars.length < 110) stars.push([i, random() * 60, 0.4 + random() * 0.6]); } else if (!(y & 1)) set(x, y, null, q < 0.28 ? "+" : q < 0.5 ? "*" : ".", mix(W[i], c, q < 0.5 ? 0.9 : 0.55)); }
-    if (air.cover < 0.85) { if (dim) orb(S, f < 0.7 ? 0.62 : 0.79, 0.2, 0.052, [246, 242, 222], [150, 176, 214], 3.6, moonAt()); else if (air.hour !== "day") orb(S, f < 0.7 ? 0.64 : 0.83, 0.5, 0.072, air.hour === "morning" ? [255, 246, 214] : [255, 226, 158], hour.warm, 4); }
+    if (air.cover < 0.85) { if (dim) orb(S, f < 0.7 ? 0.62 : 0.79, lower(0.2), 0.052, [246, 242, 222], [150, 176, 214], 3.6, moonAt()); else if (air.hour !== "day") orb(S, f < 0.7 ? 0.64 : 0.83, 0.5, 0.072, air.hour === "morning" ? [255, 246, 214] : [255, 226, 158], hour.warm, 4); }
     await rest();
     // the mountain, with as much snow on it as there is down in town
     const snowy = air.lying ? 0.55 + air.lying * 0.75 : air.cold ? 0.3 : 0;
@@ -285,7 +300,7 @@ export async function createHeights(kind, rest = () => {}) {
       else if (q < 0.3) set(x, y, mix(w, c, q < 0.09 ? 0.7 : 0.3), " ");
       else if (!T[i - (y & 1) * cols]) set(x, y, null, q < 0.36 ? "*" : q < 0.7 ? "." : "'", q < 0.36 ? c : q < 0.6 ? [206, 212, 214] : [142, 152, 162]);
     } }
-    if (blue && air.cover < 0.85) orb(S, air.hour === "day" ? 0.72 : 0.2, air.hour === "day" ? 0.2 : 0.6, 0.06, air.hour === "evening" ? [255, 220, 150] : [255, 250, 226], air.hour === "day" ? [240, 248, 255] : hour.warm, air.hour === "day" ? 3 : 4.4);
+    if (blue && air.cover < 0.85) orb(S, inside(air.hour === "day" ? 0.72 : 0.2), air.hour === "day" ? lower(0.2) : 0.6, 0.06, air.hour === "evening" ? [255, 220, 150] : [255, 250, 226], air.hour === "day" ? [240, 248, 255] : hour.warm, air.hour === "day" ? 3 : 4.4);
     await rest();
     L.push(layer(S.paint(), 0)); hung = layer(el("heights__none"), 0);
     await rest();
@@ -316,7 +331,7 @@ export async function createHeights(kind, rest = () => {}) {
   /* ---------- The sheet of light ---------- */
   light = document.createElement("canvas"); light.className = "heights__light";
   const beads = new Map(); // cell → [how bright, r, g, b, how fast it goes]
-  let shots = [], veil = 0, veilFor = 0, n = 0;
+  let shots = [], veil = 0, veilFor = 0, grand = 0, scene = null, n = 0;
   function bead(px, py, r, c, k = 1, fade = 0.93) {
     const rr = max(0.6, r / (ch / 2)), asp = ch / 2 / cw, cx = px / cw, cy = py / (ch / 2);
     for (let y = floor(cy - rr * 1.7); y <= cy + rr * 1.7; y++) for (let x = floor(cx - rr * 1.7 * asp); x <= cx + rr * 1.7 * asp; x++) {
@@ -328,9 +343,9 @@ export async function createHeights(kind, rest = () => {}) {
   const WHITE = [255, 255, 255];
   // Somebody flying fast leaves a bright broken line of it
   function streak(px, py, r, c = WHITE) { if (vn(px * 0.02 + n * 0.05, py * 0.02) > 0.36) bead(px + (random() - 0.5) * r, py + (random() - 0.5) * r, r * (0.4 + random() * 0.7), c, 0.95, 0.955); }
-  function shoot(tx, ty) {
-    const w = cols * cw, x = tx ?? w * (0.25 + random() * 0.6), y = ty ?? H * (0.08 + random() * 0.3), d = random() < 0.5 && x > w * 0.35 ? -1 : x > w * 0.75 ? -1 : 1, q = 0.42 + random() * 0.3, far = min(w, H * 1.4) * 0.34;
-    shots.push({ x: x - d * cos(q) * far, y: y - sin(q) * far, vx: d * cos(q) * far / 7, vy: sin(q) * far / 7, n: 0 });
+  function shoot(tx, ty, way, big = 1) {
+    const w = cols * cw, x = tx ?? w * (0.25 + random() * 0.6), y = ty ?? H * (0.08 + random() * 0.3), d = way || (random() < 0.5 && x > w * 0.35 ? -1 : x > w * 0.75 ? -1 : 1), q = way ? 0.56 + random() * 0.08 : 0.42 + random() * 0.3, far = min(w, H * 1.4) * 0.34 * big;
+    shots.push({ big, x: x - d * cos(q) * far, y: y - sin(q) * far, vx: d * cos(q) * far / 7, vy: sin(q) * far / 7, n: 0 });
   }
   function shine(dt) {
     n++;
@@ -338,14 +353,16 @@ export async function createHeights(kind, rest = () => {}) {
     const put = (i, a, r, g, b) => { const j = i * 4, was = D[j + 3] / 255; if (a <= was) return; D[j] = r; D[j + 1] = g; D[j + 2] = b; D[j + 3] = a * 255; };
     // curtains of light, when ARTICUNO brings them
     veilFor -= dt; veil += ((veilFor > 0 ? 1 : 0) - veil) * min(1, 0.05 * dt);
+    const tame = f < 0.7 ? 0.35 : 1; // (gentler where the view's narrow)
     if (veil > 0.02) for (let x = 0; x < cols; x++) {
-      const u = U(x); for (const [o, c, hi] of [[0, [96, 236, 176], 0.17], [2.4, [110, 176, 246], 0.25]]) {
-        const foot = 0.36 + o * 0.03 + 0.05 * sin(u * 9 + n * 0.035 + o) + 0.03 * sin(u * 23 - n * 0.05 + o), fold = 0.5 + 0.5 * sin(u * 46 + sin(u * 13 + n * 0.03) * 3 + o + n * 0.02), tall = hi * (0.5 + 0.7 * fold);
+      const u = U(x); for (const [o, c, hi] of grand ? [[0, [96, 236, 176], 0.24], [2.4, [110, 176, 246], 0.34], [4.1, [232, 128, 190], 0.2]] : [[0, [96, 236, 176], 0.17], [2.4, [110, 176, 246], 0.25]]) {
+        const foot = 0.36 + grand * 0.08 + (o > 4 ? 0.02 : o * 0.03) + tame * (0.05 * sin(u * 9 + n * 0.035 + o) + 0.03 * sin(u * 23 - n * 0.05 + o)), fold = 0.5 + 0.5 * sin(u * 46 + sin(u * 13 + n * 0.03) * 3 + o + n * 0.02), tall = hi * (0.5 + 0.7 * fold) * (0.4 + 0.6 * tame);
         for (let y = floor((foot - tall) * rows); y < foot * rows; y++) if (y >= 0) { const k = 1 - (foot - y / rows) / tall; put(y * cols + x, veil * step(k * k * (0.24 + 0.5 * fold), 7) * 0.85, ...mix([176, 120, 226], c, cl(k * 1.7))); }
       }
     }
+    scene?.(put, { cols, rows, asp: ch / 2 / cw, cw, ch, f, X, U, n });
     for (const [i, at, big] of stars) { const k = sin(at + n * 0.16 * (0.5 + big)); if (k > 0.55) { put(i, (k - 0.55) * 2.1, 255, 255, night ? 246 : 255); if (k > 0.93 && big > 0.75) for (const o of [-1, 1, -cols, cols]) put(i + o, 0.45, 255, 255, 250); } }
-    for (const s of shots) { s.n += dt; for (let k = 0; k < 6; k++) bead(s.x + s.vx * dt * k / 6, s.y + s.vy * dt * k / 6, ch * (0.24 + 0.4 * sin(min(1, s.n / 8) * PI)), k > 3 ? WHITE : [206, 226, 255], 1, 0.84); s.x += s.vx * dt; s.y += s.vy * dt; }
+    for (const s of shots) { s.n += dt; for (let k = 0; k < 6; k++) bead(s.x + s.vx * dt * k / 6, s.y + s.vy * dt * k / 6, ch * s.big * (0.24 + 0.4 * sin(min(1, s.n / 8) * PI)), k > 3 ? WHITE : [206, 226, 255], 1, 0.84); s.x += s.vx * dt; s.y += s.vy * dt; }
     shots = shots.filter((s) => s.n < 8);
     for (const [i, b] of beads) { put(i, b[0], b[1], b[2], b[3]); b[0] *= Math.pow(b[4], dt); if (b[0] < 0.07) beads.delete(i); }
     lg.putImageData(lit, 0, 0);
@@ -355,7 +372,19 @@ export async function createHeights(kind, rest = () => {}) {
   return {
     box, kind, night, build,
     get islands() { return islands; }, crest: (px) => crest?.(px) ?? H, X: (u) => X(u) * V, get slim() { return f < 0.7; },
-    streak, shoot, bead, veil(ticks) { veilFor = ticks; },
+    streak, shoot, bead, veil(ticks, all = 0) { veilFor = ticks; if (ticks) grand = all; },
+    // something painted on the sheet of light, a cell at a time: fn(put, about the sheet), put(cell, how much, r, g, b)
+    set scene(fn) { scene = fn; },
+    // how much of the light's gone, and how far the weather's drawn back
+    dim(k, c = "10 14 40") { for (const d of [dusk, gloom]) { d.style.background = `rgb(${c})`; d.style.opacity = (d === dusk ? k : k * 0.62).toFixed(3); } },
+    part(k) { for (const d of over) d.style.opacity = (1 - k).toFixed(3); },
+    // where the sun or the moon is, whether it's painted in or not
+    get orb() { const eve = air.hour === "evening" || air.hour === "morning", moon = air.hour === "night"; return night ? moon ? { u: f < 0.7 ? 0.62 : 0.78, v: 0.24, r: 0.062, moon, out: 0 } : { u: inside(air.hour === "day" ? 0.72 : 0.2), v: air.hour === "day" ? lower(0.2) : 0.6, r: 0.06, moon, out: air.cover < 0.85 } : { u: moon ? (f < 0.7 ? 0.62 : 0.79) : f < 0.7 ? 0.64 : eve ? 0.83 : 0.79, v: moon || !eve ? lower(0.2) : 0.5, r: moon ? 0.052 : eve ? 0.072 : 0.056, moon, out: (moon || eve) && air.cover < 0.85 }; },
+    // a canvas that goes across behind everything near
+    pass(c, y, secs, done) { const d = el("heights__layer"), w = parseFloat(c.style.width), back = air.push < 0; c.style.top = y + "px"; d.append(c); hung.after(d); const a = c.animate({ transform: [`translate3d(${back ? V + 10 : -w - 10}px,0,0)`, `translate3d(${back ? -w - 10 : V + 10}px,0,0)`] }, { duration: secs * 1000 }); a.onfinish = a.oncancel = () => { d.remove(); drifts = drifts.filter((o) => o !== a); done?.(); }; if (!on) a.pause(); drifts.push(a); return a; },
+    // (and one in front of it all, moving as it's told)
+    lay(c, frames, secs, done) { const d = el("heights__layer"); d.append(c); gloom.before(d); const a = c.animate(frames, { duration: secs * 1000, easing: "linear", fill: "both" }); a.onfinish = a.oncancel = () => { d.remove(); drifts = drifts.filter((o) => o !== a); done?.(); }; if (!on) a.pause(); drifts.push(a); },
+    get cell() { return [cw, ch]; }, get high() { return H; },
     // the clouds underfoot rise and fall, and give when they're landed on
     float(t, dt) {
       for (const I of islands) { I.vs += (-I.sink * 0.22 - I.vs * 0.24) * dt; I.sink += I.vs * dt; I.dy = sin(t * 0.045 + I.ph) * H * 0.006 + I.sink; I.c.style.transform = `translate3d(0,${I.dy.toFixed(2)}px,0) scale(${(1 + I.sink * 0.0022).toFixed(4)},${(1 - I.sink * 0.0045).toFixed(4)})`; }

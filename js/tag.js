@@ -2,7 +2,7 @@
 // in the valley (js/meadow-controls.js) and on a legendary's card (js/legends.js)
 const TYPES = {
   Water: "#2f6fd6", Ground: "#93571f", Ice: "#1c7f8f", Flying: "#5b6fc4", Normal: "#6b6a5a", Dragon: "#5b43c9", Fairy: "#b23d86",
-  Psychic: "#c2305f", Grass: "#2f7a35", Poison: "#87409f", Rock: "#7d6a22", Steel: "#4f6b7c",
+  Psychic: "#c2305f", Grass: "#2f7a35", Poison: "#87409f", Rock: "#7d6a22", Steel: "#4f6b7c", Electric: "#866500",
 };
 // types, then base HP
 const DATA = {
@@ -11,6 +11,7 @@ const DATA = {
   LEAFEON: ["Grass", 65], SHAYMIN: ["Grass", 100], CELEBI: ["Psychic Grass", 100], BULBASAUR: ["Grass Poison", 45], CHIKORITA: ["Grass", 45], TURTWIG: ["Grass", 55],
   ROWLET: ["Grass Flying", 68], WHIMSICOTT: ["Grass Fairy", 60], DRAGONAIR: ["Dragon", 61], SWANNA: ["Water Flying", 75], BRAVIARY: ["Normal Flying", 100], NOCTOWL: ["Normal Flying", 100],
   TOGEPI: ["Fairy", 35], PELIPPER: ["Water Flying", 60], JUMPLUFF: ["Grass Flying", 75], MANTINE: ["Water Flying", 85], CLEFFA: ["Fairy", 50],
+  ARCPER: ["Normal Ground", 98], ROPER: ["Electric Ground", 51], KROOKOPER: ["Ground Water", 81], WAILPER: ["Water Ground", 105], GOLEPER: ["Ground Water", 57], GOOPER: ["Dragon Ground", 78],
   REGIROCK: ["Rock", 80], REGICE: ["Ice", 80], REGISTEEL: ["Steel", 80],
 };
 export const typesOf = (name) => (DATA[name]?.[0] || "Normal").split(" ");

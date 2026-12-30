@@ -1,19 +1,20 @@
-import { foldable } from "./fold.js?v=1246";
+import { foldable } from "./fold.js?v=1247";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1246";
+import { WATER, createScene, seabed } from "./reef.js?v=1247";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1246";
+import { createShoals } from "./shoals.js?v=1247";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1246";
-import { createWrecks } from "./wrecks.js?v=1246";
-import { createNest } from "./nest.js?v=1246";
+import { createCove } from "./cove.js?v=1247";
+import { createWrecks } from "./wrecks.js?v=1247";
+import { createNest } from "./nest.js?v=1247";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets, GATE } from "./secrets.js?v=1246";
+import { createSecrets } from "./secrets.js?v=1247";
+import { createDoor, MSG } from "./door.js?v=1247";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -340,7 +341,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       sg.drawImage(hole, o.x - R, o.y - R, R * 2, R * 2);
     }
     sg.globalAlpha = 1;
-    for (const o of wrecks.lights()) {
+    for (const o of [...wrecks.lights(), ...ruin.lights()]) {
       sg.globalCompositeOperation = "destination-out";
       const g = sg.createRadialGradient(o.x, o.y, o.r * 0.3, o.x, o.y, o.r);
       g.addColorStop(0, `rgba(0, 0, 0, ${o.p.toFixed(2)})`); g.addColorStop(1, "rgba(0, 0, 0, 0)");
@@ -457,6 +458,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     boxed(kyo, kyo.box, -kyo.v);
     boxed(secrets.pool, secrets.pool.body || secrets.clearing());
     for (const [w, b] of wrecks.bodies()) boxed(w, b);
+    boxed(ruin, ruin.door.seen ? ruin.door.box : null);
     boxed(wrecks, wrecks.card()); // (nobody swims in behind a hologram, where they couldn't be reached)
     for (const b of secrets.balls) if (!b.done) add(b, b.x * G.cw, (b.wy - 1) * G.ch, 44 * k, 40 * k, 0, Infinity);
     const S = fishy.school;
@@ -885,70 +887,19 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   const fishyAt = (p) => [fishy.school, ...fishy.solos].find((f) => f && f.box && p.x >= f.box[0] && p.x <= f.box[0] + f.box[2] && p.y >= f.box[1] && p.y <= f.box[1] + f.box[3]);
 
-  /* ---------- Sunken ruins, down in the abyss: an old stone chamber that only shows where
-     LANTURN's light falls, with a message carved into its wall in braille dots ---------- */
-  const RUIN_MSG = "HELLO DIVER";
-  // (each braille cell is 2 dots wide and 3 tall: dots 1-3 down the left, 4-6 down the right)
-  const BRAILLE = { A: "1", B: "12", C: "14", D: "145", E: "15", F: "124", G: "1245", H: "125", I: "24", J: "245", K: "13", L: "123", M: "134", N: "1345", O: "135", P: "1234", Q: "12345", R: "1235", S: "234", T: "2345", U: "136", V: "1236", W: "2456", X: "1346", Y: "13456", Z: "1356" };
-  function braille(msg) {
-    const rows = ["", "", ""];
-    for (const ch of msg) {
-      const dots = BRAILLE[ch] || "";
-      for (let r = 0; r < 3; r++) rows[r] += (dots.includes(String(r + 1)) ? "o" : " ") + (dots.includes(String(r + 4)) ? "o" : " ") + " ";
-    }
-    return rows.map((r) => r.trimEnd().padEnd(msg.length * 3 - 1));
-  }
-  const ruins = { depth: 0.716, seen: false, rows: null, x: 0 };
-  function buildRuins() {
-    const b = braille(RUIN_MSG), n = b[0].length, side = (s) => " |#|  " + s + "  |#| ";
-    const blank = side(" ".repeat(n));
-    const pad = (n - GATE.w - 2) >> 1, wall = (l, s, r) => side(" ".repeat(pad) + l + s + r + " ".repeat(n - pad - GATE.w - 2));
-    const rows = [
-      "  " + "_".repeat(n + 8) + "  ",
-      " /" + "_".repeat(n + 8) + "\\ ",
-      "|" + "=".repeat(n + 10) + "|",
-      blank, side(b[0]), side(b[1]), side(b[2]), blank,
-      wall(".", "-".repeat(GATE.w), "."), ...Array(GATE.h).fill(wall("|", " ".repeat(GATE.w), "|")),
-      "_|#|__" + "_".repeat(pad) + "|" + "_".repeat(GATE.w) + "|" + "_".repeat(n - pad - GATE.w - 2) + "__|#|_",
-    ];
-    ruins.gate = [6 + pad + 1, rows.length - 1 - GATE.h];
-    // (worn away here and there)
-    const r = mulberry(9);
-    ruins.rows = rows.map((row, i) => [...row].map((c) => (i < 3 && c !== " " && r() < 0.12 ? (r() < 0.5 ? " " : ".") : c)).join(""));
-    ruins.x = Math.max(2, Math.round(G.cols * 0.06));
-  }
-  function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  function drawRuins(row0, H, t) {
-    ruins.box = null; secrets.gate.box = null;
-    if (!ruins.rows) return;
-    const y0 = Math.round((ruins.depth * H) / G.ch - row0) - ruins.rows.length;
-    if (y0 > G.rows || y0 + ruins.rows.length < 0) return;
-    const stone = isLight() ? [120, 108, 86] : [176, 160, 130], mark = [232, 204, 120];
-    ruins.rows.forEach((row, i) => {
-      for (let c = 0; c < row.length; c++) {
-        if (row[c] === " ") continue;
-        const dot = i >= 4 && i <= 6 && row[c] === "o" && c > 5 && c < row.length - 6;
-        G.putRgb(ruins.x + c, y0 + i, row[c], mix(bg, dot ? mark : stone, dot ? 0.95 : 0.7));
-      }
-    });
-    secrets.drawGate(ruins.x + ruins.gate[0], y0 + ruins.gate[1], t, stone);
-    // (fallen blocks on the sand beside it)
-    G.putRgb(ruins.x - 2, y0 + ruins.rows.length - 1, "[", mix(bg, stone, 0.6));
-    G.putRgb(ruins.x - 1, y0 + ruins.rows.length - 1, "]", mix(bg, stone, 0.6));
-    const end = ruins.x + ruins.rows[0].length + 1;
-    for (const [dx, g] of [[0, "["], [1, "_"], [2, "]"]]) G.putRgb(end + dx, y0 + ruins.rows.length - 1, g, mix(bg, stone, 0.6));
-    ruins.box = [ruins.x * G.cw, y0 * G.ch, ruins.rows[0].length * G.cw, ruins.rows.length * G.ch];
-  }
+  /* ---------- Sunken ruins, where the abyss starts: an old temple front with a cave behind it (js/door.js) ---------- */
+  const ruin = createDoor(view, G, { calm: () => reduceMotion.matches, light: () => isLight(), gate: secrets.gate, say: (...a) => say(...a) });
+  secrets.enter = () => ruin.enter();
+  let ruinSeen = false;
   function checkRuins() {
     // (RELICANTH and WAILORD each light a seal on the door once LANTURN's light has found them)
     if (whale.met) secrets.found("wailord");
     if (!secrets.gate.relicanth && shoals.boxes(RELICANTH).some((b) => lit(b[0] + b[2] / 2, b[1] + b[3] / 2, 0.8))) secrets.found("relicanth");
-    if (ruins.seen || !ruins.box || !lan.on) return;
-    const [x, y, w, h] = ruins.box;
-    if (!lit(x + w / 2, y + h * 0.45, 1.25)) return;
-    ruins.seen = true; secrets.seen();
+    const b = ruin.door.box;
+    if (ruinSeen || !ruin.door.seen || b[1] < 40 || b[1] + b[3] > G.H + 20) return;
+    ruinSeen = true; secrets.seen();
     banner("SUNKEN RUINS");
-    say(`Strange dots are carved into the ancient wall... They read: "${RUIN_MSG}".`, 6500);
+    say(`The dots over the door read: "${MSG}". Light is coming from behind it!`, 6500);
     sfx("hatch");
   }
 
@@ -963,7 +914,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     [.30, "Kelp Forest", .40, "MICHILLION: name something in Michigan that nobody else would say."],
     [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
     [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
-    [.72, "Quiet Abyss", .83, "Follow the lantern into deeper water."],
+    [.72, "Quiet Abyss", .83, PRESS + " the glowing door up here: there's a cave behind it."],
     [.92, "Seabed", .95, "Open the golden chest, then say hi in the dome."]
   ];
   const nav = document.createElement("nav");
@@ -1205,7 +1156,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     secrets.layout(section.offsetHeight, k, reef.ledges);
     wrecks.layout(section.offsetHeight);
     nest.layout(section.offsetHeight);
-    buildRuins();
+    ruin.layout(section.offsetHeight);
     placeFishy();
     const kinds = ["fan", "tube", "weed", "star", "shell", "fan", "star", "weed"];
     floorBits = Array.from({ length: Math.max(5, Math.round(G.cols / 16)) }, () => ({ kind: kinds[rnd(0, kinds.length - 1)], x: rnd(1, G.cols - 6) }));
@@ -1537,11 +1488,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (reduceMotion.matches) { stepAbyss(top, H); for (let i = 0; i < 12; i++) roomy(top, H); stepArea(top, H, depthAt().p, true); checkRuins(); secrets.still(top); } // (no ticking then, so it keeps up here)
     G.clear();
     wrecks.draw(top, H);
+    ruin.draw(top);
     if (wrecks.on !== shining) { shining = wrecks.on; for (const b of stops) if (b.dataset.to) b.classList.toggle("is-here", b.dataset.to === shining?.id); }
     nest.draw(top, tick);
     const row0 = top / G.ch, floor = H / G.ch, sl = skyLight();
     const tide = tick + sub; // (time between ticks too, so the water glides; it stands still with reduced motion)
-    scene(top, H, tide, isLight(), { reef, chest: chest.depth, ruins });
+    scene(top, H, tide, isLight(), { reef, chest: chest.depth });
     drawBeams(row0, floor, tide, sl);
     drawWater(row0, floor, tide);
     // Where it dove in: the surface overhead
@@ -1568,7 +1520,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     tides.draw(row0,floor,tide,{day:isLight(),lit,weather:wx?.kind,still:reduceMotion.matches});
     drawKelp(row0, tide, false);
     drawCritters(row0, fy, t);
-    drawRuins(row0, H, tide);
     const now=tick+sub;
     const points=[];
     swimmers.forEach((m,i)=>{
@@ -1652,7 +1603,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     secrets.blast(tide);
     shoals.lights(sub);
     moves.draw();
-    wrecks.clear(top);
+    wrecks.clear(top); ruin.clear(top);
     const lamp = lan.on ? lure() : null;
     G.lighting?.(top / Math.max(1, H - G.H), lamp?.x ?? 0, lamp?.y ?? 0, lamp ? lightR() : 0);
     G.sample();
@@ -1675,7 +1626,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       chinGlow.push({ ...l, shiny: allShiny });
     }
     secrets.front(tide);
-    wrecks.front();
+    wrecks.front(); ruin.front(performance.now());
     nest.front(top);
     drawShocks(top);
     // HORSEA squirting water out of its snout
@@ -1771,7 +1722,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function start() {
     cancelAnimationFrame(rafId);
-    if (!initialized || section.hidden || reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
+    if (!initialized || section.hidden || document.querySelector(".cave") || reduceMotion.matches || document.hidden || section.getBoundingClientRect().bottom < 0) return;
     last = performance.now();
     rafId = requestAnimationFrame(loop);
   }
@@ -1825,6 +1776,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   window.addEventListener("resize", () => { if(initialized&&!section.hidden){letGo(); layout(); draw();} });
   document.addEventListener("themechange", () => { G.readPalette(); readBg(); if (G.W) draw(); });
   document.addEventListener("visibilitychange", start);
+  document.addEventListener("cave", start); // (the water waits while you're in there)
   reduceMotion.addEventListener("change", () => {
     start();
     if (initialized && reduceMotion.matches) {

@@ -363,6 +363,8 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     if (here.some((m) => m.held || m.act) || pair?.act || pair?.held) return;
     if (--lead <= 0) { const list = out().concat(pair || []).filter((m) => m !== last && m.box && !m.toss && !m.lift && !m.leaving && m.x > 0 && m.x < A.W); last = list[floor(random() * list.length)]; if (last) perform(last); else lead = 30; }
   }
+  // (LUGIA likes a storm over Ann Arbor, and ARTICUNO the snow)
+  const omen = (m) => ({ storm: m.cry === "lugia" ? 0.4 : 0.07, rain: m.cry === "lugia" ? 0.16 : 0.07, snow: m.cry === "articuno" ? 0.4 : 0.07 }[sky.air.kind] || 0.07);
   // Somebody's been here long enough and goes; and whoever's been away longest comes, or now and then a legend
   function turns() {
     const idle = (m) => !m.held && !m.act && !m.toss && !m.lift && !m.leaving;
@@ -370,7 +372,7 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     if (here.length >= 3) { const m = here.find((o) => o.stay <= 0 && idle(o)); if (m && !here.some((o) => o.leaving || o.lift)) depart(m); soon = 40 + random() * 60; return; }
     if (--soon > 0) return;
     const free = (m) => !here.includes(m) && m.def !== pair?.def, legend = all.find((m) => m.rare), taken = (m) => m.kind === "sit" && here.some((o) => o.perch && o.perch.isle === m.isle);
-    if (random() < 0.07 && free(legend)) visit(); else { const list = all.filter((m) => !m.rare && free(m) && !taken(m)).sort((a, b) => a.seen - b.seen); enter(list[floor(random() * min(3, list.length))]); }
+    if (random() < omen(legend) && free(legend)) visit(); else { const list = all.filter((m) => !m.rare && free(m) && !taken(m)).sort((a, b) => a.seen - b.seen); enter(list[floor(random() * min(3, list.length))]); }
     soon = 40 + random() * 60;
   }
   function depart(m) {

@@ -223,4 +223,4 @@ export const ART = {
   michillion: { w: 584, h: 416, wide: 304, draw: theater, from: [290, 24], body: [14, 24, 556, 372], lamps: [[290, 160, 270, [255, 206, 104]], [290, 256, 200, [70, 130, 255]]] },
   thermistordaq: { w: 520, h: 372, wide: 268, draw: board, from: [262, 44], body: [44, 40, 420, 310], lamps: [[262, 190, 260, [120, 255, 214]]] },
 };
-export { SENSORS };
+export { SENSORS, poly, disc, box, path, blend };

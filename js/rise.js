@@ -9,7 +9,8 @@ import { createHeights, sheet, cloud } from "./heights.js";
 import { airReady, onAir } from "./air.js";
 import { createFlock, MOUNTS } from "./flock.js";
 import { meadowControls } from "./meadow-controls.js";
-import { mix, hs } from "./flora.js?v=1246";
+import { createSkyEvents } from "./sky-events.js";
+import { mix, hs } from "./flora.js?v=1247";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;
@@ -34,6 +35,8 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
       if (!ready) { size(); ready = loadCast([WOOPER, ...Object.values(FLYERS)]); }
       await airReady; const sky = await createHeights(k, rest), fits = A.W + "x" + A.H; await sky.build(A.W, A.H); Z.sky = sky; Z.sky.box.setAttribute("aria-hidden", "true"); view.insertBefore(Z.sky.box, bank);
       Z.flock = createFlock(Z.sky, A, fx, say, { noctowl: g.noctowl, board: () => sign(k) }); await Z.flock.loaded; await ready; await rest();
+      Z.events = createSkyEvents(Z.sky, Z.flock, A, fx, say);
+      Z.events.litter((r) => { const c = { petals: ["#ffb3cd", "#ffd0e0", "#f78fb3"], leaves: ["#e8823a", "#f0b03c", "#c9492e"] }[Z.sky.air.litter]; return c && { ch: Z.sky.air.litter === "petals" ? "'" : "*", c: c[Math.floor(r * 3)], size: 10 + r * 9 }; });
       Z.flock.size(); await puffs(k); await rest(); wall();
       // what you point at and press: everyone there, and the sky itself
       Z.hits = el("div", "heights__hits"); Z.pad = el("div", "heights__pad"); Z.hits.append(Z.pad); Z.hits.hidden = true; view.append(Z.hits);
@@ -54,7 +57,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
         for (const k of kind === "day" ? ["day", "night"] : ["night", "day"]) {
           const Z = skies[k]; if (!Z?.fits) continue;
           while (mode || sizing) await new Promise((r) => setTimeout(r, 300));
-          await Z.sky.build(A.W, A.H); if (k === kind) tone(); await puffs(k); await rest(); if (still() && at === 1 && k === kind && !mode) { scene(); draw(); }
+          Z.events.end(); await Z.sky.build(A.W, A.H); if (k === kind) tone(); await puffs(k); await rest(); if (still() && at === 1 && k === kind && !mode) { scene(); draw(); }
         }
         if (banks.wall) { banks.wall = null; wall(); }
       } while (turned);
@@ -155,7 +158,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     } else if (at < 1) {
       const p = ease((at - 0.2) / 0.72); if (p > 0.12) F.draw(0, -(1 - p) * A.H, "none", 0, -lagOf(p));
       F.draw(0, 0, true); if (ride?.hop) F.rider(...ride.hop);
-    } else F.draw();
+    } else { Z.events.back(); F.draw(); Z.events.front(); }
     if (off) leaving(dt);
     fx.draw(A); A.sample(); A.render();
     if (at === 1 && mode !== "over") Z.controls.sync();
@@ -178,7 +181,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     } else if (mode === "over") {
       over = cl(over + (want ? 1 : -1) * ms / OVER); fx.advance(dt); for (const k of ["day", "night"]) skies[k].flock.advance(dt, t); across(); scene();
       if (over === (want ? 1 : 0)) landed();
-    } else if (at === 1) { fx.advance(dt); F.advance(dt, t); owed += dt; while (owed >= 1) { owed--; F.step(); } }
+    } else if (at === 1) { const E = skies[kind].events; fx.advance(dt); F.advance(dt, t); E.advance(dt, t); owed += dt; while (owed >= 1) { owed--; F.step(); E.step(); } }
     else fx.advance(dt);
     if (at > 0) for (const k of mode === "over" ? ["day", "night"] : [kind]) { skies[k].sky.float(t, dt); if (now - shone > 70) skies[k].sky.shine((now - shone > 200 ? 70 : now - shone) / 1000 * 12); }
     if (now - shone > 70) shone = now;
@@ -213,7 +216,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   }
   function down(how = {}) {
     const Z = skies[kind], P = Z.flock.pair; want = 0;
-    if (mode === "up") return;
+    if (mode === "up") return; Z.events.end();
     if (how.now) { at = 0; hide(kind, []); Z.flock.leave(); scene(); mode = ""; stop(); run(); opened(); view.classList.remove("on"); arrived("ground", kind); return; }
     const g = ground(kind), mate = g.list.find((m) => m.key === P.key);
     P.act = P.held = P.toss = null; P.th = P.tall * A.H * (P.h / (P.tall * A.H * (P.grow || 1))); ride = { key: P.key, away: P.wild !== kind || !P.key, box: mate?.box, to: { x: P.x, y: P.y }, small: P.th / (P.tall * A.H) }; P.guided = true;
@@ -233,7 +236,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     if (mode === "over") { want = k === "night" ? 1 : 0; return; }
     if (k === kind) return;
     await make(k); wall(); if (at !== 1 || mode) return;
-    const a = skies[kind], b = skies[k], P = a.flock.pair; want = k === "night" ? 1 : 0; P.act = P.held = P.toss = null;
+    const a = skies[kind], b = skies[k], P = a.flock.pair; a.events.end(); want = k === "night" ? 1 : 0; P.act = P.held = P.toss = null;
     b.flock.all.forEach((m) => { m.act = null; }); b.flock.clear(P);
     if (how.now) { b.flock.take(a.flock.leave()); kind = k; view.dataset.sky = k; finish2(); return; }
     over = want ? 0 : 1; mode = "over"; ride = { a: { x: P.x, y: P.y }, b: b.flock.spot(), start: over, src: a.flock }; P.guided = true;
@@ -251,8 +254,8 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
 
   // A click on the sky itself: a cloud gives, a star falls, and on the blue the wind gets up
   function poke(k, x, y) {
-    const { sky, flock } = skies[k];
-    if (still()) return;
+    const { sky, flock, events } = skies[k];
+    if (still() || events.poke(x, y)) return;
     if (k === "night") { if (y < sky.crest(x)) { sky.shoot(x, y); sfx("shiny"); } else { fx.spray(6, (i, q, r) => ({ x, y, vx: (q - 0.5) * 3, vy: -1.6 - r, g: 0.22, ch: "#", c: ["#6a6f8c", "#a8aebf", "#474b62"][i % 3], size: 11 + r * 6, life: 18 })); sfx("knock"); } return; }
     const I = sky.islands.slice().reverse().find((o) => o.hit(x, y));
     if (I || y > A.H * 0.84) { I?.push(9); flock.puffs(x, y, 8, A.H * 0.11); sfx("pop"); for (const m of flock.all) if (m.kind === "sit" && sky.islands[m.isle] === I && !m.act && !m.held) m.vsq -= 0.16; return; }
@@ -267,7 +270,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     sizing = true; stop();
     do {
       again = false; size();
-      for (const k of ["day", "night"]) { const Z = skies[k]; if (!Z?.fits) continue; await Z.sky.build(A.W, A.H); Z.flock.size(); await puffs(k); Z.fits = A.W + "x" + A.H; }
+      for (const k of ["day", "night"]) { const Z = skies[k]; if (!Z?.fits) continue; Z.events.end(); await Z.sky.build(A.W, A.H); Z.flock.size(); await puffs(k); Z.fits = A.W + "x" + A.H; }
     } while (again);
     sizing = false;
     if (banks.wall) { banks.wall = null; wall(); }
@@ -280,6 +283,6 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     get high() { return at === 1 && !mode; }, get busy() { return !!mode; }, get kind() { return kind; }, get wants() { return mode === "over" ? "over" : want; }, get at() { return at; },
     // (for the tests: anywhere along the way, held still)
     async hold(k, a, name) { const Z = await make(k); stop(); if (!ride) { kind = k; const w = choose(k, name), P = Z.flock.welcome(w); P.key = w.key; P.wild = k; P.th = P.h; ride = { key: w.key, box: w.box, to: { x: P.x, y: P.y }, small: P.h / (P.tall * A.H), ...swoop(w, k, P) }; P.guided = true; hide(k, [w.key, "wooper"]); view.classList.add("on"); view.dataset.sky = k; } want = 1; mode = "up"; at = max(0, a); if (ride.swoop) ride.dive = a < 0 ? 1 + a : 1; for (let i = 0; i < 14; i++) { t += 0.4; fx.advance(0.4); Z.flock.advance(0.4, t); carry(); Z.sky.shine(0.4); Z.sky.float(t, 0.4); draw(); } scene(); },
-    skies, get t() { return t; }, step(n) { for (let i = 0; i < n; i++) { t += 1; fx.advance(1); const F = skies[kind].flock; F.advance(1, t); skies[kind].sky.float(t, 1); skies[kind].sky.shine(1); if (i < n - 1) { A.clear(); F.draw(); fx.draw(A); } } draw(); }, freeze() { stop(); },
+    skies, get t() { return t; }, step(n) { for (let i = 0; i < n; i++) { t += 1; fx.advance(1); const F = skies[kind].flock; F.advance(1, t); skies[kind].events.advance(1, t); skies[kind].sky.float(t, 1); skies[kind].sky.shine(1); if (i < n - 1) { A.clear(); F.draw(); fx.draw(A); } } draw(); }, freeze() { stop(); },
   };
 }
