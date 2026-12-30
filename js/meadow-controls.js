@@ -1,3 +1,4 @@
+import { createTag } from "./tag.js";
 // Buttons follow the painted hitboxes. Only a visitor captures a touch, so swiping
 // anywhere else in the landscape still scrolls the page.
 export function meadowControls(canvas, meadow, grid, redraw) {
@@ -10,6 +11,17 @@ export function meadowControls(canvas, meadow, grid, redraw) {
   for (const type of ["touchstart","touchend","keydown"]) {
     layer.addEventListener(type, e => e.stopPropagation());
   }
+  // The battle box over whoever you point at, tab to or tap
+  const tagEl = Object.assign(document.createElement("div"), { className: "tag", hidden: true, ariaHidden: "true" }), tag = createTag(tagEl);
+  canvas.parentElement.append(tagEl);
+  let about = null, until = 0;
+  // (WOOPER's the same one as on the pond, as far along as it is there)
+  const grown = () => { try { return Math.floor((JSON.parse(localStorage.getItem("pond"))?.xp?.wooper || 0) / 3); } catch { return 0; } };
+  const label = () => {
+    if (about && until && performance.now() > until) about = null;
+    if (!about?.box || about.held || about.toss || about.leaving) return tag.hide();
+    tag.show({ key: "vale" + about.id, name: meadow.name(about).toUpperCase(), lv: meadow.lv(about) + (about.id ? 0 : grown()) }, about.box, grid.W);
+  };
   const buttons = new Map();
   let gesture;
   const point = e => {
@@ -30,6 +42,9 @@ export function meadowControls(canvas, meadow, grid, redraw) {
     b.type = "button";
     b.style.cssText = "position:absolute;left:0;top:0;padding:0;border:0;border-radius:16%;background:transparent;color:inherit;pointer-events:auto;touch-action:none;cursor:grab";
     let suppress = false;
+    b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { about = m; until = 0; label(); } });
+    b.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && about === m) { about = null; label(); } });
+    b.addEventListener("focus", () => { if (b.matches(":focus-visible")) { about = m; until = 0; label(); } });
     b.addEventListener("pointerdown", e => {
       if (gesture || !e.isPrimary || e.button !== 0 || !m.box || m.leaving) return;
       const [x,y] = point(e);
@@ -57,6 +72,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
       });
     }
     b.addEventListener("click",e => {
+      if (e.pointerType === "touch") { about = m; until = performance.now() + 3000; }
       if (!suppress && !gesture && m.box && !m.leaving) { meadow.greet(m,...(e.detail?point(e):[])); redraw(); }
       suppress = false;
     });
@@ -71,7 +87,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
       else return;
       e.preventDefault();
     });
-    b.addEventListener("blur",()=>{if(gesture?.m===m && gesture.id===undefined)finish(true);});
+    b.addEventListener("blur",()=>{if(about===m){about=null;label();}if(gesture?.m===m && gesture.id===undefined)finish(true);});
     layer.append(b);
     return b;
   }
@@ -79,6 +95,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
     const visitors = meadow.visitors();
     for (const [m,b] of buttons) if (!visitors.includes(m)) {
       if(gesture?.m===m)finish(true);
+      if(about===m)about=null;
       b.remove(); buttons.delete(m);
     }
     for (const m of visitors) {
@@ -96,6 +113,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
       b.style.width=w+"px";b.style.height=h+"px";
       b.style.cursor=m.held?"grabbing":"grab";
     }
+    label();
   }
   return {sync,cancel:()=>finish(true)};
 }

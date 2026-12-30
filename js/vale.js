@@ -64,7 +64,7 @@ function tidy(map, w, h, times, rx = 1) {
 function build(cols, rows, asp, { left, span }, L) {
   const TONES = L.rock, skyAt = (k) => skyIn(L, k); let grade = null;
   const n = cols * rows, wide = cols / span, U = (x) => left + (x / cols) * span, X = (u) => ((u - left) / span) * cols;
-  const S = { chars: new Uint16Array(n).fill(32), rgb: new Int32Array(n), wash: new Uint8ClampedArray(n * 4), wet: new Uint8Array(n), hot: new Uint8Array(n), sky: new Uint8Array(n), tips: [], stars: [], U, X, wide };
+  const S = { chars: new Uint16Array(n).fill(32), rgb: new Int32Array(n), wash: new Uint8ClampedArray(n * 4), wet: new Uint8Array(n), hot: new Uint8Array(n), sky: new Uint8Array(n), snag: new Uint8Array(n), tips: [], stars: [], U, X, wide };
   const { chars, rgb, wash, wet } = S;
   const set = (x, y, w, g, col) => {
     if (x < 0 || y < 0 || x >= cols || y >= rows) return;
@@ -223,6 +223,7 @@ function build(cols, rows, asp, { left, span }, L) {
     shape(x0 - w0 * 3, x0 + w0 * 3, top, foot + 1, inside, (x, y, l, r, up) => {
       const k = (x - mid(y)) / half(y), grain = vn(x * 0.9 + 3, y * 0.16), tone = up ? 3 : k < -0.55 ? 3 : k < -0.05 ? 2 : k < 0.5 ? 1 : 0;
       const hole = ((x - mid(y) - w0 * 0.08) / (w0 * 0.36)) ** 2 + ((y - top - h * 0.42) / (h * 0.085)) ** 2, moss = k > 0.1 && y > top + h * 0.62 && grain > 0.45;
+      S.snag[y * cols + x] = 1;
       let w = BARK[grain > 0.68 && tone ? tone - 1 : tone]; if (moss) w = mix(w, [74, 96, 48], 0.7); if (hole < 1) w = [20, 14, 20];
       set(x, y, w, l ? "(" : r ? ")" : up ? "^" : hole < 1 ? " " : hole < 1.9 ? "o" : moss ? "," : grain > 0.55 && x % 2 ? "|" : " ", mix(w, [16, 10, 16], 0.5));
     });
@@ -337,13 +338,16 @@ export function createVale(canvas, washCanvas) {
     for (let q = Math.floor(t / 5) % 9; q < S.stars.length; q += 9) { const i = S.stars[q]; if (!cloud[i]) G.putRgb(i % cols, (i / cols) | 0, "'", 0x8fa8cc); }
     // the wind over the meadow: the tips catch the light as it passes
     for (const [i, x, y] of S.tips) { const g = gust(x + y * 2); if (g > 0.3) G.putRgb(x, y, S.chars[i] === 39 ? "~" : String.fromCharCode(S.chars[i]), pack(mix([(S.rgb[i] >> 16) & 255, (S.rgb[i] >> 8) & 255, S.rgb[i] & 255], L.tip, cl((g - 0.3) * 0.7)))); }
-    // mist lying along the far water
-    const m0 = Math.floor(rows * 0.47), m1 = Math.ceil(rows * 0.6);
+    // mist lying along the far water, in long thin banks that thin out to nothing at their edges
+    const m0 = Math.floor(rows * 0.475), m1 = Math.ceil(rows * 0.6);
     if (t - mistAt > 6 || !mist) {
       mistAt = t; mist ||= new Uint8Array(cols * (m1 - m0));
-      for (let y = m0; y < m1; y++) { const v = y / rows, thick = st(0.47, 0.53, v) * (1 - st(0.535, 0.6, v)); for (let x = 0; x < cols; x++) { const m = thick < 0.4 ? 0 : fbm(S.U(x) * 7 - t * 0.0016, v * 30 + t * 0.0005) * thick; mist[(y - m0) * cols + x] = m > 0.56 ? 3 : m > 0.48 ? 2 : m > 0.4 ? 1 : 0; } }
+      for (let y = m0; y < m1; y++) {
+        const v = y / rows, thick = st(0.478, 0.525, v) * (1 - st(0.53, 0.595, v));
+        for (let x = 0; x < cols; x++) mist[(y - m0) * cols + x] = S.snag[y * cols + x] ? 0 : 255 * thick * st(0.4, 0.78, fbm(S.U(x) * 5 - t * 0.0016, v * 46 + t * 0.0005));
+      }
     }
-    for (let i = 0; i < mist.length; i++) if (mist[i]) { const x = i % cols, y = m0 + ((i / cols) | 0); tint(x, y, L.mist, mist[i] * 0.12); if (mist[i] > 1) G.putRgb(x, y, " ", 0); }
+    for (let i = 0; i < mist.length; i++) if (mist[i] > 9) tint(i % cols, m0 + ((i / cols) | 0), L.mist, (mist[i] / 255) * 0.42);
     // the river slipping by, in short dashes
     for (let y = Math.floor(rows * SPRING) + 1; y < rows; y++) for (let x = 0; x < cols; x++) {
       const i = y * cols + x; if (!S.wet[i]) continue;
@@ -352,10 +356,13 @@ export function createVale(canvas, washCanvas) {
       G.putRgb(x, y, k < 0.04 ? "-" : "_", pack(mix(washAt(i), L.glint, k < 0.04 ? 0.7 : 0.4)));
     }
     for (const r of rings) {
-      const R = r.n * 0.62, a = 1 - r.n / 34;
-      for (let q = 0; q < 64; q++) {
-        const x = Math.round(r.x + Math.cos(q / 10.2) * R), y = Math.round(r.y + Math.sin(q / 10.2) * R * 0.36), i = y * cols + x;
-        if (x >= 0 && x < cols && y >= 0 && y < rows && S.wet[i]) G.putRgb(x, y, Math.abs(Math.sin(q / 10.2)) > 0.7 ? "~" : q > 16 && q < 48 ? "(" : ")", pack(mix(washAt(i), L.glint, a * 0.85)));
+      // (a round ring lying on the water: the light on it, and one line of characters along the crest)
+      const R = 1.5 + r.n * 0.62, a = (1 - r.n / 34) ** 1.3, flat = 0.34 * cw / ch, seen = new Set();
+      for (let q = 0, n = Math.ceil(R * 8); q < n; q++) {
+        const c = Math.cos((q / n) * 6.2832), s = Math.sin((q / n) * 6.2832), x = Math.round(r.x + c * R), y = Math.round(r.y + s * R * flat), i = y * cols + x;
+        if (seen.has(i) || x < 0 || x >= cols || y < 0 || y >= rows || !S.wet[i]) continue;
+        seen.add(i); tint(x, y, L.glint, a * (s < 0 ? 0.2 : 0.38));
+        if (Math.abs(s) > 0.35) G.putRgb(x, y, s > 0 ? "_" : "-", pack(mix(washAt(i), L.glint, a * 0.8)));
       }
     }
     if (ready) { meadow.draw(); controls.sync(); }

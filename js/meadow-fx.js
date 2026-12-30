@@ -31,9 +31,9 @@ function small(g, ch, r, c, turn) {
 }
 function words(g, s, size, c) { g.font = `800 ${size}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size * 0.16; g.strokeStyle = "#1b2637"; g.strokeText(s, 0, 0); g.fillStyle = c; g.fillText(s, 0, 0); }
 
-export function createFx() {
+export function createFx(most = 460) {
   let list = [], big = 1;
-  const add = (o) => { if (list.length < 460) list.push({ vx: 0, vy: 0, g: 0, drag: 1, spin: 0, life: 16, size: 12, n: 0, ...o }); };
+  const add = (o) => { if (list.length < most) list.push({ vx: 0, vy: 0, g: 0, drag: 1, spin: 0, life: 16, size: 12, n: 0, ...o }); };
   // (thrown things: how hard is written for a body's length, and grows with it)
   const fling = (o) => { if (o.raw) return o; const k = 2.1 * big; return { ...o, vx: (o.vx || 0) * k, vy: (o.vy || 0) * k, g: (o.g || 0) * k }; };
   const spray = (n, make) => { for (let i = 0; i < n; i++) add(fling(make(i, i / n, random()))); };

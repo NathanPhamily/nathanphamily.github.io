@@ -1,17 +1,18 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1232";
+import { WATER, createScene, seabed } from "./reef.js?v=1242";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1232";
+import { createShoals } from "./shoals.js?v=1242";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1232";
-import { createWrecks } from "./wrecks.js?v=1232";
-import { createNest } from "./nest.js?v=1232";
+import { createCove } from "./cove.js?v=1242";
+import { createWrecks } from "./wrecks.js?v=1242";
+import { createNest } from "./nest.js?v=1242";
 import { MOVES, playMove } from "./moves.js";
-import { createSecrets, GATE } from "./secrets.js?v=1232";
+import { legendCard } from "./legends.js";
+import { createSecrets, GATE } from "./secrets.js?v=1242";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -55,7 +56,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // What's hidden down here (js/secrets.js), and the jolt when something big happens: the view
   // shakes, and rings run out through the water
   let quake = 0, shocks = [];
-  const secrets = createSecrets(G, { say: (...a) => say(...a), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }), shoals, bg: () => bg, shiny: () => allShiny, wall: (wy, side) => reefAt(wy, side),
+  const secrets = createSecrets(G, { say: (...a) => say(...a), sfx, card: (...a) => (a.length ? card.show(...a) : card.hide()), burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }), shoals, bg: () => bg, shiny: () => allShiny, wall: (wy, side) => reefAt(wy, side),
     scare() { for (const m of swimmers) if (m.box && !m.hold) { emote(m, "!", 16); m.dash = 18; m.dir = m.box[0] + m.box[2] / 2 < G.W / 2 ? -1 : 1; } } });
   function drawShocks(top) {
     for (const s of shocks) {
@@ -178,6 +179,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   // KYOGRE: now and then (always with ?legend=kyogre) it passes once through the deep, under
   // WAILORD, its markings glowing faintly in the dark
+  const card = legendCard(view);
   const kyo = { due: Math.random() < 1 / 6 || new URLSearchParams(location.search).get("legend") === "kyogre", on: false, done: false, x: 0, v: 0, box: null, turn: -1, primal: Math.random() < 0.5 };
   // Its Primal Reversion: clicking it brings it on, and half the time it happens by itself
   function revert() {
@@ -195,12 +197,13 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const y = 0.905 * H - top;
       if (!lan.on || y < G.H * 0.2 || y > G.H * 0.8) return;
       Object.assign(kyo, { on: true, x: G.W + 10, v: (G.W + w + 20) / 160 });
-      say("Huh? KYOGRE is passing through the deep!", 4500); sfx("cry", "kyogre");
+      say("Huh? KYOGRE is passing through the deep!", 4500); sfx("cry", "kyogre"); card.show("kyogre", "KYOGRE", 70, "Lord of the sea");
       return;
     }
     if (kyo.turn >= 0) { if (++kyo.turn === MEGA - 6) say("KYOGRE reverted to its primal form!", 4500); }
     else if (kyo.primal && kyo.x < G.W * 0.62) revert();
     kyo.x -= kyo.v * (kyo.turn >= 0 && kyo.turn < MEGA ? 0.35 : 1);
+    if (kyo.x < -w * 0.4) card.hide();
     if (kyo.x < -w - 10) Object.assign(kyo, { on: false, done: true, box: null });
   }
   function drawKyogre(top, H) {
@@ -294,6 +297,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     G.actor(LANTURN, P.x0, P.y0, P.s, { t: tick+sub }, { flip: P.flip, rot: P.rot+(lanPoseOffset?.r||0)*.6 });
   }
   // The dark itself: a layer over everything below CHINCHOU with a hole where the light is
+  let lampHole = null;
   function drawDark(top, H) {
     const { a0, a1, b0, b1 } = band(top, H);
     if (a0 > G.H || b1 < 0) return;
@@ -325,6 +329,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       g.addColorStop(0, `rgba(0, 0, 0, ${open.p.toFixed(2)})`); g.addColorStop(1, "rgba(0, 0, 0, 0)");
       sg.fillStyle = g; sg.fillRect(0, 0, G.W, G.H);
     }
+    // (and round whatever down here makes its own, breathing slowly, brighter where you point)
+    const hole = lampHole ||= (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const q = c.getContext("2d"), f = q.createRadialGradient(32, 32, 4, 32, 32, 32); f.addColorStop(0, "#000"); f.addColorStop(0.45, "rgba(0, 0, 0, 0.6)"); f.addColorStop(1, "transparent"); q.fillStyle = f; q.fillRect(0, 0, 64, 64); return c; })();
+    sg.globalCompositeOperation = "destination-out";
+    for (const o of scene.lights(top)) {
+      const near = ptr ? Math.max(0, 1 - Math.hypot(ptr.x - o.x, ptr.y - o.y) / (o.r * 2)) : 0, R = o.r * (1 + 0.25 * near);
+      sg.globalAlpha = Math.min(1, 0.72 + 0.16 * Math.sin((tick + sub) * 0.05 + o.ph) + near * 0.3);
+      sg.drawImage(hole, o.x - R, o.y - R, R * 2, R * 2);
+    }
+    sg.globalAlpha = 1;
     for (const o of wrecks.lights()) {
       sg.globalCompositeOperation = "destination-out";
       const g = sg.createRadialGradient(o.x, o.y, o.r * 0.3, o.x, o.y, o.r);

@@ -146,14 +146,14 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // they reach (and a cell more than the shading's softening does, so it comes out the same).
   // Patches that touch are read as one
   const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
-  const vale = canvas.classList.contains("vale__cast");
+  const valley = canvas.classList.contains("vale__cast"), vale = valley || canvas.classList.contains("legend__art");
   let depth = 0, lx, ly, radius, scene;
   G.lighting = (d, x, y, r) => {
     depth = Math.max(0, Math.min(1, d));
     lx = x; ly = y; radius = r;
   };
   G.sample = () => {
-    scene = vale ? document.documentElement.dataset.vale : null;
+    scene = valley ? document.documentElement.dataset.vale : null;
     const tinted = tint?.begin(G.cols, G.rows);
     if (!reach.length) return;
     const rx = Math.max(2, Math.round((6 / G.cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;

@@ -2,6 +2,7 @@ import { WOOPER, BRAVIARY, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
 import { createFx } from "./meadow-fx.js";
 import { createActs } from "./meadow-acts.js";
+import { hurt } from "./tag.js";
 import { createPlay } from "./meadow-play.js";
 
 const { sin, cos, abs, min, max, PI, random, round, floor, hypot, sign } = Math;
@@ -10,19 +11,19 @@ const TAU = PI * 2, clamp = (n, a, b) => max(a, min(b, n)), ease = (t) => { t = 
 // Everyone who comes to the valley. gait: how they get about; turn: how they come round to face
 // the other way; over: how they cross the river. pace: in body lengths a second
 const cast = [
-  { name: "Wooper", line: "used Water Gun!", sound: "bubble", c: ["#8fe3ff", "#d9f7ff"], gait: "waddle", turn: "shuffle", over: "swim", pace: 0.62 },
-  { name: "Leafeon", line: "used Leaf Blade!", sound: "rustle", c: ["#b4ee6c", "#5fd59a"], gait: "lope", turn: "skid", over: "leap", pace: 1.35, tile: 0, hip: 0.7 },
-  { name: "Shaymin", line: "made the meadow bloom!", sound: "hatch", c: ["#ffa9c4", "#fff0a8"], gait: "scurry", turn: "circle", over: "leap", pace: 0.95, tile: 1, hip: 0.82 },
-  { name: "Celebi", line: "slipped through time!", sound: "shiny", c: ["#b8ffd9", "#fff6b0"], gait: "hover", turn: "twirl", over: "fly", pace: 1.05, tile: 2 },
-  { name: "Bulbasaur", line: "used Vine Whip!", sound: "pop", c: ["#7fd06a", "#ffe27a"], gait: "plod", turn: "step", over: "swim", pace: 0.5, tile: 3, hip: 0.8 },
-  { name: "Chikorita", line: "used Razor Leaf!", sound: "rustle", c: ["#a5e860", "#e2ffa6"], gait: "skip", turn: "skip", over: "leap", pace: 0.85, tile: 4, hip: 0.84 },
-  { name: "Turtwig", line: "used Earthquake!", sound: "knock", c: ["#e0b578", "#a8794c"], gait: "stomp", turn: "stamp", over: "swim", pace: 0.4, tile: 5, hip: 0.82 },
-  { name: "Rowlet", line: "looped the loop!", sound: "pop", c: ["#fff0c8", "#7fd6b4"], gait: "hop", turn: "hop", over: "fly", pace: 0.8, tile: 6, hip: 0.88, wing: { at: [0.8, 0.46], len: 0.74, c: ["#a87a5c", "#dcb48e", "#fff0d8"] } },
-  { name: "Whimsicott", line: "used Cotton Guard!", sound: "bubble", c: ["#fffbe8", "#e6dcc0"], gait: "drift", turn: "tumble", over: "fly", pace: 0.7, tile: 7 },
-  { name: "Dragonair", line: "called up a Whirlpool!", sound: "shiny", c: ["#9fdcff", "#f0fbff"], gait: "glide", turn: "dive", pace: 0.75, tile: 8 },
-  { name: "Swanna", line: "used Aqua Ring!", sound: "splash", c: ["#e6faff", "#8fd0ff"], gait: "paddle", turn: "flare", pace: 0.7, tile: 9, wing: { at: [0.58, 0.55], len: 0.78, c: ["#a9c6e6", "#e2edf8", "#ffffff"] } },
-  { name: "Braviary", line: "used Air Slash!", sound: "cry", c: ["#ffe1c4", "#ffffff"], gait: "soar", turn: "bank", pace: 0.9 },
-  { name: "Noctowl", line: "used Hypnosis!", sound: "hoot", c: ["#ffd9ee", "#c9b0ff"], gait: "perch", turn: "swivel", pace: 1, tile: 10, wing: { at: [0.42, 0.42], len: 0.92, c: ["#5d3f3c", "#8a6158", "#dccba4"] } },
+  { name: "Wooper", lv: 8, line: "used Water Gun!", sound: "bubble", c: ["#8fe3ff", "#d9f7ff"], gait: "waddle", turn: "shuffle", over: "swim", pace: 0.62 },
+  { name: "Leafeon", lv: 28, line: "used Leaf Blade!", sound: "rustle", c: ["#b4ee6c", "#5fd59a"], gait: "lope", turn: "skid", over: "leap", pace: 1.35, tile: 0, hip: 0.7 },
+  { name: "Shaymin", lv: 45, line: "made the meadow bloom!", sound: "hatch", c: ["#ffa9c4", "#fff0a8"], gait: "scurry", turn: "circle", over: "leap", pace: 0.95, tile: 1, hip: 0.82 },
+  { name: "Celebi", lv: 50, line: "slipped through time!", sound: "shiny", c: ["#b8ffd9", "#fff6b0"], gait: "hover", turn: "twirl", over: "fly", pace: 1.05, tile: 2 },
+  { name: "Bulbasaur", lv: 9, line: "used Vine Whip!", sound: "pop", c: ["#7fd06a", "#ffe27a"], gait: "plod", turn: "step", over: "swim", pace: 0.5, tile: 3, hip: 0.8 },
+  { name: "Chikorita", lv: 10, line: "used Razor Leaf!", sound: "rustle", c: ["#a5e860", "#e2ffa6"], gait: "skip", turn: "skip", over: "leap", pace: 0.85, tile: 4, hip: 0.84 },
+  { name: "Turtwig", lv: 12, line: "used Earthquake!", sound: "knock", c: ["#e0b578", "#a8794c"], gait: "stomp", turn: "stamp", over: "swim", pace: 0.4, tile: 5, hip: 0.82 },
+  { name: "Rowlet", lv: 11, line: "looped the loop!", sound: "pop", c: ["#fff0c8", "#7fd6b4"], gait: "hop", turn: "hop", over: "fly", pace: 0.8, tile: 6, hip: 0.88, wing: { at: [0.8, 0.46], len: 0.74, c: ["#a87a5c", "#dcb48e", "#fff0d8"] } },
+  { name: "Whimsicott", lv: 26, line: "used Cotton Guard!", sound: "bubble", c: ["#fffbe8", "#e6dcc0"], gait: "drift", turn: "tumble", over: "fly", pace: 0.7, tile: 7 },
+  { name: "Dragonair", lv: 33, line: "called up a Whirlpool!", sound: "shiny", c: ["#9fdcff", "#f0fbff"], gait: "glide", turn: "dive", pace: 0.75, tile: 8 },
+  { name: "Swanna", lv: 36, line: "used Aqua Ring!", sound: "splash", c: ["#e6faff", "#8fd0ff"], gait: "paddle", turn: "flare", pace: 0.7, tile: 9, wing: { at: [0.58, 0.55], len: 0.78, c: ["#a9c6e6", "#e2edf8", "#ffffff"] } },
+  { name: "Braviary", lv: 54, line: "used Air Slash!", sound: "cry", c: ["#ffe1c4", "#ffffff"], gait: "soar", turn: "bank", pace: 0.9 },
+  { name: "Noctowl", lv: 24, line: "used Hypnosis!", sound: "hoot", c: ["#ffd9ee", "#c9b0ff"], gait: "perch", turn: "swivel", pace: 1, tile: 10, wing: { at: [0.42, 0.42], len: 0.92, c: ["#5d3f3c", "#8a6158", "#dccba4"] } },
 ];
 const LAND = [1, 2, 3, 4, 5, 6, 7, 8];
 // How long each takes to come round, in ticks
@@ -363,6 +364,14 @@ export function createMeadow(V, river) {
       const e = edge(m), l = low(m); if (tx < e) ty = max(ty, l);
       if (x > e ? tx < e && y < l - 2 : tx >= e && ty < l - 2) { tx = e + 5; ty = x > e ? l : max(l, min(y, l + 40)); by = true; }
     }
+    // (and round anybody standing in the way, in front of them or behind)
+    if (!by && m.kind === "land") for (const o of guests) {
+      if (o === m || o.kind !== "land" || o.held || o.toss || !o.box) continue;
+      const ox = o.x * G.W - x, oy = o.y * G.H - y, gap = (m.w + o.w) * 0.36, room = body() * 0.85;
+      if (ox * (tx - x) < 0 || abs(ox) > gap + 60 || abs(tx - x) < abs(ox) || abs(oy) > room) continue;
+      const up = oy > 0 && y > G.H * 0.66 || y > G.H * 0.86, ny = y + (up ? -1 : 1) * room; if (wetAt(x, ny)) continue;
+      tx = x + sign(ox) * max(6, abs(ox) - gap); ty = ny; by = true; break;
+    }
     const dx = tx - x, dy = ty - y, d = hypot(dx, dy) || 1, v = (w * who.pace * (m.keen || 1) * (m.leaving ? 1.35 : 1) * (1 - m.wet * (air ? -0.2 : 0.35))) / 12;
     if (by && d < v * dt + 1.5) { m.x = tx / G.W; m.y = ty / G.H; return; }
     if (d < v * dt + 1.5) { m.x = tx / G.W; m.y = ty / G.H; m.to = null; m.keen = 0; m.rest = 300 + random() * 420; return; }
@@ -374,6 +383,13 @@ export function createMeadow(V, river) {
     m.g += dt * slow * ({ waddle: 0.95, lope: 1.0, scurry: 1.5, hover: 0.6, plod: 0.7, skip: 0.85, stomp: 0.52, hop: 0.78, drift: 0.3, glide: 0.5, paddle: 0.6, soar: 0.5 }[who.gait] || 0.8) * (m.keen ? 1.25 : 1);
     m.going = 1;
   }
+  // A round shadow lying on the ground, softer toward its edge
+  const shade = (x, y, r, a) => {
+    const flat = r * 0.2;
+    for (let q = -Math.ceil(flat / G.ch); q <= Math.ceil(flat / G.ch); q++) for (let j = -r; j <= r; j += G.cw) {
+      const k = (j / r) ** 2 + ((q * G.ch) / flat) ** 2; if (k < 1) V.tint((x + j) / G.cw, y / G.ch + q, [9, 14, 18], a * min(1, (1 - k) * 1.9));
+    }
+  };
   const dust = (x, y, w, n = 5) => fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.7, y: y - 2, vx: (k - 0.5) * 3.4, vy: -0.5 - r * 0.9, g: 0.09, drag: 0.9, ch: r > 0.5 ? "." : ",", c: V.dust, size: 11, life: 8 + r * 6 }));
   const splash = (x, y, w, n = 10, up = 1) => { V.ring(x / G.cw, y / G.ch); fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.6, y, vx: (k - 0.5) * 4.5, vy: (-2 - r * 2.6) * up, g: 0.34, ch: "o.'"[i % 3], c: i % 2 ? "#e4f8ff" : "#8fcdf2", size: 9 + r * 6, life: 14 + r * 6, floor: y + 5 })); };
 
@@ -430,11 +446,14 @@ export function createMeadow(V, river) {
   }
 
   // BRAVIARY rides the air over the peaks; NOCTOWL keeps to its tree till it goes for a turn round the valley
+  // (on a phone the heading's right across the sky: BRAVIARY keeps below it)
+  let under = 0;
+  const heading = () => { const box = document.querySelector(".vale__intro"), r = box?.offsetWidth ? box.getBoundingClientRect() : null, c = V.canvas.getBoundingClientRect(); under = r && r.width > c.width * 0.6 ? min(0.42, (r.bottom - c.top + birds[0].h * 1.25 + G.H * 0.055) / G.H) : 0; };
   function soar(m, dt) {
     const { W, H } = G, a = m.act;
     if (m.id === 11) {
-      m.g += dt * 0.012;
-      let x = (W / H < 0.84 ? 0.52 + 0.26 * sin(m.g) : 0.7 + 0.2 * sin(m.g)), y = 0.27 + 0.055 * sin(m.g * 2 + 0.6);
+      m.g += dt * 0.012; if ((V.t | 0) % 24 === 0) heading();
+      let x = (W / H < 0.84 ? 0.52 + 0.26 * sin(m.g) : 0.7 + 0.2 * sin(m.g)), y = max(0.27, under) + 0.055 * sin(m.g * 2 + 0.6);
       if (a?.name === "swoop") { const e = sin(a.p * PI) ** 2; x += (a.target[0] - x) * e; y += (max(0.14, a.target[1]) - y) * e; if (random() < dt * 0.9) fx.add({ x: m.x * W + (random() - 0.5) * m.w, y: m.y * H - random() * m.h, vx: -m.vx * 0.3, ch: "-", c: "#ffffff", size: 13, life: 7, a: 0.7 }); }
       if (m.lure) { x += (m.lure[0] - x) * m.lure[2]; y += (m.lure[1] - y) * m.lure[2]; }
       const vx = (x - m.x) * W; m.vx = vx / max(dt, 0.01); m.x += (x - m.x) * min(1, dt * 0.3); m.y += (y - m.y) * min(1, dt * 0.3);
@@ -551,7 +570,7 @@ export function createMeadow(V, river) {
     const who = cast[m.id], busy = m.act && m.act.name !== "round";
     sfx(who.sound, who.sound === "cry" ? "braviary" : undefined, (2 * m.box[0] + m.box[2]) / G.W - 1);
     if (V.quiet) { V.say(title(m) + " " + who.line); return; }
-    play.poke(m, x, y);
+    play.poke(m, x, y); hurt("vale" + m.id);
     if (busy || m.toss) return;
     part(m); m.to = null; lead = max(lead, 420); V.say(perform(m));
   }
@@ -630,7 +649,7 @@ export function createMeadow(V, river) {
       const x = cx - w / 2, y = foot - h * visible - lift;
 
       // What's under it: shade on the grass, a line of foam in the water, or the spot it'd come down on
-      if (hold) { const far = clamp((hold.gy - hold.y) / (h * 3), 0, 1), r = w * (0.4 - 0.18 * far); if (m.kind !== "sky") for (let j = -r; j <= r; j += G.cw) for (const v of [0, 1]) V.tint((cx + j) / G.cw, hold.gy / G.ch + v, [9, 14, 18], (0.6 - 0.32 * far) * (1 - abs(j) / r * 0.6)); }
+      if (hold) { const far = clamp((hold.gy - hold.y) / (h * 3), 0, 1), r = w * (0.4 - 0.18 * far); if (m.kind !== "sky") shade(cx, hold.gy, r, 0.62 - 0.3 * far); }
       else if (water || m.wet > 0.3) {
         const swim = water ? (m.gone && m.id === 10 ? 0 : visible) : who.over === "swim" ? 0.8 : 0.35;
         if (swim > 0.2 && who.over !== "leap" && who.over !== "fly") {
@@ -639,7 +658,7 @@ export function createMeadow(V, river) {
           // (a wake opening out behind it)
           if (m.going) for (let j = 1; j < 12; j++) for (const o of [-1, 1]) { const u = cx - m.dir * (w * 0.42 + j * G.cw * 1.4), q = foot + o * j * G.ch * 0.26; if (wetAt(u, q) && sin(t * 0.7 - j * 0.9) > -0.3) G.putRgb(u / G.cw, q / G.ch, j < 6 ? "~" : ".", 0xc9effa); }
         }
-      } else if (m.kind === "land") for (let j = -w * 0.42; j <= w * 0.42; j += G.cw) V.tint((cx + j) / G.cw, foot / G.ch, [9, 14, 18], 0.62 * (1 - abs(j) / w) / (1 + up * 2.5));
+      } else if (m.kind === "land") shade(cx, foot, w * 0.44, 0.62 / (1 + up * 2.5));
 
       const beat = m.id === 11 ? (m.flap || 0) : sin(t * (m.id === 7 ? 1.5 : 1.05) + (hold ? t : 0));
       if (who.tile != null) def.pad = who.wing && m.fly > 0.05 ? def.h * who.wing.len * 0.8 : 14;
@@ -680,5 +699,5 @@ export function createMeadow(V, river) {
     else { y = clamp(y, G.H * 0.61, G.H * 0.9); if (signed(m, x, y)) { if (low(m) - y < edge(m) - x && low(m) < G.H * 0.92) y = low(m) + 1; else x = edge(m) + 1; } }
     m.x = clamp(x, m.w / 2, G.W - m.w / 2) / G.W; m.y = y / G.H; m.rest = 260;
   }
-  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
+  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, lv: (m) => cast[m.id].lv, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
 }

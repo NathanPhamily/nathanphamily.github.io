@@ -10,6 +10,8 @@ import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
+import { createTag, hurt } from "./tag.js";
+import { createLegends, VISITS } from "./legends.js";
 import { megaLight, megaAura, megaStone, glowAt, changed, MEGA } from "./mega.js";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
@@ -28,9 +30,7 @@ const pauseBtn = document.querySelector("[data-pause]");
 const boxLine = document.querySelector("[data-textbox-line]");
 const boxArrow = document.querySelector("[data-textbox-arrow]");
 const tagEl = document.querySelector("[data-tag]");
-const tagName = document.querySelector("[data-tag-name]");
-const tagLv = document.querySelector("[data-tag-lv]");
-const tagBar = document.querySelector("[data-tag-bar]");
+const tag = tagEl && createTag(tagEl);
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const TICK_MS = 1000 / 12;
@@ -101,6 +101,7 @@ function resize(grown = 0) {
   paintBig.height = rows * SY;
   grip = null; press = null; canvas.style.cursor = "";
   buildLayout();
+  stage.resize(plateEnd(), L.waterY);
   // Too short for the waterline to clear both the intro and the text box: the hero grows
   if (L.short > 1 && grown < 3) { hero.style.minHeight = Math.ceil(H + L.short) + "px"; resize(grown + 1); }
 }
@@ -1950,14 +1951,16 @@ function snatch() {
 }
 
 /* ---------- Rare visitors: ARTICUNO, LUGIA or SUICUNE ---------- */
-// Once in a long while one passes over: ARTICUNO glides through and freezes the top of the
-// pond, LUGIA swoops down and skims the water, SUICUNE runs straight across its surface.
+// Once in a long while one comes (js/legends.js draws it): ARTICUNO freezes the pond over, LUGIA
+// rises out of it, SUICUNE runs in over the water and clears it.
 // They aren't in the Pokédex and leave the save alone (?legend=articuno, lugia or suicune
 // in the address brings one right away)
 const LEGENDS = { articuno: ARTICUNO, lugia: LUGIA, suicune: SUICUNE };
 // One passes about every 5 minutes (4 to 6, at 12 ticks a second), each as likely
 const LEGEND_WAIT = () => rnd(2880, 4320);
-const legend = { wait: LEGEND_WAIT(), on: null, box: null, ice: 0, snow: [] };
+const legend = { wait: LEGEND_WAIT(), on: null, box: null, ice: 0 };
+const stage = createLegends(canvas);
+const plateEnd = () => Math.max(0, L.introBox[2] * cw);
 const ICE_T = 230;
 function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.random() * 3)]) {
   if (legend.on || legend.coming || document.documentElement.dataset.pelipper === "flying") return;
@@ -1968,38 +1971,12 @@ function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.rando
     legend.coming = false;
     if (allShiny) makeShiny(def);
     def.shiny = allShiny;
-    const big = who === "lugia", run = who === "suicune";
-    const s = (L.narrow ? (big ? 0.4 : run ? 0.26 : 0.34) : big ? 0.62 : run ? 0.36 : 0.5) * L.k;
-    legend.on = { who, def, s, w: def.w * s, h: def.h * s, dir: Math.random() < 0.5 ? -1 : 1, n: 0, dur: big ? 130 : run ? 84 : 180, ph: 0 };
-    say((big ? "Whoa! LUGIA appeared!" : run ? "A wild SUICUNE dashed across the pond!" : "Huh? A wild ARTICUNO appeared!") + (allShiny && def.shinyHue != null ? " It's shiny!" : ""), true);
-    sfx("cry", who);
+    if (reduceMotion.matches || !running) { legend.wait = LEGEND_WAIT(); return; }
+    legend.on = { who, n: 0, dur: VISITS[who].long, blink: 0 };
+    stage.start(who, def, plateEnd(), L.waterY);
+    say({ lugia: "The pond is starting to churn...", suicune: "A cold wind is blowing from the north...", articuno: "It's getting colder..." }[who], true);
+    sfx({ lugia: "surf", suicune: "valley", articuno: "sonar" }[who]);
   });
-}
-// Where it is a share p of the way along: in from the top and back out, dipping lowest over
-// the pond (on a phone, straight across under the intro). Also says how far into the dip it is
-function legendAt(o, p) {
-  const big = o.who === "lugia", { w, h } = o;
-  // (SUICUNE runs flat out along the water, bounding a little with each stride)
-  if (o.who === "suicune") {
-    const a = o.dir > 0 ? -w - 20 : W + 20, b = o.dir > 0 ? W + 20 : -w - 20;
-    return [a + (b - a) * p, L.waterY - h * 0.94 - Math.abs(Math.sin(o.n * 0.45)) * 7 * L.k, p];
-  }
-  const low = big ? L.waterY - h * 0.78 : null;
-  let x0, x1, y0, y1;
-  if (L.narrow) {
-    x0 = W + 20; x1 = -w - 20; y0 = H * 0.4;
-    y1 = big ? low : Math.min(L.waterY - h * 1.05, y0 + 40 * L.k);
-  } else {
-    const edge = Math.max(W * 0.42, (L.introBox[2] + 2) * cw) - w * 0.3;
-    x0 = W - w * 0.15; x1 = edge; y0 = -h - 30;
-    y1 = big ? low : Math.max(20, Math.min(H * 0.24, L.waterY - h * 1.3));
-  }
-  if (o.dir > 0) [x0, x1] = [Math.min(x0, x1), Math.max(x0, x1)];
-  else [x0, x1] = [Math.max(x0, x1), Math.min(x0, x1)];
-  const pc = Math.max(0.3, Math.min(0.7, ((L.bankEnd * cw + W) / 2 - w / 2 - x0) / (x1 - x0)));
-  const u = p < pc ? (0.5 * p) / pc : 0.5 + (0.5 * (p - pc)) / (1 - pc);
-  const dip = big ? Math.sin(Math.PI * u) ** 2 : Math.sin(Math.PI * u); // (LUGIA swoops more steeply)
-  return [x0 + (x1 - x0) * p, y0 + (y1 - y0) * dip, u];
 }
 function stepLegend(t) {
   if (!legend.on) {
@@ -2007,67 +1984,50 @@ function stepLegend(t) {
     if (running && !legend.coming && --legend.wait <= 0) callLegend();
     return;
   }
-  const o = legend.on, big = o.who === "lugia";
-  const n = ++o.n, p = n / o.dur;
-  const [x, y, u] = legendAt(o, p), [px, py] = legendAt(o, Math.max(0, (n - 1) / o.dur));
-  const mid = u > 0.36 && u < 0.64;
-  // Gliding through the low part, beating its wings the rest of the way
-  o.amp = (o.amp ?? 1) + ((mid ? (big ? 0.25 : 0.4) : 1) - (o.amp ?? 1)) * 0.15;
-  o.ph += big ? 0.24 : 0.3;
-  const rot = o.who === "suicune" ? 0 : Math.max(-0.3, Math.min(0.3, o.dir * Math.atan2(y - py, Math.abs(x - px) || 1) * 0.6));
-  legend.box = actor(o.def, x, y, o.s, { t, ph: o.ph, amp: o.amp, blink: Math.random() < 0.01 }, { flip: o.dir > 0, mid: true, rot });
-  const cx = x + o.w / 2, w = L.wooper, q = L.quag, lp = L.lapras;
-  // The other birds edge out of its way
-  for (const b of [L.gull, L.altaria, L.swablu]) {
-    if (b.perch || b.on || !b.box || b.box[0] > x + o.w || b.box[0] + b.box[2] < x || b.box[1] > y + o.h || b.box[1] + b.box[3] < y) continue;
-    b.vx = (b.vx || 0) + (b.box[0] + b.box[2] / 2 < cx ? -0.5 : 0.5) * L.k;
+  const o = legend.on, n = ++o.n, name = STATS[o.who][0];
+  o.blink = o.blink ? o.blink - 1 : Math.random() < 0.015 ? 2 : 0;
+  if (n === VISITS[o.who].card[0]) { say(o.who === "lugia" ? "LUGIA rose out of the pond!" : `A wild ${name} appeared!` + (allShiny && LEGENDS[o.who].shinyHue != null ? " It's shiny!" : ""), true); sfx("cry", o.who); }
+  const box = legend.box, w = L.wooper, q = L.quag, lp = L.lapras, mid = box ? box[0] + box[2] / 2 : W / 2;
+  // The birds keep out of its way
+  if (box) for (const b of [L.gull, L.altaria, L.swablu]) {
+    if (b.perch || b.on || !b.box || b.box[0] > box[0] + box[2] || b.box[0] + b.box[2] < box[0] || b.box[1] > box[1] + box[3] || b.box[1] + b.box[3] < box[1]) continue;
+    b.vx = (b.vx || 0) + (b.box[0] + b.box[2] / 2 < mid ? -0.5 : 0.5) * L.k;
   }
-  if (o.who === "suicune") {
-    // Ripples where its feet touch the water
-    const fx = x + o.w * (o.dir > 0 ? 0.25 : 0.75);
-    if (n % 2 === 0 && fx > L.bankEnd * cw) L.ripples.push({ x: Math.round(fx / cw), y: L.waterRow + 1, age: 0, life: 22, size: 1.6 });
-    if (n % 9 === 0 && fx > L.bankEnd * cw) splash(fx, 3);
-  } else if (!big) {
-    // Snow drifting down from it
-    for (let i = 0; i < (L.narrow ? 1 : 2); i++) {
-      const fx = (x + o.w * (0.15 + Math.random() * 0.7)) / cw, fy = (y + o.h * (0.3 + Math.random() * 0.5)) / ch;
-      if (fy > 0) legend.snow.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 0.3, vy: 0.25 + Math.random() * 0.3, ph: Math.random() * 6 });
-    }
-  } else if (mid && n % 2 === 0 && cx > L.bankEnd * cw) {
-    // Its wings whip up the water as it skims over
-    L.ripples.push({ x: Math.round(cx / cw), y: L.waterRow + 1 + (n % 3), age: 0, life: 18, size: 1.4 });
-    if (n % 6 === 0) splash(cx + (Math.random() - 0.5) * o.w * 0.5, 4);
-  }
-  if (u >= 0.5 && !o.peaked) {
-    o.peaked = true;
+  // The water moves under it
+  if (box && box[1] + box[3] > L.waterY - 60 * L.k && n % 5 === 0 && mid > L.bankEnd * cw) L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1 + (n % 3), age: 0, life: 24, size: 2.2 });
+  if (n === VISITS[o.who].hit) {
     // Everyone notices
     if (!w.evolve) {
-      if (w.sleep && big) { w.sleep = false; say("WOOPER woke up!"); }
+      if (w.sleep && o.who === "lugia") { w.sleep = false; say("WOOPER woke up!"); }
       if (!w.sleep) { w.hop = 1; emote(w, "!", 22); }
     }
     if (q.dive == null) emote(q, "!", 20);
     if (o.who === "suicune") {
-      say("SUICUNE skimmed over the water like the north wind!");
-    } else if (big) {
-      say("LUGIA skimmed the pond and whipped up the water!");
+      say("SUICUNE cleared the pond with a touch!"); sfx("shiny");
+      if (L.showLapras) emote(lp, "♪", 26);
+    } else if (o.who === "lugia") {
+      say("LUGIA used AEROBLAST!"); sfx("mega");
       if (q.dive == null && !L.together) { q.dive = 0; q.act = null; sayIdle("QUAGSIRE ducked under the water!"); }
       if (L.showLapras) { emote(lp, "!", 20); lp.byV = 3 * L.k; }
       // The gust sends the other birds tumbling
-      for (const b of [L.gull, L.altaria, L.swablu]) if (!b.perch && !b.on) { b.vx = (b.vx || 0) + (b.x < cx ? -4 : 4) * L.k; b.vy = (b.vy || 0) - 2.5 * L.k; }
+      for (const b of [L.gull, L.altaria, L.swablu]) if (!b.perch && !b.on) { b.vx = (b.vx || 0) + (b.x < mid ? -4 : 4) * L.k; b.vy = (b.vy || 0) - 2.5 * L.k; }
       if (!L.swablu.perch && !L.swablu.on) emote(L.swablu, "!", 18);
     } else {
       legend.ice = ICE_T;
-      say("ARTICUNO used ICY WIND! The pond froze over!");
+      say("ARTICUNO used ICY WIND! The pond froze over!"); sfx("shiny");
       if (L.showLapras) { emote(lp, "♪", 26); sayIdle("LAPRAS seems to like the cold."); }
     }
   }
   if (n >= o.dur) {
-    say(big ? "LUGIA vanished into the clouds." : o.who === "suicune" ? "SUICUNE dashed away." : "ARTICUNO flew away.");
-    legend.on = null;
-    legend.wait = LEGEND_WAIT();
+    say(o.who === "lugia" ? "LUGIA vanished into the clouds." : o.who === "suicune" ? "SUICUNE left with the wind." : "ARTICUNO flew away.");
+    endLegend();
   }
 }
-// ARTICUNO's snow, and the ice it leaves on the pond until it melts
+function endLegend() {
+  if (!legend.on) return;
+  stage.stop(); legend.on = null; legend.box = null; legend.wait = LEGEND_WAIT();
+}
+// The ice ARTICUNO leaves on the pond until it melts
 /* ---------- PELIPPER brings the resume ---------- */
 // Clicking Resume on this page sends PELIPPER over the pond with it: it drops a letter on the
 // bank, and clicking the letter opens the resume in a new tab. Another Resume click while it's
@@ -2712,14 +2672,7 @@ function breakOnBank(s) {
   say(asleep ? "WOOPER woke up soaking wet!" : "WOOPER got soaked!");
 }
 
-function drawLegendSky() {
-  const [x0, y0, x1, y1] = L.introBox;
-  const clear = (x, y) => !(x >= x0 && x <= x1 && y >= y0 && y <= y1);
-  legend.snow = legend.snow.filter((f) => f.y < L.waterRow && f.x > 0 && f.x < cols);
-  for (const f of legend.snow) {
-    f.ph += 0.15; f.y += f.vy; f.x += f.vx + Math.sin(f.ph) * 0.15;
-    if (clear(f.x, f.y)) put(f.x, f.y, f.vy > 0.42 ? "*" : ".", INK.white);
-  }
+function drawIce() {
   if (legend.ice <= 0) return;
   // Melting from the edges in for the last few seconds
   const left = --legend.ice / 70;
@@ -3485,6 +3438,7 @@ function meet(key) {
     say(`${name}'s data was added to the POKéDEX! (${n} of ${DEX.length} seen)`);
     if (n === DEX.length) say("The POKéDEX for this pond is complete!");
   }
+  hurt(key);
   const before = level(key);
   save.xp[key] = (save.xp[key] || 0) + 1;
   const after = level(key);
@@ -3518,25 +3472,16 @@ function evolve(w) {
 }
 
 function updateTag() {
-  if (!tagEl) return;
+  if (!tag) return;
   let found = null, box = null;
   if (pointer.active && pointer.fine && !grip) {
-    if (legend.on && hit(legend.box, pointer)) { found = legend.on.who; box = legend.box; }
-    else for (const key of ["swablu", "gull", "altaria", "wooper", "lapras", "quag"]) {
+    // (a legendary has its card up already)
+    if (!legend.on || !hit(legend.box, pointer)) for (const key of ["swablu", "gull", "altaria", "wooper", "lapras", "quag"]) {
       if (hit(L[key].box, pointer)) { found = key; box = L[key].box; break; }
     }
   }
-  if (!found) { tagEl.hidden = true; return; }
-  const name = STATS[found][0] + (isShiny(found) ? " ★" : "");
-  if (tagName.textContent !== name) tagName.textContent = name;
-  const lvText = "Lv." + level(found);
-  if (tagLv.textContent !== lvText) tagLv.textContent = lvText;
-  tagBar.style.width = "100%";
-  tagBar.removeAttribute("data-low");
-  const tw = tagEl.offsetWidth || 184;
-  tagEl.style.left = Math.max(8, Math.min(W - tw - 8, box[0] + box[2] / 2 - tw / 2)) + "px";
-  tagEl.style.top = Math.max(8, box[1] - 58) + "px";
-  tagEl.hidden = false;
+  if (!found) { tag.hide(); return; }
+  tag.show({ key: found, name: STATS[found][0], lv: level(found), shiny: isShiny(found), xp: ((save.xp[found] || 0) % 3) / 3 }, box, W, [L.introBox[0] * cw, L.introBox[1] * ch, L.introBox[2] * cw, L.introBox[3] * ch]);
 }
 
 /* ---------- The Mega Stone over the water: clicking it (or, now and then, luck) turns ALTARIA
@@ -3688,7 +3633,7 @@ function update() {
   drawBolt();
   drawSeason();
   drawPrints();
-  drawLegendSky();
+  drawIce();
   baseChars.set(chars); baseInks.set(inks); baseRgb.set(rgb);
   drawnBefore = drawn; drawn = [];
   paintActors();
@@ -3834,6 +3779,7 @@ function loop(now) {
   lastPaint = now;
   const t0 = performance.now();
   compose(acc / TICK_MS); render();
+  if (legend.on) legend.box = stage.draw(legend.on.n + acc / TICK_MS, legend.on.blink > 0);
   const took = performance.now() - t0;
   frameMs += (took - frameMs) * 0.05;
   timed.ms += took; timed.n++;
@@ -3931,8 +3877,9 @@ function poke(e) {
   if (fish && fish.state === "bite") { tapGlint(fish.x, L.waterY); hook(); if (!running) frame(); return; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   if (legend.on && hit(legend.box, p)) {
-    if (legend.on.who === "suicune" && !dexBusy) { dexBusy = true; dexEntry(245).then((t) => { dexBusy = false; say("SUICUNE: " + t, true); }); }
-    else say(legend.on.who === "lugia" ? "LUGIA let out a mighty cry!" : "ARTICUNO is too high up to reach.", true);
+    const who = legend.on.who;
+    stage.card.hit(); sfx("cry", who);
+    if (!dexBusy) { dexBusy = true; dexEntry({ suicune: 245, lugia: 249, articuno: 144 }[who]).then((t) => { dexBusy = false; if (t) say(STATS[who][0] + ": " + t, true); }); }
   }
   else if (hit(L.wooper.box, p)) {
     if (L.wooper.evolve) return;

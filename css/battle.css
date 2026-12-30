@@ -1,0 +1,76 @@
+/* The battle box over a Pokémon (js/tag.js), and a legendary's visit (js/legends.js) */
+.types { display: flex; flex-wrap: wrap; gap: 0.28rem; }
+.types i { padding: 0.06rem 0.42rem 0.08rem; font: 700 0.66rem/1.35 var(--mono); color: #fff; background: var(--type); border-radius: 3px; corner-shape: notch; box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.28), inset 0 -1.5px 0 rgb(0 0 0 / 0.25); }
+.hp { display: flex; align-items: center; height: 0.95rem; padding: 2px 2px 2px 0; background: #2b3138; border-radius: 4px; corner-shape: notch; }
+.hp b { padding: 0 0.38rem; font: 800 0.64rem/1 var(--mono); color: #ffc94f; }
+.hp span { position: relative; flex: 1; height: 100%; background: #525b63; border-radius: 2px; overflow: hidden; }
+.hp em { display: block; height: 100%; background: linear-gradient(#a5f59a 0 28%, #46cf5e 28% 68%, #2ba348 68%); transition: width 0.45s steps(9); }
+.hp em[data-hp="low"] { background: linear-gradient(#ffeaa0 0 28%, #f7c133 28% 68%, #cf9310 68%); }
+.hp em[data-hp="red"] { background: linear-gradient(#ffb4a4 0 28%, #ee5545 28% 68%, #b9332a 68%); }
+/* (ten notches along it) */
+.hp span::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), rgb(20 28 34 / 0.55) calc(10% - 1.5px) 10%); }
+
+.tag {
+  position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; width: 13.4rem;
+  display: grid; gap: 0.34rem; padding: 0.55rem 0.75rem 0.55rem;
+  font-family: var(--mono); font-size: 0.86rem; line-height: 1.2; color: var(--text);
+  background: color-mix(in oklab, var(--bg) 96%, transparent); border: 3px solid var(--text); border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px color-mix(in oklab, var(--ink-wooper) 70%, transparent);
+  pointer-events: none;
+}
+.tag[hidden] { display: none; }
+.tag p { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin: 0; }
+.tag p b { font-weight: 800; white-space: nowrap; }
+.tag p span { font-size: 0.78rem; font-weight: 700; }
+.tag__foot { display: flex; align-items: center; gap: 0.6rem; }
+.tag__foot span { font-size: 0.74rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xp { flex: 1; height: 5px; background: color-mix(in oklab, var(--text) 24%, transparent); border-radius: 2px; overflow: hidden; }
+.xp em { display: block; height: 100%; background: #3f9be8; transition: width 0.4s steps(6); }
+.vale .tag { z-index: 3; }
+/* the little pointer down (or up) at whoever it's about */
+.tag::before, .tag::after { content: ""; position: absolute; left: var(--tip, 50%); translate: -50% 0; border: 9px solid transparent; border-bottom: 0; top: calc(100% + 3px); border-top: 10px solid var(--text); }
+.tag::after { border-width: 5px; border-bottom: 0; border-top: 6px solid var(--bg); top: calc(100% + 1px); }
+.tag.is-under::before, .tag.is-under::after { top: auto; bottom: calc(100% + 3px); rotate: 180deg; }
+.tag.is-under::after { bottom: calc(100% + 1px); }
+
+/* ---------- A legendary ---------- */
+.legend { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.legend[hidden] { display: none; }
+.legend__sky { position: absolute; inset: 0; opacity: 0; }
+.legend[data-who="articuno"] .legend__sky { background: linear-gradient(rgb(9 38 84 / 0.86), rgb(40 112 168 / 0.62) 46%, rgb(170 226 246 / 0.5) 74%, rgb(16 78 124 / 0.55)); }
+.legend[data-who="lugia"] .legend__sky { background: linear-gradient(rgb(12 14 38 / 0.9), rgb(46 52 104 / 0.72) 46%, rgb(96 118 178 / 0.5) 74%, rgb(8 26 66 / 0.72)); }
+.legend[data-who="suicune"] .legend__sky { background: linear-gradient(rgb(22 24 84 / 0.86), rgb(74 58 140 / 0.6) 42%, rgb(82 206 206 / 0.45) 74%, rgb(10 84 112 / 0.6)); }
+.legend__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.legend__card {
+  position: absolute; z-index: 2; right: 1.5rem; top: 5.4rem; box-sizing: border-box; width: min(23rem, 100% - 2rem);
+  display: grid; gap: 0.5rem; padding: 0.85rem 1.15rem 1.05rem; pointer-events: none;
+  font-family: var(--mono); color: #f3fbff; background: #0b1b2ff2; border: 3px solid var(--lit); border-radius: 10px; corner-shape: notch;
+  box-shadow: inset 0 0 0 3px #0b1b2f, inset 0 0 0 4.5px color-mix(in oklab, var(--lit) 45%, #0b1b2f);
+  opacity: 0; translate: 0 -1.2rem; transition: opacity 0.25s, translate 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.legend__card.is-on { opacity: 1; translate: 0 0; }
+.legend__card[data-who="articuno"] { --lit: #9be4ff; }
+.legend__card[data-who="lugia"] { --lit: #c9d0ff; }
+.legend__card[data-who="suicune"] { --lit: #8ff0e2; }
+.legend__card[data-who="kyogre"] { --lit: #7fb8ff; }
+.legend__card[data-who="regis"] { --lit: #ffce7a; }
+.legend__card small { font-size: 0.76rem; font-weight: 700; color: var(--lit); }
+.legend__card p { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.legend__card p b { font: 400 2.5rem/1 var(--serif-display); letter-spacing: -0.02em; }
+.legend__card p span { font-size: 0.95rem; font-weight: 700; }
+.legend__card .hp { height: 1.1rem; margin-top: 0.15rem; }
+.legend__card .hp em { transition: width 1.1s steps(20); }
+@media (max-width: 760px) {
+  /* (a strip along the bottom, over the page's small print, clear of the legendary) */
+  .legend__card { z-index: 6; left: 1rem; right: 1rem; top: auto; bottom: 0.45rem; width: auto; grid-template-columns: auto 1fr; align-items: center; gap: 0.7rem; padding: 0.6rem 0.9rem; }
+  .legend__card small, .legend__card .types { display: none; }
+  .legend__card p { gap: 0.5rem; }
+  .legend__card p b { font-size: 1.35rem; }
+  .legend__card p span { font-size: 0.8rem; }
+  .legend__card .hp { margin: 0; }
+  .hero:has(> .legend__card.is-on) > .hero__foot { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .legend__card { transition: none; } .hp em, .xp em, .legend__card .hp em { transition: none; } }
+/* (the page's own small type, light while the sky's dark) */
+:root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .nav > :is(div:first-child, .nav__pages), :root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .hero__foot { --text: #ffffff; --muted: #eaf4fb; --link: #ffffff; color: #ffffff; }
+:root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .hero__foot { text-shadow: 0 1px 3px #0a2238; }

@@ -45,7 +45,7 @@
 /* What steps aside while you're away from the pond */
 .hero .intro, .hero .hero__foot, .hero .textbox { transition: opacity 0.35s, translate 0.35s, visibility 0s; }
 :root:is([data-side="moving"], [data-side="vale"]) .hero :is(.intro, .textbox:not(.vale__say)), :root[data-side="moving"] .hero .hero__foot { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
-:root[data-side="vale"] .hero :is([data-weather], .tag) { display: none; }
+:root[data-side="vale"] .hero :is([data-weather], [data-tag], .legend, .legend__card) { display: none; }
 .hero > .nav, .hero > .hero__foot { z-index: 5; }
 :root[data-side="vale"] .hero > .nav.nav, :root[data-side="moving"][data-walk="vale"] .hero > .nav.nav, :root[data-side="vale"] .hero > .hero__foot.hero__foot { --text: #0f1b23; --muted: #182833; --link: #182833; --bg: #ecdfcf; color: var(--text); }
 :root[data-side="moving"][data-walk="wood"] .hero > .nav.nav { --text: #fff6e6; --muted: #f6e8d2; --link: #fff6e6; --bg: #14262b; }

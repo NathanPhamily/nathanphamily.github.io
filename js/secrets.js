@@ -29,7 +29,7 @@ const OPEN = 46; // (how long finding one takes, from the flare to the item fadi
 
 const RISE = 190; // (the whirlpool's whole scene)
 
-export function createSecrets(G, { say, sfx, burst, light, redraw, calm, shake, shock, scare, shoals, bg, shiny, wall }) {
+export function createSecrets(G, { say, sfx, card, burst, light, redraw, calm, shake, shock, scare, shoals, bg, shiny, wall }) {
   let H = 1, k = 1, tick = 0, top = 0;
   const gate = { n: wants("regi") != null ? 0 : -1, relicanth: false, wailord: false, seen: false, told: false, box: null, x: 0, y: 0 };
   const balls = ITEMS.map((item) => ({ item, x: 0, wy: 0, n: -1, done: false, box: null }));
@@ -192,8 +192,9 @@ export function createSecrets(G, { say, sfx, burst, light, redraw, calm, shake, 
     if (n > 20 && n < 108 && n % 2) shake(1.5 + p * 2.5);
     if (n % 2 === 0 && n < 160) burst([x + (Math.random() - 0.5) * G.W * 0.3, y + G.H * 0.2, 1, 1], 1, top);
     if (n === 50) say("Something huge is coming up from below!", 3500);
-    if (n === 96) { sfx("cry", "lugia"); say("LUGIA rose out of the whirlpool!", 4000); shake(18); shock(x, y, 18); }
+    if (n === 96) { sfx("cry", "lugia"); say("LUGIA rose out of the whirlpool!", 4000); card("lugia", "LUGIA", 70, "Guardian of the sea"); shake(18); shock(x, y, 18); }
     if (n === 116) { say("LUGIA used AEROBLAST!", 3500); sfx("mega"); shake(10); }
+    if (n === 175) card();
     if (n === 162) say("LUGIA swam up toward the light.", 4000);
     if (n >= RISE) { pool.n = -1; pool.wait = 1500; pool.body = null; shoals.swirl(null); }
   }
