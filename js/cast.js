@@ -5,6 +5,8 @@
 // out of the artwork once, then redrawn every frame turned about their joints, the
 // way overworld models in the games idle, walk and wave.
 
+import { turner } from "./shiny.js";
+
 const sin = Math.sin;
 
 // One wingbeat over a phase of 2π: +1 is wings up, -1 is wings down. The downstroke is
@@ -138,7 +140,6 @@ const arc = (cx, cy, rx, ry, a0, a1) => Array.from({ length: 13 }, (_, i) => {
 
 /* ---------- Wooper: gills sway, tail wags, little feet step ---------- */
 export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
-  shinyHue: 130, shinyRange: [165, 232],
   eyes: [[206, 83, 13, "head"], [316, 93, 13, "head"]],
   parts: [
     part("tail", "back", [172, 275], [[0, 195], [130, 195], [176, 255], [176, 292], [140, 302], [0, 318]]),
@@ -174,7 +175,6 @@ export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
 /* ---------- Quagsire: arm hangs at rest; it waves, scratches its head, stretches ---------- */
 // (the hanging arm is a mirrored copy of the other one; the raised arm swings up in its place)
 const quagsire = () => sprite("quagsire.png", [55, 22, 418, 452], {
-  shinyHue: 115,
   wet: 300, pad: 100,
   parts: [
     part("rest", "front", [145, 200], [[124, 200], [162, 188], [175, 200], [190, 225], [205, 250], [218, 280], [221, 300], [218, 318], [200, 323], [160, 327], [146, 316], [138, 280], [130, 240], [124, 212]],
@@ -200,7 +200,6 @@ export const EVOLVED = quagsire();
 
 /* ---------- Lapras: swims with a swaying neck, nods its head ---------- */
 export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
-  shinyHue: 65,
   wet: 330, lift: 0.1,
   eyes: [[205, 77, 9, "head"]],
   parts: [
@@ -218,7 +217,6 @@ export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
 
 /* ---------- Swablu: cotton wings flap slowly, head plumes bounce ---------- */
 export const SWABLU = sprite("swablu.png", [22, 108, 453, 366], {
-  shinyHue: -150,
   pad: 24,
   eyes: [[187, 128, 8]],
   parts: [
@@ -242,7 +240,6 @@ export const SWABLU = sprite("swablu.png", [22, 108, 453, 366], {
 
 /* ---------- Wingull: long glides, then a few strong wingbeats ---------- */
 export const WINGULL = sprite("wingull.png", [22, 86, 453, 388], {
-  shinyHue: -35,
   pad: 60,
   parts: [
     part("wingUp", "back", [140, 122], [[0, 0], [95, 0], [155, 100], [148, 118], [133, 132], [45, 78], [0, 50]]),
@@ -263,7 +260,6 @@ export const WINGULL = sprite("wingull.png", [22, 86, 453, 388], {
 
 /* ---------- Altaria: slow, deep beats of its cloud wings, then long soaring glides ---------- */
 export const ALTARIA = sprite("altaria.png", [40, 18, 436, 458], {
-  shinyHue: -160,
   art: true, pad: 30,
   eyes: [[175, 152, 7, "head"], [204, 155, 7, "head"]],
   parts: [
@@ -298,7 +294,6 @@ export const ALTARIA = sprite("altaria.png", [40, 18, 436, 458], {
 // Articuno: wide, slow wingbeats from its raised-wing pose
 export const ARTICUNO = sprite("articuno.png", [0, 0, 475, 475], {
   pad: 90,
-  shinyHue: -28,
   parts: [
     part("wingB", "back", [135, 212], [[40, 15], [100, 15], [132, 60], [134, 130], [130, 186], [142, 204], [140, 222], [112, 234], [88, 228], [45, 182], [40, 100]]),
     part("wingF", "front", [212, 208], [[235, 22], [392, 20], [395, 110], [345, 188], [320, 210], [290, 222], [240, 220], [198, 214], [198, 198], [218, 184], [232, 150], [236, 100]]),
@@ -313,7 +308,6 @@ export const ARTICUNO = sprite("articuno.png", [0, 0, 475, 475], {
 export const LUGIA = sprite("lugia.png", [0, 40, 475, 430], {
   art: true,
   pad: 90,
-  shinyHue: 125, shinyRange: [190, 260],
   parts: [
     part("wingB", "back", [300, 215], [[330, 62], [420, 62], [446, 120], [442, 200], [415, 234], [350, 232], [300, 228], [288, 206], [300, 190], [318, 176], [322, 120]]),
     part("wingF", "front", [210, 282], [[18, 215], [70, 214], [108, 226], [118, 252], [150, 260], [190, 265], [220, 275], [220, 295], [185, 305], [150, 322], [112, 342], [100, 356], [55, 352], [18, 332]]),
@@ -330,7 +324,7 @@ export const LUGIA = sprite("lugia.png", [0, 40, 475, 430], {
 // HORSEA: its back fin flutters fast, the way a seahorse's does, and it sways above the curl of
 // its tail, leaning in when it darts ahead (rig in the artwork's own pixels)
 export const HORSEA = sprite("horsea.png", [30, 20, 440, 450], {
-  shinyHue: -24, shinyRange: [165, 240], shinySat: 0.72, art: true,
+  art: true,
   parts: [
     part("fin", "back", [298, 250], [[300, 236], [318, 214], [352, 196], [372, 188], [420, 190], [434, 212], [432, 234], [416, 260], [398, 278], [370, 290], [338, 290], [312, 278], [298, 262]]),
   ],
@@ -342,7 +336,7 @@ export const HORSEA = sprite("horsea.png", [30, 20, 440, 450], {
     };
   },
 });
-export const CHINCHOU = sprite("chinchou.png", [15, 60, 445, 415], { lift: 0.22, lures: [[47, 188], [408, 296]], shinyHue: 38, shinyRange: [20, 100] });
+export const CHINCHOU = sprite("chinchou.png", [15, 60, 445, 415], { lift: 0.22, lures: [[47, 188], [408, 296]] });
 export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { art:true,pad:62,
   parts:[
     part("farWing","back",[127,270],[[10,210],[110,235],[143,282],[184,311],[0,324]],{patch:[[[114,245],[162,271],[175,307],[127,283]],[153,263]]}),
@@ -350,8 +344,8 @@ export const MANTINE = sprite("mantine.png", [15, 110, 460, 345], { art:true,pad
     part("tail","back",[292,306],[[294,297],[335,312],[365,315],[459,283],[465,370],[290,365]],{patch:[[[288,301],[303,299],[304,310],[289,311]],[281,301]]})
   ],
   pose({t}){return {farWing:{r:-.26*sin(t*.18)},nearWing:{r:.32*sin(t*.18-.38)},tail:{r:.21*sin(t*.18-1.3)}}},
-  shinyHue: 0, shinyRange: [180, 300], shinyLift: 0.22, shinySat: 2 });
-export const WAILMER = sprite("wailmer.png", [15, 105, 465, 395], { shinyHue: 70, shinyRange: [165, 240], shinyLift: 0.28 });
+});
+export const WAILMER = sprite("wailmer.png", [15, 105, 465, 395]);
 // Down in the abyss (both face left too): LANTURN's two lures, and WAILORD's eye
 export const LANTURN = sprite("lanturn.png", [18, 106, 456, 367], { art:true,pad:22,
   parts:[part("tail","back",[387,264],[[378,244],[391,161],[455,134],[463,343],[385,339],[376,275]],{patch:[[[372,244],[394,254],[395,274],[374,282]],[360,260]]})],
@@ -436,13 +430,13 @@ export const BRAVIARY = sprite("braviary.png", [16, 35, 460, 440], { art: true, 
 export const PELIPPER = sprite("pelipper.png", [27, 22, 447, 453]);
 // What can be fished out of the pond (all face left; shiny colors measured from the official
 // shiny artwork: a gold MAGIKARP, a purple REMORAID, a purple FEEBAS)
-export const MAGIKARP = sprite("magikarp.png", [34, 12, 440, 462], { shinyHue: 32, shinyRange: [0, 22] });
-export const REMORAID = sprite("remoraid.png", [51, 12, 423, 462], { shinyHue: 125, shinyRange: [120, 185] });
-export const FEEBAS = sprite("feebas.png", [69, 12, 405, 462], { shinyHue: 245, shinyRange: [22, 55] });
+export const MAGIKARP = sprite("magikarp.png", [34, 12, 440, 462]);
+export const REMORAID = sprite("remoraid.png", [51, 12, 423, 462]);
+export const FEEBAS = sprite("feebas.png", [69, 12, 405, 462]);
 
 // What the ones in the dive grow into, and the Mega Evolutions (all face left). Mega Evolved
 // they're puppets of one piece: the scene's light and movement do the rest
-export const GYARADOS = sprite("gyarados.png", [60, 22, 414, 453], { shinyHue: 155, shinyRange: [170, 235] });
+export const GYARADOS = sprite("gyarados.png", [60, 22, 414, 453]);
 export const SEADRA = sprite("seadra.png", [22, 51, 453, 424]);
 export const KINGDRA = sprite("kingdra.png", [43, 22, 432, 453]);
 export const MILOTIC = sprite("milotic.png", [30, 22, 445, 453]);
@@ -450,7 +444,7 @@ export const OCTILLERY = sprite("octillery.png", [22, 53, 453, 421]);
 export const HUNTAIL = sprite("huntail.png", [22, 62, 453, 413]);
 export const GOREBYSS = sprite("gorebyss.png", [22, 75, 453, 399]);
 export const SHARPEDO = sprite("sharpedo.png", [61, 22, 414, 453], { lift: 0.08 });
-export const MEGA_GYARADOS = sprite("gyarados-mega.png", [23, 45, 453, 430], { lift: 0.08, shinyHue: 155, shinyRange: [170, 235] });
+export const MEGA_GYARADOS = sprite("gyarados-mega.png", [23, 45, 453, 430], { lift: 0.08 });
 export const MEGA_SHARPEDO = sprite("sharpedo-mega.png", [17, 5, 459, 469]);
 export const MEGA_ALTARIA = sprite("altaria-mega.png", [32, 6, 444, 469], { pad: 12 });
 export const PRIMAL_KYOGRE = sprite("kyogre-primal.png", [5, 59, 469, 417], { lift: 0.12, marks: [[95, 115], [269, 260], [153, 199], [293, 57], [373, 105]] });
@@ -626,49 +620,33 @@ function rig(d) {
   d.sg = d.scratch.getContext("2d", { willReadFrequently: true });
 }
 
-// Shiny colors: a copy of the art with its hues turned (grays and whites stay put), made
-// the first time a shiny one shows up
-function turnHue(r, g, b, deg, range = [0, 360], lift = 0, sat = 1) {
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let l = (max + min) / 510;
-  if (max === min) return [r, g, b];
-  const d = (max - min) / 255;
-  let s = d / (1 - Math.abs(2 * l - 1));
-  let h = max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
-  h = ((h * 60) % 360 + 360) % 360;
-  // (only the body color turns: blues by default, so mouths, cheeks and gills keep theirs)
-  if (h < range[0] || h > range[1]) return [r, g, b];
-  h = (((h + deg) % 360) + 360) % 360;
-  // (some shinies are paler or brighter too; the dark outlines stay dark)
-  if (lift || sat !== 1) {
-    l = Math.min(0.92, l + lift * Math.min(1, Math.max(0, (l - 0.12) / 0.2)));
-    s = Math.min(1, s * sat);
-  }
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
-  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
-}
-function shinyCopy(src, deg, range, lift, sat) {
+// Shiny colors: a copy of the art in them (js/shiny.js), made the first time a shiny one shows up
+function shinyCopy(src, turn) {
   const c = canvasOf(src.width, src.height), g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(src, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height), px = img.data;
-  for (let i = 0; i < px.length; i += 4) {
-    if (!px[i + 3]) continue;
-    const [r, gg, b] = turnHue(px[i], px[i + 1], px[i + 2], deg, range, lift, sat);
-    px[i] = r; px[i + 1] = gg; px[i + 2] = b;
-  }
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3]) [px[i], px[i + 1], px[i + 2]] = turn(px[i], px[i + 1], px[i + 2]);
   g.putImageData(img, 0, 0);
   return c;
 }
 export function makeShiny(d) {
-  if (d.shinyBase || d.shinyHue == null || !d.base) return;
-  const range = d.shinyRange || [165, 255], lift = d.shinyLift || 0, sat = d.shinySat || 1;
-  d.shinyBase = shinyCopy(d.base, d.shinyHue, range, lift, sat);
-  for (const p of d.parts) if (p.canvas) p.shinyCanvas = shinyCopy(p.canvas, d.shinyHue, range, lift, sat);
-  d.shinySkin = d.skin.map((c) => {
-    const [r, g, b] = c.match(/\d+/g).map(Number);
-    return `rgb(${turnHue(r, g, b, d.shinyHue, range, lift, sat).join(",")})`;
-  });
+  if (d.recolor) return d.recolor(shinyCopy);
+  if (d.shinyBase || !d.base) return;
+  const turn = d.src && turner(d.src.match(/([\w-]+)\.png/)?.[1]);
+  if (!turn) return;
+  d.shinyBase = shinyCopy(d.base, turn);
+  for (const p of d.parts) if (p.canvas) p.shinyCanvas = shinyCopy(p.canvas, turn);
+  d.shinySkin = d.skin.map((c) => `rgb(${turn(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`);
+}
+// Whether this one's shiny, decided as it arrives. The pond's own six are decided there (`tamed`), and
+// the secret code or the terminal makes it everybody (`luck.all`)
+export const luck = { all: false };
+export const bodyOf = (d) => d.root || d;
+export function roll(d, odds = 1 / 12) {
+  d = bodyOf(d);
+  if (!d.tamed) d.shiny = luck.all || Math.random() < odds;
+  if (d.shiny) makeShiny(d);
+  return !!d.shiny;
 }
 
 // A body that swims: the art is drawn in slices along it (or, `up`, from its head down), each

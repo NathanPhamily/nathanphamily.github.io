@@ -7,7 +7,7 @@ import { foldable } from "./fold.js";
 import { createRise } from "./rise.js";
 
 const hero = document.querySelector(".hero"), pond = document.querySelector(".pond"), root = document.documentElement;
-const MS = 1900, CW = 3.6, CH = 7, calm = matchMedia("(prefers-reduced-motion: reduce)");
+const MS = 1900, calm = matchMedia("(prefers-reduced-motion: reduce)");
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), ease = (t) => { t = cl(t); return t * t * t * (t * (t * 6 - 15) + 10); };
 const rnd = (n) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
 const rgb = (c, k = 1) => `rgb(${c.map((v) => Math.round(v * k)).join(" ")})`;
@@ -15,79 +15,85 @@ const el = (tag, cls, more) => Object.assign(document.createElement(tag), { clas
 const FONT = '"JetBrains Mono", ui-monospace, monospace';
 
 /* ---------- The signposts ---------- */
+// Drawn in small flat pixels: a framed picture of where it goes, the name, and an arrow
+const PIX = 2;
 const ICON = {
-  peaks: [["...a....", "..aab.a.", ".aabbabb", "abbccbcc"], { a: [255, 200, 132], b: [232, 128, 82], c: [96, 74, 112] }],
-  lily: [["..wwfw..", ".wggwwww", "wgpgkwfw", "..wwww.."], { p: [250, 176, 196], g: [116, 184, 92], k: [70, 134, 76], w: [70, 156, 190], f: [196, 234, 236] }],
-  cloud: [["...ww...", ".wwwwww.", "wwwwwwww", ".ssssss."], { w: [250, 252, 255], s: [168, 198, 222] }],
-  star: [["...y....", ".yyyyy..", "..yyy..s", ".y...y.."], { y: [255, 224, 120], s: [226, 238, 255] }],
+  peaks: [["oooooooooooo", "oooowwoooooo", "ooowwwdooooo", "yyylwwddyywy", "yylllddddwwd", "yllllldddldd", "llllllddlldd", "gllglllgdddg", "ggggglgggggg", "gggggggggggg"], { o: "#f5a567", y: "#ffd18a", w: "#fff6e6", l: "#a9849c", d: "#6b5474", g: "#2f5a45" }],
+  lily: [["bbbbbbbbbbbb", "bbrrrbbbbbbb", "bbbbbbbppbbb", "rrbbbpwppwpb", "bbllllpyypbb", "blllllgppggb", "bgglbblgggkb", "bbkggggggkbb", "bbbbkkkkbbrr", "bbrrrbbbbbbb"], { b: "#3d8fb8", r: "#8fd4e8", l: "#a5d977", g: "#6fb757", k: "#3f7f4b", p: "#f79dba", w: "#ffe3ec", y: "#ffd76a" }],
+  cloud: [["ssssssssssss", "sssssswwsssp", "sssswwwwwsss", "sswwwwwwwwss", "swwwwwwwwwws", "wwwwwwwwwwww", "gwwwwwwwwwwg", "sggggggggggs", "ppssssssssss", "ssssssssppps"], { s: "#69b0e2", p: "#a5d4f0", w: "#ffffff", g: "#c3dcef" }],
+  star: [["nnnnnhhnnnnn", "nsnnnhynnnsn", "nnnnhhyynnnn", "hhhhhyyyyyyy", "nhhhyyyyyyon", "nnhhyyyyyonn", "nnnhyyyyonnn", "nnhhyooyyonn", "nnhoonnooonn", "snonnnnnnonn"], { n: "#2b3a68", s: "#a9bde8", h: "#fff3b8", y: "#ffd34f", o: "#e09a34" }],
 };
-const WOOD = [[140, 94, 58], [118, 77, 48], [112, 72, 45], [106, 67, 42], [98, 61, 39], [78, 47, 33]], DARK = [38, 24, 22];
-const WIDE = 33, SMALL = 18, ROWS = 6, POST = 7, TIP = [0, 2, 4, 4, 2, 0];
+const ARROW = { right: ["...1...", "...11..", "111111.", "1111111", "111111.", "...11..", "...1..."], down: ["..111..", "..111..", "..111..", "1111111", ".11111.", "..111..", "...1..."] };
+ARROW.left = ARROW.right.map((r) => [...r].reverse().join("")); ARROW.up = ARROW.down.slice().reverse();
+const WOOD = { edge: "#2a1914", lit: "#c98d58", face: "#9a6340", low: "#8a5637", shade: "#6d422c", grain: "#7c4b31", nail: "#e8c08a" };
+const POLE = ["#8f5f3e", "#74482f", "#74482f", "#55341f"];
 function cells(w, h) {
-  const c = el("canvas", ""), dpr = Math.min(2, devicePixelRatio || 1), g = c.getContext("2d");
-  c.width = Math.ceil(w * CW * dpr); c.height = Math.ceil(h * CH * dpr);
-  c.style.width = w * CW + "px"; c.style.height = h * CH + "px";
-  g.scale(dpr, dpr); g.font = `700 6px ${FONT}`; g.textBaseline = "top";
-  return [c, (x, y, w1, ch, ink) => {
-    if (w1) { g.fillStyle = rgb(w1); g.fillRect(x * CW, y * CH, CW + 0.4, CH + 0.4); }
-    if (ch) { g.fillStyle = rgb(ink); g.fillText(ch, x * CW, y * CH); }
-  }, g];
+  const c = el("canvas", ""), dpr = Math.min(2, Math.ceil(devicePixelRatio || 1)), g = c.getContext("2d");
+  c.width = w * PIX * dpr; c.height = h * PIX * dpr; c.style.width = w * PIX + "px"; c.style.height = h * PIX + "px"; g.scale(PIX * dpr, PIX * dpr);
+  return [c, (x, y, bw, bh, ink) => { g.fillStyle = ink; g.fillRect(x, y, bw, bh); }];
 }
-function sign(cls, text, label, icon, right, foot) {
+// Two planks side by side, `far(y)` cells along to the end of each row
+function board(box, w, h, far, flip) {
+  const row = (x, y, n, ink) => box(flip ? w - x - n : x, y, n, 1, ink), seam = Math.round(h * 0.76);
+  for (let y = 0; y < h; y++) { const end = far(y), n = Math.max(end, far(y - 1), far(y + 1)); row(y === 0 || y === h - 1 ? 1 : 0, y, (y === 0 || y === h - 1 ? end - 1 : n + 1), WOOD.edge); }
+  for (let y = 1; y < h - 1; y++) {
+    const n = far(y) - 1, own = y === 1 || y === seam + 1 ? WOOD.lit : y === h - 2 || y === seam - 1 ? WOOD.shade : y === seam ? WOOD.edge : y < seam ? WOOD.face : WOOD.low;
+    row(1, y, n, own);
+  }
+  // (a little grain)
+  for (const [x, y, n] of [[0.42, 0.26, 0.16], [0.7, 0.34, 0.12], [0.36, 0.62, 0.12], [0.6, 0.87, 0.18]]) row(Math.round(w * x), Math.round(h * y), Math.round(w * n), WOOD.grain);
+}
+function picture(box, icon, x, y) {
+  const [rows, inks] = ICON[icon]; box(x - 2, y - 2, 16, 14, WOOD.edge); box(x - 1, y - 1, 14, 12, WOOD.nail);
+  rows.forEach((r, j) => [...r].forEach((k, i) => box(x + i, y + j, 1, 1, inks[k])));
+}
+const point = (box, way, x, y) => { for (const [d, ink] of [[1, WOOD.edge], [0, "#ffd98a"]]) ARROW[way].forEach((r, j) => [...r].forEach((k, i) => k === "1" && box(x + i, y + j + d, 1, 1, ink))); };
+const arrowed = (way) => { const [c, box] = cells(7, 8); c.className = "side__arrow"; point(box, way, 0, 0); return c; };
+function button(cls, label) {
   const b = el("button", "side " + cls, { type: "button" });
   b.setAttribute("aria-label", label);
   b.addEventListener("pointerenter", (e) => { warm(); if (e.pointerType === "mouse") sfx("cursor"); });
   b.addEventListener("focus", warm);
-  // (on a phone the pond's is a short one, only the picture and the arrow, to keep off QUAGSIRE)
-  b.fit = () => { const small = !!(right || foot) && innerWidth < 520; if (b.small !== small) { b.small = small; b.classList.toggle("side--small", small); b.replaceChildren(carve(small ? SMALL : WIDE, text, icon, right, foot)); } };
-  b.fit();
   return b;
 }
-// A smaller one over it on the same post, for going up or down
-const FLAT = 5;
-function plank(cls, text, label, icon, arrow, wide) {
-  const b = el("button", "side side--plank " + cls, { type: "button" }); b.setAttribute("aria-label", label);
-  b.addEventListener("pointerenter", (e) => { warm(); if (e.pointerType === "mouse") sfx("cursor"); }); b.addEventListener("focus", warm);
-  b.fit = () => {
-    const small = innerWidth < 520; if (b.small === small) return; b.small = small; b.classList.toggle("side--small", small);
-    const COLS = small ? 15 : wide, [board, put, g] = cells(COLS + 1, FLAT + 3);
-    for (let y = FLAT; y < FLAT + 2; y++) for (let x = -1; x < 2; x++) put(Math.floor(COLS / 2) + x + 0.5, y + 0.5, [[112, 74, 48], [92, 59, 41], [66, 41, 33]][x + 1], x < 0 ? "[" : x > 0 ? "]" : "|", DARK);
-    g.fillStyle = rgb(DARK); g.fillRect(0.5 * CW - 1.6, 0.5 * CH - 1.6, COLS * CW + 3.2, FLAT * CH + 3.2);
-    for (let y = 0; y < FLAT; y++) for (let x = 0; x < COLS; x++) {
-      const r = rnd(x * 11 + y * 37), w = WOOD[y], side = x === 0 || x === COLS - 1, knot = (x === 1 || x === COLS - 2) && y === 0;
-      put(x + 0.5, y + 0.5, r > 0.86 ? w.map((v) => v * 1.1) : w, knot ? "o" : side ? "|" : y === 0 ? "-" : y === FLAT - 1 ? "_" : r < 0.16 ? "-" : "", w.map((v) => v * (y === 0 && !side ? 1.35 : 0.55)));
-    }
-    const [rows, inks] = ICON[icon]; rows.forEach((row, y) => [...row].forEach((k, x) => k !== "." && put(1.5 + x, y + 1, inks[k], "", null)));
-    const hung = el("span", "side__stand", { ariaHidden: "true" }), swing = el("span", "side__board"); swing.style.width = b.style.width = (COLS + 1) * CW + "px";
-    swing.append(board, el("span", "side__name", { textContent: text }), el("span", "side__arrow", { textContent: arrow })); hung.append(swing); b.replaceChildren(hung);
-  };
-  b.fit(); return b;
+function hang(b, wide, art, text, way, post) {
+  const hung = el("span", "side__stand"), swing = el("span", "side__board"); hung.setAttribute("aria-hidden", "true");
+  swing.style.width = b.style.width = wide * PIX + "px"; swing.append(art, el("span", "side__name", { textContent: text }), arrowed(way));
+  if (post) hung.append(post); hung.append(swing); b.replaceChildren(hung);
 }
-function carve(COLS, text, icon, right, foot) {
-  const [board, put, g] = cells(COLS + 1, ROWS + 1), X = (x) => (right ? x : COLS - 1 - x) + 0.5;
-  const ends = (y) => COLS - 5 + TIP[y];
-  // a dark edge right round it, then the planks
-  g.fillStyle = rgb(DARK);
-  for (let y = 0; y < ROWS; y++) { const a = X(right ? 0 : ends(y)), w = ends(y) + 1; g.fillRect(a * CW - 1.6, (y + 0.5) * CH - 1.6, w * CW + 3.2, CH + 3.2); }
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x <= ends(y); x++) {
-    const r = rnd(x * 7 + y * 31), edge = x === 0 || x === ends(y), knot = (x === 1 || x === ends(5)) && (y === 1 || y === 4);
-    const w = WOOD[y], tip = y < 3 ? (right ? "\\" : "/") : right ? "/" : "\\";
-    put(X(x), y + 0.5, r > 0.86 ? w.map((v) => v * 1.1) : w, knot ? "o" : x === 0 ? "|" : edge ? tip : y === 0 ? "-" : y === 5 ? "_" : r < 0.16 ? "-" : r > 0.93 ? "~" : "", w.map((v) => v * (y === 0 && !edge ? 1.35 : 0.55)));
+// (on a phone they're short ones, only the picture and the arrow, to keep off QUAGSIRE)
+function fits(b, make, always) { b.fit = () => { const small = !always && innerWidth < 520; if (b.small !== small) { b.small = small; b.classList.toggle("side--small", small); make(small); } }; b.fit(); return b; }
+function sign(cls, text, label, icon, right, foot) {
+  const b = button(cls, label), H = 23;
+  return fits(b, (small) => {
+    const w = small ? 34 : 61, [art, box] = cells(w, H + 1), mid = (H - 1) / 2;
+    board(box, w, H, (y) => w - 2 - Math.round(Math.abs(Math.max(0, Math.min(H - 1, y)) - mid) * 0.62), !right);
+    picture(box, icon, right ? 4 : w - 17, 6);
+    hang(b, w, art, text, right ? "right" : "left", postOf(foot));
+  }, !(right || foot));
+}
+// A smaller one over it on the same post, for going up or down
+function plank(cls, text, label, icon, way, wide) {
+  const b = button("side--plank " + cls, label), H = 19;
+  return fits(b, (small) => {
+    const w = small ? 28 : wide, [art, box] = cells(w, H + 3), mid = w >> 1;
+    POLE.forEach((ink, i) => box(mid - 2 + i, H - 1, 1, 4, ink)); box(mid - 3, H - 1, 1, 4, WOOD.edge); box(mid + 2, H - 1, 1, 4, WOOD.edge);
+    board(box, w, H, () => w - 1, false); picture(box, icon, 4, 4);
+    hang(b, w, art, text, way);
+  });
+}
+// The post in its tuft of grass (or, up in the sky, of cloud)
+function postOf(foot) {
+  const W = 31, H = 25, [post, box] = cells(W, H), mid = 15;
+  box(mid - 3, 0, 6, H - 2, WOOD.edge); POLE.forEach((ink, i) => box(mid - 2 + i, 0, 1, H - 2, ink)); box(mid - 1, 9, 1, 4, POLE[3]); box(mid, 15, 1, 3, POLE[0]);
+  if (foot) {
+    const puff = (x, y, r, ink) => { for (let j = -r; j <= r; j++) { const n = Math.round(Math.sqrt(r * r - j * j)); if (y + j < H) box(x - n, y + j, n * 2 + 1, 1, ink); } };
+    for (const [ink, d] of [[foot[0], 0], [foot[1], -1], [foot[2], -2]]) for (const [x, y, r] of [[6, 24, 5], [14, 23, 6], [23, 24, 5]]) puff(x + (d ? -1 : 0), y - d - 1 + (d ? 0 : 1), r + (d === -2 ? -2 : d), rgb(ink));
+  } else {
+    for (const [i, ink] of ["#1d3a28", "#33603a", "#5b8f45"].entries()) for (let x = 2 + i * 2; x < W - 2 - i * 2; x++) { const n = Math.round((1 - Math.abs(x - mid) / 17) * (7 - i * 2) * (0.55 + 0.6 * rnd(x * 3 + i * 40))); box(x, H - n, 1, n, ink); }
+    for (const x of [6, 11, 20, 25]) box(x, H - 5 - (x % 3), 1, 2, "#a9c765");
   }
-  const [rows, inks] = ICON[icon], ix = right ? 2 : COLS - 11;
-  rows.forEach((row, y) => [...row].forEach((k, x) => k !== "." && put(ix + x + 0.5, y + 1.5, inks[k], "", null)));
-  // the post in its tuft of grass (or, up in the sky, of cloud)
-  const [post, set] = cells(17, POST), mid = 8;
-  for (let y = 0; y < POST; y++) for (let x = -1; x < 2; x++) set(mid + x, y, [[112, 74, 48], [92, 59, 41], [66, 41, 33]][x + 1], x < 0 ? "[" : x > 0 ? "]" : (y * 5) % 3 ? "|" : ":", DARK);
-  if (foot) for (let x = 0; x < 17; x++) for (let y = 0; y < 3; y++) { const r = Math.abs(x - mid) / 8.6, top = 3 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.72 + 0.28 * Math.abs(Math.sin(x * 0.72 + 0.4))); if (y < top) set(x, POST - 1 - y, foot[Math.min(2, y)], y + 1 >= top ? "~" : "", foot[0].map((v) => v * 0.8)); }
-  else for (let x = 0; x < 17; x++) {
-    const tall = Math.round((1 - Math.abs(x - mid) / 9) * 2.4 + rnd(x + 60) * 1.3);
-    for (let y = 0; y < tall; y++) { const top = y === tall - 1; if (rnd(x + y * 9) < 0.12) continue; set(x, POST - 1 - y, [[24, 46, 30], [38, 66, 36], [58, 88, 42], [84, 110, 50]][Math.min(3, y)], top ? "vw"[x % 2] : "\\|/"[x % 3], top ? [176, 184, 96] : [14, 28, 20]); }
-  }
-  const name = el("span", "side__name", { textContent: text }), arrow = el("span", "side__arrow", { textContent: right ? "→" : "←" }), swing = el("span", "side__board");
-  post.className = "side__post"; swing.append(board, name, arrow);
-  const hung = el("span", "side__stand"); hung.append(post, swing); hung.setAttribute("aria-hidden", "true");
-  return hung;
+  post.className = "side__post"; return post;
 }
 
 const vale = el("div", "vale"), world = el("div", "vale__world");
@@ -99,9 +105,9 @@ const valleyIntro = el("section", "vale__intro", { innerHTML:
 foldable(valleyIntro, "Last Light Valley box", "fold-valley");
 // (over each of them on its post, the way up; and in each sky a post of its own)
 const HAZE = [[150, 184, 212], [214, 230, 241], [253, 254, 254]], MIST = [[44, 53, 72], [68, 79, 101], [104, 117, 142]];
-const riseP = plank("side--rise", "Sky", "Fly up to the sky above the pond", "cloud", "↑", 19), riseV = plank("side--rise side--risev", "Sky", "Fly up to the sky above the mountains", "star", "↑", 19);
+const riseP = plank("side--rise", "Sky", "Fly up to the sky above the pond", "cloud", "up", 40), riseV = plank("side--rise side--risev", "Sky", "Fly up to the sky above the mountains", "star", "up", 40);
 const toStars = sign("side--stars", "Stars", "Fly right, to the sky above the mountains", "star", true, HAZE), toClouds = sign("side--clouds", "Clouds", "Fly left, to the sky above the pond", "cloud", false, MIST);
-const downP = plank("side--down side--downp", "Pond", "Go back down to the pond", "lily", "↓", 21), downV = plank("side--down side--downv", "Valley", "Go back down to the mountains", "peaks", "↓", 25);
+const downP = plank("side--down side--downp", "Pond", "Go back down to the pond", "lily", "down", 44), downV = plank("side--down side--downv", "Valley", "Go back down to the mountains", "peaks", "down", 52);
 const above = { day: [toStars, downP], night: [toClouds, downV] }, skyIntro = {};
 for (const [k, title, text] of [["day", "Cloudtop", "Click a Pokémon to see its moves, pick one up, or poke a cloud. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."], ["night", "Starlight Summit", "Click a Pokémon to see its moves, or click the sky to send a star falling. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."]]) {
   const box = skyIntro[k] = el("section", "vale__intro sky__intro sky__intro--" + k, { innerHTML: `<h2>${title}</h2><p>${text}</p>` });

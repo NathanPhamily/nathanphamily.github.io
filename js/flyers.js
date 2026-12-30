@@ -2,6 +2,7 @@
 // cast. Those painted standing with their wings shut fly on wings of drawn feathers, and stand as painted when
 // they land. st.fold: how far shut its wings are, 1 when it's down
 import { sprite, part, stroke } from "./cast.js";
+import { turner } from "./shiny.js";
 
 const { sin, PI } = Math;
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
@@ -35,14 +36,17 @@ function feathers(g, st, { len, c, line = "#1d1b26", sharp = 0.5, n = 6, tip }) 
 function flyer(name, crop, { wings, lean = 0, shut = [], ...rig }) {
   const [x0, y0] = crop, move = rig.move || (() => ({}));
   const def = sprite(name + ".png?v=2", crop, { dir: "sky", art: true, sweep: true, pad: 46, ...rig, pose(st) { const P = move(st, st.fold ?? 0); if ((st.fold ?? 0) < 0.6) for (const n of shut) P[n] = { hide: 1 }; return P; } });
+  // (a shiny one's feathers are in its own colours too)
+  const own = (c) => c.map((v) => `rgb(${turner(name)(...[1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16))).map(Math.round).join(" ")})`);
+  let bright = null; const plumes = () => (!def.shiny ? wings : (bright ||= { ...wings, c: own(wings.c), dim: own(wings.dim) }));
   const body = def.draw, one = (g, st, [x, y], way, look, open) => { g.save(); g.translate(x - x0, y - y0); g.scale(way * open, open); feathers(g, st, look); g.restore(); };
   def.draw = (g, st) => {
     const fold = st.fold ?? 0, open = 1 - cl(fold / 0.6), up = beat(st);
     g.save();
     const tip = (lean + 0.03 * up) * (1 - fold); if (tip) { g.translate(def.w / 2, def.h / 2); g.rotate(-tip); g.translate(-def.w / 2, -def.h / 2); }
-    if (wings && open > 0.05) one(g, st, wings.far, -1, { ...wings, c: wings.dim, len: wings.len * 0.92 }, open);
+    const W = wings && open > 0.05 && plumes(); if (W) one(g, st, W.far, -1, { ...W, c: W.dim, len: W.len * 0.92 }, open);
     body(g, st);
-    if (wings && open > 0.05) one(g, st, wings.near, 1, wings, open);
+    if (W) one(g, st, W.near, 1, W, open);
     g.restore();
   };
   return def;
@@ -207,5 +211,5 @@ export const FLYERS = { Togekiss: TOGEKISS, Taillow: TAILLOW, Starly: STARLY, Pi
 // One of the DREEPY from DRAGAPULT's launchers, for when it lets them go
 export const DREEPY = { w: 23, h: 31, parts: [], pad: 4, draw(g) {
   const pts = [[121, 58], [124, 53], [127, 46], [133, 46], [136, 53], [142, 56], [139, 66], [136, 73], [131, 77], [126, 72], [122, 64]].map(([x, y]) => [x - 119, y - 46]);
-  if (!DRAGAPULT.img.naturalWidth) return; g.save(); g.translate(11.5, 15); g.rotate(PI / 2.2); g.translate(-11.5, -15); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip(); g.drawImage(DRAGAPULT.img, 119, 46, 23, 31, 0, 0, 23, 31); g.restore();
+  if (!DRAGAPULT.img.naturalWidth) return; g.save(); g.translate(11.5, 15); g.rotate(PI / 2.2); g.translate(-11.5, -15); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip(); if (DRAGAPULT.shiny && DRAGAPULT.shinyBase) g.drawImage(DRAGAPULT.shinyBase, -107, -26); else g.drawImage(DRAGAPULT.img, 119, 46, 23, 31, 0, 0, 23, 31); g.restore();
 } };

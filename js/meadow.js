@@ -1,4 +1,5 @@
-import { WOOPER, BRAVIARY, loadCast } from "./cast.js";
+import { WOOPER, BRAVIARY, loadCast, roll, luck, bodyOf } from "./cast.js";
+import { turner } from "./shiny.js";
 import { sfx } from "./sound.js";
 import { createFx } from "./meadow-fx.js";
 import { createActs } from "./meadow-acts.js";
@@ -53,8 +54,16 @@ function cut(sheet, who, id) {
     runs.forEach((run, i) => legs.push([i ? round((runs[i - 1][1] + run[0]) / 2) : 0, i < runs.length - 1 ? round((run[1] + runs[i + 1][0]) / 2) : w]));
   }
   const neck = round(h * ({ 1: 0.5, 4: 0.36, 5: 0.34, 6: 0.3, 10: 0.42, 12: 0.4 }[id] || 0));
-  const def = { w, h, pad: who.wing ? 150 : 46, parts: [] };
-  const band = (ctx, x, y, bw, bh, dx = 0, dy = 0) => { if (bw > 0 && bh > 0) ctx.drawImage(surface, l + x, u + y, bw, bh, x + dx, y + dy, bw, bh + 0.6); };
+  const def = { w, h, pad: who.wing ? 150 : 46, parts: [] }, turn = turner(who.name.toLowerCase());
+  let glow = null; const inks = new Map();
+  def.recolor = (copy) => { if (turn) glow ||= copy(surface, turn); };
+  // (a colour that's drawn, not cut from the sheet, on a shiny one)
+  const ink = (c) => {
+    if (!def.shiny || !glow) return c;
+    if (!inks.has(c)) inks.set(c, `rgb(${turn(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))).map(round).join(" ")})`);
+    return inks.get(c);
+  };
+  const band = (ctx, x, y, bw, bh, dx = 0, dy = 0) => { if (bw > 0 && bh > 0) ctx.drawImage((def.shiny && glow) || surface, l + x, u + y, bw, bh, x + dx, y + dy, bw, bh + 0.6); };
   // A wing: long feathers fanned from the shoulder, folding as it comes up
   const wing = (ctx, beat, open, near) => {
     const { at, len, c } = who.wing, R = h * len * open;
@@ -64,7 +73,7 @@ function cut(sheet, who, id) {
       for (let i = n - 1; i >= 0; i--) {
         const k = i / (n - 1), q = -0.18 + k * (0.95 - beat * 0.3), L = R * size * (1 - k * 0.42);
         ctx.save(); ctx.rotate(q); ctx.beginPath(); ctx.moveTo(0, -R * 0.05); ctx.quadraticCurveTo(L * 0.6, -R * 0.13, L, 0); ctx.quadraticCurveTo(L * 0.6, R * 0.1, 0, R * 0.08); ctx.closePath();
-        ctx.fillStyle = near ? c[row] : c[max(0, row - 1)]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(38, 28, 36, 0.62)"; ctx.stroke(); ctx.restore();
+        ctx.fillStyle = ink(near ? c[row] : c[max(0, row - 1)]); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(38, 28, 36, 0.62)"; ctx.stroke(); ctx.restore();
       }
     }
     ctx.restore();
@@ -96,13 +105,13 @@ function cut(sheet, who, id) {
       const owl = id === 12;
       for (const ex of owl ? [0.255, 0.46] : [0.245, 0.62]) {
         const x = w * ex, y = h * 0.316;
-        ctx.fillStyle = owl ? "#856651" : "#f2e0c7"; ctx.fillRect(x - w * 0.066, y - h * 0.075, w * 0.132, h * 0.15);
+        ctx.fillStyle = ink(owl ? "#856651" : "#f2e0c7"); ctx.fillRect(x - w * 0.066, y - h * 0.075, w * 0.132, h * 0.15);
         ctx.fillStyle = "#412f30"; ctx.fillRect(x - w * 0.066, y, w * 0.132, h * 0.021);
       }
     }
     if (blink && LIDS[id]) for (const [ex, ey, rx, ry, c] of LIDS[id]) {
       const x = w * ex + (id === 9 ? w * (0.045 + effort * 0.03) * sin(phase * 1.5 - ey * 5) * (1 - ey * 0.55) : 0), y = h * ey;
-      ctx.beginPath(); ctx.ellipse(x, y, w * rx, h * ry, 0, 0, TAU); ctx.fillStyle = c; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y, w * rx, h * ry, 0, 0, TAU); ctx.fillStyle = ink(c); ctx.fill();
       ctx.beginPath(); ctx.ellipse(x, y, w * rx * 0.95, h * ry * 0.45, 0, 0.1, PI - 0.1); ctx.lineWidth = max(3.2, h * 0.02); ctx.strokeStyle = "#33262c"; ctx.stroke();
     }
     if (fly > 0.22 && who.wing) wing(ctx, beat, fly, true);
@@ -111,7 +120,7 @@ function cut(sheet, who, id) {
   return def;
 }
 // (the pond's own puppets, kept to what's above the water)
-const wade = (puppet) => Object.assign(Object.create(puppet), { draw(ctx, st) { ctx.save(); ctx.beginPath(); ctx.rect(-200, -300, puppet.w + 400, 300 + puppet.h * (st.visible ?? 1)); ctx.clip(); puppet.draw(ctx, st); ctx.restore(); } });
+const wade = (puppet) => Object.assign(Object.create(puppet), { root: puppet, draw(ctx, st) { ctx.save(); ctx.beginPath(); ctx.rect(-200, -300, puppet.w + 400, 300 + puppet.h * (st.visible ?? 1)); ctx.clip(); puppet.draw(ctx, st); ctx.restore(); } });
 
 const shuffled = (list) => { const a = list.slice(); for (let j = a.length - 1; j > 0; j--) { const k = floor(random() * (j + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
 
@@ -121,6 +130,7 @@ export function createMeadow(V, river) {
   const loaded = Promise.all([loadCast([WOOPER, BRAVIARY]), sheet.decode()]).then(() => {
     art[0] = wade(WOOPER); art[11] = wade(BRAVIARY);
     cast.forEach((who, id) => { if (who.tile != null) art[id] = cut(sheet, who, id); });
+    for (const m of [...residents, ...birds]) lucky(m);
   });
 
   // kind: on land, in the river, or up in the air. x and y are shares of the view, so a resize keeps
@@ -129,6 +139,14 @@ export function createMeadow(V, river) {
   let queue = shuffled(LAND);
   const residents = [slot(0, "land", 0.68, 0.8), slot(queue.shift(), "land", 0.24, 0.66), slot(queue.shift(), "land", 0.86, 0.68), slot(random() < 0.5 ? 9 : 10, "river", 0, 0.76)];
   const birds = [slot(11, "sky", 0.55, 0.3), slot(12, "sky", 0, 0)];
+  // Now and then one of them is shiny: it glints as it turns up, and every so often after that
+  let everyone = luck.all;
+  const isShiny = (m) => !!(art[m.id] && bodyOf(art[m.id]).shiny);
+  function lucky(m) { if (art[m.id] && roll(art[m.id])) m.glint = 60; }
+  function glints(dt) {
+    if (luck.all !== everyone) { everyone = luck.all; [...residents, ...birds].forEach(lucky); }
+    for (const m of guests) if (m.box && isShiny(m) && !m.leaving && (m.glint = (m.glint ?? 60) - dt) <= 0) { m.glint = 110 + random() * 120; play.glint(m.box[0] + m.box[2] * (0.25 + random() * 0.5), m.box[1] + m.box[3] * (0.2 + random() * 0.4)); if (!m.told) { m.told = true; sfx("shiny"); if (!everyone) V.say(`Whoa! A shiny ${cast[m.id].name.toUpperCase()}!`); } }
+  }
   let sky = [], guests = [], wait = 1500, going = null, lead = 300, pair = null, beside = null, was = 0, placed = false;
 
   const X = (u) => V.S.X(u) * G.cw;
@@ -350,6 +368,7 @@ export function createMeadow(V, river) {
       const side = random() < 0.5 ? -1 : 1, p = ground(m, side) || ground(m, 1) || [0.8, 0.8];
       m.x = side < 0 ? -0.15 : 1.15; m.y = side < 0 ? max(p[1], low(m) / G.H) : p[1]; m.to = p; m.dir = side < 0 ? 1 : -1;
     }
+    m.told = false; lucky(m);
     m.away = true; m.turn = null; m.leap = null; m.way = null; m.z = 0; m.wet = 0; m.fly = 0;
     describe();
   }
@@ -447,7 +466,7 @@ export function createMeadow(V, river) {
   const splash = (x, y, w, n = 10, up = 1) => { V.ring(x / G.cw, y / G.ch); fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.6, y, vx: (k - 0.5) * 4.5, vy: (-2 - r * 2.6) * up, g: 0.34, ch: "o.'"[i % 3], c: i % 2 ? "#e4f8ff" : "#8fcdf2", size: 9 + r * 6, life: 14 + r * 6, floor: y + 5 })); };
 
   function advance(dt) {
-    fx.advance(dt); play.fish(dt);
+    fx.advance(dt); play.fish(dt); glints(dt);
     const zoom = body(); fx.scale(clamp(zoom / 150, 0.6, 1.25));
     for (const m of guests) {
       const who = cast[m.id], def = art[m.id], span = zoom * (m.kind === "sky" ? 0.98 : deep(m.y)) * (m.kind === "river" ? 1.1 : m.id === 6 || m.id === 7 ? 0.86 : 1), k = span / max(def.w, def.h);
@@ -760,5 +779,5 @@ export function createMeadow(V, river) {
     else { y = clamp(y, G.H * 0.61, G.H * 0.9); if (signed(m, x, y)) { if (low(m) - y < edge(m) - x && low(m) < G.H * 0.92) y = low(m) + 1; else x = edge(m) + 1; } }
     m.x = clamp(x, m.w / 2, G.W - m.w / 2) / G.W; m.y = y / G.H; m.rest = 260;
   }
-  return { riders, away, pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, lv: (m) => cast[m.id].lv, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
+  return { riders, away, pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, lv: (m) => cast[m.id].lv, shiny: isShiny, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
 }

@@ -4,10 +4,10 @@
 // eggs back): it wobbles now and then, and clicking it (or opening its entry) makes it wobble,
 // crack and pop out, landing on the grass. A hatched baby can be picked up and carried
 // about the page; let go, it hops back to its spot.
-import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast } from "./cast.js";
+import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast, roll } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
-import { EGG } from "./nest.js?v=1245";
+import { EGG } from "./nest.js?v=1246";
 
 const KINDS = { pichu: PICHU, togepi: TOGEPI, azurill: AZURILL, cleffa: CLEFFA };
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -345,6 +345,7 @@ reduceMotion.addEventListener("change", start);
 
 if (babies.length) {
   Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(babies.map((b) => b.def))]).then(() => {
+    for (const b of babies) roll(b.def);
     for (const b of babies) b.G.readPalette();
     layout();
     start();

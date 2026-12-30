@@ -1,7 +1,7 @@
 // The babies' home, in the dome on the seabed. Each project has one: its egg waits here until it's
 // clicked (or until it hatches in the Pokédex), and from then on it lives here, visit after visit.
 // Clicking a baby makes it hop, wave and say something. js/deep.js tells it where the seabed is
-import { PICHU, TOGEPI, AZURILL, loadCast } from "./cast.js";
+import { PICHU, TOGEPI, AZURILL, loadCast, roll } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
 
@@ -135,6 +135,6 @@ export function createNest(view, G, { calm, say }) {
     const y = row - Math.round(top / G.ch);
     for (const b of babies) for (const p of b.bits) G.putRgb(b.x / G.cw + p.x, y + p.y, p.c, p.ink);
   }
-  loadCast(babies.map((b) => b.def).filter((d) => !d.base)).then(() => redraw());
+  loadCast(babies.map((b) => b.def).filter((d) => !d.base)).then(() => { for (const b of babies) roll(b.def); redraw(); });
   return { layout, step, draw, front, set redraw(f) { redraw = f; } };
 }

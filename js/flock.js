@@ -1,6 +1,6 @@
 // Who lives in the two skies (js/heights.js): how they fly, sit and drift, what each of them does when
 // it's poked, and being picked up and thrown. And whoever carried WOOPER up, who stays with it there
-import { WOOPER, TOGEPI, PELIPPER, JUMPLUFF, MANTINE, SWABLU, LUGIA, CLEFFA, ARTICUNO, BRAVIARY, loadCast } from "./cast.js";
+import { WOOPER, TOGEPI, PELIPPER, JUMPLUFF, MANTINE, SWABLU, LUGIA, CLEFFA, ARTICUNO, BRAVIARY, loadCast, roll, luck, bodyOf } from "./cast.js";
 import { FLYERS } from "./flyers.js";
 import { flyerMoves } from "./flyer-moves.js";
 import { sfx } from "./sound.js";
@@ -61,7 +61,19 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   const shuffled = all.filter((m) => !m.rare).map((m) => [random() + (m.id < 120 ? 0.2 : 0), m]).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
   shuffled.forEach((m, i) => { m.seen = i - 99; });
   let here = shuffled.slice(0, 3); here.forEach((m, i) => { m.stay = 700 + i * 450; });
-  const loaded = loadCast([...new Set(all.map((m) => m.def).concat(WOOPER))].filter((d) => d?.src));
+  const loaded = loadCast([...new Set(all.map((m) => m.def).concat(WOOPER))].filter((d) => d?.src)).then(() => here.forEach(lucky));
+  // Now and then one of them is shiny (as in the valley, js/meadow.js)
+  let everyone = luck.all;
+  const isShiny = (m) => !!(m.def && bodyOf(m.def).shiny);
+  function lucky(m) { m.told = false; if (m.def && m.def !== pair?.def && roll(m.def)) m.glint = 50; }
+  function glints() {
+    if (luck.all !== everyone) { everyone = luck.all; for (const m of all) lucky(m); }
+    for (const m of out().concat(pair || [])) if (m.box && isShiny(m) && !m.leaving && (m.glint = (m.glint ?? 50) - 1) <= 0) {
+      m.glint = 110 + random() * 120;
+      fx.spray(5, (i, q, r) => ({ x: m.x + (q - 0.5) * m.w * 0.7, y: m.y - (r - 0.3) * m.h * 0.7, vx: (q - 0.5) * 2, vy: -0.6 - r, ch: i % 2 ? "+" : "*", c: i % 2 ? "#fff3b0" : "#ffffff", size: 12 + r * 8, life: 9 + r * 6, grow: 1 }));
+      if (!m.told) { m.told = true; sfx("shiny"); if (!everyone && m !== pair) say(`Whoa! A shiny ${m.name.toUpperCase()}!`); }
+    }
+  }
 
   const HEAP = night ? ["#8796b4", { back: true, c2: "#4c5a78" }] : ["#ffffff", { back: true, c2: "#a3c2de" }];
   const small = () => clamp(A.W / (A.H * 1.05), 0.5, 1);
@@ -347,7 +359,7 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   function gone(m) { here = here.filter((o) => o !== m); m.leaving = false; m.box = m.lift = m.perch = null; m.seen = t; if (here.length < 3) soon = min(soon, 20); }
   // About once a minute, somebody does something by itself; and somebody rare may come by
   function step() {
-    turns();
+    turns(); glints();
     if (here.some((m) => m.held || m.act) || pair?.act || pair?.held) return;
     if (--lead <= 0) { const list = out().concat(pair || []).filter((m) => m !== last && m.box && !m.toss && !m.lift && !m.leaving && m.x > 0 && m.x < A.W); last = list[floor(random() * list.length)]; if (last) perform(last); else lead = 30; }
   }
@@ -370,7 +382,7 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     if (!m) return; fit(m); Object.assign(m, { leaving: false, act: null, toss: null, held: null, lift: null, perch: null, fold: 0, vx: 0, vy: 0, rot: 0, stay: 1100 + random() * 700, dir: m.kind === "drift" || random() < 0.5 ? 1 : -1 });
     m.s = m.dir; m.x = m.dir > 0 ? -wide(m) * 0.7 : A.W + wide(m) * 0.7; const [a, b, c, d] = zone(m), B = board(), low = B && m.dir > 0 ? min(d, B[1] + B[3] + m.h) : c; m.y = low + random() * max(0, d - low);
     if (m.kind === "sit") m.lift = { p: 0, slow: 70, from: [m.x, A.H * 0.24] }; else m.to = [clamp(A.W * (0.35 + random() * 0.3), a, b), clamp(m.y, c, d)];
-    here = here.concat(m);
+    lucky(m); here = here.concat(m);
   }
   function visit() {
     const m = all.find((o) => o.rare); if (here.includes(m) || pair?.name === m.name) return;
@@ -441,6 +453,6 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     },
     take(p) { pair = p; if (p) { p.id = 100; p.to = null; p.act = null; p.zone = ROAM; fit(p); } }, leave() { const p = pair; pair = null; return p; },
     get lively() { return here.some((m) => m.held || m.toss) || !!(pair?.held || pair?.toss); },
-    visitors: () => out().concat(pair || []), name: (m) => m.name, lv: (m) => m.lv,
+    visitors: () => out().concat(pair || []), name: (m) => m.name, lv: (m) => m.lv, shiny: isShiny,
   };
 }

@@ -17,21 +17,19 @@
 .side--go { right: 0; top: calc(var(--bank, 74%) - 91px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
 .side--back { left: 0.4rem; top: calc(61% - 91px); }
 .side__stand { position: absolute; inset: 0; transition: translate 0.12s; }
-.side__stand canvas { display: block; }
+.side__stand canvas { display: block; image-rendering: pixelated; }
 .side { transition: opacity 0.15s; }
 .side.is-faint { opacity: 0.22; }
-.side__post { position: absolute; left: 32px; bottom: 0; }
-.side--back .side__post { left: 30px; }
+.side__post { position: absolute; left: 30px; bottom: 0; }
 .side__board { position: absolute; left: 0; top: 0; width: 122px; height: 49px; transform-origin: 61px 80%; transition: filter 0.2s; }
-.side__name { position: absolute; top: 0; left: 42px; line-height: 49px; font: 700 10.5px/49px var(--mono); letter-spacing: 0; text-shadow: 0 1px 0 #2a1914; }
-.side__arrow { position: absolute; top: 0; left: 102px; font: 700 12px/49px var(--mono); color: #ffd98a; transition: translate 0.18s; }
+.side__name { position: absolute; top: 0; left: 41px; font: 700 11px/45px var(--mono); letter-spacing: 0; text-shadow: 0 1px 0 #2a1914, 0 -1px 0 #2a1914, 1px 0 0 #2a1914, -1px 0 0 #2a1914; }
+.side__arrow { position: absolute; top: 16px; right: 4px; transition: translate 0.18s; }
 .side--small, .side--small .side__board { width: 68px; }
-.side--small .side__post { left: 8px; }
+.side--small .side__post { left: 6px; }
 .side--small .side__board { transform-origin: 38px 80%; }
 .side--small .side__name { display: none; }
-.side--small .side__arrow { left: 45px; }
-.side--back .side__name { left: 34px; }
-.side--back .side__arrow { left: 14px; }
+.side:is(.side--back, .side--clouds) .side__name { left: auto; right: 41px; }
+.side:is(.side--back, .side--clouds) .side__arrow { left: 5px; right: auto; }
 .side:is(:hover, :focus-visible) .side__board { filter: brightness(1.12); animation: side-swing 0.85s ease-out; }
 .side--go:is(:hover, :focus-visible) .side__arrow { translate: 4px 0; }
 .side--back:is(:hover, :focus-visible) .side__arrow { translate: -4px 0; }
@@ -117,27 +115,25 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 /* The small board on each post, for up and down */
 .side--plank { height: 46px; width: 72px; }
 .side--plank .side__board { height: 43px; transform-origin: 50% 100%; }
-.side--plank .side__name { left: 36px; line-height: 43px; }
-.side--plank .side__arrow { left: auto; right: 8px; line-height: 43px; translate: 0; }
+.side--plank .side__name { left: 40px; line-height: 37px; }
+.side--plank .side__arrow { top: 12px; right: 4px; translate: 0; }
 .side--plank.side--small .side__name { display: none; }
 .side--plank:is(:hover, :focus-visible) .side__arrow { translate: 0 -3px; }
 .side--down:is(:hover, :focus-visible) .side__arrow { translate: 0 3px; }
 .side--plank:focus-visible::after { inset: -3px -1px 4px; }
-.side--rise { right: 25px; top: calc(var(--bank, 74%) - 134px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
-.side--rise.side--small { right: 1px; }
-.side--rise.side--risev { right: auto; left: calc(0.4rem + 25px); top: calc(61% - 134px); transform: none; }
+.side--rise { right: 21px; top: calc(var(--bank, 74%) - 134px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
+.side--rise.side--small { right: 3px; }
+.side--rise.side--risev { right: auto; left: calc(0.4rem + 21px); top: calc(61% - 134px); transform: none; }
+.side--rise.side--risev.side--small { left: calc(0.4rem + 33px); }
 :root[data-side="vale"] .side--rise:not(.side--risev) { visibility: hidden; }
 .side:is(.side--stars, .side--clouds, .side--down) { z-index: 5; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
 .side--stars { right: 0; bottom: 4.5rem; }
-.side--downp { right: 22px; bottom: calc(4.5rem + 89px); }
-.side--downp.side--small { right: 2px; }
+.side--downp { right: 17px; bottom: calc(4.5rem + 89px); }
+.side--downp.side--small { right: 3px; }
 .side--clouds { left: 0.4rem; bottom: 4.5rem; }
-.side--clouds .side__post { left: 30px; }
-.side--clouds .side__name { left: 26px; }
-.side--clouds .side__arrow { left: 14px; }
 .side--clouds:is(:hover, :focus-visible) .side__arrow { translate: -4px 0; }
 .side--stars:is(:hover, :focus-visible) .side__arrow { translate: 4px 0; }
-.side--downv { left: calc(0.4rem + 14px); bottom: calc(4.5rem + 89px); }
+.side--downv { left: calc(0.4rem + 9px); bottom: calc(4.5rem + 89px); }
 :root[data-high="sky"][data-loft="day"] :is(.side--stars, .side--downp), :root[data-high="sky"][data-loft="night"] :is(.side--clouds, .side--downv) { opacity: 1; visibility: visible; }
 :root[data-high="moving"] .side { pointer-events: none; }
 
@@ -146,8 +142,13 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is([data-weather], [data-tag], .legend, .legend__card, .hero__dive), :root:is([data-high="moving"], [data-high="sky"]) .hero .vale__intro:not(.sky__intro) { display: none; }
 :root[data-loft]:not([data-loft=""])[data-skytone="light"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: #0d1b26; --muted: #15293a; --link: #15293a; --bg: #dbe8f1; color: var(--text); }
 :root[data-loft]:not([data-loft=""])[data-skytone="dark"] .hero > .nav.nav { --text: #f7f3e6; --muted: #dde3ea; --link: #f7f3e6; --bg: #1a2230; color: var(--text); }
-/* (a wash of the sky behind the words, so they read over stars, snow and bright cloud alike) */
-:root[data-loft]:not([data-loft=""]) .hero > .nav.nav :is(.nav__pages, div:first-child) { width: fit-content; background: color-mix(in srgb, var(--bg) 74%, transparent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--bg) 74%, transparent); }
+/* (on plates like the Menu key, so they read over stars, snow and bright cloud alike) */
+:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child) { position: relative; isolation: isolate; width: fit-content; }
+:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child)::before {
+  content: ""; position: absolute; inset: -1px -0.9rem; z-index: -1; border-radius: 5px; corner-shape: notch; background: color-mix(in srgb, var(--ink-water) 12%, var(--bg)); border: 1px solid var(--rule);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent);
+}
+:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > div:first-child::before { inset: -1px -0.3rem -1px -0.65rem; }
 :root:is([data-loft="day"], [data-loft="night"], [data-high="moving"]) .hero > .nav.nav::before { background: none; }
 :root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: rgb(219 232 241 / 0.9); }
 :root[data-high="sky"] .hero > .nav { pointer-events: none; }

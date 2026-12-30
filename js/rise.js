@@ -9,7 +9,7 @@ import { createHeights, sheet, cloud } from "./heights.js";
 import { airReady, onAir } from "./air.js";
 import { createFlock, MOUNTS } from "./flock.js";
 import { meadowControls } from "./meadow-controls.js";
-import { mix, hs } from "./flora.js?v=1245";
+import { mix, hs } from "./flora.js?v=1246";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;

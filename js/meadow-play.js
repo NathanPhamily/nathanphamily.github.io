@@ -1,4 +1,4 @@
-import { MAGIKARP, REMORAID, FEEBAS, makeShiny, loadCast } from "./cast.js";
+import { MAGIKARP, REMORAID, FEEBAS, makeShiny, luck, loadCast } from "./cast.js";
 // Playing with the valley's visitors, by the pond's rules (js/pond.js): poked, they hop; carried, they
 // swing from your fingers; let go, they fall, or fly as far as they were thrown, and land with a bump, a
 // splash or a flutter. And a line to cast in the river. Speeds are in pixels a tick, 12 ticks a second
@@ -146,7 +146,7 @@ export function createPlay({ fx, V, G, A, sfx, splash, dust, wetAt, banks, name,
     if (line.state === "leap") return;
     if (line.state === "wait") { V.say("Not even a nibble..."); line = null; return; }
     let r = random(), c = CATCH[0]; for (const q of CATCH) if ((r -= q[2]) < 0) { c = q; break; }
-    const [def, who] = c, shiny = random() < 1 / 16; if (shiny) makeShiny(def); def.shiny = shiny;
+    const [def, who] = c, shiny = luck.all || random() < 1 / 16; if (shiny) makeShiny(def); def.shiny = shiny;
     Object.assign(line, { state: "leap", t: 0, def, who, dir: random() < 0.5 ? -1 : 1 });
     splash(line.x, line.y, 40, 14, 1.2); sfx("caught"); V.say(`You fished up a ${who}!${shiny ? " It's shiny!" : who === "FEEBAS" ? " They're hard to find." : ""}`);
     for (const m of guests()) if (m.kind === "land" && m.box && !m.act && !m.held && !m.toss) { emote(m, "!", 16); m.jv = -7 * K(); }

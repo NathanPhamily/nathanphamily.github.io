@@ -2,7 +2,7 @@
 // it, and the letter in the box. It's painted small and turned into characters by the same stage as the
 // scenes between pages (js/scene.js), at the time of day the page has. The two Pokémon are the pond's own.
 // The letter itself is js/letter.js
-import { PELIPPER, WOOPER, loadCast } from "./cast.js";
+import { PELIPPER, WOOPER, loadCast, roll } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { annArbor, fakeNow } from "./weather.js";
 import { sfx } from "./sound.js";
@@ -205,7 +205,7 @@ if (stage) {
   new ResizeObserver(again).observe(dock); again();
   document.addEventListener("themechange", again);
   requestAnimationFrame(loop);
-  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([PELIPPER, WOOPER])]).then(() => { ready = true; again(); });
+  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([PELIPPER, WOOPER])]).then(() => { roll(PELIPPER); ready = true; again(); });
   annArbor().then((w) => { wx = (w && w.now) || fakeNow(null, location.search) || {}; if (still_()) paint(); });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(dock);
 }

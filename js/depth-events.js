@@ -1,5 +1,5 @@
 // Scenery and hit tests share the reef's world coordinates, in glyphs.
-import { FANS, BEDS, VENTS, STREAMS } from "./reef.js?v=1245";
+import { FANS, BEDS, VENTS, STREAMS } from "./reef.js?v=1246";
 
 export function createTides(G, sound) {
   const { sin, cos, round, abs, min, max } = Math;

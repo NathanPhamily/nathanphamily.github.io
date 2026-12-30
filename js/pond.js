@@ -13,7 +13,7 @@ import { dexEntry } from "./dex.js";
 import { createTag, hurt } from "./tag.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
+import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
 const LABEL = canvas.getAttribute("aria-label");
@@ -1988,8 +1988,7 @@ function callLegend(who = ["lugia", "articuno", "suicune"][Math.floor(Math.rando
   // (its art only loads the first time it comes)
   (def.base ? Promise.resolve() : loadCast([def])).then(() => {
     legend.coming = false;
-    if (allShiny) makeShiny(def);
-    def.shiny = allShiny;
+    roll(def);
     if (reduceMotion.matches || !running) { legend.wait = LEGEND_WAIT(); return; }
     legend.on = { who, n: 0, dur: VISITS[who].long, blink: 0 };
     stage.start(who, def, plateEnd(), L.waterY);
@@ -2005,7 +2004,7 @@ function stepLegend(t) {
   }
   const o = legend.on, n = ++o.n, name = STATS[o.who][0];
   o.blink = o.blink ? o.blink - 1 : Math.random() < 0.015 ? 2 : 0;
-  if (n === VISITS[o.who].card[0]) { say(o.who === "lugia" ? "LUGIA rose out of the pond!" : `A wild ${name} appeared!` + (allShiny && LEGENDS[o.who].shinyHue != null ? " It's shiny!" : ""), true); sfx("cry", o.who); }
+  if (n === VISITS[o.who].card[0]) { say(o.who === "lugia" ? "LUGIA rose out of the pond!" : `A wild ${name} appeared!` + (LEGENDS[o.who].shiny ? " It's shiny!" : ""), true); sfx("cry", o.who); }
   const box = legend.box, w = L.wooper, q = L.quag, lp = L.lapras, mid = box ? box[0] + box[2] / 2 : W / 2;
   // The birds keep out of its way
   if (box) for (const b of [L.gull, L.altaria, L.swablu]) {
@@ -3366,6 +3365,7 @@ const STATS = {
 // Now and then one of them is shiny for the whole visit (about 1 visit in 8; ?shiny or
 // ?shiny=quag in the address shows one on purpose)
 const SPRITES = { wooper: WOOPER, quag: QUAGSIRE, lapras: LAPRAS, swablu: SWABLU, gull: WINGULL, altaria: ALTARIA };
+for (const d of [...Object.values(SPRITES), EVOLVED]) d.tamed = true;
 let SHINY = (() => {
   const keys = Object.keys(SPRITES), asked = new URLSearchParams(location.search).get("shiny");
   if (asked != null) return keys.includes(asked) ? asked : keys[Math.floor(Math.random() * keys.length)];
@@ -3380,7 +3380,7 @@ const isShiny = (key) => allShiny || key === SHINY;
 const keepShiny = (on) => { try { on ? sessionStorage.setItem("shiny", "1") : sessionStorage.removeItem("shiny"); } catch { /* storage blocked */ } };
 function shinyAll(quiet = false) {
   if (allShiny) {
-    allShiny = false;
+    allShiny = luck.all = false;
     keepShiny(false);
     for (const key of Object.keys(SPRITES)) SPRITES[key].shiny = key === SHINY;
     for (const d of [ARTICUNO, LUGIA]) d.shiny = false;
@@ -3388,7 +3388,7 @@ function shinyAll(quiet = false) {
     if (SHINY) say(`(The shiny ${STATS[SHINY][0]} was shiny all along.)`);
     return;
   }
-  allShiny = true;
+  allShiny = luck.all = true;
   keepShiny(true);
   for (const key of Object.keys(SPRITES)) { makeShiny(SPRITES[key]); SPRITES[key].shiny = true; L[key].glint = 14; }
   for (const d of [ARTICUNO, LUGIA]) if (d.base) { makeShiny(d); d.shiny = true; }
@@ -4036,7 +4036,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   if (SHINY && SHINY !== "wooper") say(`Huh? A shiny ${STATS[SHINY][0]} is here!`);
   // (still shiny from the secret code earlier this visit)
   let still = false;
-  try { still = !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
+  try { still = !!sessionStorage.getItem("shiny") || new URLSearchParams(location.search).get("shiny") === "all"; } catch { /* storage blocked */ }
   if (still) { shinyAll(true); say("Everyone's still shiny."); }
   L.encounter = 600;
   lookUp();

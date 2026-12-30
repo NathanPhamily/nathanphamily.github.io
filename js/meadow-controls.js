@@ -20,7 +20,7 @@ export function meadowControls(canvas, meadow, grid, redraw) {
   const label = () => {
     if (about && until && performance.now() > until) about = null;
     if (!about?.box || about.held || about.toss || about.leaving) return tag.hide();
-    tag.show({ key: "vale" + about.id, name: meadow.name(about).toUpperCase(), lv: meadow.lv(about) + (about.id ? 0 : grown()) }, about.box, grid.W);
+    tag.show({ key: "vale" + about.id, name: meadow.name(about).toUpperCase(), lv: meadow.lv(about) + (about.id ? 0 : grown()), shiny: meadow.shiny(about) }, about.box, grid.W);
   };
   const buttons = new Map();
   let gesture;

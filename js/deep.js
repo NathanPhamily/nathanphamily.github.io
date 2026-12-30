@@ -1,19 +1,19 @@
-import { foldable } from "./fold.js?v=1245";
+import { foldable } from "./fold.js?v=1246";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1245";
+import { WATER, createScene, seabed } from "./reef.js?v=1246";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
-import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1245";
+import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
+import { createShoals } from "./shoals.js?v=1246";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1245";
-import { createWrecks } from "./wrecks.js?v=1245";
-import { createNest } from "./nest.js?v=1245";
+import { createCove } from "./cove.js?v=1246";
+import { createWrecks } from "./wrecks.js?v=1246";
+import { createNest } from "./nest.js?v=1246";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets, GATE } from "./secrets.js?v=1245";
+import { createSecrets, GATE } from "./secrets.js?v=1246";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -1090,7 +1090,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   try { allShiny ||= !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
 
   function shine() {
-    shoals.all.shiny = allShiny;
+    shoals.all.shiny = luck.all = allShiny;
     if (allShiny) shoals.defs.forEach(makeShiny);
     for (const m of swimmers) {
       m.def.shiny = allShiny || m === lucky;

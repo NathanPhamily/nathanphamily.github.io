@@ -1,6 +1,7 @@
 // The rest of the dive's neighborhood: Pokémon that live down here in groups, passing at their
 // own depths between the big swimmers in deep.js. They part around the pointer and dart off
 // when clicked. CORSOLA and CLAMPERL sit on the reef's ledges and the sand
+import { shineAt } from "./ascii.js";
 import { MAGIKARP, REMORAID, FEEBAS, WISHIWASHI, HORSEA, WAILMER, CHINCHOU, RELICANTH, CORSOLA, CLAMPERL, LANTURN, GYARADOS, SEADRA, KINGDRA, MILOTIC, OCTILLERY, HUNTAIL, GOREBYSS, SHARPEDO, MEGA_GYARADOS, MEGA_SHARPEDO, makeShiny, loadCast } from "./cast.js";
 import { EVOLVE, MEGA, WANE, REACH, LIGHT, glowAt, evolvedShape, evolvePaint, megaPose, megaPaint, megaTrail, hint } from "./mega.js";
 import { MOVES, moveBody } from "./moves.js";
@@ -93,8 +94,10 @@ const larkBody = ({ kind, n }, sub) => ({ x: 0, y: 0, r: 0, sx: 1, sy: 1, ...LAR
 export function createShoals(G, { moves, say, sfx, burst, redraw, calm, quiet, shake, shock, others = () => [] }) {
   let groups = [], sitters = [], H0 = 1, W = 0, k = 1, tick = 0;
   // (a shiny swimmer in deep.js shares its art with the ones here, and it should be the only one)
-  const actor = (def, ...a) => { const was = def.shiny; def.shiny = all.shiny; const box = G.actor(def, ...a); def.shiny = was; return box; };
+  const actor = (def, own, ...a) => { const was = def.shiny; def.shiny = own; const box = G.actor(def, ...a); def.shiny = was; return box; };
   const all = { shiny: false };
+  // (about one in thirty down here is a shiny: it shows as it comes near, and gives off a glint now and then)
+  const isLucky = (m, def) => { if (all.shiny || (m.lucky ??= Math.random() < 1 / 30)) { makeShiny(def); return true; } return false; };
   const load = () => loadCast([MAGIKARP, REMORAID, FEEBAS, WISHIWASHI]);
   // The grown ones' art is only fetched once it's nearly needed
   const asked = new Map();
@@ -324,8 +327,9 @@ export function createShoals(G, { moves, say, sfx, burst, redraw, calm, quiet, s
         const tail = Math.sin(beat) * 0.03, turn = mix(m.turn0 ?? m.turn, m.turn, sub);
         const rot = mix(m.pitch0 ?? m.pitch, m.pitch, sub) + (mv ? mv.r * (m.face || g.dir) : 0) + (flop ? Math.sin(ph * 3.2) * 0.16 : 0) - (turn > 0 ? 1 : -1) * bank(turn);
         shine(g, m, x + w / 2, y + h / 2, t, false);
-        const box = actor(def, x + (mv ? mv.x * w * (m.face || g.dir) : 0), y + (mv ? mv.y * h : 0), s, { t, surge: 0 }, { flip: turn > 0, rot, mid: true, sx: (1 - tail) * wide(turn) * (mv ? mv.sx : 1), sy: (1 + tail * 0.5) * (mv ? mv.sy : 1), glow, wave });
+        const box = actor(def, isLucky(m, def), x + (mv ? mv.x * w * (m.face || g.dir) : 0), y + (mv ? mv.y * h : 0), s, { t, surge: 0 }, { flip: turn > 0, rot, mid: true, sx: (1 - tail) * wide(turn) * (mv ? mv.sx : 1), sy: (1 + tail * 0.5) * (mv ? mv.sy : 1), glow, wave });
         m.box = box; m.shown = def; shine(g, m, x + w / 2, y + h / 2, t, true);
+        if (m.lucky && box && !calm()) shineAt((c, r, ch, ink) => G.put(c, r, ch, ink), Math.round((x + w * 0.6) / G.cw), Math.round((y + h * 0.3) / G.ch), Math.floor(((t + m.ph * 40) % 90) / 2), G.INK.cream, G.INK.gold);
       }
     }
     for (const c of sitters) {
@@ -335,7 +339,7 @@ export function createShoals(G, { moves, say, sfx, burst, redraw, calm, quiet, s
       const o = c.off, w = c.w * k, s = w / c.def.w, h = c.def.h * s, age = t - (c.hopAt ?? -99), hop = age < 10 ? Math.sin((age / 10) * Math.PI) * 14 * k : 0, y = c.wy - top - h - hop + (o ? mix(o.py, o.y, sub) : 0);
       if (y > G.H + 10 || y + h < -10) continue;
       const breath = Math.sin(t * 0.08 + c.ph) * 0.03;
-      c.box = actor(c.def, c.x - w / 2 + (o ? mix(o.px, o.x, sub) : 0), y, s, { t }, { flip: flipped(c), sx: 1 - breath, sy: 1 + breath, rot: o ? Math.sin(t * 0.35) * Math.min(0.3, Math.abs(o.y) / (300 * k)) : 0 });
+      c.box = actor(c.def, isLucky(c, c.def), c.x - w / 2 + (o ? mix(o.px, o.x, sub) : 0), y, s, { t }, { flip: flipped(c), sx: 1 - breath, sy: 1 + breath, rot: o ? Math.sin(t * 0.35) * Math.min(0.3, Math.abs(o.y) / (300 * k)) : 0 });
     }
   }
   // The light of one that's changing, painted round it (see mega.js), behind it and then in front
@@ -384,7 +388,7 @@ export function createShoals(G, { moves, say, sfx, burst, redraw, calm, quiet, s
     const m = o.each?.[0], M = o.mega, big = M && M.on && M.def.base, def = !m ? o.def : big ? M.def : defOf(o, m), w0 = m ? o.w * k * m.size * m.grow * (big ? M.grow : 1) : o.w * k, h0 = (def.h * w0) / def.w, H = o.held;
     const cx = H.x + (0.5 - H.fx) * w0, cy = H.y + (0.5 - H.fy) * h0, w = w0 * H.lift, h = h0 * H.lift, rot = H.tilt + Math.sin(t * 1.1) * 0.05;
     const turn = m ? mix(m.turn0 ?? m.turn, m.turn, sub) : 0, up = UPRIGHT.has(def);
-    const box = actor(def, cx - w / 2, cy - h / 2, w / def.w, { t, surge: 0 }, m ? { flip: turn > 0, mid: true, rot, sx: wide(turn), wave: { amt: def.w * (WAVES.get(def) ?? 0.1) * 1.3, ph: mix(m.beat0 ?? m.beat, m.beat, sub), up } } : { flip: flipped(o), mid: true, rot });
+    const box = actor(def, isLucky(m || o, def), cx - w / 2, cy - h / 2, w / def.w, { t, surge: 0 }, m ? { flip: turn > 0, mid: true, rot, sx: wide(turn), wave: { amt: def.w * (WAVES.get(def) ?? 0.1) * 1.3, ph: mix(m.beat0 ?? m.beat, m.beat, sub), up } } : { flip: flipped(o), mid: true, rot });
     if (m) { m.box = box; m.shown = def; o.x = cx; o.wy = cy + top; o.from = null; o.fromY = null; if (Math.abs(H.vx) > 5 * k) o.dir = Math.sign(H.vx); } else { o.box = box; }
   }
   function drop(vx, vy, top) {
