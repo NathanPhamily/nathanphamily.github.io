@@ -6,14 +6,46 @@ export const SX = 2, SY = 4;
 export const DIRECT = 255;
 // A short ramp of glyphs, thinnest to thickest: fewer kinds of glyph read calmer
 const RAMP = " .:-+*#@";
-// (in the big scenes: no level dashes, which line up from row to row into stripes)
-const LETTERS = ".:;+x*%&@";
 const N = SX * SY;
 const q = (c) => { const v = Math.round(c / 12) * 12; return v < 0 ? 0 : v > 255 ? 255 : v; };
 // (this runs for every cell of every Pokémon on every frame, so what can be looked up is)
 const PART = Float64Array.from({ length: 256 }, (_, i) => i / 255), KX = Uint8Array.from({ length: N }, (_, k) => k % SX), KY = Uint8Array.from({ length: N }, (_, k) => (k / SX) | 0);
 const pack = (r, g, b) => (q(r) << 16) | (q(g) << 8) | q(b);
 const lumOf = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+
+// Where a character's ink sits in its cell, in the same 2x4 blocks the paint is read in: a cell of the
+// art gets the one shaped most like it, so an eye or a claw is drawn with the characters' own shapes.
+// (Each block's brightness goes down to one of four steps, so every pattern there can be is looked up
+// once and remembered.)
+const SET = " .,:;-=+*~^'\"/\\|_()<>[]{}!?icvxzoesnuTLJYVXOUCDPbdqpAH8#%&$0QWM@";
+let shapes = null;
+const best = new Uint8Array(65536);
+function measure() {
+  const w = 20, h = 40, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.font = '800 33px "JetBrains Mono", ui-monospace, Consolas, monospace'; g.textBaseline = "top"; g.fillStyle = "#fff";
+  let top = 0;
+  shapes = [...SET].map((ch) => {
+    g.clearRect(0, 0, w, h); g.fillText(ch, 0, 0);
+    const d = g.getImageData(0, 0, w, h).data, v = new Float32Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[((y / 10) | 0) * SX + ((x / 10) | 0)] += d[(y * w + x) * 4 + 3] / 25500;
+    return v;
+  });
+  for (const s of shapes) for (const v of s) top = Math.max(top, v);
+  for (const s of shapes) for (let k = 0; k < N; k++) s[k] /= top * 0.82;
+}
+function shaped(key) {
+  if (best[key]) return best[key];
+  if (!shapes) measure();
+  let at = 0, least = 1e9;
+  for (let i = 1; i < shapes.length; i++) {
+    let d = 0;
+    for (let k = 0; k < N; k++) { const e = ((key >> (k * 2)) & 3) / 3 - shapes[i][k]; d += e * e; }
+    if (d < least) { least = d; at = i; }
+  }
+  return (best[key] = SET.charCodeAt(at));
+}
+document.fonts?.load?.('800 33px "JetBrains Mono"').then(() => { shapes = null; best.fill(0); }, () => {});
+const byte = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0), abgr = (r, g, b, a) => ((byte(a * 255) << 24) | (byte(b) << 16) | (byte(g) << 8) | byte(r)) >>> 0;
 
 // Glyphs for a line through a cell, by its angle (0 = flat) and height in the cell (0 = top)
 function lineGlyph(ang, pos) {
@@ -124,6 +156,28 @@ export function createShader() {
         }
         const cE = east ? cov[i + 1] : 0, cW = west ? cov[i - 1] : 0, cS = south ? cov[i + cols] : 0, cN = north ? cov[i - cols] : 0, outside = cE < 0.1 || cW < 0.1 || cS < 0.1 || cN < 0.1;
 
+        if (out.fill) {
+          // Characters do the drawing: how dense they are is the light and shade, and all there is
+          // behind them is one flat deep tint of the colour per cell
+          const soft = amax < 0.75, rim = outside && c0 < 0.78 && !soft;
+          if (rim && c0 < 0.32) continue; // (a clean step at the edge, no halo)
+          let low = 1; for (let k = 0; k < N; k++) if (sl[k] >= 0 && sl[k] < low) low = sl[k];
+          const line = low < 0.2 && lmax > 0.42; // (an eye, a mouth, a line of the drawing)
+          if (out.depth) { r *= 1 - 0.37 * out.depth; g *= 1 - 0.1 * out.depth; b += 12 * out.depth; }
+          else if (out.scene === "night" || out.scene === "dusk") { r *= 0.83; b += 16; }
+          if (out.lamp) { const [lx, ly, lr] = out.lamp, near = 1 - Math.hypot((x + ox) * cw - lx, (y + oy) * ch - ly) / lr; if (near > 0) { r += 70 * near; g += 62 * near; b += 26 * near; } }
+          const grey = (r + g + b) / 3; r = grey + (r - grey) * 1.28; g = grey + (g - grey) * 1.28; b = grey + (b - grey) * 1.28;
+          let m = 0, key = 0;
+          for (let k = 0; k < N; k++) { const v = sl[k] < 0 ? 0 : sa[k] * (0.2 + 0.8 * sl[k]) * (0.62 + 0.5 * lit); sl[k] = v; if (v > m) m = v; }
+          for (let k = 0; k < N; k++) { const v = m ? m * (sl[k] / m) ** 1.6 : 0; key |= Math.min(3, Math.round(v * 3.3)) << (k * 2); }
+          const j = (y + oy) * stride + x + ox, up = rim ? 1.3 : 1.12 + 0.2 * lit, on = line ? 0.2 : rim ? 0.32 : 0.46;
+          out.chars[j] = key ? shaped(key) : 32;
+          out.inks[j] = DIRECT; out.mask[j] = 1;
+          out.rgb[j] = pack(r * up + 16, g * up + 16, b * up + 16);
+          out.fill[j] = abgr(r * on, g * on, b * on, soft ? c0 * 0.55 : 1);
+          continue;
+        }
+
         // (a faded cell, like a body under the water, is see-through all over, not an edge)
         if (c0 < 0.78 && outside && amax > 0.7) {
           // Silhouette: where the covered part of the cell sits says which way the edge runs
@@ -172,34 +226,9 @@ export function createShader() {
           }
         }
         if (glyph === " ") {
-          // (a black part still hides what's behind it)
-          if (out.letters) out.chars[(y + oy) * stride + x + ox] = 32;
           continue;
         }
-        if (out.mask) {
-          // Use tonal ink inside solid areas so long runs of # never obscure the art.
-          out.mask[(y + oy) * stride + x + ox] = 1;
-          // The texture follows the paint, independent of the grid origin.
-          const night = out.scene === "night" || out.scene === "dusk";
-          if (stroke || outside || c0 <= .78) {
-            f = stroke ? .22 : .3;
-          } else if (out.letters) {
-            const v = .76 * L + .24 * lit;
-            glyph = LETTERS[Math.max(1, Math.min(8, Math.round(8 - 7 * v)))];
-            f = L < .32 ? 1.42 : .62 + .2 * lit;
-          } else {
-            // Shape in the ink: a deeper mark on the side away from the light, hardly any on the lit side
-            glyph = LETTERS[Math.max(0, Math.min(8, Math.round(7.6 - 7 * (.62 * L + .38 * lit))))];
-            f = L < .3 ? 1.4 : night ? .7 + .24 * lit : .66 + .22 * lit;
-          }
-          if (out.depth) {
-            r *= 1 - .37 * out.depth;
-            g *= 1 - .1 * out.depth;
-            b += 12 * out.depth;
-          } else if (night) {
-            r *= .83; b += 16;
-          }
-        } else if (tint) {
+        if (tint) {
           const low = Math.min(r,g,b), high = Math.max(r,g,b), m = (r+g+b)/3;
           const sat = 1 + Math.min(1.18, (high-low)/42);
           const scale = light ? Math.min(1, 112 / Math.max(1, L * 255)) : Math.min(2.2, 260 / Math.max(1,high));

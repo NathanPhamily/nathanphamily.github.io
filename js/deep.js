@@ -34,7 +34,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const startAt = Number(new URLSearchParams(location.search).get("depth"));
   if (startAt > 0) scrollTo({ top: section.offsetTop + Math.min(1, startAt) * (section.offsetHeight - section.querySelector(".deep__view").clientHeight), behavior: "instant" });
   const canvas = section.querySelector("canvas"), hint = section.querySelector(".deep__hint"), up = section.querySelector(".deep__up");
-  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, letters: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
+  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, letters: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8), cast: (w) => (w < 520 ? 4 : w < 1100 ? 4.8 : 5.6) });
 
   // Who swims where: depth is a share of the whole dive, speed in pixels a tick. Each starts
   // at its own depth and wanders up and down its range, so neighbors' waters overlap

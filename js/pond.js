@@ -45,6 +45,9 @@ const INK = Object.fromEntries(INKS.map((n, i) => [n, i]));
 
 const paintBig = document.createElement("canvas");
 const pg = paintBig.getContext("2d", { willReadFrequently: true });
+// (behind the Pokémon's characters: a flat tint, a pixel a cell)
+const under = document.createElement("canvas"), underG = under.getContext("2d");
+let flat, fills;
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
 let chars, inks, rgb, palette = [], paletteNum = [], light = false;
@@ -99,6 +102,8 @@ function resize(grown = 0) {
   drawn = []; drawnBefore = [];
   paintBig.width = cols * SX;
   paintBig.height = rows * SY;
+  under.width = cols; under.height = rows; under.style.width = cols * cw + "px"; under.style.height = rows * ch + "px";
+  flat = underG.createImageData(cols, rows); fills = new Uint32Array(flat.data.buffer);
   grip = null; press = null; canvas.style.cursor = "";
   buildLayout();
   stage.resize(plateEnd(), L.waterY);
@@ -3248,11 +3253,10 @@ function paintActors() {
 // Sampling the painting into colored characters (see shade.js), only around the Pokémon:
 // each one's patch of the grid (merged where they overlap) is read and shaded on its own
 const shade = createShader();
-// Keep the painted edges and facial details underneath the ASCII texture.
 if (vivid) {
-  paintBig.style.cssText = "position:absolute;inset:0;pointer-events:none;filter:saturate(1.2) contrast(1.05)";
-  paintBig.setAttribute("aria-hidden","true");
-  canvas.before(paintBig);
+  under.style.cssText = "position:absolute;inset:0;pointer-events:none;image-rendering:pixelated";
+  under.setAttribute("aria-hidden", "true");
+  canvas.before(under);
 }
 // Where an actor's painting can reach: its art and margin, turned and stretched the way
 // paintActor draws it (the corners of that box, put through the same steps)
@@ -3274,9 +3278,7 @@ let pigment;
 function sampleActors(list) {
   if (vivid) {
     if (pigment?.length !== cols * rows) pigment = new Uint8Array(cols * rows);
-    pigment.fill(0);
-    paintBig.style.width = cols * cw + "px";
-    paintBig.style.height = rows * ch + "px";
+    pigment.fill(0); fills.fill(0);
   }
   let rects = list.map((d) => {
     // (with a cell more than the softening in shade.js reaches, so it comes out the same)
@@ -3302,7 +3304,7 @@ function sampleActors(list) {
   const ux1 = Math.max(...rects.map((r) => r[2])), uy1 = Math.max(...rects.map((r) => r[3]));
   const data = pg.getImageData(ux0 * SX, uy0 * SY, (ux1 - ux0) * SX, (uy1 - uy0) * SY).data;
   for (const [x0, y0, x1, y1] of rects) {
-    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment, scene: phase },
+    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment, fill: vivid ? fills : null, scene: phase },
       { ox: x0, oy: y0, stride: cols, dx: x0 - ux0, dy: y0 - uy0, dataCols: ux1 - ux0 });
   }
 }
@@ -3700,6 +3702,7 @@ function compose(a) {
   const action=playPondPair(now,tick+a);
   for (const d of now) paintActor(d.def, d.x, d.y, d.s, d.st, d.opt);
   sampleActors(now);
+  if (vivid) underG.putImageData(flat, 0, 0);
   // (only for those on the ground or the water: the birds keep the scene behind them)
   if (route) { solidActors(now); patchWash(actorSpans.filter((s) => !s[4])); }
   if (peeking) peeking.actors = { chars: chars.slice(), rgb: rgb.slice(), boxes: now.map((d) => ({ wooper: d.def === SPRITES.wooper, box: actorBox(d) })) };

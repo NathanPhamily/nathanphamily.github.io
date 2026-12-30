@@ -30,7 +30,7 @@ export function createCove(section) {
     box.querySelector("b").textContent = "Projects";
     document.body.append(box);
     const canvas = box.firstChild, ctx = canvas.getContext("2d");
-    const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8) });
+    const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8), cast: (w) => (w < 520 ? 4 : w < 1100 ? 4.8 : 5.6) });
     G.readPalette(); G.resize();
     const run = on = { t0: 0, raf: 0, moved: false, loud: 0 };
     const hold = (e) => { e.preventDefault(); if (run.t0 && performance.now() - run.t0 > 350) stop(); };

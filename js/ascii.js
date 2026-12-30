@@ -13,15 +13,22 @@ export function createGrid(canvas, inkNames, opts = {}) {
   const styleCache = new Map();
   let palette = [], light = false;
   const shade = createShader(), tint = opts.crisp ? null : tintLayer();
-  let chars, inks, rgb, mask, font;
+  let chars, inks, rgb, mask, fill, font;
+  // (opts.crisp: the flat tint behind the characters, a pixel a cell)
+  const tile = opts.crisp ? document.createElement("canvas") : null, tg = tile && tile.getContext("2d");
+  let flat = null;
   // A big grid (opts.gl) has its characters drawn with WebGL on a sheet of their own, then laid
   // onto the canvas in one go; without WebGL they're written out as text, below
   const sheet = opts.gl ? document.createElement("canvas") : null, gl = sheet && glGrid(sheet);
   let paletteNum = [], reach = []; // (reach: the patches of painted pixels anyone could be in, this frame)
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0 };
 
+  // The Pokémon can have a finer sheet of their own (opts.cast: its letters' size), laid under this one's characters
+  const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { crisp: true, gl: true, fine: true, fontSize: opts.cast }) : null;
+
   // Reading theme colors from CSS custom properties
   G.readPalette = () => {
+    cast?.readPalette();
     const css = getComputedStyle(document.documentElement);
     palette = inkNames.map((n) => css.getPropertyValue("--ink-" + n).trim() || "#ccc");
     paletteNum = palette.map((p) => parseInt(p.slice(1, 7), 16) || 0xcccccc);
@@ -30,8 +37,9 @@ export function createGrid(canvas, inkNames, opts = {}) {
   };
 
   // Sizing the canvas and character grid to its box
-  G.resize = () => {
-    const rect = canvas.getBoundingClientRect();
+  G.resize = (box) => {
+    const rect = box || canvas.getBoundingClientRect();
+    cast?.resize(rect);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     G.W = rect.width; G.H = rect.height; G.dpr = dpr;
     canvas.width = Math.round(G.W * dpr);
@@ -48,15 +56,16 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.rows = Math.ceil(G.H / G.ch);
     if (gl) { sheet.width = canvas.width; sheet.height = canvas.height; gl.resize(`"JetBrains Mono", ui-monospace, monospace`, fontSize, G.cw, G.ch, dpr); }
     const n = G.cols * G.rows;
-    if (opts.crisp) mask = new Uint8Array(n);
+    if (tile && G.cols * G.rows) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows; flat = tg.createImageData(G.cols, G.rows); fill = new Uint32Array(flat.data.buffer); }
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
     paint.width = G.cols * SX;
     paint.height = G.rows * SY;
   };
 
   G.clear = () => {
+    cast?.clear();
     chars.fill(32);
-    mask?.fill(0);
+    mask?.fill(0); fill?.fill(0);
     reach = [];
     pg.setTransform(1, 0, 0, 1, 0, 0);
     pg.clearRect(0, 0, paint.width, paint.height);
@@ -151,8 +160,15 @@ export function createGrid(canvas, inkNames, opts = {}) {
   G.lighting = (d, x, y, r) => {
     depth = Math.max(0, Math.min(1, d));
     lx = x; ly = y; radius = r;
+    cast?.lighting(d, x, y, r);
   };
   G.sample = () => {
+    if (cast) {
+      cast.sample();
+      // (what was typed where one of them is now is behind it)
+      cast.covered((x, y) => { const i = Math.min(G.rows - 1, ((y + 0.5) * cast.ch / G.ch) | 0) * G.cols + Math.min(G.cols - 1, ((x + 0.5) * cast.cw / G.cw) | 0); chars[i] = 32; });
+      return;
+    }
     scene = valley ? document.documentElement.dataset.vale : null;
     const tinted = tint?.begin(G.cols, G.rows);
     if (!reach.length) return;
@@ -174,8 +190,14 @@ export function createGrid(canvas, inkNames, opts = {}) {
       list.push(b);
     }
     reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
-    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, tint: tinted, letters: opts.letters, depth, scene }, { ox: x, oy: y, stride: G.cols });
+    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, tint: tinted, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
   };
+
+  G.covered = (f) => {
+    for (const [x, y, w, h] of reach) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (fill[j * G.cols + i] >>> 24 > 200) f(i, j);
+  };
+  G.sheet = canvas;
+  if (cast) { G.actor = cast.actor; G.brush = cast.brush; G.reached = cast.reached; }
 
   function styleFor(i) {
     if (inks[i] !== DIRECT) return palette[inks[i]];
@@ -190,29 +212,11 @@ export function createGrid(canvas, inkNames, opts = {}) {
     const { cols, rows, cw, ch } = G;
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     ctx.clearRect(0, 0, G.W, G.H);
-    // Keep the original colours under the pond's heavier character texture.
+    if (cast) { cast.render(); ctx.drawImage(cast.sheet, 0, 0, G.W, G.H); }
     if (mask) {
-      if (vale) ctx.globalAlpha = .96;
-      // (patches can overlap here, and what's see-through mustn't be laid down twice)
-      if (vale && reach.length) { const a = reach.reduce((b, [x, y, w, h]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + w), Math.max(b[3], y + h)], [1e9, 1e9, 0, 0]), w = a[2] - a[0], h = a[3] - a[1]; ctx.drawImage(paint, a[0] * SX, a[1] * SY, w * SX, h * SY, a[0] * cw, a[1] * ch, w * cw, h * ch); }
-      else for (const [x, y, w, h] of reach) ctx.drawImage(paint, x * SX, y * SY, w * SX, h * SY, x * cw, y * ch, w * cw, h * ch);
-      ctx.globalAlpha = 1;
-      // Grade only the painted silhouettes. Keep the ink layer crisp above them.
-      if (depth || scene) {
-        ctx.globalCompositeOperation = "source-atop";
-        ctx.fillStyle = depth ? "rgba(4,67,116," + (.06 + .30 * depth) + ")" :
-          scene === "night" ? (vale ? "#2a4a8a2e" : "#25488448") : scene === "day" ? "#fff4bd0d" : (vale ? "#ff995514" : "#ff99552a");
-        ctx.fillRect(0, 0, G.W, G.H);
-        if (radius > 0) {
-          const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius);
-          glow.addColorStop(0, "#fff6b184"); glow.addColorStop(1, "#97ffef00");
-          ctx.fillStyle = glow;
-          ctx.fillRect(lx-radius, ly-radius, 2*radius, 2*radius);
-        }
-        ctx.globalCompositeOperation = "source-over";
-      }
+      if (reach.length) { tg.putImageData(flat, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(tile, 0, 0, cols * cw, rows * ch); ctx.imageSmoothingEnabled = true; }
       ctx.font = font;
-    } else tint.draw(ctx,cols*cw,rows*ch);
+    } else tint?.draw(ctx,cols*cw,rows*ch);
     if (gl?.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, mask)) { ctx.drawImage(sheet, 0, 0, G.W, G.H); return; }
     let current = "", bold = false;
     for (let y = 0; y < rows; y++) {
