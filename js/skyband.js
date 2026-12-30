@@ -53,7 +53,7 @@ function setup(band) {
     hzKey = "";
     wash.style.display = hr ? "block" : "none";
     if (hr) {
-      wash.width = G.cols; wash.height = hr;
+      wash.width = G.cols; wash.height = hr * 2;
       Object.assign(wash.style, { left: "0px", top: (G.rows - hr) * G.ch + "px", width: G.cols * G.cw + "px", height: hr * G.ch + "px" });
     }
     set("data-rows", G.rows);
@@ -91,7 +91,7 @@ function setup(band) {
     const key = routeKey(o);
     if (key !== hzKey) {
       hz = horizon(o); hzKey = key;
-      washG.putImageData(new ImageData(hz.wash, G.cols, hr), 0, 0);
+      washG.putImageData(new ImageData(hz.wash, G.cols, hr * 2), 0, 0);
     }
     const y0 = G.rows - hr;
     for (let y = 0; y < hr; y++) for (let x = 0; x < G.cols; x++) {

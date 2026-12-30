@@ -11,7 +11,7 @@ const shelfDepth=(j,side)=>.087+j*.093+side*.039;
 const shelfLength=(C,j,side,d)=>Math.round(C*(.14+.095*(1+Math.cos(j*7+side*4))*.5)*(d>.72?.49:1));
 const shelfLip=(i,j,len)=>Math.round(2*Math.sin(i*.16+j)+3*(i/len)**5);
 
-/* ---------- The backdrop: flat stepped tones behind the characters, one pixel to a cell. Three
+/* ---------- The backdrop: flat stepped tones, two cells to a character's height as up in the skies. Three
    depths of it (far ridges, reef towers, the walls and floor beside you) are painted once for the
    whole dive, then only slid past at their own speeds ---------- */
 const {sin,cos,round,floor,ceil,abs,min,max,sqrt,PI}=Math;
@@ -40,48 +40,32 @@ const ROCKS=[
 const CORAL=[[[172,62,84],[238,112,108],[255,172,146]],[[190,92,52],[242,150,84],[255,206,138]],[[120,72,150],[176,116,196],[224,172,226]],[[176,72,120],[228,120,160],[255,186,200]]];
 const GREEN=[[[26,92,82],[62,138,96],[140,184,110]],[[8,58,62],[30,104,86],[104,168,114]]];
 
-// What moves on it, and the marks too fine for the backdrop
+// What moves on it, in solid cells like the backdrop's own (Y counts half rows)
 export function seabed(G,top,H,t,day){
-  const {cols:C,rows:R,ch,putRgb:put}=G,base=round(top/ch),N=H/ch;
+  const {cols:C,rows:R,ch,putRgb:put,dot}=G,base=round(top/ch),N=H/ch;
   const row=(f)=>round(f*N)-base;
-  const text=(x,y,s,c)=>{for(let i=0;i<s.length;i++)if(s[i]!==' ')put(x+i,y,s[i],c)};
   const near=(y,above,below=0)=>y>=-below && y<R+above;
-  // The shallows retain the underside of the wooden landing and the lilies overhead.
+  // Roots trailing from the landing's posts, and the lilies' stems
   if(base<46){
-    const y=1-base, timber=day?0x775946:0x89655c;
-    for(const x of [round(C*.09),round(C*.235)]){
-      const bottom=23+(x%9);
-      for(let j=0;j<bottom;j++){
-        text(x-3,y+j,j===bottom-1?'V\\/V/':j%7===2?'[===]':j%4?'|#:||':'|+:|#',j%7===2?0xb69563:timber);
-        if(j%7===2)put(x+1,y+j,'o',0xf2c277);
-      }
-      for(let i=0;i<9;i++){
-        const hanging=4+(i*13+x)%14;
-        for(let j=0;j<hanging;j++)
-          put(x+i-4+sin(t*.05+j*.32+i)*j*.09,y+j+4,j===hanging-1?'v':j%3?'|':')',0x518061);
-      }
-    }
-    const width=round(C*.3);
-    for(let i=0;i<width;i++){
-      put(i,y,i%6?'=':'|',0xe4b36a);
-      put(i,y+1,'#',timber);
-      put(i,y+2,i%7?'_':'+',timber);
+    const y=1-base;
+    for(const x of [round(C*.09),round(C*.235)])for(let i=0;i<9;i+=2){
+      const hanging=(4+(i*13+x)%14)*2;
+      for(let j=0;j<hanging;j++)dot(x+i-4+sin(t*.05+j*.16+i)*j*.045,(y+4)*2+j,j>hanging-4?0x7db07c:0x4b7d5e);
     }
     for(let i=0;i<7;i++){
-      const x=round(C*(.65+i*.053)),length=12+(i*19)%25;
-      text(x-4,y+i%2,'(_=====_)',day?0x457247:0x60ae78);
-      for(let j=1;j<length;j++){
-        const a=x+round(j*.15*sin(j*.19+t*.036+i));
-        put(a,y+j,j%8?'|':'Y',0x4e995c);
-        if(j%7===1)text(a-2,y+j,'\\_|_/',day?0x578c54:0xa6ca83);
+      const x=round(C*(.65+i*.053)),length=(12+(i*19)%25)*2,c=day?0x4e8a5c:0x4e995c;
+      for(let j=2;j<length;j++){
+        const a=x+round(j*.075*sin(j*.095+t*.036+i));
+        dot(a,y*2+j,c);
+        if(j%14===5)for(const [q,w] of [[-2,0],[-1,1],[1,1],[2,0]])dot(a+q,y*2+j+w,day?0x6fa868:0x8cc27c);
       }
     }
   }
   for(let y=0;y<R;y++){
     const r=base+y,d=r/N;
-    if(d<.55||d>.95||r%7)continue;
+    if(d<.55||d>.95||r%14)continue;
     const x=round(C*(.12+.12*sin(r*17)))+3,glow=sin(r+t*.038);
-    put(r%2?x:C-1-x,y,glow>.8?'+':'.',glow>.8?0x68e7cd:0x36849c);
+    if(glow>0)dot(r%28?x:C-1-x,y*2,glow>.8?0x68e7cd:0x36849c);
   }
   // Weed swaying on the shelves through the middle of the dive
   for(let side=0;side<2;side++)for(let j=2;j<6;j++){
@@ -90,34 +74,26 @@ export function seabed(G,top,H,t,day){
     const len=shelfLength(C,j,side,d),x0=side?C-1:0,dir=side?-1:1;
     for(let i=0;i<len;i++){
       if((i*19+j*7+side)%17>1)continue;
-      const lip=y+shelfLip(i,j,len),height=4+(i*37+j*3)%13;
+      const lip=(y+shelfLip(i,j,len))*2,height=(4+(i*37+j*3)%13)*2;
       for(let k=1;k<=height;k++){
-        const a=x0+i*dir+round(sin(k*.32+j+t*.055)*k*.16);
-        put(a,lip-k,k%2?'(':')',day?0x227165:0x39ad91);
-        if(k%3===0)put(a+(k%2?1:-1),lip-k,k%2?'/':'\\',day?0x37736b:0x70c899);
+        const a=x0+i*dir+round(sin(k*.16+j+t*.055)*k*.08),tip=k>height-4;
+        dot(a,lip-k,day?(tip?0x4f9a80:0x2c7465):tip?0x70c899:0x2f9078);
+        if(k%7===3&&!tip){const s=k%14===3?1:-1;dot(a+s,lip-k,day?0x4f9a80:0x58b390);dot(a+s*2,lip-k-1,day?0x4f9a80:0x58b390)}
       }
     }
   }
-  // The drowned clock tower: its dial, and the gear that rocks in the current below it
+  // Bubbles off the drowned clock tower
   const towerY=row(.54);
-  if(near(towerY,44,10)){
-    const x=round(C*.74),brass=day?0x7a4a2a:0x5e3a2c,gold=day?0xffcb84:0xffd57f;
-    ['  .-----.  ',' /   |   \\ ','|    |    |','|    o--  |',' \\       / ',"  '-----'  "].forEach((s,i)=>text(x-5,towerY-27+i,s,brass));
-    for(let j=0;j<4;j++)text(x-7,towerY-34+j*9,'[=============]',day?0x5d879c:0x47698c);
-    text(x-3,towerY-10,sin(t*.04)>.3?'( + )':'( x )',gold);
-    for(let i=0;i<7;i++)put(x+4+sin(i+t*.045),towerY-38-(i+t*.04)%6,'o',0x63b6bc);
-  }
-  // Embers and drifting vapour over the vents
+  if(near(towerY,44,10))for(let i=0;i<4;i++)put(round(C*.74)+4+sin(i+t*.045),towerY-40-(i*2+t*.04)%7,'o',0x63b6bc);
+  // Drifting vapour over the vents
   for(const [f,frac] of VENTS){
     const bottom=row(f);
     if(!near(bottom,52,5))continue;
     for(let i=-1;i<=1;i++){
       const x=round(C*frac)+i*8,h=19-abs(i)*9;
-      text(x-2,bottom-h,'(===)',0xffdf9a);
-      for(let j=2;j<h;j+=5)put(x+round(1.5*sin(j*.7+i)),bottom-j,'*',sin(t*.08+j+i)>0?0xffd48a:0xc4623f);
-      for(let j=0;j<24;j++){
-        const u=(j*.618+t*.005)%1;
-        put(x+sin(j+u*5)*(1+u*4)+u*4,bottom-h-u*28,u<.3?'o':u<.65?':':'.',u<.2?0xe7be70:u<.5?0x66b6c1:0x45849c);
+      for(let j=0;j<9;j++){
+        const u=(j*.618+t*.005)%1,X=x+sin(j+u*5)*(1+u*4)+u*4,Y=(bottom-h-u*28)*2,c=u<.2?0xe7be70:u<.5?0x66b6c1:0x3a6f86;
+        dot(X,Y,c);if(u<.5)dot(X+1,Y,c);
       }
     }
   }
@@ -125,31 +101,19 @@ export function seabed(G,top,H,t,day){
   for(const [f,x] of STREAMS){
     const bottom=row(f);
     if(bottom<0||bottom>R+45)continue;
-    for(let i=0;i<17;i++){
+    for(let i=0;i<9;i++){
       const age=(i*.618+t*.008)%1;
       put(C*x+sin(i*47+age*6)*(1+age*4),bottom-age*43,age>.74?'.':i%3?'o':'O',day&&f<.46?0x2a768e:0x5caabb);
     }
   }
-  // The nursery at the end of the dive: its glass, its ribs, and a walkway leading back to it
+  // The nursery at the end of the dive: its strings of lights, and the little ones along its walkway
   const cx=round(C*.36),ground=row(1)-5,r=min(38,round(C*.215));
   if(!near(ground,r+4,5))return;
-  for(let i=0;i<round(C*.34);i++){
-    const x=cx+r+i;
-    put(x,ground,i%5?'=':'|',0x5b6f68);
-    // (little lights set in the coral beside it)
-    if(i%12===3){text(x-1,ground-1,'\\|/',0xb8706a);put(x,ground-2,'*',sin(i+t*.054)>.2?0xffe6a8:0xca9259)}
+  for(let i=3;i<round(C*.34);i+=12){const c=sin(i+t*.054)>.2?0xffe6a8:0xca9259;dot(cx+r+i,ground*2-2,c);dot(cx+r+i,ground*2-1,0x8a5a56)}
+  for(let i=-r+3;i<r-2;i++)if(i%5===0){
+    const y=(ground-3-(r*.29-3)*(1-(i/r)**2)+1.2*cos(i*.35))*2;
+    dot(cx+i,y,sin(t*.09+i)>.25?0xffeea9:0xca885d);
   }
-  for(let i=-r;i<=r;i++){
-    const h=round(sqrt(1-(i/r)**2)*r*.55);
-    for(let j=i%8?max(0,h-1):0;j<=h;j++)put(cx+i,ground-j,j>=h-1?'#':'|',j>=h-1?0x2f7f92:0x3c7384);
-  }
-  // Strings of lights inside the dome.
-  for(let i=-r+3;i<r-2;i++){
-    const y=ground-3-round((r*.29-3)*(1-(i/r)**2))+round(1.2*cos(i*.35));
-    put(cx+i,y,i%5===0?'o':'-',i%5===0?0xffd187:0x478d95);
-    if(i%5===0)put(cx+i,y+1,'*',sin(t*.09+i)>.25?0xffeea9:0xca885d);
-  }
-  HOUSE.forEach((s,i)=>text(cx-7,ground-5+i,s,i<3?0x8c3b32:0x8a6442));
 }
 
 // Where the wrecks lie (js/wrecks.js), in cells: the middle of each and the row it stands on. Two of them
@@ -178,95 +142,97 @@ const TOWERS=[
 function paintScene(G,H,day,{reef,chest}){
   const C=G.cols,R=G.rows,ch=G.ch,asp=G.cw/ch,view=G.H,N=H/ch,small=G.W<760,glows=[];
   const deep=stops(day?WATER.light:WATER.dark),lows=ROCKS.map((r)=>[r[0],r[day?1:3]]),highs=ROCKS.map((r)=>[r[0],r[day?2:4]]);
+  const steps=(v,n=6)=>ceil(cl(v)*n)/n;
   const layer=(p,haze)=>{
-    const L=ceil(((H-view)*p)/ch)+R+2,px=new Uint8ClampedArray(C*L*4),glyph=new Uint8Array(C*L),ink=new Int32Array(C*L),rows=[];
+    const L=ceil(((H-view)*p)/ch)+R+2,px=new Uint8ClampedArray(C*L*8),glyph=new Uint8Array(C*L),ink=new Int32Array(C*L),rows=[];
     const l={p,L,px,glyph,ink,haze,at:(f)=>round(((f*H-view/2)*p+view/2)/ch)};
     l.tones=(y)=>{
       if(!rows[y]){const d=cl(((y*ch-view/2)/p+view/2)/H),w=at(deep,d),a=at(lows,d),b=at(highs,d);rows[y]={d,w,k:[0,1,2,3,4].map((k)=>mix(mix(a,b,k/4),w,haze))}}
       return rows[y];
     };
-    l.set=(x,y,c,a=1,g,gc)=>{
-      if(x<0||y<0||x>=C||y>=L)return;
-      const n=y*C+x,i=n*4,was=px[i+3]/255,all=a+was*(1-a);
+    // (dot: one cell, Y counted in halves of a row. half: the same, by its row. set: both halves)
+    l.dot=(x,Y,c,a=1)=>{
+      if(x<0||Y<0||x>=C||Y>=L*2)return;
+      const i=(Y*C+x)*4,was=px[i+3]/255,all=a+was*(1-a);
       for(let k=0;k<3;k++)px[i+k]=(c[k]*a+px[i+k]*was*(1-a))/all;
       px[i+3]=all*255;
-      if(a>.5)glyph[n]=0;
-      if(g){glyph[n]=g.charCodeAt(0);ink[n]=pack(gc||c)}
+      if(a>.5)glyph[(Y>>1)*C+x]=0;
     };
+    l.half=(x,y,c,a)=>l.dot(x,round(y*2),c,a);
+    l.set=(x,y,c,a)=>{l.dot(x,y*2,c,a);l.dot(x,y*2+1,c,a)};
     // (a colour, faded by the water in between)
     l.dye=(y,c,more=0)=>mix(c,l.tones(max(0,min(L-1,y))).w,min(1,haze+more));
     return l;
   };
-  // A solid shape in facets: lit along its tops and on the side the light comes from, outlined,
-  // with a few marks where one facet turns into the next. fade: how much of it the haze has, by row
+  // A solid shape in facets: lit along its tops and on the side the light comes from, thinly
+  // outlined down the sides of what's near. fade: how much of it the haze has, by row
   const mass=(l,x0,x1,y0,y1,inside,{seed=0,lift=0,fade,marks=1,coarse=1}={})=>{
-    x0=max(0,floor(x0));x1=min(C-1,ceil(x1));y1=min(l.L-1,ceil(y1));
+    x0=max(0,floor(x0));x1=min(C-1,ceil(x1));y1=min(l.L-1,ceil(y1))*2+1;
     const w=x1-x0+3,under=new Int16Array(w);let up=new Uint8Array(w),now=new Uint8Array(w),next=new Uint8Array(w);
-    const scan=(y,to)=>{for(let i=0;i<w;i++)to[i]=inside(x0+i-1,y)?1:0};
-    y0=floor(y0);scan(y0-1,up);scan(y0,now);
+    const scan=(y,to)=>{for(let i=0;i<w;i++)to[i]=inside(x0+i-1,y/2)?1:0};
+    y0=floor(y0)*2;scan(y0-1,up);scan(y0,now);
     for(let y=y0;y<=y1;y++,[up,now,next]=[now,next,up]){
       scan(y+1,next);
-      let last=-1;
-      const T=y>=0&&y<l.L?l.tones(y):null;
+      const T=y>=0&&y<l.L*2?l.tones(y>>1):null,at=y/2;
       for(let i=1;i<w-1;i++){
-        if(!now[i]){under[i]=0;last=-1;continue}
+        if(!now[i]){under[i]=0;continue}
         const c=under[i]++,x=x0+i-1;
-        const gone=fade?fade(y+3.2*sin(x*.06+seed)+1.6*sin(x*.15+seed*2)):0;
+        const gone=fade?fade(at+3.2*sin(x*.06+seed)+1.6*sin(x*.15+seed*2)):0;
         if(!T||gone>=.99)continue;
-        const X=x/coarse,Y=y/coarse,face=vn(X*.05+Y*.065+seed,X*.012-Y*.024+seed*7);
-        const k=max(0,min(4,round((.02+face*.72+(c<2?.42:c<5?.2:0)+lift)*4)));
-        const tone=T.k[k],r=hs(x,y+seed);
-        const g=!up[i]?"_":l.p<1?"":!now[i-1]?(up[i-1]?"\\":"/"):!now[i+1]?(up[i+1]?"/":"\\"):last>=0&&k!==last&&r<.4?(k>last?"/":"\\"):"";
-        l.set(x,y,tone,1-gone,marks&&g&&gone<.5?g:"",mix(tone,!up[i]?[214,240,226]:[4,14,34],!up[i]?.22:day?.3:.42));
-        last=k;
+        const X=x/coarse,Y=at/coarse,face=vn(X*.05+Y*.065+seed,X*.012-Y*.024+seed*7);
+        const k=max(0,min(4,round((.1+face*.56+(c<2?.42:c<7?.2:0)+lift)*4)));
+        const tone=T.k[k];
+        l.dot(x,y,tone,1-gone);
+        const g=marks&&l.p===1&&y&1&&up[i]&&gone<.5?(!now[i-1]?(up[i-1]?"\\":"/"):!now[i+1]?(up[i+1]?"/":"\\"):""):"";
+        if(g){const n=(y>>1)*C+x;l.glyph[n]=g.charCodeAt(0);l.ink[n]=pack(mix(tone,[4,14,34],day?.18:.28))}
       }
     }
   };
   // Light with stepped edges
-  const halo=(l,x,y,r,c,a,n=4)=>{
-    for(let j=ceil(-r*asp);j<=r*asp;j++)for(let i=ceil(-r);i<=r;i++){
+  const halo=(l,x,y,r,c,a,n=3)=>{
+    for(let j=ceil(-r*asp*2)/2;j<=r*asp;j+=.5)for(let i=ceil(-r);i<=r;i++){
       const s=1-sqrt(i*i+(j/asp)**2)/r;
-      if(s>0)l.set(x+i,y+j,c,a*ceil(s*n)/n);
+      if(s>0)l.half(x+i,y+j,c,a*ceil(s*n)/n);
     }
   };
   /* What grows down here */
   const fan=(l,x,y,r,seed=0,more=0)=>{
     const c=CORAL[floor(hs(seed,3)*4)].map((v)=>l.dye(y,v,more)),h=r*asp*1.45;
-    for(let j=0;j<=h;j++)for(let i=-r;i<=r;i++){
+    for(let j=0;j<=h;j+=.5)for(let i=-r;i<=r;i++){
       const a=Math.atan2(i,(j/h)*r+.01),q=sqrt((i/r)**2+(j/h)**2),edge=.92+.08*cos(a*7+seed);
       if(q>edge||q<.2&&abs(i)>1||abs(a)>1.32)continue;
       const rib=cos(a*7+seed)>.1,k=q>edge-.17?2:rib?1:0;
-      l.set(x+i,y-j,c[k],1,k===2&&hs(i,j+seed)>.45?"v":rib&&hs(i,j+seed)>.7?(a<-.3?"\\":a>.3?"/":"|"):"",mix(c[k],k===2?[255,240,220]:[40,16,44],.3));
+      l.half(x+i,y-j,c[k]);
     }
     l.set(x,y+1,c[0]);
   };
   const table=(l,x,y,w,seed=0,more=0)=>{
     const c=CORAL[floor(hs(seed,5)*4)].map((v)=>l.dye(y,v,more)),h=2+floor(hs(seed,6)*3);
     for(let j=0;j<h;j++)for(let i=-1;i<=1;i++)l.set(x+i,y-j,c[i<0?1:0]);
-    for(let i=-w;i<=w;i++){l.set(x+i,y-h-1,c[2],1,i%3?"_":"o",mix(c[2],[255,250,230],.35));if(abs(i)<w-1)l.set(x+i,y-h,c[i<0?1:0])}
-    if(w>4)for(let i=2-w;i<w-3;i++)l.set(x+i+1,y-h-2,c[i<0?2:1]);
+    // (a flat cap, rounded off at its ends)
+    for(const [at,cut,k] of [[-1.5,2,2],[-1,0,2],[-.5,0,1],[0,1,1],[.5,3,0]])for(let i=cut-w;i<=w-cut;i++)l.half(x+i,y-h+at,c[k===1&&i>w*.3?0:k]);
   };
   const tubes=(l,x,y,seed=0,more=0,tip)=>{
     const c=CORAL[(floor(hs(seed,9)*4)+2)%4].map((v)=>l.dye(y,v,more));
-    for(let n=0;n<3;n++){const X=x+n*3-3,h=3+floor(hs(seed,n)*6);for(let j=0;j<h;j++){l.set(X,y-j,c[1],1,j%3===1?"|":"",c[2]);l.set(X+1,y-j,c[0])}l.set(X,y-h,tip||c[2],1,"o",mix(tip||c[2],[30,14,40],.6));l.set(X+1,y-h,tip||c[1])}
+    for(let n=0;n<3;n++){const X=x+n*3-3,h=3+floor(hs(seed,n)*6);for(let j=0;j<h;j++){l.set(X,y-j,c[1]);l.set(X+1,y-j,c[0])}l.half(X,y-h+.5,tip||c[2]);l.half(X+1,y-h+.5,tip||c[2])}
   };
   const dome=(l,x,y,r,seed=0,more=0)=>{
     const c=CORAL[floor(hs(seed,8)*4)].map((v)=>l.dye(y,v,more)),h=r*asp*1.1;
-    for(let j=0;j<=h;j++)for(let i=-r;i<=r;i++){const q=(i/r)**2+(j/h)**2;if(q<=1)l.set(x+i,y-j,c[max(0,min(2,round(1.2+(j/h)*.9-(i/r)*.7)))],1,(i+j*2)%5?"":"~",c[1])}
+    for(let j=0;j<=h;j+=.5)for(let i=-r;i<=r;i++){const q=(i/r)**2+(j/h)**2;if(q<=1)l.half(x+i,y-j,c[max(0,min(2,round(1.2+(j/h)*.9-(i/r)*.7)))])}
   };
   const grass=(l,x,y,n,seed=0,more=0)=>{
     const c=GREEN[day?0:1].map((v)=>l.dye(y,v,more));
-    for(let i=0;i<n;i++){const h=3+floor(hs(seed+i,2)*7),lean=hs(i,seed)-.5;for(let j=0;j<h;j++)l.set(x+i*2+round(lean*j*.7),y-j,c[j>h-3?2:floor(i+seed)%2],1,j===h-1?"'":j%3===1?(lean<0?"\\":"/"):"",mix(c[1],c[2],.6))}
+    for(let i=0;i<n;i++){const h=3+floor(hs(seed+i,2)*7),lean=hs(i,seed)-.5;for(let j=0;j<h;j+=.5)l.half(x+i*2+round(lean*j*.7),y-j,c[j>h-2.5?2:floor(i+seed)%2])}
   };
   const bud=(l,x,y,h,seed=0,more=0)=>{
     const c=hs(seed,1)<.7?[104,240,236]:[255,206,120],stem=l.dye(y,[44,104,140],more);
     for(let j=0;j<h;j++)l.set(x+round(sin(j*.4+seed)*.8),y-j,stem);
-    halo(l,x,y-h,8,l.dye(y,c,more*.5),.22,2);l.set(x,y-h,l.dye(y,c,more*.4));l.set(x+1,y-h,l.dye(y,mix(c,[20,60,110],.4),more*.4));
+    halo(l,x,y-h,8,l.dye(y,c,more*.5),.16,2);l.set(x,y-h,l.dye(y,c,more*.4));l.set(x+1,y-h,l.dye(y,mix(c,[20,60,110],.4),more*.4));
   };
   /* What makes its own light, down where the sun doesn't reach. glows: where each light is, for
      js/deep.js to shine it through the dark */
   const GLOW=[[92,240,228],[178,136,255],[255,122,190],[255,206,116],[120,255,176]];
-  const shine=(l,x,y,r,c)=>{halo(l,round(x),round(y),round(r),c,day?.2:.24,5);glows.push({p:l.p,x,y,r,ph:hs(x,y)*6.3})};
+  const shine=(l,x,y,r,c)=>{halo(l,round(x),round(y),round(r),c,day?.16:.18,3);glows.push({p:l.p,x,y,r,ph:hs(x,y)*6.3})};
   // (each stretch of the abyss keeps to two colours)
   const hue=(l,y,seed)=>{const d=y/l.L;return GLOW[(d<.75?[3,2]:d<.83?[0,1]:d<.9?[1,2]:[4,0])[hs(seed,21)<.6?0:1]]};
   // Crystals: a clump of shards, each with a lit face, a dark one and a bright edge between
@@ -275,11 +241,11 @@ function paintScene(G,H,day,{reef,chest}){
     shine(l,x,y-size*asp*.45,size*1.7,c);
     for(let q=0;q<n;q++){
       const k=(q+.5)/n*2-1,a=k*.72+(hs(seed,q)-.5)*.2,long=size*(1-.45*abs(k))*(.75+.4*hs(q,seed+3)),w=max(1.4,size*.13*(.8+.5*hs(q,seed))),dx=sin(a),dy=-cos(a),bx=x+k*size*.42;
-      for(let j=-ceil(long*asp)-1;j<=1;j++)for(let i=-ceil(long);i<=long;i++){
+      for(let j=-ceil(long*asp)-1;j<=1;j+=.5)for(let i=-ceil(long);i<=long;i++){
         const Y=j/asp,u=(i*dx+Y*dy)/long,v=(-i*dy+Y*dx)/w,edge=u<.7?1:(1-u)/.3;
         if(u<0||u>1||abs(v)>edge)continue;
         const f=.3+.5*u,t=abs(v)<.3?mix(c,[255,255,255],.35+.4*u):v<0?mix([18,34,74],c,f+.22):mix([14,22,58],c,f-.1);
-        l.set(round(bx+i),y+j,l.dye(y,t,-l.haze*.6),1,u>.86?"^":abs(v)<.3&&(i+j)%3===0?(a<-.15?"\\":a>.15?"/":"|"):"",[255,255,255]);
+        l.half(round(bx+i),y+j,l.dye(y,t,-l.haze*.6));
       }
     }
   };
@@ -290,29 +256,31 @@ function paintScene(G,H,day,{reef,chest}){
     for(let i=-round(r*.4);i<=r*.4;i++)for(let j=0;j<2;j++)l.set(x+i,y-j,l.dye(y,mix(dark,c,j*.15),-l.haze*.5));
     for(let q=0;q<n;q++){
       const k=q/(n-1)*2-1,long=r*(1.05-.25*abs(k)+.25*hs(q,seed));let px=x+k*r*.32,py=y-1,a=k*.5;
-      for(let s=0;s<long;s++){a+=k*.055+.05*sin(s*.7+q);px+=sin(a);py-=cos(a)*asp;l.set(round(px),round(py),l.dye(y,mix(dark,c,.2+.65*s/long),-l.haze*.5),1,s%3?"":a<-.3?"\\":a>.3?"/":"|",mix(c,[255,255,255],.3))}
-      l.set(round(px),round(py),l.dye(y,mix(c,[255,255,255],.55),-l.haze),1,"o",[255,255,255]);
+      for(let s=0;s<long;s++){a+=k*.055+.05*sin(s*.7+q);px+=sin(a);py-=cos(a)*asp;l.half(round(px),py,l.dye(y,mix(dark,c,.2+.65*steps(s/long,4)),-l.haze*.5))}
+      for(const [i,j] of [[0,0],[1,0],[0,-.5],[1,-.5]])l.half(round(px)+i,py+j,l.dye(y,mix(c,[255,255,255],.55),-l.haze));
     }
   };
   // Bellflowers: a stem bowed right over, hung with lit bells
   const bells=(l,x,y,h,seed=0)=>{
     const c=hue(l,y,seed),to=hs(seed,24)<.5?-1:1,stem=l.dye(y,[40,98,112],-l.haze*.3),n=26,path=(u)=>[x+to*h*1.15*u*u,y-h*sin(min(1,u*1.12)*PI*.62)];
-    for(let q=0;q<=n*2;q++){const [X,Y]=path(q/n/2);l.set(round(X),round(Y),stem,1,q%4?"":"|",[120,190,190]);if(q<n)l.set(round(X)+1,round(Y),stem)}
+    for(let q=0;q<=n*2;q++){const [X,Y]=path(q/n/2);l.half(round(X),Y,stem);if(q<n)l.half(round(X)+1,Y,stem)}
     for(let q=0;q<4;q++){
       const [X,Y]=path(.46+q*.18),bx=round(X),by=round(Y)+1+q%2,w=q===3?1:2;
       shine(l,bx,by+3,h*.75,c);
-      for(let j=0;j<4;j++)for(let i=-w-(j===3?1:0)+(j?0:1);i<=w+(j===3?1:0)-(j?0:1);i++)l.set(bx+i,by+j,l.dye(y,mix(c,j===3?[255,255,255]:[34,30,84],j===3?.5:.42-j*.16),-l.haze*.8),1,j===3?"v":"",[255,255,255]);
+      for(let j=0;j<4;j+=.5){const b=w+(j>2.5?1:0)-(j<1?1:0),k=floor(j);for(let i=-b;i<=b;i++)l.half(bx+i,by+j,l.dye(y,mix(c,j>3?[255,255,255]:[34,30,84],j>3?.5:max(0,.42-k*.16)),-l.haze*.8))}
     }
   };
   // Broad mushrooms, lit from underneath
   const shroom=(l,x,y,w,seed=0)=>{
     const c=hue(l,y,seed),h=round(w*asp*(1.1+.5*hs(seed,26))),top=round(w*asp*.95);
     shine(l,x,y-h+1,w*2.1,c);
-    for(let j=0;j<h;j++){const b=max(1,round(w*.17*(1+.5*(1-j/h))));for(let i=-b;i<=b;i++)l.set(x+i,y-j,l.dye(y,mix([44,54,104],c,.18+.42*j/h-(i/b)*.12),-l.haze*.4),1,i===0&&j%2?"|":"",c)}
-    for(let j=0;j<=top;j++)for(let i=-w;i<=w;i++){
-      const q=(i/w)**2+(j/top)**2;if(q>1)continue;
-      const spot=vn(i*.5+seed,j*.9+seed)>.7;
-      l.set(x+i,y-h-j,l.dye(y,j===0?mix(c,[255,255,255],.5):spot?mix(c,[255,255,255],.25):mix([38,30,92],c,.16+.4*q*(i<0?1.2:.6)),-l.haze*.6),1,j===0?"v":spot?"o":"",mix(c,[255,255,255],.7));
+    for(let j=0;j<h;j++){const b=max(1,round(w*.17*(1+.5*(1-j/h))));for(let i=-b;i<=b;i++)l.set(x+i,y-j,l.dye(y,mix([44,54,104],c,.18+.42*steps(j/h,4)-(i>0?.12:0)),-l.haze*.4))}
+    // (the cap: a bright rim beneath, darker over the top, three spots)
+    const spots=[[-.45,.3,.17],[.12,.62,.15],[.52,.24,.13]];
+    for(let j=-.5;j<=top;j+=.5)for(let i=-w;i<=w;i++){
+      const u=i/w,v=max(0,j)/top,q=u*u+v*v;if(q>1)continue;
+      const spot=spots.some(([a,b,r])=>(u-a)**2+((v-b)*.8)**2<r*r);
+      l.half(x+i,y-h-j,l.dye(y,j<.5?mix(c,[255,255,255],.5):spot?mix(c,[255,255,255],.25):mix([38,30,92],c,.16+.5*steps(q*(u<0?1:.6),4)),-l.haze*.6));
     }
   };
   const lit=(l,x,y,d,seed,big=1)=>{
@@ -335,14 +303,16 @@ function paintScene(G,H,day,{reef,chest}){
     const g=GREEN[day?0:1],c=[0,1,2].map((k)=>(y)=>l.dye(y,g[k],more)),X=(y)=>x+lean*(3*sin(y*.045+seed)+1.4*sin(y*.13+seed*2));
     for(let y=y0;y<y1;y++){
       const cx=round(X(y));
-      l.set(cx,y,c[1](y),1,y%4?"":"|",c[2](y));if(size>5)l.set(cx+1,y,c[0](y));
+      l.set(cx,y,c[1](y));if(size>5)l.set(cx+1,y,c[0](y));
     }
     const gap=max(4,round(size*.8));
     for(let y=y0,n=0;y<y1-3;y+=gap,n++){
       const s=n%2?1:-1,len=round(size*min(1,.45+(y-y0)/40)*(.7+hs(n,seed)*.5)),cx=round(X(y));
-      for(let i=1;i<=len;i++){
-        const u=i/len,drop=round(u*u*len*.42),thick=max(1,round(sin(min(1,u*1.15+.12)*PI)*size*.26));
-        for(let j=0;j<thick;j++)l.set(cx+s*i,y-round(len*.16*sin(u*PI))+drop+j,c[j===0&&thick>1&&s<0?2:s<0?1:0](y),1,i===len?(s<0?"/":"\\"):j===0&&(i+n)%4===0?(s<0?"/":"\\"):"",c[2](y));
+      for(let i=1,past=0;i<=len;i++){
+        const u=i/len,drop=round((u*u*len*.42-len*.16*sin(u*PI))*2),thick=max(1,round(sin(min(1,u*1.15+.12)*PI)*size*.5));
+        // (steep towards its tip, so each step reaches back up to the last)
+        const up=i>1?max(0,drop-past-1):0;past=drop;
+        for(let j=-up;j<thick;j++)l.dot(cx+s*i,y*2+drop+j,c[j===-up&&thick>1?(s<0?2:1):s<0?1:0](y));
       }
     }
   };
@@ -357,8 +327,6 @@ function paintScene(G,H,day,{reef,chest}){
     },{seed,lift:.12,fade,marks:1});
     for(let x=round(x0)-1;x<=x1+1;x++){const n=floor((x-x0)/bay);if(hs(n,seed)>=.3){const T=l.tones(max(0,min(l.L-1,y-1)));l.set(x,y-1,T.k[4],1-(fade?fade(y):0))}}
   };
-  const steps=(v,n=6)=>ceil(cl(v)*n)/n;
-
   /* Far: ridge behind ridge, each sinking into the haze */
   const far=layer(.42,.66);
   const range=(f,kind,tall,seed,more=0)=>{
@@ -378,15 +346,15 @@ function paintScene(G,H,day,{reef,chest}){
     if(kind==="cones")for(const [px,py,w] of peaks){
       const x=round(px),y=round(y0+py*.4);
       halo(far,x,y-1,w*.6,[232,122,76],day?.16:.2);
-      for(let i=round(-w*.1);i<=w*.1;i++)far.set(x+i,y+2,[255,188,112],1,"~",[255,226,160]);
+      for(let i=round(-w*.1);i<=w*.1;i++)far.half(x+i,y+2,[255,188,112]);
       for(let j=0;j<16;j++)for(let i=-2-j*.35;i<=2+j*.35;i++)far.set(round(x+i+3*sin(j*.3+seed)),y-j,[190,120,120],.16*(1-steps(j/16,4)*.9));
     }
     return crest;
   };
   // (the sun through the surface, in steps)
-  for(let y=0;y<R*.75;y++)for(let x=0;x<C;x++){
+  for(let y=0;y<R*.75;y+=.5)for(let x=0;x<C;x++){
     const q=sqrt(((x-C*.6)/(C*.62))**2+(y/(R*.7))**2)+(vn(x*.06,y*.1)-.5)*.1;
-    if(q<1)far.set(x,y,day?[250,255,236]:[96,206,190],steps(1-q,6)*(day?.6:.4));
+    if(q<1)far.half(x,y,day?[250,255,236]:[96,206,190],steps(1-q,6)*(day?.6:.4));
   }
   range(.045,"dunes",20,1,.12);range(.1,"dunes",24,4);
   range(.165,"pins",30,3);range(.235,"pins",34,8);
@@ -407,12 +375,12 @@ function paintScene(G,H,day,{reef,chest}){
     mass(mid,cx-w*1.3-3,cx+w*1.3+3,y0,y0+tall,(x,y)=>{const j=y-y0;return j>=(kind==="stone"?0:1.5*sin(x*.5+n)+1.5*abs(x-cx)/w)&&x>=cx-half(j,0)&&x<=cx+half(j,1)},{seed:n*3+1,fade,lift:.04});
     if(kind==="stone")for(let i=-2;i<=2;i++){
       const x=round(cx+i*w*.17),h=round(5+hs(i,n)*13);
-      for(let j=0;j<h;j++){const T=mid.tones(max(0,y0-j-1));for(let q=0;q<3;q++)mid.set(x+q,y0-j,T.k[q===0?4:q===1?2:0],1,j%5===0?"=":"",T.k[1])}
-      const T=mid.tones(max(0,y0-h));if(hs(i,n+9)>.35)for(let q=-1;q<4;q++)mid.set(x+q,y0-h,T.k[4],1,"_",T.k[2]);
+      for(let j=0;j<h;j++){const T=mid.tones(max(0,y0-j-1));for(let q=0;q<3;q++)mid.set(x+q,y0-j,T.k[q===0?4:q===1?2:0])}
+      const T=mid.tones(max(0,y0-h));if(hs(i,n+9)>.35)for(let q=-1;q<4;q++)mid.set(x+q,y0-h,T.k[4]);
     }
     if(kind==="glow"&&f<.72){
       halo(mid,cx,y0,16,[240,126,76],day?.2:.24);
-      for(let j=0;j<tall*.6;j++){const x=cx+round(4*sin(j*.25+n)+2*sin(j*.6));{mid.set(x,y0+j,mix([255,170,92],mid.tones(y0+j).w,fade(y0+j)*.9+.05),1,"");mid.set(x+1,y0+j,mix([196,84,70],mid.tones(y0+j).w,fade(y0+j)*.9+.05))}}
+      for(let j=0;j<tall*.6;j++){const x=cx+round(4*sin(j*.25+n)+2*sin(j*.6));{mid.set(x,y0+j,mix([255,170,92],mid.tones(y0+j).w,fade(y0+j)*.9+.05));mid.set(x+1,y0+j,mix([196,84,70],mid.tones(y0+j).w,fade(y0+j)*.9+.05))}}
     }else for(let i=round(-half(1,0)*.8),q=0;i<half(1,1)*.8;i+=5+floor(hs(i,n)*5),q++)if(kind!=="stone"||q%3===0)grow(mid,cx+i,y0+1,f,n*31+q,.05,.8);
     // (and on its steps)
     for(let j=9;j<tall*.55;j+=9)for(const s of [0,1]){const X=cx+(s?1:-1)*round(half(j+3,s)-3);if(kind!=="stone"&&half(j+3,s)>half(j-6,s)+2)grow(mid,X,y0+j,f,n*7+j+s,.08+fade(y0+j)*.6,.7)}
@@ -431,7 +399,7 @@ function paintScene(G,H,day,{reef,chest}){
   };
   for(const side of [0,1]){
     const ws=Float32Array.from({length:near.L+4},(_,r)=>wall(side,r-2));
-    mass(near,side?C*.7:0,side?C-1:C*.3,14,N-4,(x,y)=>{const k=side?C-1-x:x;return y>=-2&&y<near.L+2&&k<ws[y+2]},{seed:20+side});
+    mass(near,side?C*.7:0,side?C-1:C*.3,14,N-4,(x,y)=>{const k=side?C-1-x:x;return y>=-2&&y<near.L+1&&k<ws[floor(y)+2]+(ws[floor(y)+3]-ws[floor(y)+2])*(y%1)},{seed:20+side});
     for(let r=20;r<N-14;r++)if(ws[r+2]-ws[r+1]>4&&!(reef&&r>reef.r0&&r<reef.r0+reef.w[0].length)){const k=round((ws[r+2]+ws[r+1])/2);grow(near,side?C-1-k:k,r-1,r/N,r+side,.05,1)}
   }
   // A shelf out of the wall, thick at its root and breaking off underneath
@@ -467,11 +435,12 @@ function paintScene(G,H,day,{reef,chest}){
   {
     const y=row(.54),x=round(C*.74),brass=[[128,92,72],[206,156,92],[255,218,140]].map((c)=>near.dye(y,c,.04));
     outcrop(false,y+7,C-x+19,.1);
-    const stone=(X,Y,k,g)=>{const T=near.tones(max(0,Y));near.set(X,Y,T.k[k],1,g,T.k[max(0,k-2)])};
-    for(let j=-34;j<0;j++)for(let i=-7;i<=7;i++){const band=(j+34)%9===0;stone(x+i,y+j,band?4:i<-4?3:i<2?2:i<5?1:0,!band&&hs(i,j)>.9?"-":"")}
+    const stone=(X,Y,k)=>near.set(X,Y,near.tones(max(0,Y)).k[k]);
+    for(let j=-34;j<0;j++)for(let i=-7;i<=7;i++){const band=(j+34)%9===0;stone(x+i,y+j,band?4:i<-4?3:i<2?2:i<5?1:0)}
     for(let j=0;j<5;j++)for(let i=-3-j;i<=3+j;i++)near.set(x+i,y-39+j,brass[i<-j*.2?2:i<2?1:0]);
-    for(let j=-3;j<=3;j++)for(let i=-5;i<=5;i++)if((i/5.5)**2+(j/3.4)**2<1)near.set(x+i,y-24+j,(i/4)**2+(j/2.4)**2<1?near.dye(y,[250,226,164],.12):brass[0]);
-    halo(near,x,y-24,15,[255,214,130],.1,3);
+    halo(near,x,y-24,13,[255,214,130],.1,2);
+    for(let j=-3.5;j<=3.5;j+=.5)for(let i=-6;i<=6;i++)if((i/6.4)**2+(j/3.6)**2<1)near.half(x+i,y-24+j,(i/4.7)**2+(j/2.6)**2<1?near.dye(y,[250,226,164],.12):brass[0]);
+    for(const [i,j] of [[0,0],[0,-.5],[0,-1],[0,-1.5],[1,0],[2,.5]])near.half(x+i,y-24+j,[70,48,52]);
     for(const j of [-16,-7])for(const i of [-3,0,3])for(let q=0;q<4;q++)stone(x+i,y+j+q,0);
     for(let j=0;j<8;j++)for(let i=-9-j;i<=9+j;i++)stone(x+i,y+j,j%3===0?4:i<0?2:1);
   }
@@ -514,22 +483,22 @@ function paintScene(G,H,day,{reef,chest}){
   // the seabed: dunes, the dome of the nursery and its light on the sand
   {
     const g=row(1)-5,cx=round(C*.36),r=min(38,round(C*.215)),warm=[255,190,112];
-    halo(near,cx,g,round(r*1.75),warm,day?.13:.15,5);
+    halo(near,cx,g,round(r*1.75),warm,day?.13:.15,4);
     const back=(y0,amp,s,lift)=>mass(near,0,C-1,y0-amp*2,near.L,(x,y)=>y>=y0+amp*sin(x*.034+s)+amp*.5*sin(x*.083+s*2),{seed:90+s,lift,coarse:1.6,marks:0});
     back(g-7,3,1,-.12);
     for(let i=0;i<C;i+=11)if(abs(i-cx)>r+4)grow(near,i+floor(hs(i,3)*7),g-5,.97,i,.12);
     back(g-1,1.2,3,.04);
     for(let i=-r;i<=r;i++){
-      const h=round(sqrt(1-(i/r)**2)*r*.55);
-      for(let j=0;j<=h;j++){
-        const q=cl(1-sqrt((i/r)**2+(j/(r*.55))**2)),edge=j>=h-1;
-        near.set(cx+i,g-j,edge?near.dye(g,i<0?[150,232,226]:[86,164,176]):mix([16,58,78],warm,steps(q,5)*.42+(i<-j*.6-r*.2&&i>-j*.6-r*.36?.1:0)));
+      const top=sqrt(1-(i/r)**2)*r*.55;
+      for(let j=0;j<=top;j+=.5){
+        const q=cl(1-sqrt((i/r)**2+(j/(r*.55))**2)),edge=j>top-1||abs(i)>=r-1;
+        near.half(cx+i,g-j,edge?near.dye(g,i<0?[150,232,226]:[86,164,176]):mix([16,58,78],warm,steps(q,5)*.42+(i<-j*.6-r*.2&&i>-j*.6-r*.36?.1:0)));
       }
     }
     // (lit sand: ripples by the dome, paler under its light)
-    for(let y=g+1;y<near.L;y++)for(let x=0;x<C;x++){
-      const lit=steps(1-abs(x-cx)/(r*2)-(y-g)*.03,4),k=vn(x*.09,y*.7)>.56?1:0,T=near.tones(y);
-      near.set(x,y,mix(mix(T.k[1+k],[176,150,112],.3+.08*k),warm,lit*.26),1,vn(x*.3,y*2)>.8?"~":"",T.k[4]);
+    for(let y=g+1;y<near.L;y+=.5)for(let x=0;x<C;x++){
+      const lit=steps(1-abs(x-cx)/(r*2)-(y-g)*.03,4),k=vn(x*.07,y*.7)>.62?1:0,T=near.tones(floor(y));
+      near.half(x,y,mix(mix(T.k[1+k],[176,150,112],.3+.08*k),warm,lit*.26));
     }
     HOUSE.forEach((s,j)=>{for(let i=s.search(/\S/);i<s.trimEnd().length;i++)near.set(cx-7+i,g-5+j,near.dye(g,j<3?(i<7?[244,140,112]:[204,96,86]):s[i]==="["||s[i]==="]"?[255,236,160]:i<9?[250,222,172]:[220,180,136]))});
     for(let i=0;i<round(C*.34);i++){const x=cx+r+i;near.set(x,g,near.dye(g,i%5?[150,142,118]:[88,96,96]));near.set(x,g+1,near.dye(g,[70,84,88]))}
@@ -537,24 +506,22 @@ function paintScene(G,H,day,{reef,chest}){
 
   // Each layer as a picture, and its marks row by row
   const done=(l)=>{
-    const pic=document.createElement("canvas");pic.width=C;pic.height=l.L;
-    pic.getContext("2d").putImageData(new ImageData(l.px,C,l.L),0,0);
+    const pic=document.createElement("canvas");pic.width=C;pic.height=l.L*2;
+    pic.getContext("2d").putImageData(new ImageData(l.px,C,l.L*2),0,0);
     const from=new Int32Array(l.L+1),xs=[],cs=[],ns=[];
     for(let y=0;y<l.L;y++){for(let x=0;x<C;x++){const g=l.glyph[y*C+x];if(g){xs.push(x);cs.push(String.fromCharCode(g));ns.push(l.ink[y*C+x])}}from[y+1]=xs.length}
-    const solid=Uint8Array.from({length:C*l.L},(_,i)=>l.px[i*4+3]>250?1:0);
+    const solid=Uint8Array.from({length:C*l.L},(_,i)=>l.px[((floor(i/C)*2+1)*C+i%C)*4+3]>250?1:0);
     return {p:l.p,L:l.L,pic,solid,from,xs:Int16Array.from(xs),cs,ns:Int32Array.from(ns)};
   };
   // (a bed of kelp, cut into strips when it's drawn so that it sways)
   const tall=52,wide=min(round(C*.3),64),kelp=layer(1,.06);
   const swaying=beds.map(({y,side})=>{
-    kelp.px.fill(0);kelp.glyph.fill(0);
+    kelp.px.fill(0);
     const n=small?4:6,x0=side?C-1:0,dir=side?-1:1;
     for(let i=0;i<n;i++)stem(kelp,x0+dir*round(C*(small?.03:.05)+i*C*(small?.05:.026)),y-20-floor(hs(i,side+y)*(tall-24)),y+1,small?7:9,i+y,0,.5);
-    const pic=document.createElement("canvas");pic.width=wide;pic.height=tall;
-    pic.getContext("2d").putImageData(new ImageData(kelp.px,C,kelp.L),side?wide-C:0,tall-1-y);
-    const marks=[];
-    for(let j=0;j<tall;j++)for(let x=0;x<C;x++){const n=(y-tall+1+j)*C+x;if(kelp.glyph[n])marks.push([x,j,String.fromCharCode(kelp.glyph[n]),kelp.ink[n]])}
-    return {pic,y:y-tall+1,x:side?C-wide:0,side,marks};
+    const pic=document.createElement("canvas");pic.width=wide;pic.height=tall*2;
+    pic.getContext("2d").putImageData(new ImageData(kelp.px,C,kelp.L*2),side?wide-C:0,(tall-1-y)*2);
+    return {pic,y:y-tall+1,x:side?C-wide:0,side};
   });
   return {glows,view,layers:[far,mid,near].map(done),swaying,tall,wide};
 }
@@ -573,7 +540,7 @@ export function createScene(G,view){
     const now=[G.cols,G.rows,G.ch,G.H,H,day,parts.reef];
     if(now.some((v,i)=>v!==was[i])){
       was=now;shown="";S=paintScene(G,H,day,parts);
-      canvas.width=G.cols;canvas.height=G.rows+1;
+      canvas.width=G.cols;canvas.height=(G.rows+1)*2;
       canvas.style.width=G.cols*G.cw+"px";canvas.style.height=(G.rows+1)*G.ch+"px";
     }
     const bases=S.layers.map((l)=>max(0,min(l.L-1,round((top*l.p)/G.ch)))),base=bases[2];
@@ -582,8 +549,8 @@ export function createScene(G,view){
     const key=bases.join()+(beds.length?"/"+floor(t/2):"");
     if(key!==shown){
       shown=key;time=t;g.clearRect(0,0,canvas.width,canvas.height);
-      S.layers.forEach((l,i)=>g.drawImage(l.pic,0,-bases[i]));
-      for(const b of beds)for(let y=0;y<S.tall;y+=4)g.drawImage(b.pic,0,y,S.wide,4,b.x+sway(b,y),b.y+y-base,S.wide,4);
+      S.layers.forEach((l,i)=>g.drawImage(l.pic,0,-bases[i]*2));
+      for(const b of beds)for(let y=0;y<S.tall;y+=2)g.drawImage(b.pic,0,y*2,S.wide,4,b.x+sway(b,y),(b.y+y-base)*2,S.wide,4);
     }
     // (a mark behind something nearer isn't seen)
     const C=G.cols,put=G.putRgb;
@@ -595,6 +562,5 @@ export function createScene(G,view){
         put(l.xs[n],y,l.cs[n],l.ns[n]);
       }
     });
-    for(const b of beds)for(const [x,j,c,n] of b.marks){const y=b.y+j-base;if(y>=0&&y<G.rows)put(x+sway(b,j-j%4),y,c,n)}
   },{lights});
 }

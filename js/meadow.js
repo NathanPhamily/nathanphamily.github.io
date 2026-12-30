@@ -455,11 +455,11 @@ export function createMeadow(V, river) {
     m.g += dt * slow * ({ waddle: 0.95, lope: 1.0, scurry: 1.5, hover: 0.6, plod: 0.7, skip: 0.85, stomp: 0.52, hop: 0.78, drift: 0.3, glide: 0.5, paddle: 0.6, soar: 0.5 }[who.gait] || 0.8) * (m.keen ? 1.25 : 1);
     m.going = 1;
   }
-  // A round shadow lying on the ground, softer toward its edge
+  // A round shadow lying on the ground, in two steps
   const shade = (x, y, r, a) => {
-    const flat = r * 0.2;
-    for (let q = -Math.ceil(flat / G.ch); q <= Math.ceil(flat / G.ch); q++) for (let j = -r; j <= r; j += G.cw) {
-      const k = (j / r) ** 2 + ((q * G.ch) / flat) ** 2; if (k < 1) V.tint((x + j) / G.cw, y / G.ch + q, [9, 14, 18], a * min(1, (1 - k) * 1.9));
+    const flat = r * 0.2, h = G.ch / 2, y0 = Math.round(y / h);
+    for (let q = -Math.ceil(flat / h); q <= Math.ceil(flat / h); q++) for (let j = -r; j <= r; j += G.cw) {
+      const k = (j / r) ** 2 + ((q * h) / flat) ** 2; if (k < 1) V.tint2((x + j) / G.cw, y0 + q, [9, 14, 18], a * (k < 0.55 ? 0.85 : 0.45));
     }
   };
   const dust = (x, y, w, n = 5) => fx.spray(n, (i, k, r) => ({ x: x + (k - 0.5) * w * 0.7, y: y - 2, vx: (k - 0.5) * 3.4, vy: -0.5 - r * 0.9, g: 0.09, drag: 0.9, ch: r > 0.5 ? "." : ",", c: V.dust, size: 11, life: 8 + r * 6 }));

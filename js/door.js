@@ -2,7 +2,7 @@
 // open to a click: the two slabs slide apart and you swim through to the cave (js/cave.js). The dots over the door are braille.
 // Shining a light on RELICANTH and WAILORD still lights the seals on it, and wakes the three faces up top (js/secrets.js)
 import { poly, disc, box, path, blend } from "./wreck-art.js";
-import { seats } from "./reef.js?v=1249";
+import { seats } from "./reef.js?v=1250";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
 
@@ -77,7 +77,7 @@ export function createDoor(view, G, { calm, light, gate, say }) {
   const door = { box: null, near: false, over: false }; let z = 1, row = 0, x0 = 0, cells = [], painted = -1e9, at = 0, going = false, p = 0, cave = null;
   const def = { w: W, h: H, parts: [1], pad: 40, draw(q, st) { temple(q, st); const a = (light() ? 0.16 : 0.24) * (1 - st.p); q.globalCompositeOperation = "source-atop"; q.fillStyle = light() ? `rgba(28, 84, 128, ${a})` : `rgba(12, 40, 80, ${a})`; q.fillRect(-40, -40, W + 80, H + 80); q.globalCompositeOperation = "source-over"; } };
   const state = (t) => ({ t, p, near: door.over || link.matches(":hover, :focus-visible") ? 1 : 0, seals: [gate.relicanth || gate.n >= 0, gate.wailord || gate.n >= 0], wake: gate.n < 0 ? 0 : clamp((gate.n - 50) / 40) });
-  const fetchCave = () => (cave ||= import("./cave.js?v=1249").catch(() => (cave = null)));
+  const fetchCave = () => (cave ||= import("./cave.js?v=1250").catch(() => (cave = null)));
 
   function layout(depth) {
     const small = G.W < 760, s = seats(G.cols, depth / G.ch, small, G.cw).door, scale = small ? clamp(G.W / 390, 0.85, 1.4) * 0.7 : clamp(min(G.W / 1370, G.H / 760), 0.74, 1.3);
@@ -96,7 +96,7 @@ export function createDoor(view, G, { calm, light, gate, say }) {
     const now = performance.now(), y = (row - round(top / G.ch)) * G.ch - H * z, seen = door.seen = y < G.H + 20 && y + H * z > -20;
     door.box = [x0, y, W * z, H * z]; gate.box = seen ? [x0 + WAY[0] * z, y + WAY[1] * z, WAY[2] * z, WAY[3] * z] : null; gate.faces = FACES.map(([x]) => [x0 + (x - 40) * z, y + 60 * z, 80 * z, 44 * z]);
     const near = seen && y > -H * z * 0.4 && y + H * z * 0.6 < G.H; if (door.near !== near) { door.near = near; link.tabIndex = near ? 0 : -1; if (near) fetchCave(); }
-    const named = seen && y < G.H - 64 && y + H * z > 70; if (link.hidden === named) link.hidden = !named;
+    const named = seen && y < G.H - 104 && y + H * z > 70; if (link.hidden === named) link.hidden = !named;
     if (named) Object.assign(link.style, { width: W * z + "px", height: H * z + "px", transform: `translate(${round(x0)}px, ${round(y)}px)` });
     link.classList.toggle("is-low", y < (G.W <= 1000 ? 190 : 140)); canvas.style.visibility = seen ? "" : "hidden"; if (!seen) return;
     canvas.style.transform = `translateY(${round(y - PAD)}px)`;

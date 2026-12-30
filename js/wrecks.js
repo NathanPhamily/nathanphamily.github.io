@@ -4,7 +4,7 @@
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1249";
+import { seats } from "./reef.js?v=1250";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
@@ -225,8 +225,8 @@ export function createWrecks(view, G, { calm, light, leave }) {
       // (in reach of the Tab key while it's in view)
       const near = w.seen && y > -w.h * 0.4 && y + w.h * 0.6 < G.H;
       if (w.near !== near) { w.near = near; w.link.tabIndex = near ? 0 : -1; }
-      // (and its name tag from as soon as there's room for it)
-      const named = w.seen && y < G.H - 64 && y + w.h > 70;
+      // (and its name tag from as soon as there's room for it over the text box)
+      const named = w.seen && y + w.art.body[1] * w.z < G.H - 104 && y + w.h > 70;
       if (w.link.hidden === named) w.link.hidden = !named;
       if (named) { const [x, v, a, b] = w.art.body.map((n) => n * w.z); Object.assign(w.link.style, { width: a + "px", height: b + "px", transform: `translate(${Math.round(w.x + x)}px, ${Math.round(y + v)}px)` }); }
       w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 190 : 140)); // (its tag hangs under it rather than behind the bar)

@@ -23,7 +23,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0, pan: 0 }; // (pan: how far along a wider scene the view is, set before `clear`)
 
   // The Pokémon can have a finer sheet of their own (opts.cast: its letters' size), laid under this one's characters
-  const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { gl: true, fine: true, fontSize: opts.cast }) : null;
+  const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { gl: true, fine: true, flat: true, fontSize: opts.cast }) : null;
 
   // Reading theme colors from CSS custom properties
   G.readPalette = () => {
@@ -84,6 +84,13 @@ export function createGrid(canvas, inkNames, opts = {}) {
     if (x < 0 || y < 0 || x >= G.cols || y >= G.rows) return;
     const i = y * G.cols + x;
     chars[i] = c.charCodeAt(0); inks[i] = DIRECT; rgb[i] = n;
+  };
+  // Half a character's height of solid colour, Y counted in halves: what sways and flickers over the flat scenery
+  G.dot = (x, Y, n) => {
+    x = Math.round(x); Y = Math.round(Y); const y = Y >> 1;
+    if (x < 0 || Y < 0 || x >= G.cols || y >= G.rows) return;
+    const i = y * G.cols + x, me = Y & 1 ? 0x2584 : 0x2580, was = inks[i] === DIRECT ? chars[i] : 0;
+    chars[i] = was === 0x2588 || (was !== me && (was === 0x2584 || was === 0x2580)) ? 0x2588 : me; inks[i] = DIRECT; rgb[i] = n;
   };
   // What's in a cell now: its character code and its color as a 0xRRGGBB number, and
   // whether a puppet was sampled into it (null off the grid)

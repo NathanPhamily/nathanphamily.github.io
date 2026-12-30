@@ -70,6 +70,12 @@ export function moonAt(now = Date.now()) {
 // The lit side follows its age, the dark side keeps a faint rim, and a few seas mottle it
 const SEAS = [[-0.32, -0.28, 0.24], [0.12, -0.38, 0.2], [0.28, 0.12, 0.22], [-0.12, 0.34, 0.16]];
 const RAMP = ".:-=+*%@";
+// (the same at one spot of its face, u and v from -1 to 1: 0 in its dark part, less than 1 in a sea)
+export function moonLight(u, v, age) {
+  const s = Math.sqrt(Math.max(0, 1 - v * v)), edge = Math.cos((2 * Math.PI * age) / SYNODIC) * s;
+  if (!(age < SYNODIC / 2 ? u > edge : u < -edge)) return 0;
+  return SEAS.some(([x, y, k]) => (u - x) ** 2 + (v - y) ** 2 < k * k) ? 0.86 : 1;
+}
 export function moonCells(r, age) {
   const th = (2 * Math.PI * age) / SYNODIC, out = [];
   for (let dy = -r; dy <= r; dy++) {

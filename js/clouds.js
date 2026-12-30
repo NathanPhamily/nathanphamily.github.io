@@ -1,7 +1,7 @@
 // The clouds over the pond and the valley when there's cloud over Ann Arbor: the same heaps as up in the
 // sky (js/heights.js), painted once in two long strips and slid along by the wind behind the hills and trees
 import { sheet, cloud } from "./heights.js";
-import { mix, hs } from "./flora.js?v=1249";
+import { mix, hs } from "./flora.js?v=1250";
 
 const { abs, ceil, max, min, round, random } = Math;
 const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
@@ -18,14 +18,14 @@ export function createClouds() {
   const box = Object.assign(document.createElement("div"), { className: "clouds" }); box.setAttribute("aria-hidden", "true");
   let runs = [], on = false, key = "", url = "";
   // S: { W, H, cols, rows, cell: [cw, ch], open(x, y): whether that cell's sky, sky: its colour, top, foot: where they
-  // keep to, down the view }. id: changes when any of that does
+  // keep to, down the view, few: whether there are a couple even on a clear day }. id: changes when any of that does
   function set(air, S, id) {
     const k = [id, air.kind, air.cover, air.push, S.W, S.H].join(); if (k === key) return; key = k;
     for (const a of runs) a.cancel(); runs = [];
-    if (air.cover < 0.5 || air.kind === "fog") { box.replaceChildren(); return; }
+    if ((air.cover < 0.5 && !S.few) || air.kind === "fog") { box.replaceChildren(); return; }
     const [cw, ch] = S.cell, R = max(0.7, min(1.7, S.W / S.H)), pal = tones(S.sky, air), ink = mix(S.sky, [20, 30, 60], 0.5), back = air.push > 0, made = [];
     for (const [i, [v0, v1, wide, many, secs, pale]] of [[S.top, S.top + (S.foot - S.top) * 0.62, 0.1, 6, 150, 0.45], [S.top + (S.foot - S.top) * 0.12, S.foot, 0.15, 4, 95, 0]].entries()) {
-      const cols = ceil((S.W * 1.4) / cw), rows = 2 * ceil(((v1 - v0) * S.H) / ch), view = ceil(S.W / cw) + 1, Z = sheet(cols, rows, cw, ch, 1), n = max(2, round(many * air.cover * min(1, R / 1.3))), tint = pal.map((c) => mix(c, S.sky, pale));
+      const cols = ceil((S.W * 1.4) / cw), rows = 2 * ceil(((v1 - v0) * S.H) / ch), view = ceil(S.W / cw) + 1, Z = sheet(cols, rows, cw, ch, 1), n = max(2, round(many * max(air.cover, 0.3) * min(1, R / 1.3))), tint = pal.map((c) => mix(c, S.sky, pale));
       // (each as wide as its share, and no taller than there's room for)
       for (let q = 0; q < n; q++) { const k = 0.7 + 0.55 * hs(q, i + 81), rx = wide * k * S.H * R / cw * 0.62, ry = min(rows * 0.5, rx / Z.asp * 0.62); cloud(Z, ((q + 0.5 * hs(q, i + 82)) / n) * cols, rows * (0.84 - 0.3 * hs(q, i + 83)), rx, ry, q + 210 + i * 30, tint, ink, 0.25); }
       const c = Z.paint(view); c.style.top = round(v0 * S.H) + "px"; made.push(c);

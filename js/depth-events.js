@@ -1,5 +1,5 @@
 // Scenery and hit tests share the reef's world coordinates, in glyphs.
-import { FANS, BEDS, VENTS, STREAMS } from "./reef.js?v=1249";
+import { FANS, BEDS, VENTS, STREAMS } from "./reef.js?v=1250";
 
 export function createTides(G, sound) {
   const { sin, cos, round, abs, min, max } = Math;
@@ -53,7 +53,7 @@ export function createTides(G, sound) {
     if(row<50) {
       if(weather==="rain"||weather==="storm") for(let i=0;i<(weather==="storm"?16:7);i++) {
         const u=(t*.09+i*.731)%1, x=C*((i*.347+Math.floor(t*.09+i*.731)*.137)%1);
-        for(const side of [-1,1]) put(x+side*u*7,3-row+sin(u*3)*2,u<.4?"o":"-",hue);
+        for(const side of [-1,1]) G.dot(x+side*u*7,(3-row+sin(u*3)*2)*2,hue);
       }
       // A fallen leaf tumbles under the landing each autumn.
       if(month>=8&&month<=10) {
@@ -76,7 +76,7 @@ export function createTides(G, sound) {
       const light=lit(fx*cw,fy*ch,1.25);
       for(let i=0;i<51;i++){
         const a=.26*i,r=i*.16;
-        put(fx+cos(a)*r,fy+sin(a)*r*.52,light?i%3?"#":"|":".",light?gold:0x44778b);
+        G.dot(fx+cos(a)*r,(fy+sin(a)*r*.52)*2,light?i%3?gold:0xc89a52:0x2c5468);
       }
     }
     if(bridge && N-row<R+12){

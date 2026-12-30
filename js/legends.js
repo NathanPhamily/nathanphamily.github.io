@@ -204,7 +204,7 @@ export function createLegends(pond) {
   el.innerHTML = '<div class="legend__sky"></div><canvas class="legend__art"></canvas>';
   (hero.querySelector(".pond-wash") || pond).compareDocumentPosition(pond) & 4 ? pond.after(el) : pond.before(el);
   if (el.compareDocumentPosition(pond) & 4) pond.after(el);
-  const sky = el.firstChild, G = stage = createGrid(el.lastChild, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6) }), fx = createFx(1700), card = legendCard(hero), bodies = {};
+  const sky = el.firstChild, G = stage = createGrid(el.lastChild, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6) }), fx = createFx(1700), card = legendCard(hero), bodies = {};
   let now = null, S = null;
   function size(l, wy) {
     G.readPalette(); G.resize();

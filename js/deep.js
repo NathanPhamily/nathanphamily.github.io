@@ -1,20 +1,20 @@
-import { foldable } from "./fold.js?v=1249";
+import { foldable } from "./fold.js?v=1250";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1249";
+import { WATER, createScene, seabed } from "./reef.js?v=1250";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1249";
+import { createShoals } from "./shoals.js?v=1250";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1249";
-import { createWrecks } from "./wrecks.js?v=1249";
-import { createNest } from "./nest.js?v=1249";
+import { createCove } from "./cove.js?v=1250";
+import { createWrecks } from "./wrecks.js?v=1250";
+import { createNest } from "./nest.js?v=1250";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1249";
-import { createDoor, MSG } from "./door.js?v=1249";
+import { createSecrets } from "./secrets.js?v=1250";
+import { createDoor, MSG } from "./door.js?v=1250";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -333,14 +333,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       sg.fillStyle = g; sg.fillRect(0, 0, G.W, G.H);
     }
     // (and round whatever down here makes its own, breathing slowly, brighter where you point)
-    const hole = lampHole ||= (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const q = c.getContext("2d"), f = q.createRadialGradient(32, 32, 4, 32, 32, 32); f.addColorStop(0, "#000"); f.addColorStop(0.45, "rgba(0, 0, 0, 0.6)"); f.addColorStop(1, "transparent"); q.fillStyle = f; q.fillRect(0, 0, 64, 64); return c; })();
+    const hole = lampHole ||= (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const q = c.getContext("2d"); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const u = Math.hypot(x - 15.5, y - 15.5) / 16; if (u < 1) { q.fillStyle = `rgba(0, 0, 0, ${u < 0.42 ? 0.9 : u < 0.7 ? 0.5 : 0.22})`; q.fillRect(x, y, 1, 1); } } return c; })();
     sg.globalCompositeOperation = "destination-out";
+    sg.imageSmoothingEnabled = false;
     for (const o of scene.lights(top)) {
       const near = ptr ? Math.max(0, 1 - Math.hypot(ptr.x - o.x, ptr.y - o.y) / (o.r * 2)) : 0, R = o.r * (1 + 0.25 * near);
       sg.globalAlpha = Math.min(1, 0.72 + 0.16 * Math.sin((tick + sub) * 0.05 + o.ph) + near * 0.3);
       sg.drawImage(hole, o.x - R, o.y - R, R * 2, R * 2);
     }
-    sg.globalAlpha = 1;
+    sg.globalAlpha = 1; sg.imageSmoothingEnabled = true;
     for (const o of [...wrecks.lights(), ...ruin.lights()]) {
       sg.globalCompositeOperation = "destination-out";
       const g = sg.createRadialGradient(o.x, o.y, o.r * 0.3, o.x, o.y, o.r);
@@ -413,8 +414,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         const v = fade * (1 - Math.abs(x - cx) / (b.w + 0.5));
         // Keep each mote anchored in the water as its brightness rises and falls.
         const seed = (Math.imul(x, 73856093) ^ Math.imul(Math.floor(wy), 19349663)) >>> 0;
-        if (seed % 1000 > 100 + 700 * v || Math.sin(t * .075 + seed % 47) < -.45) continue;
-        G.putRgb(x, y, v > 0.5 ? ":" : v > 0.22 ? "'" : ".", mix(bg, sl.c, 0.25 + 0.65 * v));
+        if (seed % 1000 > 4 + 40 * v || Math.sin(t * .075 + seed % 47) < -.2) continue;
+        G.dot(x, y * 2, mix(bg, sl.c, 0.3 + 0.6 * v));
       }
     }
   }
@@ -507,7 +508,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const tone = day && darkAt(y, top, H) < 0.5 ? "#008074" : "#82ffde";
       if (tone !== was) ctx.fillStyle = was = tone;
       ctx.globalAlpha = Math.min(1, g);
-      ctx.fillText(g > 0.7 ? "*" : g > 0.4 ? "+" : ".", Math.floor(p.x) * G.cw, Math.floor(y / G.ch) * G.ch);
+      ctx.fillRect(Math.floor(p.x) * G.cw, Math.floor(y / G.ch * 2) * G.ch / 2, g > 0.75 ? G.cw : G.cw / 2, g > 0.75 ? G.ch / 2 : G.ch / 4);
     }
     ctx.globalAlpha = 1;
   }
@@ -599,7 +600,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function drawKelp(row0, t, front) {
     if (!reef) return;
-    const { INK } = G;
+    const day = isLight(), stem = day ? 0x2c705a : 0x267464, leaf = day ? 0x549e70 : 0x60b882;
     for (const kp of reef.kelps) {
       if (kp.front !== front) continue;
       const base = Math.round(kp.wy - row0);
@@ -609,34 +610,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const body = !reduceMotion.matches && around.find(b =>
         Math.abs(b.x-kp.x*G.cw)<b.w*.52 && Math.abs(b.y-tip)<b.h*.6);
       const drift = body ? (body.dir||1)*4*Math.cos((body.x-kp.x*G.cw)*3/body.w) : 0;
-      for (let j = 1; j <= kp.h; j++) {
-        const sway = Math.round((Math.sin(t * 0.07 + kp.ph + j * 0.3)*3 + drift) * (j/kp.h));
-        const leaf = j % 5 === 2 ? (j % 10 === 2 ? "~(" : ")~") : null;
-        G.put(kp.x + sway, base - j, j === kp.h ? "'" : (j + Math.floor(t / 7)) % 2 ? "(" : ")", j > kp.h - 4 ? INK.leaf : INK.grass);
-        if (leaf) G.put(kp.x + sway + (leaf[0] === "~" ? -1 : 1), base - j, "~", INK.leaf);
+      for (let j = 1, n = kp.h * 2; j <= n; j++) {
+        const x = kp.x + Math.round((Math.sin(t * 0.07 + kp.ph + j * 0.15)*3 + drift) * (j/n)), Y = base * 2 - j;
+        G.dot(x, Y, j > n - 5 ? leaf : stem);
+        // (a blade off to either side in turn, two cells and a tip)
+        if (j % 8 === 4 && j < n - 4) { const s = j % 16 === 4 ? 1 : -1; G.dot(x + s, Y, leaf); G.dot(x + s * 2, Y, leaf); G.dot(x + s * 3, Y - 1, leaf); }
       }
     }
   }
 
-  /* ---------- Under the surface: the Pokémon near the top mirrored upside down on the
-     underside of the water, and ripples of light wobbling over everything up there ---------- */
-  const FLIP = { "/": "\\", "\\": "/", "^": "v", v: "^", _: "-", "'": ",", ",": "'", "`": ",", "(": "(", ")": ")" };
-  function reflectSurface(row0, t) {
-    const sy = Math.round(1 - row0), band = G.W < 760 ? 5 : 7;
-    if (sy + band < 0) return;
-    for (let r = 0; r < band; r++) {
-      const y = sy + 1 + r;
-      if (y < 0 || y >= G.rows) continue;
-      const src = sy + 1 + band + (band - 1 - r) * 3;
-      for (let x = 0; x < G.cols; x++) {
-        if ((x + r * 3 + Math.floor(t / 2)) % 9 === 0) continue; // (gaps where the surface moves)
-        const sx = Math.round(x + Math.sin(r * 0.9 + t * 0.15 + x * 0.05)), p = G.peek(sx, src);
-        if (!p || !p.direct || p.c === 32 || ".:'".includes(String.fromCharCode(p.c))) continue;
-        const ch = String.fromCharCode(p.c);
-        G.putRgb(x, y, FLIP[ch] || ch, mix(bg, unpack(p.n), 0.42 - r * 0.03));
-      }
-    }
-  }
+  /* ---------- Under the surface: ripples of light wobbling over everything up there ---------- */
   const unpack = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   /* ---------- The water itself: streaks of light near the surface that thin out on the way
      down, and marine snow sinking through the rest. The snow's in two depths, small faint flakes
@@ -738,16 +721,15 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
   }
   function drawSeaweed(row0, t) {
-    const day = isLight(), stem = day ? [40, 110, 84] : [54, 140, 110], tip = day ? [60, 150, 110] : [120, 210, 168];
+    const day = isLight(), stem = day ? [40, 110, 84] : [44, 122, 98], tip = day ? [78, 162, 116] : [110, 200, 158];
     for (const b of beds) {
       const base = Math.round(b.wy - row0);
       if (base < -2 || base - 8 > G.rows) continue;
       b.blades.forEach((bl, c) => {
-        const shake = b.rustle ? 1 + b.rustle / 6 : 1;
-        for (let j = 0; j <= bl.h; j++) {
-          const sway = Math.round(Math.sin(t * (b.rustle ? 0.5 : 0.09) + bl.ph + j * 0.5) * (j / bl.h) * shake);
-          const g = j === bl.h ? (b.rustle && (Math.floor(t) + c) % 3 === 0 ? "*" : "~") : (j + c) % 2 ? "}" : "{";
-          G.putRgb(b.x0 + c + sway, base - j, g, mix(bg, j >= bl.h - 1 ? tip : stem, b.rustle ? 0.95 : 0.78));
+        const shake = b.rustle ? 1 + b.rustle / 6 : 1, n = Math.round(bl.h * 2) - (c % 2) * 3;
+        for (let j = -1; j <= n; j++) {
+          const sway = Math.round(Math.sin(t * (b.rustle ? 0.5 : 0.09) + bl.ph + j * 0.25) * (Math.max(0, j) / n) * shake);
+          G.dot(b.x0 + c + sway, base * 2 - j, mix(bg, j >= n - 2 ? tip : stem, b.rustle ? 0.95 : c % 3 ? 0.84 : 0.66));
         }
       });
     }
@@ -978,10 +960,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function drawDiveSpot(sy, t) {
     if (sy < -3) return;
     const cx = G.cols / 2, half = Math.max(9, G.cols * 0.08), deep = isLight() ? [36, 70, 120] : [44, 84, 160];
-    for (let r = 0; r < 3; r++) for (let x = Math.floor(cx - half); x <= cx + half; x++) {
-      const e = Math.abs(x - cx) / half + r * 0.28;
-      if (e > 1 || Math.sin(x * 0.5 + t * 0.13 + r * 1.7) < -0.4) continue;
-      G.putRgb(x, sy + r, r ? "-" : "~", mix(bg, deep, (1 - e) * 0.6 + 0.3));
+    for (let r = 0; r < 4; r++) for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+      const e = Math.abs(x - cx) / half + r * 0.2;
+      if (e > 1 || Math.sin(x * 0.28 + t * 0.13 + r * 1.7) < 0.1) continue;
+      G.dot(x, sy * 2 + r, mix(bg, deep, (1 - e) * 0.6 + 0.3));
     }
   }
 
@@ -1142,7 +1124,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // (the dark has no hard edges, so a quarter of the pixels hold it)
     shade.width = Math.ceil(canvas.width / 4); shade.height = Math.ceil(canvas.height / 4);
     waves = [0.11, 0.037, 0.21, 0.07].map((f) => Array.from({ length: G.cols }, (_, x) => [Math.sin(x * f), Math.cos(x * f)])).map((w) => [Float64Array.from(w, (v) => v[0]), Float64Array.from(w, (v) => v[1])]);
-    snow = Array.from({ length: Math.round(G.cols * G.rows * 0.014) }, () => { const near = Math.random() < 0.3; return { x: Math.random() * G.cols, y: Math.random() * G.rows, near, par: near ? 1.15 : 0.45 + Math.random() * 0.3, v: near ? 0.05 + Math.random() * 0.04 : 0.015 + Math.random() * 0.025, ph: Math.random() * 6, show: Math.random() }; });
+    snow = Array.from({ length: Math.round(G.cols * G.rows * 0.008) }, () => { const near = Math.random() < 0.3; return { x: Math.random() * G.cols, y: Math.random() * G.rows, near, par: near ? 1.15 : 0.45 + Math.random() * 0.3, v: near ? 0.05 + Math.random() * 0.04 : 0.015 + Math.random() * 0.025, ph: Math.random() * 6, show: Math.random() }; });
     k = G.W < 760 ? G.W / 620 : Math.min(1.25, G.W / 1440);
     swimmers.forEach((m, i) => { if (m.x == null) m.x = G.W * (0.15 + 0.22 * i); m.ph = i * 1.7; });
     bubbles = Array.from({ length: Math.round(G.cols / 2) }, () => ({ x: Math.random() * G.cols, y: Math.random() * (section.offsetHeight / G.ch), v: 0.15 + Math.random() * 0.35 }));
@@ -1498,22 +1480,21 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     drawWater(row0, floor, tide);
     // Where it dove in: the surface overhead
     const sy = 1 - row0;
-    if (sy > -1) for (let x = 0; x < G.cols; x++) G.put(x, sy + (Math.sin(x * 0.25 + tide * 0.3) > 0.4 ? -1 : 0), "~", INK.foam);
+    if (sy > -1) for (let x = 0; x < G.cols; x++) { const v = Math.sin(x * 0.12 + tide * 0.15) + 0.6 * Math.sin(x * 0.05 - tide * 0.08); G.dot(x, sy * 2 - Math.round(v), mix(bg, isLight() ? [255, 255, 255] : [150, 226, 222], v > 0.5 ? 0.9 : 0.6)); }
     drawDiveSpot(Math.round(sy) + 1, tide);
     // The bottom: sand, pebbles and kelp, and the dome
     const fy = floor - row0;
     if (fy - 26 < G.rows) {
       for (let x = 0; x < G.cols; x++) {
         const h = (x * 37 + 11) % 13;
-        G.put(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", h < 2 ? INK.line : INK.mud);
+        if (h < 1) G.put(x, fy - 3, "o", INK.line);
         const q = caustic(x, tide);
-        if (sl.s > 0.04 && q > 1.5) G.putRgb(x, fy - 3, h < 2 ? "o" : h < 6 ? "." : "_", mix(bg, sl.c, Math.min(1, 0.3 + (q - 1.5) * 0.5) * Math.min(1, sl.s + 0.2)));
-        if (sl.s > 0.04 && q > 2.2) G.putRgb(x, fy - 4, "~", mix(bg, sl.c, 0.35 * Math.min(1, sl.s + 0.2)));
-        if (h % 4 === 0) G.put(x, fy - 2, ",", INK.mud);
+        if (sl.s > 0.04 && q > 1.7) G.dot(x, fy * 2 - 5, mix(bg, sl.c, Math.min(1, 0.3 + (q - 1.5) * 0.5) * Math.min(1, sl.s + 0.2)));
       }
       for (const kp of kelp) for (let j = 1; j <= kp.h; j++) {
-        const sway = Math.round(Math.sin(tide * 0.08 + kp.ph + j * 0.35) * (j / kp.h) * 2);
-        G.put(kp.x + sway, fy - 3 - j, j === kp.h ? "'" : (j + Math.floor(t / 6)) % 2 ? "(" : ")", j > kp.h - 3 ? INK.leaf : INK.grass);
+        const sway = Math.round(Math.sin(tide * 0.08 + kp.ph + j * 0.35) * (j / kp.h) * 2), c = isLight() ? (j > kp.h - 3 ? 0x549e70 : 0x2c705a) : j > kp.h - 3 ? 0x60b882 : 0x267464;
+        G.dot(kp.x + sway, (fy - 3 - j) * 2, c); G.dot(kp.x + sway, (fy - 3 - j) * 2 + 1, c);
+        if (j % 4 === 2) G.dot(kp.x + sway + (j % 8 === 2 ? 1 : -1), (fy - 3 - j) * 2, c);
       }
     }
     seabed(G,top,H,tide,isLight());
@@ -1607,7 +1588,6 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const lamp = lan.on ? lure() : null;
     G.lighting?.(top / Math.max(1, H - G.H), lamp?.x ?? 0, lamp?.y ?? 0, lamp ? lightR() : 0);
     G.sample();
-    reflectSurface(row0, tide);
     shimmer(row0, floor, tide, sl);
     // CHINCHOU's lures glow, brighter and dimmer (lime when it's shiny), and flash when it's excited
     const c = swimmers[3], chinGlow = [];

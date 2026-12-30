@@ -5,9 +5,9 @@ import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
-import { buildRoute, routeKey, shoreX, fogFade, MATS } from "./route.js";
+import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
 import { huron } from "./river.js";
-import { sunAt, timeOfDay, moonAt, moonCells, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
+import { sunAt, timeOfDay, moonAt, moonCells, moonLight, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
 import { createTag, hurt } from "./tag.js";
@@ -49,7 +49,7 @@ const under = document.createElement("canvas");
 under.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
 under.setAttribute("aria-hidden", "true");
 canvas.before(under);
-const people = createGrid(under, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => (document.documentElement.dataset.time ? phase : light ? "day" : "night") }), pg = people.brush;
+const people = createGrid(under, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => (document.documentElement.dataset.time ? phase : light ? "day" : "night") }), pg = people.brush;
 let behind; // (the cells someone is in front of)
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
@@ -205,7 +205,7 @@ function buildLayout() {
 // (the layout, the season, the light, or the slow weather: snow on the ground, ice, cloud, fog)
 const eventPreview = new URLSearchParams(location.search).get("event");
 let driftInches = 0;
-let route = null, built = null, washed = "";
+let route = null, built = null, washed = "", laid = null, discs = {};
 // (while the sky is drawn in the route: the sun, moon, stars and clouds only where it's open sky,
 // so they stay behind the trees and the hills)
 let skyOnly = false;
@@ -244,10 +244,8 @@ function syncRoute() {
   route = built;
   sowBlades();
   // The wash: a pixel a cell, stretched over exactly the grid's cells
-  if (wash.width !== cols || wash.height !== rows) { wash.width = cols; wash.height = rows; washed = ""; }
-  if (washed !== route.key) {
-    washG.putImageData(new ImageData(route.wash, cols, rows), 0, 0); washed = route.key;
-  }
+  if (wash.width !== cols || wash.height !== rows * 2) { wash.width = cols; wash.height = rows * 2; washed = ""; }
+  layWash();
   wash.style.width = cols * cw + "px"; wash.style.height = rows * ch + "px";
   set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
   set("data-woop-rows", o.woopRows.toFixed(2)); set("data-open", o.open.join(","));
@@ -255,6 +253,23 @@ function syncRoute() {
   heapUp();
   set("data-puddles", route.puddles); set("data-mist", route.mist.toFixed(2)); set("data-sunny", route.sunny.toFixed(2));
   sayWeather();
+}
+// The wash, two cells to a character's height, with the sun and the moon in its open sky: flat discs in a halo of
+// two steps, laid again only when something about them changes
+function layWash() {
+  const key = [route.key, ...Object.values(discs).map((d) => [d.x, d.y, d.r, d.age?.toFixed(1), d.c.map(Math.round), d.glow])].join("|");
+  if (washed === key) return;
+  laid = new Uint8ClampedArray(route.wash2); washed = key;
+  for (const { x: cx, y: cy, r, c, age, glow } of Object.values(discs)) {
+    const rx = 2 * r + 0.5, ry = 2 * r + 0.7, reach = Math.ceil(ry * 2.3), y0 = cy * 2 + 0.5;
+    for (let y = Math.max(0, Math.floor(y0 - reach)); y <= Math.min(L.waterRow * 2 - 1, y0 + reach); y++) for (let x = Math.max(0, cx - reach); x <= Math.min(cols - 1, cx + reach); x++) {
+      const i = y * cols + x; if (!route.sky2[i]) continue;
+      const u = (x - cx) / rx, v = (y - y0) / ry, d = Math.hypot(u, v), lit = d < 1 ? (age == null ? 1 : moonLight(u, v, age)) : 0;
+      const a = d < 1 ? (lit ? 0.96 : 0.16) : d < 1.55 ? glow : d < 2.2 ? glow * 0.45 : 0; if (!a) continue;
+      for (let q = 0; q < 3; q++) laid[i * 4 + q] += (c[q] * (lit || 1) - laid[i * 4 + q]) * a;
+    }
+  }
+  washG.putImageData(new ImageData(laid, cols, rows * 2), 0, 0);
 }
 // When it's cloudy, whole clouds go by between the sky and the hills (js/clouds.js, fetched the first time)
 let heaps = null, heaping = null;
@@ -265,9 +280,9 @@ const heapsRun = () => heaps?.run(running && !resting && !document.hidden && !re
 function heapUp() {
   const air = airNow(), dark = document.documentElement.dataset.time === "night" ? 0.4 : 1;
   gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
-  if (!heaps) { if (air.cover < 0.5 || air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
+  if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
   const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
-  heaps.set(air, { W, H, cols, rows, grid: [cw, ch], cell: [3.6, 7], open: (x, y) => R.sky[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.key);
+  heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.key);
   heapsRun();
 }
 // The wash from the waterline down is painted afresh each tick, for what moves over it: the lily
@@ -275,7 +290,7 @@ function heapUp() {
 let lap = null, lapY = 0, blades = [];
 function sowBlades() {
   lapY = Math.max(0, L.waterRow - 8);
-  lap = new ImageData(new Uint8ClampedArray(route.wash.subarray(lapY * cols * 4)), cols, rows - lapY);
+  lap = new ImageData(new Uint8ClampedArray(route.wash2.subarray(lapY * 2 * cols * 4)), cols, (rows - lapY) * 2);
   if (blades.key === route.key) return;
   blades = []; blades.key = route.key;
   const hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -291,22 +306,23 @@ function sowBlades() {
   }
   blades.sort((a, b) => a.y - b.y);
 }
-function daub(x, y, c, a = 1) {
-  if (x < 0 || x >= cols || y < lapY || y >= rows) return;
-  const i = ((y - lapY) * cols + x) * 4, d = lap.data;
+function daub(x, y, c, a = 1) { daub2(x, y * 2, c, a); daub2(x, y * 2 + 1, c, a); }
+// (half a character's height at a time)
+function daub2(x, y, c, a = 1) {
+  if (x < 0 || x >= cols || y < lapY * 2 || y >= rows * 2) return;
+  const i = ((y - lapY * 2) * cols + x) * 4, d = lap.data;
   for (let q = 0; q < 3; q++) d[i + q] += (c[q] - d[i + q]) * a;
 }
 function drawBlades() {
   const wind = live() ? lean * 0.3 : 0;
   for (const b of blades) {
     const sway = b.lean + wind + 0.13 * Math.sin(tick * 0.09 + b.ph * 0.35 + b.x * 0.03) + 0.2 * breeze(b.x);
-    let was = null;
-    for (let j = 0; j < b.tall; j++) {
-      const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round(b.y - j), k = was == null ? 0 : x - was, ear = b.ear && f > 0.84; was = x;
+    for (let j = 0; j < b.tall; j += 0.5) {
+      const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round((b.y - j) * 2), ear = b.ear && f > 0.84;
       const s = (Math.round(f * 3) / 3) * 0.55, c = ear ? [b.t[0] * 0.95 + 12, b.t[1] * 0.78, b.t[2] * 0.6] : b.c.map((v, q) => v + (b.t[q] - v) * s);
       for (let q = 0; q < (f < 0.45 ? 2 : 1); q++) {
-        const at = Math.round(x) + q; if (at < 0 || at >= cols || y < 0 || y >= rows) continue;
-        daub(at, y, c); putRgb(at, y, ear ? "*" : k > 0.24 ? "/" : k < -0.24 ? "\\" : "|", blend(c, [6, 18, 16], 0.4));
+        const at = Math.round(x) + q; if (at < 0 || at >= cols || y < 0 || y >= rows * 2) continue;
+        daub2(at, y, c); putRgb(at, y >> 1, " ", 0);
       }
     }
   }
@@ -417,9 +433,9 @@ function waterChar(x, y, air) {
   const d = y - L.waterRow;
   const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
   if (route) {
-    if (!d || x <= shoreX(d - 1, L.bankEnd)) return x % 3 ? 46 : 45;
+    if (!d || x <= shoreX(d - 1, L.bankEnd)) return (x + d * 5) % 19 < 4 ? 45 : 32;
     const phase = (x + 17 * d + Math.floor(5 * Math.sin(d * 54 + t))) % 43;
-    return phase < (d % 3 === 0 ? 7 : 3) + 2 * air ? 45 : v > 1.73 ? 126 : 32;
+    return d % 2 && phase < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
   }
   // (a gust roughens the water it crosses, and leaves it smoother behind)
   const edge = (d === 0 ? 0.4 : 0) + 0.1 * air;
@@ -459,7 +475,7 @@ function drawWater() {
     if (lap > .3 && !(route && route.ice[y * cols + x + 1])) put(x + 1, y, ".", INK.foam);
   }
   // Glints drifting on the surface
-  for (let k = 0; k < (L.narrow ? 8 : 18); k++) {
+  for (let k = 0; k < (L.narrow ? 6 : 11); k++) {
     const ph = (tick + k * 5) % 30;
     // Move a glint one cell during its flash and relocate it while dark.
     const drift = Math.floor((tick + k * 5) / 30) * 13 + Math.floor(ph / 5);
@@ -515,7 +531,11 @@ function lakeLife() {
     const lift = Math.max(0,(L.waterY-by-bh)/ch);
     if (lift > 18) continue;
     const radius = Math.min(14,Math.ceil(bw/cw*.26/(1+lift*.09)));
-    for (let dx=-radius; dx<=radius; dx++) {
+    if (route) {
+      // (a flat shadow in two steps, on the bank or on the water)
+      const onBank = o===L.wooper && cx<L.bankEnd && lift<2, y0 = (L.waterRow+(onBank?0:1+Math.round(lift*.18)))*2;
+      for (let q=0;q<3;q++) for (let dx=-radius+(q!==1)*2; dx<=radius-(q!==1)*2; dx++) if (onBank || liquid(cx+dx,(y0+q)>>1)) daub2(cx+dx,y0+q,[10,26,44],(Math.abs(dx)<radius*.6?.3:.18)*(flying?.6:1));
+    } else for (let dx=-radius; dx<=radius; dx++) {
       const u=cx+dx, v=L.waterRow+1+Math.round(lift*.18);
       if (o===L.wooper && u<L.bankEnd && lift<2) put(u,L.waterRow, "_",INK.mud);
       else if (liquid(u,v)) put(u,v,flying || Math.abs(dx)===radius ? "." : "_",INK.water);
@@ -577,13 +597,12 @@ function drawPads() {
     if (p.lit > 0 && running) p.lit--;
     // (over the scenery a pad's solid: a round leaf, lit along the top, with its notch)
     if (route) {
-      const w = p.w + 4, g = LEAF[light ? 0 : 1];
-      for (let k = 0; k < w; k++) for (let q = -1; q < 1; q++) {
-        if (q < 0 && (k < 2 || k > w - 3)) continue;
-        const notch = q < 0 && k === half + 3, c = p.lit > 0 ? [238, 214, 120] : g[notch ? 0 : q < 0 ? 2 : 1]; daub(x + k, y + q, c);
-        putRgb(x + k, y + q, notch ? "v" : k === (q < 0 ? 2 : 0) ? "(" : k === (q < 0 ? w - 3 : w - 1) ? ")" : q ? "-" : "_", blend(c, [8, 34, 34], 0.45));
+      const w = p.w + 4, g = LEAF[light ? 0 : 1], hide = (a, b) => putRgb(x + a, y + b, " ", 0);
+      for (const [q, inset, tone] of [[-2, 3, 2], [-1, 1, 2], [0, 0, 1], [1, 2, 0]]) for (let k = inset; k < w - inset; k++) {
+        const notch = q < 0 && Math.abs(k - half - 3.5 - q * 0.5) < 1; if (notch && q < -1) continue;
+        daub2(x + k, y * 2 + q, p.lit > 0 ? [238, 214, 120] : g[notch ? 0 : tone]); hide(k, q >> 1);
       }
-      if (p.flower) for (const [a, b, ch2, c] of [[2, -2, "(", 0], [3, -2, "@", 1], [4, -2, ")", 0]]) { daub(x + a, y + b, BLOOM[c]); putRgb(x + a, y + b, ch2, blend(BLOOM[c], [96, 30, 70], 0.5)); }
+      if (p.flower) for (const [a, b, c] of [[2, -5, 0], [4, -5, 0], [3, -5, 1], [3, -6, 0], [1, -4, 0], [2, -4, 0], [3, -4, 1], [4, -4, 0], [5, -4, 0], [2, -3, 0], [3, -3, 0], [4, -3, 0]]) { daub2(x + a, y * 2 + b, BLOOM[c]); hide(a, b >> 1); }
       continue;
     }
     text(x + 1, y - 1, ".".concat("-".repeat(half), "v", "-".repeat(p.w - 1 - half), "."), ink);
@@ -1033,7 +1052,7 @@ function drawMeteor(out) {
    cloudy, heavy and dark in the rain; lit by the sky, so pink and gold at golden hour ---------- */
 const clouds = [];
 function cloudsWanted() {
-  if (heaped()) return { puffs: 0, wisps: 2 };
+  if (route || heaped()) return { puffs: 0, wisps: 0 };
   if (live()) return liveClouds();
   const few = L.narrow ? 0.5 : 1, kind = real ? real.kind : "clear";
   if (kind === "fog") return { puffs: 0, wisps: 0 };
@@ -1177,8 +1196,10 @@ function mark(name, spot) {
 function drawMoon() {
   const spot = moonUp() && skySpot(sky.moon);
   mark("data-moon", spot);
+  delete discs.moon;
   if (!spot) return;
   const c = moonColor(), k = light ? 0.55 : 1;
+  if (route) { discs.moon = { ...spot, c: light ? c.map((v) => Math.min(255, v + 8)) : c, age: sky.moon.age, glow: light ? 0 : 0.2 }; return; }
   for (const [dx, dy, g, b] of moonCells(spot.r, sky.moon.age)) {
     const y = spot.y + dy;
     if (y >= L.waterRow) continue;
@@ -1193,8 +1214,10 @@ function drawSun() {
   // (a really sunny day in Ann Arbor time: rays, and a wide glint on the lake)
   rays = live() && spot && (feel.day || sky.sun.alt > 0) && feel.cloud <= 60 && feel.sun >= 300 ? { spot, k: Math.min(1, feel.sun / 800) } : null;
   if (live()) flagA("data-rays", rays);
+  delete discs.sun;
   if (!spot) return;
   const g = lightOf(sky.sun.alt).gold, c = SUN.map((v, i) => v + (SUN_LOW[i] - v) * g);
+  if (route) { discs.sun = { ...spot, c, glow: rays ? 0.42 : 0.28 }; return; }
   for (const [dx, dy, ch, b] of sunCells(spot.r)) {
     const y = spot.y + dy;
     if (y >= L.waterRow) continue;
@@ -1366,7 +1389,7 @@ function drawRipples() {
   L.ripples = L.ripples.filter((r) => r.age < (r.life || 16));
   for (const r of L.ripples) {
     const rad = (1 + r.age * 0.7) * (r.size || 1);
-    const c = r.age < 5 ? "o" : r.age < 11 ? "~" : ".";
+    const c = r.age < 5 && !route ? "o" : r.age < 11 ? "~" : ".";
     for (let a = 0; a < 6.28; a += 0.14) {
       const y = r.y + Math.sin(a) * rad * 0.5;
       const x=r.x + Math.cos(a)*rad*2;
@@ -3319,6 +3342,20 @@ function drawTallGrass() {
       say("A wild WOOPER appeared!");
       L.encounter = 900;
     }
+    // (over the scenery, the patch's own blades again, solid, in front of whoever's standing in it)
+    if (route) {
+      if (route.snowRows) continue;
+      for (let x = x0; x <= x1; x++) {
+        const tall = bladeTall(x, x0, x1), b = live() ? bend(x, 0) : breeze(x) * 0.7;
+        for (let r = 0; r * 2 < tall; r++) {
+          const over = r ? (inside && Math.abs(x - wc) < 9 && tick % 2 ? (x % 2 ? 1 : -1) : Math.abs(b) > 0.45 ? Math.sign(b) : 0) : 0, at = x + over, y = L.waterRow - 1 - r;
+          if (at < 0 || at >= cols) continue;
+          const i = y * cols + at, j = ((y * 2 + 1) * cols + x) * 4;
+          chars[i] = r * 2 + 1 < tall ? 0x2588 : 0x2584; inks[i] = DIRECT; overRgb[i] = (route.wash2[j] << 16) | (route.wash2[j + 1] << 8) | route.wash2[j + 2];
+        }
+      }
+      continue;
+    }
     for (let x = x0; x <= x1; x++) {
       const shake = inside && Math.abs(x - wc) < 9 && tick % 2 ? (x % 2 ? 1 : -1) : 0;
       const b = live() ? bend(x, 0) : breeze(x) * 0.7, pat = Math.abs(b) > 0.3 ? (b > 0 ? "/" : "\\") : "\\|/"[x % 3];
@@ -3609,7 +3646,7 @@ function row(x, y, s) {
 // One tick: the scenery, where everyone is, and what's drawn over them
 function update() {
   // (in Ann Arbor time, the route's scene underneath everything)
-  if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); lap.data.set(route.wash.subarray(lapY * cols * 4)); }
+  if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); lap.data.set(laid.subarray(lapY * 2 * cols * 4)); }
   else chars.fill(32);
   stepWeather();
   if (live()) { heatAndFrost(); windPass(); }
@@ -3643,7 +3680,7 @@ function update() {
   drawSeason();
   drawPrints();
   drawIce();
-  if (route) washG.putImageData(lap, 0, lapY);
+  if (route) { layWash(); washG.putImageData(lap, 0, lapY * 2); }
   baseChars.set(chars); baseInks.set(inks); baseRgb.set(rgb);
   drawnBefore = drawn; drawn = [];
   paintActors();
