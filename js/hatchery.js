@@ -7,6 +7,7 @@
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
+import { EGG } from "./nest.js?v=1243";
 
 const KINDS = { pichu: PICHU, togepi: TOGEPI, azurill: AZURILL, cleffa: CLEFFA };
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,23 +15,6 @@ const TICK_MS = 1000 / 12;
 const HOP = [0, -5, -8, -9, -9, -8, -5, 0];
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
-// The egg, on the same grid as the hatchery egg ("o" and "." mark its spots)
-const EGG = [
-  "      .-\"\"\"\"\"-.      ",
-  "    .'  .      '.    ",
-  "   /      o   .  \\   ",
-  "  /  .            \\  ",
-  " |       .    o    | ",
-  " |   o             | ",
-  " |        .    .   | ",
-  " |  .    o         | ",
-  "  \\           .   /  ",
-  "   \\   .  o      /   ",
-  "    '.         .'    ",
-  "      '-.___.-'      ",
-];
-const CRACK = " |/\\/\\/\\/\\/\\/\\/\\/\\/| ";
-const MID = 6; // (the row it cracks along)
 const CRACK_AT = 6, HATCH_AT = 13; // a quick wobble, the crack runs across, then it bursts
 const LAND = 9; // ticks from popping out to landing
 
@@ -46,7 +30,7 @@ const babies = [...document.querySelectorAll("[data-hatchling]")].flatMap((el) =
   const row = el.closest(".project") || document.getElementById(el.dataset.for);
   return [{
     el, def, say, line: say.textContent.trim(), row,
-    G: createGrid(canvas, ["text", "mud", "grass", "line", "cream", "leaf"], { crisp: true, fontSize: (w) => (w < 65 ? 3.3 : w < 140 ? 4.5 : 5) }),
+    G: createGrid(canvas, ["text", "mud", "grass", "line", "cream", "leaf"], { fontSize: (w) => (w < 65 ? 3 : w < 140 ? 3.5 : 4) }),
     face: -1, hop: 0, blink: 0, perk: 0, wait: rnd(30, 90), shown: 0, talking: false, bits: [],
     egg: row.id && !reduceMotion.matches ? { t: -1 } : null,
   }];
@@ -235,7 +219,7 @@ function stepEgg(b) {
   // (rocking harder as it goes)
   e.dx = t < CRACK_AT ? [0, 1, 0, -1][t % 4] : [0, 1, 2, 1, 0, -1, -2, -1][(t * 2) % 8];
   if (t === HATCH_AT) {
-    const { G } = b, cx = Math.round(G.cols * 0.44), cy = Math.floor(G.H / G.ch) - 2 - MID;
+    const { G } = b, cx = Math.round(G.cols * 0.44), cy = Math.floor(G.H / G.ch) - 2 - Math.round((G.H * 0.3) / G.ch);
     for (let i = 0; i < 12; i++) {
       const a = Math.PI * (1.05 + Math.random() * 0.9);
       b.bits.push({ x: cx + (Math.random() - 0.5) * 8, y: cy, vx: Math.cos(a) * (0.6 + Math.random()), vy: Math.sin(a) * (0.7 + Math.random() * 0.6), c: i < 6 ? "*+."[i % 3] : "^'/\\"[i % 4], age: 0, life: 10 + rnd(0, 6), ink: i < 6 ? "text" : "line" });
@@ -308,22 +292,8 @@ function draw(b) {
 
   if (b.egg) {
     // Still in its egg
-    const e = b.egg, ex = Math.round(G.cols * 0.44 - EGG[0].length / 2) + (e.dx || 0), ey = gr - EGG.length + 1;
-    EGG.forEach((r, i) => {
-      if (e.t >= CRACK_AT && i === MID) {
-        const n = Math.min(CRACK.length, Math.round(((e.t - CRACK_AT + 1) / (HATCH_AT - CRACK_AT)) * CRACK.length));
-        G.text(ex, ey + i, CRACK.slice(0, n) + r.slice(n), G.INK.cream);
-        return;
-      }
-      // Outline in cream, spots in green, the inside filled in faintly
-      const a = r.search(/\S/), z = r.length - 1 - [...r].reverse().join("").search(/\S/);
-      for (let j = a; j <= z; j++) {
-        const spot = r[j] === "o" || (r[j] === "." && i > 0 && i < EGG.length - 2);
-        if (spot) G.put(ex + j, ey + i, "@", G.INK.leaf);
-        else if (r[j] !== " ") G.put(ex + j, ey + i, r[j], G.INK.cream);
-        else if (i > 0 && i < EGG.length - 1) G.put(ex + j, ey + i, ":", G.INK.line);
-      }
-    });
+    const e = b.egg, s = G.H * 0.98 / EGG.h;
+    G.actor(EGG, G.W * 0.44 - EGG.w * s / 2, ground + 2 - EGG.foot * s, s, { t: tick, e: e.t < CRACK_AT ? -1 : e.t + 2, id: b.row.id, rock: (e.dx || 0) * 0.09 });
     G.sample(); G.render();
     return;
   }

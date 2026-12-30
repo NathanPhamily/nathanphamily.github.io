@@ -34,10 +34,10 @@ function sprite(file, crop, extra = {}) {
       // and then copying that over costs the drawing twice
       if (!(P.bend && Math.abs(P.bend.amt) > 0.3)) { g.save(); pieces(g); g.restore(); return; }
       const c = def.sg, pad = def.pad || 0, W = def.w + 2 * pad, H = def.h + 2 * pad;
-      // Drawn only as fine as it will show (half again finer, for the shading), never finer
+      // Drawn only as fine as it will show (a touch finer, for the shading), never finer
       // than the art itself. (k in steps, so the canvas isn't remade every frame)
       const t = g.getTransform();
-      const k = Math.min(1, Math.ceil(Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * 1.5 * 20) / 20);
+      const k = Math.min(1, Math.ceil(Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * 1.1 * 20) / 20);
       const sw = Math.ceil(W * k), sh = Math.ceil(H * k);
       if (def.scratch.width !== sw || def.scratch.height !== sh) { def.scratch.width = sw; def.scratch.height = sh; }
       // (drawn with a margin, so a wing swung past the art's edge isn't cut off)

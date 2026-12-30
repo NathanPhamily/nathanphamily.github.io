@@ -3,7 +3,7 @@
 // when clicked; far ones are smaller, hazier and slide by slower as you sink, which is what makes
 // the water look deep. CORSOLA and CLAMPERL sit on the reef's ledges and the sand
 import { MAGIKARP, REMORAID, FEEBAS, WISHIWASHI, HORSEA, WAILMER, CHINCHOU, RELICANTH, CORSOLA, CLAMPERL, LANTURN, GYARADOS, SEADRA, KINGDRA, MILOTIC, OCTILLERY, HUNTAIL, GOREBYSS, SHARPEDO, MEGA_GYARADOS, MEGA_SHARPEDO, makeShiny, loadCast } from "./cast.js";
-import { EVOLVE, MEGA, glowAt, changed, evolvedShape, evolveLight, megaLight, megaAura, megaStone } from "./mega.js";
+import { EVOLVE, MEGA, WANE, REACH, LIGHT, glowAt, evolvedShape, evolvePaint, megaPose, megaPaint, megaTrail, hint } from "./mega.js";
 import { MOVES, playMove, moveBody } from "./moves.js";
 import { nudge } from "./space.js";
 import { within, onBody, frontmost } from "./grab.js";
@@ -50,12 +50,12 @@ const GROUPS = [
   [HORSEA, 3, 0.325, 92, 0.5, -1, "drift"],
   [WAILMER, 3, 0.36, 180, 0.35, 1, "far"],
   [WISHIWASHI, 6, 0.4, 66, 1.4, 1, "dart"],
-  [GYARADOS, 1, 0.45, 300, 0.9, -1, "roam", { def: MEGA_GYARADOS, grow: 1.32, stone: [0.7, 0.468] }],
+  [GYARADOS, 1, 0.45, 300, 0.9, -1, "roam", { def: MEGA_GYARADOS, grow: 1.32, light: "gyarados" }],
   [OCTILLERY, 1, 0.462, 150, 0.6, 1, "roam"],
   [HORSEA, 2, 0.475, 96, 0.5, 1, "drift"],
   [REMORAID, 7, 0.505, 76, 1.6, -1, "dart"],
   [WISHIWASHI, 7, 0.54, 46, 0.6, 1, "far"],
-  [SHARPEDO, 1, 0.592, 200, 1.7, 1, "roam", { def: MEGA_SHARPEDO, grow: 1.3, stone: [0.3, 0.602] }],
+  [SHARPEDO, 1, 0.592, 200, 1.7, 1, "roam", { def: MEGA_SHARPEDO, grow: 1.3, light: "sharpedo" }],
   [CHINCHOU, 3, 0.56, 112, 0.6, 1, "drift"],
   [MILOTIC, 1, 0.635, 220, 0.6, -1, "roam"],
   [GOREBYSS, 1, 0.65, 170, 0.8, 1, "roam"],
@@ -104,7 +104,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       mega: mega && { ...mega, n: -1, on: false, left: 0, x: 0, y: 0, box: null }, home: depth, x: (how === "roam" ? 0.35 + ((i * 0.37) % 0.3) : (i * 0.37 + 0.22) % 1) * G.W, ph: i * 1.9,
     }));
     else for (const g of groups) { g.x *= G.W / W; g.from = null; }
-    for (const g of groups) { g.wy = g.depth * H; if (g.mega) g.mega.wy = g.mega.stone[1] * H; g.each = few2(g.all); }
+    for (const g of groups) { g.wy = g.depth * H; g.each = few2(g.all); }
     W = G.W;
     // On every other free ledge, in place of its coral
     const free = ledges.filter((l) => !l.bed && l.to - l.from >= 4).filter((_, i) => i % 2 === 0);
@@ -242,7 +242,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (g.dash) { g.dash--; if (g.dash % 3 === 1 && !g.far) { const b = g.each[Math.floor(Math.random() * g.each.length)].box; if (b) burst(b, 1, top); } }
       if (g.mega) { g.wy += cap((g.home * H0 - g.wy) * 0.03, 2.4 * k); }
       if (g.emote && --g.emote.t <= 0) g.emote = null;
-      // (the big ones turn round at the edges once or twice first; the two by the Mega Stones always do)
+      // (the big ones turn round at the edges once or twice first; the two that Mega Evolve always do)
       if (g.how === "roam" && (g.mega || (g.turns > 0 && !g.leaving))) {
         const edge = g.w * k * 0.55, side = g.dir > 0 ? g.x > G.W - edge : g.x < edge;
         if (side) { face(g, -g.dir); g.turns--; }
@@ -297,7 +297,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
         const M = g.mega, scene = m.n >= 0 ? m.n + sub : M && M.n >= 0 ? M.n + sub : -1, was = defOf(g, m);
         let def = was, grow = m.grow, glow = 0;
         if (m.n >= 0) { glow = glowAt(scene); if (evolvedShape(scene) && m.next[0].base) { def = m.next[0]; grow *= m.next[1]; } }
-        else if (M) { if (M.n >= 0) glow = glowAt(scene); if ((M.n >= 0 ? changed(scene) !== M.on : M.on) && M.def.base) { def = M.def; grow *= M.grow; } }
+        else if (M) { const mp = megaPose(M.n >= 0 ? scene : -1); glow = mp.glow; if (mp.changed !== M.on && M.def.base) { def = M.def; grow *= M.grow; } grow *= mp.size; }
         if (!def.base) continue;
         const w = g.w * k * m.size * grow, s = w / def.w, h = def.h * s, ph = t * 0.09 + m.ph;
         const flop = g.how === "flop" ? Math.abs(Math.sin(ph * 1.6)) : 0;
@@ -309,8 +309,9 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
         const beat = mix(m.beat0 ?? m.beat, m.beat, sub), wave = far ? null : { amt: def.w * (WAVES.get(def) ?? 0.075) * (g.dash ? 1.4 : 1), ph: beat * (def.w * s > 200 ? 0.8 : 1), up: UPRIGHT.has(def) };
         const tail = Math.sin(far ? t * (fast ? 0.9 : 0.32) + m.ph : beat) * 0.03, turn = far ? g.dir : mix(m.turn0 ?? m.turn, m.turn, sub);
         const rot = (far ? Math.sin(ph) * 0.06 : mix(m.pitch0 ?? m.pitch, m.pitch, sub)) + (mv ? mv.r * (m.face || g.dir) : 0) + (flop ? Math.sin(ph * 3.2) * 0.16 : 0);
+        if (!far) shine(g, m, x + w / 2, y + h / 2, t, false);
         const box = actor(def, x + (mv ? mv.x * w * (m.face || g.dir) : 0), y + (mv ? mv.y * h : 0), s, { t, surge: 0 }, { flip: turn > 0, rot, mid: true, sx: (1 - tail) * wide(turn), sy: 1 + tail * 0.5, fade: far ? 0.5 : 1, glow, wave });
-        if (!far) { m.box = box; m.shown = def; }
+        if (!far) { m.box = box; m.shown = def; shine(g, m, x + w / 2, y + h / 2, t, true); }
       }
     }
     if (far) return;
@@ -323,6 +324,16 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       const breath = Math.sin(t * 0.08 + c.ph) * 0.03;
       c.box = actor(c.def, c.x - w / 2 + (o ? mix(o.px, o.x, sub) : 0), y, s, { t }, { flip: flipped(c), sx: 1 - breath, sy: 1 + breath, rot: o ? Math.sin(t * 0.35) * Math.min(0.3, Math.abs(o.y) / (300 * k)) : 0 });
     }
+  }
+  // The light of one that's changing, painted round it (see mega.js), behind it and then in front
+  function shine(g, m, x, y, t, front) {
+    const M = g.mega, sub = t % 1, first = M && m === g.each[0], def = defOf(g, m), w = g.w * k * m.size * m.grow, R = Math.max(w, (def.h * w) / def.w) * 0.5, b = G.brush, wet = { wet: true };
+    let far = 0;
+    if (m.n >= 0) { evolvePaint(b, m.n + sub, x, y, R, front); far = REACH * 0.8; }
+    else if (first && M.n >= 0) { megaPaint(b, M.n + sub, x, y, R * 0.8, LIGHT[M.light], front, { ...wet, wane: M.on }); far = REACH * 0.8; }
+    else if (first && M.on) { if (!front) { megaTrail(b, t, x, y, R, m.face || g.dir, LIGHT[M.light], true); far = 1.9; } }
+    else if (first && front && !calm()) { hint(b, t, x + g.dir * R * 0.3, y - R * 0.24, Math.min(R, 90 * k), LIGHT[M.light]); far = 1; }
+    if (far && front === (far !== 1.9)) G.reached(x - R * far, y - R * far, x + R * far, y + R * far);
   }
   const wide = (turn) => 0.3 + 0.7 * Math.min(1, Math.abs(turn)) ** 0.7, flipped = (c) => (c.def.faces ? c.face < 0 : c.face > 0);
 
@@ -390,7 +401,6 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       const M = g.mega, big = M && M.def.base && (M.on || M.n >= 0);
       // (a group that has to squeeze past somebody eases off, rather than ploughing on through)
       const ease = (d) => { if (d > 4 * k && g.v) g.v *= 0.82; };
-      if (M) still(M, M.stone[0] * G.W, M.wy, 56 * k, 56 * k);
       for (const m of g.each) {
         const next = m.n >= 0 && m.next[0].base, def = next ? m.next[0] : big ? M.def : defOf(g, m);
         if (!def.base) continue;
@@ -452,8 +462,8 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     return true;
   }
 
-  /* ---------- Mega Evolving: GYARADOS and SHARPEDO each keep near a Mega Stone. Clicking the
-     stone sets it off (it can also happen by itself), and it wears off after half a minute ---------- */
+  /* ---------- Mega Evolving: GYARADOS and SHARPEDO each give off a glint now and then.
+     Clicking one sets it off (it can also happen by itself), and it wears off after half a minute ---------- */
   // The shock of it: the sea shakes, and everyone close is thrown back
   function boom(g, power) {
     const b = g.each.find((m) => m.box && (m.n >= 0 || g.mega))?.box;
@@ -564,7 +574,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (!M.def.img.naturalWidth) { busy = null; return; }
       if (calm()) { M.on = true; M.left = 1; busy = null; say2(`${nameOf(g.def)} Mega Evolved into ${nameOf(M.def)}!`); redraw(); return; }
       M.n = 0;
-      say2(`${nameOf(g.def)} is reacting to the Mega Stone!`); sfx("mega");
+      say2(`${nameOf(g.def)} is gathering light!`); sfx("mega");
     });
     return true;
   }
@@ -579,9 +589,9 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (M.n >= 0 && ++M.n >= MEGA) {
         M.n = -1; M.on = !M.on; busy = null; M.left = 380;
         if (!M.on) say2(`${nameOf(M.def)} turned back into ${nameOf(g.def)}.`);
-      } else if (M.n === 40 && !M.on) { say2(`${nameOf(g.def)} Mega Evolved into ${nameOf(M.def)}!`); if (g.each[0].box) burst(g.each[0].box, 26, top); boom(g, 16); }
-      if (M.on && M.n < 0 && --M.left <= 0 && !busy) { busy = { g }; M.n = 8; } // (no stone this time, just the light)
-      if (!M.once && !M.on && !busy && M.box && whole(g.each[0].box) && --megaWait <= 0 && Math.random() < 0.008) M.once = mega(g);
+      } else if (M.n === 26 && !M.on) { say2(`${nameOf(g.def)} Mega Evolved into ${nameOf(M.def)}!`); if (g.each[0].box) burst(g.each[0].box, 26, top); boom(g, 16); }
+      if (M.on && M.n < 0 && --M.left <= 0 && !busy) { busy = { g }; M.n = WANE; }
+      if (!M.once && !M.on && !busy && whole(g.each[0].box) && --megaWait <= 0 && Math.random() < 0.008) M.once = mega(g);
     }
     stepDuo();
     // Now and then somebody in view shows off its move
@@ -596,24 +606,14 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (ready.length) evolve(...ready[Math.floor(Math.random() * ready.length)]);
     }
   }
-  // The stones and all the light, in characters over the painted Pokémon
+  // Their moves, in characters over the painted Pokémon
   function lights(top, t) {
     const day = light(), put = G.putRgb;
     sitting(t);
     for (const g of groups) {
-      const M = g.mega;
-      if (M) {
-        const y = M.wy - top + Math.sin(t * 0.07) * 5 * k, x = M.stone[0] * G.W;
-        M.box = y > -40 && y < G.H + 40 ? [x - 34, y - 34, 68, 68] : null;
-        if (M.box) megaStone(t, x / G.cw, y / G.ch, put, false, M.on || M.n >= 0);
-        M.x = x; M.y = y;
-      }
       for (const m of g.each) {
         if (!m.box) continue;
         const [x, y, w, h] = m.box, cx = (x + w / 2) / G.cw, cy = (y + h / 2) / G.ch, rx = w / 2 / G.cw, ry = h / 2 / G.ch, sub = t % 1;
-        if (m.n >= 0) evolveLight(m.n + sub, cx, cy, rx * 1.15, ry * 1.15, put, day);
-        else if (M && M.n >= 0) megaLight(M.n + sub, cx, cy, rx * 1.1, ry * 1.1, M.on ? null : { x: M.x / G.cw, y: M.y / G.ch }, put, day);
-        else if (M && M.on) megaAura(t, cx, cy, rx, ry, m.face || g.dir, put, day);
         if (m.mv) { const up = UPRIGHT.has(m.shown) ? 0.55 : 0.1; playMove(m.mv.name, m.mv.n + sub, { cx, cy, rx, ry, dir: m.face || g.dir, mx: cx + (m.face || g.dir) * rx * 0.92, my: cy - ry * up }, put, day); }
       }
     }
@@ -650,11 +650,10 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     return true;
   }
   function at(p) {
-    for (const g of groups) if (g.mega && inBox(g.mega.box, p)) return { box: g.mega.box, stone: true, startle() {}, grow() { if (!mega(g) && !busy) say2("The Mega Stone has gone quiet for now."); return true; } };
     const who = frontmost(layers(), p), sure = who && onBody(...(who.c ? [who.c.def, who.c.box, flipped(who.c)] : [who.m.shown, who.m.box, (who.m.face || who.g.dir) > 0]), p);
     if (who?.m) {
       const { g, m } = who, [id, name] = DEX.get(m.shown);
-      return { id, name, box: m.box, who, sure, grow: () => poked(defOf(g, m), () => evolve(g, m)), startle() { if (busy && busy.g === g) return; const used = act(g, m); if (g.how !== "roam") g.dash = 16; face(g, p.x < m.box[0] + m.box[2] / 2 ? 1 : -1); g.emote = { mark: "!", t: 14 }; g.box = m.box; g.who = m; return used; } };
+      return { id, name, box: m.box, who, sure, grow: () => (g.mega && m === g.each[0] && !g.held ? mega(g) || g.mega.n >= 0 : poked(defOf(g, m), () => evolve(g, m))), startle() { if (busy && busy.g === g) return; const used = act(g, m); if (g.how !== "roam") g.dash = 16; face(g, p.x < m.box[0] + m.box[2] / 2 ? 1 : -1); g.emote = { mark: "!", t: 14 }; g.box = m.box; g.who = m; return used; } };
     }
     if (who) {
       const { c } = who, [id, name] = DEX.get(c.def);

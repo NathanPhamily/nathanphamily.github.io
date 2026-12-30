@@ -1,4 +1,3 @@
-import { tintLayer } from "./colour.js";
 import { whiteOf, drawSwimming } from "./cast.js";
 // A small ASCII stage: puppets from cast.js are painted at a few pixels per character,
 // then sampled into shaded characters the same way the pond does it
@@ -12,10 +11,10 @@ export function createGrid(canvas, inkNames, opts = {}) {
   const INK = Object.fromEntries(inkNames.map((n, i) => [n, i]));
   const styleCache = new Map();
   let palette = [], light = false;
-  const shade = createShader(), tint = opts.crisp ? null : tintLayer();
+  const shade = createShader();
   let chars, inks, rgb, mask, fill, font;
-  // (opts.crisp: the flat tint behind the characters, a pixel a cell)
-  const tile = opts.crisp ? document.createElement("canvas") : null, tg = tile && tile.getContext("2d");
+  // (the flat tint behind the characters, a pixel a cell)
+  const tile = document.createElement("canvas"), tg = tile.getContext("2d");
   let flat = null;
   // A big grid (opts.gl) has its characters drawn with WebGL on a sheet of their own, then laid
   // onto the canvas in one go; without WebGL they're written out as text, below
@@ -24,7 +23,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0 };
 
   // The Pokémon can have a finer sheet of their own (opts.cast: its letters' size), laid under this one's characters
-  const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { crisp: true, gl: true, fine: true, fontSize: opts.cast }) : null;
+  const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { gl: true, fine: true, fontSize: opts.cast }) : null;
 
   // Reading theme colors from CSS custom properties
   G.readPalette = () => {
@@ -44,7 +43,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.W = rect.width; G.H = rect.height; G.dpr = dpr;
     canvas.width = Math.round(G.W * dpr);
     canvas.height = Math.round(G.H * dpr);
-    const fontSize = opts.fontSize ? opts.fontSize(G.W) : G.W < 520 ? 5 : G.W < 900 ? 5.5 : G.W < 1600 ? 6.5 : 7;
+    const fontSize = (opts.fontSize ? opts.fontSize(G.W) : G.W < 520 ? 5 : G.W < 900 ? 5.5 : G.W < 1600 ? 6.5 : 7) * (opts.fine ? 0.76 : 1);
     ctx.font = `${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
     font = ctx.font;
     ctx.textBaseline = "top";
@@ -56,7 +55,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     G.rows = Math.ceil(G.H / G.ch);
     if (gl) { sheet.width = canvas.width; sheet.height = canvas.height; gl.resize(`"JetBrains Mono", ui-monospace, monospace`, fontSize, G.cw, G.ch, dpr); }
     const n = G.cols * G.rows;
-    if (tile && G.cols * G.rows) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows; flat = tg.createImageData(G.cols, G.rows); fill = new Uint32Array(flat.data.buffer); }
+    if (n) { mask = new Uint8Array(n); tile.width = G.cols; tile.height = G.rows; flat = tg.createImageData(G.cols, G.rows); fill = new Uint32Array(flat.data.buffer); }
     chars = new Uint16Array(n); inks = new Uint8Array(n); rgb = new Uint32Array(n);
     paint.width = G.cols * SX;
     paint.height = G.rows * SY;
@@ -169,8 +168,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
       cast.covered((x, y) => { const i = Math.min(G.rows - 1, ((y + 0.5) * cast.ch / G.ch) | 0) * G.cols + Math.min(G.cols - 1, ((x + 0.5) * cast.cw / G.cw) | 0); chars[i] = 32; });
       return;
     }
-    scene = valley ? document.documentElement.dataset.vale : null;
-    const tinted = tint?.begin(G.cols, G.rows);
+    scene = valley ? document.documentElement.dataset.vale : opts.scene?.();
     if (!reach.length) return;
     const rx = Math.max(2, Math.round((6 / G.cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
     let list = [];
@@ -190,7 +188,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
       list.push(b);
     }
     reach = list.map(([x, y, x1, y1]) => [x, y, x1 - x, y1 - y]);
-    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, tint: tinted, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
+    for (const [x, y, w, h] of reach) shade(pg.getImageData(x * SX, y * SY, w * SX, h * SY).data, w, h, G.cw, G.ch, light, { chars, inks, rgb, mask, fill, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null }, { ox: x, oy: y, stride: G.cols });
   };
 
   G.covered = (f) => {
@@ -216,7 +214,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     if (mask) {
       if (reach.length) { tg.putImageData(flat, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(tile, 0, 0, cols * cw, rows * ch); ctx.imageSmoothingEnabled = true; }
       ctx.font = font;
-    } else tint?.draw(ctx,cols*cw,rows*ch);
+    }
     if (gl?.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, mask)) { ctx.drawImage(sheet, 0, 0, G.W, G.H); return; }
     let current = "", bold = false;
     for (let y = 0; y < rows; y++) {

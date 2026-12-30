@@ -6,10 +6,11 @@ import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
 
 const KEY = "seabed-babies", SIZE = 130, FOOT = 116;
+const SPOTS = { caleb: ["#e8604a", "#4aa3dc"], thermistordaq: ["#f0b83a", "#6a4a34"], "this-pond": ["#38a6e0", "#7fd2f0"], michillion: ["#f08aa8", "#8a5a48"] };
 const HOME = [
-  { id: "caleb", name: "TOGEPI", def: TOGEPI, spots: ["#e8604a", "#4aa3dc"] },
-  { id: "thermistordaq", name: "PICHU", def: PICHU, spots: ["#f0b83a", "#6a4a34"] },
-  { id: "this-pond", name: "AZURILL", def: AZURILL, spots: ["#38a6e0", "#7fd2f0"] },
+  { id: "caleb", name: "TOGEPI", def: TOGEPI },
+  { id: "thermistordaq", name: "PICHU", def: PICHU },
+  { id: "this-pond", name: "AZURILL", def: AZURILL },
 ];
 const HAPPY = { TOGEPI: "TOGEPI is happy to see you!", PICHU: "PICHU let off a tiny spark!", AZURILL: "AZURILL bounced on its tail!" };
 const CRACK = 8, OPEN = 17, { sin, cos, PI } = Math;
@@ -24,9 +25,9 @@ function remembered() {
 }
 
 function egg(g, st) {
-  const { e, spots } = st, rock = e < 0 ? sin(st.t * 0.9) * (st.t % 60 < 9 ? 0.09 : 0) : sin(e * 1.7) * (0.08 + e * 0.012);
+  const { e, id } = st, spots = SPOTS[id], rock = st.rock ?? (e < 0 ? sin(st.t * 0.9) * (st.t % 60 < 9 ? 0.09 : 0) : sin(e * 1.7) * (0.08 + e * 0.012));
   g.save(); g.translate(65, FOOT); g.rotate(rock); g.translate(-65, -FOOT);
-  const shell = (fill, grow = 0) => { g.beginPath(); g.moveTo(65, 30 - grow); g.bezierCurveTo(92 + grow, 30, 108 + grow, 72, 104 + grow, 92); g.bezierCurveTo(100, FOOT + 6 + grow, 30, FOOT + 6 + grow, 26 - grow, 92); g.bezierCurveTo(22 - grow, 72, 38 - grow, 30, 65, 30 - grow); g.closePath(); g.fillStyle = fill; g.fill(); };
+  const shell = (fill, grow = 0) => { g.beginPath(); g.moveTo(65, 30 - grow); g.bezierCurveTo(92 + grow, 30 - grow, 108 + grow, 72, 104 + grow, 92); g.bezierCurveTo(100, FOOT + 6 + grow, 30, FOOT + 6 + grow, 26 - grow, 92); g.bezierCurveTo(22 - grow, 72, 38 - grow, 30 - grow, 65, 30 - grow); g.closePath(); g.fillStyle = fill; g.fill(); };
   shell("#6b5a4e", 4); shell("#f4e6c4");
   g.save(); g.clip();
   g.fillStyle = "#d9c094"; g.beginPath(); g.ellipse(82, 104, 52, 30, -0.3, 0, PI * 2); g.fill();
@@ -39,6 +40,9 @@ function egg(g, st) {
   g.restore(); g.restore();
 }
 
+// (the egg as something a grid can draw, standing on its foot: here, and in the Pokédex's list)
+export const EGG = { w: SIZE, h: SIZE, foot: FOOT, parts: [1], pad: 20, draw: egg };
+
 export function createNest(view, G, { calm, say }) {
   const has = remembered(), deck = view.querySelector(".wrecks");
   const babies = HOME.filter((h) => document.getElementById(h.id)).map((h, i) => {
@@ -46,8 +50,7 @@ export function createNest(view, G, { calm, say }) {
     deck.append(canvas);
     key.type = "button"; key.className = "nest"; key.hidden = true;
     const line = document.querySelector(`[data-hatchling="${h.name.toLowerCase()}"] .hatchling__say`)?.textContent.trim() || HAPPY[h.name];
-    const b = { ...h, i, canvas, key, line, egg: !has.has(h.id), e: -1, hop: -1, wave: 0, bits: [], turn: 0, painted: -1, g: createGrid(canvas, ["line"], { crisp: true, letters: true, fontSize: () => (G.W < 760 ? 3 : 4) }) };
-    b.art = { w: SIZE, h: SIZE, parts: [1], pad: 20, draw: egg };
+    const b = { ...h, i, canvas, key, line, egg: !has.has(h.id), e: -1, hop: -1, wave: 0, bits: [], turn: 0, painted: -1, g: createGrid(canvas, ["line"], { letters: true, fontSize: () => (G.W < 760 ? 3 : 4) }) };
     key.addEventListener("click", () => tap(b));
     view.append(key); label(b);
     return b;
@@ -118,7 +121,7 @@ export function createNest(view, G, { calm, say }) {
       b.painted = tick;
       const { g } = b, floor = h - b.px * 0.08;
       g.clear();
-      if (b.egg) g.actor(b.art, w / 2 - b.px / 2, floor - FOOT * b.s, b.s, { t: tick + b.i * 21, e: b.e, spots: b.spots }, {});
+      if (b.egg) g.actor(EGG, w / 2 - b.px / 2, floor - FOOT * b.s, b.s, { t: tick + b.i * 21, e: b.e, id: b.id }, {});
       else {
         const d = b.def, s = (b.px * 0.92) / Math.max(d.w, d.h), up = HOP[Math.max(0, b.hop)] * b.px, sq = b.hop === 8 ? 0.9 : 1 + sin((tick + b.i * 9) * 0.16) * 0.016;
         g.actor(d, w / 2 - (d.w * s) / 2, floor - d.h * s - up, s, { t: tick + b.i * 13, blink: (tick + b.i * 17) % 53 < 2, wave: b.wave > 0, startle: b.hop >= 0 && b.hop < 4 }, { sy: sq, sx: 2 - sq, rot: b.spin ? (1 - b.spin / 12) * PI * 2 : 0, mid: !!b.spin, flip: b.i !== 2 });

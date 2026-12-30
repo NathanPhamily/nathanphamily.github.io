@@ -286,7 +286,7 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
   const sc = SCENES[name], s = ready();
   if (!sc || !s) return null;
   live?.stop();
-  s.fit(sc.cell); s.bold(sc.bold ?? 1); const { canvas, g } = s, back = to < from, ms = sc.ms * Math.abs(to - from) * (back ? 0.86 : 1), day = light ?? isDay();
+  s.fit(sc.cell); s.bold(sc.bold ?? 1); const { canvas, g } = s, back = to < from, ms = sc.ms * Math.abs(to - from) * (back ? 0.62 : 0.72), day = light ?? isDay();
   document.documentElement.append(canvas); canvas.style.opacity = "";
   if (sc.page !== null) document.documentElement.style.overflowX = "clip";
   lift(canvas);
@@ -321,7 +321,11 @@ window.scenes = {
   play, stop: () => live?.stop(), skip: () => live?.skip(), busy: () => !!live?.big,
   has: (n) => Object.hasOwn(SCENES, n), cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms,
   add: (more) => Object.assign(SCENES, more),
-  warm: () => { if (ready()) { lid(); for (const n in SCENES) SCENES[n].warm?.(); } },
+  // (one at a time, so the page never waits on more than one of them)
+  warm() {
+    const todo = [ready, lid, ...Object.values(SCENES).map((s) => () => s.warm?.())], next = () => { if (live) return setTimeout(next, 400); if (todo.shift()?.() !== null && todo.length) setTimeout(next, 60); };
+    next();
+  },
   still(n, T, run = T * 1.25, at) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth)); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
   kit: { make, cl, part, mix, soft, out, into, spring, rnd, box, poly, fade, disc, swell, spray, tunnel, CARDS, SEA },
 };

@@ -4,7 +4,7 @@ import { WOOPER, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { countUp } from "./count.js";
 import { sfx } from "./sound.js";
-import { onStage } from "./bits.js?v=1242";
+import { onStage } from "./bits.js?v=1243";
 
 const card = document.querySelector("[data-card]"), opener = document.querySelector("[data-card-open]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -13,7 +13,7 @@ const HOP = [0, -4, -7, -8, -8, -7, -4, 0];
 if (card?.showModal && opener) {
   const canvas = card.querySelector(".tcard__partner canvas"), turn = card.querySelector("[data-turn]"), flip = card.querySelector("[data-flip]");
   const [front, back] = card.querySelectorAll("[data-face]"), line = card.querySelector("[data-earned-line]");
-  const G = createGrid(canvas, ["text", "mud", "grass", "line", "foam"], { crisp: true, fontSize: (w) => (w < 150 ? 3 : 4) });
+  const G = createGrid(canvas, ["text", "mud", "grass", "line", "foam"], { fontSize: (w) => (w < 150 ? 3 : 4) });
   let ready = null, rafId = 0, last = 0, tick = 0, blink = 0, hop = 0, over = false;
 
   function draw() {

@@ -1,18 +1,18 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1242";
+import { WATER, createScene, seabed } from "./reef.js?v=1243";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1242";
+import { createShoals } from "./shoals.js?v=1243";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1242";
-import { createWrecks } from "./wrecks.js?v=1242";
-import { createNest } from "./nest.js?v=1242";
+import { createCove } from "./cove.js?v=1243";
+import { createWrecks } from "./wrecks.js?v=1243";
+import { createNest } from "./nest.js?v=1243";
 import { MOVES, playMove } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets, GATE } from "./secrets.js?v=1242";
+import { createSecrets, GATE } from "./secrets.js?v=1243";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -34,7 +34,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const startAt = Number(new URLSearchParams(location.search).get("depth"));
   if (startAt > 0) scrollTo({ top: section.offsetTop + Math.min(1, startAt) * (section.offsetHeight - section.querySelector(".deep__view").clientHeight), behavior: "instant" });
   const canvas = section.querySelector("canvas"), hint = section.querySelector(".deep__hint"), up = section.querySelector(".deep__up");
-  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { crisp: true, letters: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8), cast: (w) => (w < 520 ? 4 : w < 1100 ? 4.8 : 5.6) });
+  const G = createGrid(canvas, ["text", "water", "foam", "line", "white", "leaf", "grass", "mud", "firefly", "gold"], { letters: true, gl: true, fontSize: (w) => (w < 520 ? 6 : w < 1100 ? 7 : 8), cast: (w) => (w < 520 ? 4 : w < 1100 ? 4.8 : 5.6) });
 
   // Who swims where: depth is a share of the whole dive, speed in pixels a tick. Each starts
   // at its own depth and wanders up and down its range, so neighbors' waters overlap
@@ -1262,12 +1262,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   let press = null, held = null, queued = false;
   const at = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   // Whoever is in front there, by its body and not just its box: { m } is one of the four above, { s } one of
-  // the crowd (or a Mega Stone, which stays where it is). The hazy far ones can't be reached
+  // the crowd. The hazy far ones can't be reached
   function whoAt(p) {
     const m = frontmost(swimmers.filter((o) => o.box).reverse().map((o) => [o.def, o.box, o.dir > 0, o]), p), sure = m && onBody(m.def, m.box, m.dir > 0, p);
     if (sure) return { m, sure };
     const s = shoals.at(p);
-    if (s && (s.stone || s.sure || !m)) return { s, sure: s.sure || s.stone, fixed: s.stone };
+    if (s && (s.sure || !m)) return { s, sure: s.sure };
     return m ? { m } : null;
   }
   const HANDS = { fierce: (n) => `${n} is thrashing about!`, small: (n) => `${n} is wriggling in your hand!`, calm: (n) => `${n} came along with you!`, sits: (n) => `You picked ${n} up!` };
@@ -1299,7 +1299,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const h = hit?.sure ? null : secrets.at(p);
     pressed = hit?.sure || h ? undefined : wrecks.at(p) || null;
     if (pressed) return;
-    if (!hit || h || hit.fixed) {
+    if (!hit || h) {
       if (h) { if (h.hit) h.hit(); else { sfx("bubble"); dexSay(h.id, h.name); } if (reduceMotion.matches) redraw(); return; }
       if (hit) tapped(hit.s);
       else if (whale.x != null) {
@@ -1323,10 +1323,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
   });
   function tapped(s) {
-    const busy = s.grow(); // (evolving, or the Mega Stone's own words)
+    const busy = s.grow(); // (evolving)
     let move = null;
     if (!reduceMotion.matches && !busy) { move = s.startle(); burst(s.box, 6, depthAt().top); }
-    if (!s.stone) sfx("bubble");
+    sfx("bubble");
     if (s.name === "RELICANTH") secrets.found("relicanth");
     if (!busy && move) used(s.name, move, s.id);
     else if (!busy) dexSay(s.id, s.name);
@@ -1366,7 +1366,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       h.vy += (((p.y - h.y) / dt) * TICK_MS - h.vy) * 0.5;
       Object.assign(h, { x: p.x, y: p.y, t: now });
       redraw();
-    } else { const who = whoAt(p), w = e.pointerType === "mouse" && wrecks.point(p); canvas.style.cursor = who?.sure && !who.fixed ? "grab" : who?.fixed || secrets.at(p) || w ? "pointer" : who ? "grab" : ""; }
+    } else { const who = whoAt(p), w = e.pointerType === "mouse" && wrecks.point(p); canvas.style.cursor = who?.sure ? "grab" : secrets.at(p) || w ? "pointer" : who ? "grab" : ""; }
     if (!held && e.pointerType === "mouse") { lan.aim = { x: p.x, y: p.y }; lan.aimT = Infinity; if (reduceMotion.matches && lan.on) redraw(); }
   });
   canvas.addEventListener("pointerleave", () => { ptr = null; wrecks.point(null); if (lan.aimT === Infinity) lan.aim = null; });

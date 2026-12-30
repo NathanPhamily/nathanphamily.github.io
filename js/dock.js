@@ -174,7 +174,7 @@ function paint() {
 const still_ = () => calm.matches;
 
 /* ---------- PELIPPER on its box, and WOOPER waiting for the post ---------- */
-const open = dock.querySelector("[data-letter]"), actor = (sel, art) => { const el = dock.querySelector(sel); return { el, art, G: createGrid(el.querySelector("canvas"), ["text", "mud", "grass", "line"], { crisp: true, fontSize: () => 4 }), hop: 0, look: 0, tick: 0, size: 0 }; };
+const open = dock.querySelector("[data-letter]"), actor = (sel, art) => { const el = dock.querySelector(sel); return { el, art, G: createGrid(el.querySelector("canvas"), ["text", "mud", "grass", "line"], { fontSize: () => 4 }), hop: 0, look: 0, tick: 0, size: 0 }; };
 const peli = actor(".peli", PELIPPER), woop = actor(".woop", WOOPER), actors = [peli, woop];
 let ready = false, lean = 0, near = false, out_ = false;
 function pose(a) {

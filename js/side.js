@@ -155,12 +155,15 @@ function place(k) {
 
 /* ---------- Going ---------- */
 let view = null, making = null, there = false, raf = 0;
+// (in small steps while there's time for it, straight through once you've asked to go)
+let rush = false;
+const breath = () => rush || new Promise((r) => (window.requestIdleCallback || setTimeout)(r, { timeout: 400 }));
 function warm() {
   return (making ||= (async () => {
     await document.fonts.load("7px " + FONT);
-    drawWood();
+    await breath(); drawWood(); await breath();
     const z = zoom; zoom = 1; px("--zoom", 1); // (it measures itself, so at its own size)
-    view = createVale(world.children[1], world.children[0]);
+    view = await createVale(world.children[1], world.children[0], breath);
     view.pause?.(paused()); zoom = z; place(at);
   })());
 }
@@ -174,6 +177,7 @@ async function move(to, how = {}) {
   there = to;
   const held = [go, back].includes(document.activeElement) || rest.some((e) => e.contains(document.activeElement));
   hush();
+  rush = true;
   await warm();
   if (there !== to) return;
   view.start(); vale.classList.add("on");
@@ -275,5 +279,5 @@ new ResizeObserver(([e]) => { const h = e.contentRect.height; if (tall && Math.a
 W = hero.clientWidth; H = hero.clientHeight;
 stand(); state("pond"); place(0);
 if (here()) move(true, { now: true });
-else (window.requestIdleCallback || setTimeout)(() => setTimeout(warm, 1500));
+else (window.requestIdleCallback || setTimeout)(() => setTimeout(warm, 2600));
 window.sideAt = async (k) => { await warm(); view.start(); vale.classList.toggle("on", k > 0); cancelAnimationFrame(raf); raf = 0; zoom = 1; there = k > 0.5; state(k >= 1 ? "vale" : k <= 0 ? "pond" : "moving"); place(k); };

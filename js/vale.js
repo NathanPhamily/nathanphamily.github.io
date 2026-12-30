@@ -61,7 +61,8 @@ function tidy(map, w, h, times, rx = 1) {
 
 // view: which part of the valley the screen shows, from `left`, `span` of it wide (a phone sees
 // the middle of it, rather than all of it squeezed in). asp: a cell's width over its height
-function build(cols, rows, asp, { left, span }, L) {
+// (in steps: worked out all at once it would hold up whatever else is moving)
+function* build(cols, rows, asp, { left, span }, L) {
   const TONES = L.rock, skyAt = (k) => skyIn(L, k); let grade = null;
   const n = cols * rows, wide = cols / span, U = (x) => left + (x / cols) * span, X = (u) => ((u - left) / span) * cols;
   const S = { chars: new Uint16Array(n).fill(32), rgb: new Int32Array(n), wash: new Uint8ClampedArray(n * 4), wet: new Uint8Array(n), hot: new Uint8Array(n), sky: new Uint8Array(n), snag: new Uint8Array(n), tips: [], stars: [], U, X, wide };
@@ -103,7 +104,9 @@ function build(cols, rows, asp, { left, span }, L) {
   const line = (x, y) => { const l = top[Math.max(0, x - 1)], r = top[Math.min(cols - 1, x + 1)]; return r < y ? "/" : l < y ? "\\" : "-"; };
   const low = Math.ceil((MEADOW + 0.03) * rows), rock = new Uint8Array(cols * low);
   for (let y = 0; y < low; y++) for (let x = 0; x < cols; x++) rock[y * cols + x] = y < top[x] ? 255 : toneOf(U(x), y / rows);
+  yield;
   tidy(rock, cols, low, 3, 2);
+  yield;
   for (let y = 0; y < low; y++) for (let x = 0; x < cols; x++) {
     const v = y / rows, i = y * cols + x, k = rock[i];
     if (k === 255) { set(x, y, skyAt(v / 0.42), " "); S.sky[i] = 1; continue; }
@@ -121,6 +124,7 @@ function build(cols, rows, asp, { left, span }, L) {
     }
   }
   const peakIn = (u, v) => v >= at(u)[0];
+  yield;
   // the meadow and the river through it
   grade = L.grade;
   const y0 = Math.floor(MEADOW * rows), land = new Uint8Array(cols * (rows - y0));
@@ -130,10 +134,13 @@ function build(cols, rows, asp, { left, span }, L) {
     land[(y - y0) * cols + x] = Math.max(0, Math.min(7, Math.round(t * 5.6 + (0.52 - roll) * 5.2 + 0.6)));
   }
   tidy(land, cols, rows - y0, 3, 2);
+  yield;
   // the peaks upside down in the river, in the same clean steps as the ones they're of
   const glass = new Uint8Array(cols * (rows - y0)).fill(255);
   for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) { const v = y / rows, pu = U(x) + 0.015, sv = 0.45 - (v - RIVER) * 1.35; if (v > RIVER && peakIn(pu, sv)) glass[(y - y0) * cols + x] = toneOf(pu, sv); }
+  yield;
   tidy(glass, cols, rows - y0, 4, 3);
+  yield;
   for (let y = y0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const u = U(x), v = y / rows, r = hs(x, y), t = cl((v - MEADOW) / (1 - MEADOW)), i = y * cols + x;
     const [mid, half] = river(v), off = Math.abs(u - mid) + (vn(v * 26, u < mid ? 1 : 9) - 0.5) * Math.min(0.009, half * 0.5);
@@ -156,6 +163,7 @@ function build(cols, rows, asp, { left, span }, L) {
     else if (n2 > 0.66 && r > 0.55) { g = "'"; S.tips.push([i, x, y]); } else if (n2 < 0.3 && r > 0.85) g = ",";
     set(x, y, w, g, col);
   }
+  yield;
   // shapes in the meadow, outlined like the pond's trees
   // (the wood stands in front of the stream where it comes out)
   const far = Math.ceil(rows * 0.505);
@@ -202,6 +210,7 @@ function build(cols, rows, asp, { left, span }, L) {
   const gap = (u, w) => Math.exp(-(((u - 0.585) / w) ** 2)), stand = (u) => vn(u * 9 + 3, 8);
   for (let i = -8; i < 66; i++) { const u = i / 58 + (hs(i, 1) - 0.5) * 0.016; pine(u, 0.478 + hs(i, 4) * 0.008, (0.035 + hs(i, 2) * 0.045 + stand(u) * 0.03) * (1 - gap(u, 0.09) * 0.35), 0, i); }
   for (let i = -5; i < 44; i++) { const u = i / 38 + (hs(i, 11) - 0.5) * 0.022; pine(u, 0.485 + hs(i, 12) * 0.012, (0.05 + hs(i, 13) * 0.05 + stand(u) * 0.05) * (1 - gap(u, 0.1) * 0.55), 1, i + 200); }
+  yield;
   // (undergrowth along the foot of the wood)
   for (let i = 0; i < 46; i++) bush(i / 39 - 0.08 + hs(i, 50) * 0.02, 0.489 + hs(i, 51) * 0.028, 0.007 + hs(i, 52) * 0.011, 1, [24, 42, 34], [96, 102, 56]);
   for (let i = -4; i < 30; i++) {
@@ -210,6 +219,7 @@ function build(cols, rows, asp, { left, span }, L) {
   }
   for (const [u, v, r] of [[0.572, 0.492, 0.011], [0.625, 0.494, 0.012], [0.6, 0.486, 0.014], [0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
   for (let i = 0; i < 34; i++) { const v = 0.565 + Math.pow(hs(i, 83), 0.8) * 0.33, [mid, half] = river(v), side = hs(i, 84) < 0.5 ? -1 : 1; if (side > 0 && v > 0.64 && v < 0.76) continue; tuft(mid + side * (half + 0.008 + hs(i, 85) * hs(i, 86) * 0.2), v, 2 + Math.round((v - 0.5) * 7)); }
+  yield;
   // NOCTOWL's tree: long dead and broken off, wide enough at the top to sit on
   {
     const x0 = cols * PERCH[0], top = Math.round(PERCH[1] * rows), foot = Math.round(0.6 * rows), h = foot - top, w0 = Math.max(3.5, h * 0.3 / asp);
@@ -244,13 +254,14 @@ function build(cols, rows, asp, { left, span }, L) {
 
 const say = (line) => document.dispatchEvent(new CustomEvent("vale-say", { detail: line }));
 
-export function createVale(canvas, washCanvas) {
-  const G = createGrid(canvas, ["line"], { gl: true, crisp: true, letters: true }), wg = washCanvas.getContext("2d");
+// `rest`, awaited between the steps of the first drawing, lets everything else have its turn
+export async function createVale(canvas, washCanvas, rest) {
+  const G = createGrid(canvas, ["line"], { gl: true, letters: true }), wg = washCanvas.getContext("2d");
   // Everyone who lives here is drawn on a sheet of their own, in finer characters than the
   // scenery, so a face stays a face at this size
   const sheet = document.createElement("canvas"), sg = sheet.getContext("2d");
   sheet.className = "vale__cast"; sheet.setAttribute("aria-hidden", "true"); canvas.after(sheet);
-  const A = createGrid(sheet, ["line"], { gl: true, crisp: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6) });
+  const A = createGrid(sheet, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6) });
   let front = [];
   let S = null, frame = null, blades = [], cloud = null, cloudAt = -99, mist = null, mistAt = 0, t = 0, ready = false, raf = 0, last = 0, still = false;
   let rings = [], bits = [], flies = [], ptr = { x: -99, y: -99, on: 0, want: 0 };
@@ -268,11 +279,13 @@ export function createVale(canvas, washCanvas) {
   // (the site's time of day; on a fixed theme, that theme's)
   const root = document.documentElement, lookNow = () => (LOOKS[root.dataset.time] ? root.dataset.time : root.dataset.theme === "light" ? "day" : "night");
   let look = "", L = LOOKS.evening;
-  function size() {
+  function* sizing() {
     look = lookNow(); L = LOOKS[look]; root.dataset.vale = look;
-    G.readPalette(); G.resize(); A.readPalette(); A.resize();
+    G.readPalette(); G.resize(); yield; A.readPalette(); A.resize(); yield;
     const { cols, rows, cw, ch } = G, span = Math.max(0.3, Math.min(1.2, G.W / G.H / 1.593));
-    S = build(cols, rows, cw / ch, { span, left: 0.5 + 0.1 * cl((1 - span) / 0.6) - span / 2 }, L);
+    const work = build(cols, rows, cw / ch, { span, left: 0.5 + 0.1 * cl((1 - span) / 0.6) - span / 2 }, L);
+    let did; do { did = work.next(); if (!did.done) yield; } while (!did.done);
+    S = did.value; yield;
     washCanvas.width = cols; washCanvas.height = rows;
     washCanvas.style.width = cols * cw + "px"; washCanvas.style.height = rows * ch + "px";
     frame = new ImageData(new Uint8ClampedArray(S.wash), cols, rows);
@@ -289,6 +302,7 @@ export function createVale(canvas, washCanvas) {
     flies = Array.from({ length: Math.round((9 + 9 * span) * L.fly) }, (_, i) => ({ x: hs(i, 70) * cols, y: (0.56 + hs(i, 71) * 0.36) * rows, a: hs(i, 72) * 6, ph: hs(i, 73) * 60 }));
     rings = []; bits = []; meadow.size();
   }
+  const size = () => { for (const _ of sizing()); };
 
   const gust = (x) => Math.pow(Math.max(0, Math.sin((x / S.wide) * 5.2 - t * 0.045) * 0.7 + Math.sin((x / S.wide) * 2.1 - t * 0.017 + 2) * 0.5), 2);
   const tint = (x, y, c, a) => {
@@ -456,7 +470,7 @@ export function createVale(canvas, washCanvas) {
   document.addEventListener("visibilitychange", () => { if (wanted) go(); });
   document.addEventListener("themechange", () => { if (lookNow() !== look) { size(); draw(); } });
   const controls = meadowControls(canvas, meadow, G, () => { if (!raf) draw(); });
-  size();
+  for (const _ of sizing()) await rest?.();
   const loaded = meadow.loaded.then(() => { ready = true; draw(); });
   return { size() { size(); draw(); }, start() { wanted = true; go(); }, stop() { wanted = false; controls.cancel(); stop(); }, draw, hurry(on) { hurried = on; }, pause(on) { still = !!on; go(); }, loaded, meadow, run(n) { for (let i = 0; i < n; i++) { t++; step(); } draw(); } };
 }

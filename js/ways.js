@@ -43,6 +43,7 @@ function travel(a, u, [name, from, to]) {
   const cut = window.scenes.cut(name), at = rect(a);
   const here = file(u) === file(location) && document.getElementById(u.hash.slice(1).split("/")[0] || "projects");
   let gone = false;
+  if (!here) ask(u.href.split("#")[0]); // (it can be on its way while the scene plays)
   const go = () => {
     if (gone) return;
     gone = true;
@@ -64,7 +65,7 @@ function travel(a, u, [name, from, to]) {
   going = true;
   if (!window.scenes.play(name, from, cut, go, { at })) { location.href = u.href; going = false; return; }
   // (a page that's stopped animating, in a busy or hidden tab, still goes where it was told)
-  setTimeout(go, window.scenes.ms(name) + 600);
+  setTimeout(go, window.scenes.ms(name) + 300);
 }
 
 document.addEventListener("click", (e) => {

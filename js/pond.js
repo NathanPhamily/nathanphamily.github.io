@@ -1,7 +1,7 @@
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { vivid } from "./colour.js";
+import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
-import { SX, SY, DIRECT, createShader } from "./shade.js";
+import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
@@ -12,7 +12,7 @@ import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
 import { createTag, hurt } from "./tag.js";
 import { createLegends, VISITS } from "./legends.js";
-import { megaLight, megaAura, megaStone, glowAt, changed, MEGA } from "./mega.js";
+import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -43,11 +43,13 @@ const beat60 = () => Math.min(TICK_MS, Math.max(13, frameMs * 1.8));
 const INKS = ["text", "water", "foam", "mud", "grass", "reed", "cattail", "firefly", "line", "red", "leaf", "white", "feature", "pink", "orange", "gold"];
 const INK = Object.fromEntries(INKS.map((n, i) => [n, i]));
 
-const paintBig = document.createElement("canvas");
-const pg = paintBig.getContext("2d", { willReadFrequently: true });
-// (behind the Pokémon's characters: a flat tint, a pixel a cell)
-const under = document.createElement("canvas"), underG = under.getContext("2d");
-let flat, fills;
+// The Pokémon have a finer sheet of their own, under the scenery's characters
+const under = document.createElement("canvas");
+under.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+under.setAttribute("aria-hidden", "true");
+canvas.before(under);
+const people = createGrid(under, ["line"], { gl: true, fine: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.4 : w < 1600 ? 4.8 : 5.6), scene: () => phase }), pg = people.brush;
+let behind; // (the cells someone is in front of)
 
 let W, H, cols, rows, cw, ch, fontSize, dpr;
 let chars, inks, rgb, palette = [], paletteNum = [], light = false;
@@ -100,10 +102,8 @@ function resize(grown = 0) {
   baseChars = new Uint16Array(cols * rows); baseInks = new Uint8Array(cols * rows); baseRgb = new Uint32Array(cols * rows);
   overChars = new Uint16Array(cols * rows); overInks = new Uint8Array(cols * rows); overRgb = new Uint32Array(cols * rows); fogChars = new Uint16Array(cols * rows);
   drawn = []; drawnBefore = [];
-  paintBig.width = cols * SX;
-  paintBig.height = rows * SY;
-  under.width = cols; under.height = rows; under.style.width = cols * cw + "px"; under.style.height = rows * ch + "px";
-  flat = underG.createImageData(cols, rows); fills = new Uint32Array(flat.data.buffer);
+  behind = new Uint8Array(cols * rows);
+  people.resize(rect); people.readPalette();
   grip = null; press = null; canvas.style.cursor = "";
   buildLayout();
   stage.resize(plateEnd(), L.waterY);
@@ -210,7 +210,7 @@ let skyOnly = false;
 function syncRoute() {
   const set = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
   if (document.documentElement.dataset.mode !== "auto" || !washG) {
-    route = null; patched = []; patchKey = ""; washed = "";
+    route = null; washed = "";
     for (const n of ["data-route", "data-snow-rows", "data-ice", "data-woop-rows", "data-open", "data-far-fade", "data-puddles", "data-mist", "data-sunny"]) canvas.removeAttribute(n);
     sayWeather();
     return;
@@ -243,10 +243,7 @@ function syncRoute() {
   // The wash: a pixel a cell, stretched over exactly the grid's cells
   if (wash.width !== cols || wash.height !== rows) { wash.width = cols; wash.height = rows; washed = ""; }
   if (washed !== route.key) {
-    // (with a copy kept to put back what the Pokémon were standing in front of)
-    washBase.width = cols; washBase.height = rows;
-    washBase.getContext("2d").putImageData(new ImageData(route.wash, cols, rows), 0, 0);
-    washG.putImageData(new ImageData(route.wash, cols, rows), 0, 0); washed = route.key; patched = []; patchKey = "";
+    washG.putImageData(new ImageData(route.wash, cols, rows), 0, 0); washed = route.key;
   }
   wash.style.width = cols * cw + "px"; wash.style.height = rows * ch + "px";
   set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
@@ -255,28 +252,20 @@ function syncRoute() {
   set("data-puddles", route.puddles); set("data-mist", route.mist.toFixed(2)); set("data-sunny", route.sunny.toFixed(2));
   sayWeather();
 }
-// What the pond needs from a new route besides the scene: each row's plain colour (its sky, field,
-// lake or snow away from the trees, whichever there's most of, for the wash under the Pokémon),
-// the far hills' rows (for the heat shimmer) and the grass tips (for frost)
-const M = Object.fromEntries(MATS.map((m, i) => [m, i])), PLAIN = [M.sky, M.field, M.lake, M.drift];
+// What the pond needs from a new route besides the scene: the far hills' rows (for the heat shimmer)
+// and the grass tips (for frost)
+const M = Object.fromEntries(MATS.map((m, i) => [m, i]));
 const TIPS = new Set([..."vw\"',"].map((c) => c.charCodeAt(0)));
 function dressRoute(r) {
-  r.plain = new Int32Array(rows); r.plainStyle = []; r.horizon = [];
+  r.horizon = [];
   const tips = [];
   for (let y = 0; y < rows; y++) {
-    const n = [0, 0, 0, 0];
     let hills = 0;
     for (let x = 0, i = y * cols; x < cols; x++, i++) {
-      const m = r.mat[i], k = PLAIN.indexOf(m);
-      if (k >= 0) n[k]++;
+      const m = r.mat[i];
       if (m === M.far || m === M.mid) hills++;
       if ((m === M.field || m === M.tall || m === M.edge) && TIPS.has(r.chars[i])) tips.push(i);
     }
-    const best = Math.max(...n), want = best ? PLAIN[n.indexOf(best)] : -1, sum = [0, 0, 0];
-    let c = 0;
-    for (let x = 0, i = y * cols; x < cols; x++, i++) if (want < 0 || r.mat[i] === want) { c++; for (let k = 0; k < 3; k++) sum[k] += r.wash[i * 4 + k]; }
-    r.plain[y] = blend(sum.map((v) => v / c), sum, 0);
-    r.plainStyle[y] = "#" + r.plain[y].toString(16).padStart(6, "0");
     if (hills > cols / 5) r.horizon.push(y);
   }
   r.tips = Int32Array.from(tips);
@@ -299,17 +288,6 @@ function sayWeather() {
   if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
-// The wash under the Pokémon: each one's painted rows in the row's plain colour, so they read on
-// it the way they do on a plain page; put back from the base wash once they move on
-const washBase = document.createElement("canvas"), FLIERS = new Set([SWABLU, WINGULL, ALTARIA, MEGA_ALTARIA, ARTICUNO, LUGIA, PELIPPER]);
-let patched = [], patchKey = "", actorSpans = [];
-function patchWash(spans) {
-  const key = spans.map((s) => s[0] + ":" + s[1] + ":" + s[2]).join(",");
-  if (key === patchKey) return;
-  for (const [y, a, b] of patched) washG.drawImage(washBase, a, y, b - a + 1, 1, a, y, b - a + 1, 1);
-  for (const [y, a, b] of spans) { washG.fillStyle = route.plainStyle[y]; washG.fillRect(a, y, b - a + 1, 1); }
-  patched = spans; patchKey = key;
-}
 // The snow on the bank in front of Wooper's feet (and anyone's standing there): the route's
 // snow surface, snowRows deep up from the waterline, laid over the Pokémon after the tall grass
 // (its snow cells only: the wall and the grass in it stay behind)
@@ -323,25 +301,6 @@ function drawDrift() {
     }
   }
 }
-// In the route, the Pokémon read solid: across each one's painted cells, row by row, the route's
-// own glyphs showing through are cleared (its wash stays behind them)
-function solidActors(list) {
-  actorSpans = [];
-  for (const d of list) {
-    const [px0, py0, px1, py1] = actorBox(d);
-    const x0 = Math.max(0, Math.floor(px0 / cw)), x1 = Math.min(cols - 1, Math.ceil(px1 / cw));
-    const y0 = Math.max(0, Math.floor(py0 / ch)), y1 = Math.min(rows - 1, Math.ceil(py1 / ch));
-    for (let y = y0; y <= y1; y++) {
-      let a = -1, b = -1;
-      for (let x = x0, i = y * cols + x0; x <= x1; x++, i++) if (chars[i] !== baseChars[i] || rgb[i] !== baseRgb[i]) { if (a < 0) a = x; b = x; }
-      if (a >= 0) actorSpans.push([y, a, b, d.def === SPRITES.wooper, FLIERS.has(d.def)]);
-      for (let x = a + 1, i = y * cols + a + 1; x < b; x++, i++) {
-        if (chars[i] !== 32 && chars[i] === baseChars[i] && rgb[i] === baseRgb[i] && chars[i] === route.base[i] && rgb[i] === route.rgb[i]) chars[i] = 32;
-      }
-    }
-  }
-}
-
 // Seeded random so the scene keeps its shape on resize
 function mulberry(a) {
   return () => {
@@ -596,7 +555,7 @@ const STORM_LINES = ["Thunder rumbled somewhere over Ann Arbor.", "WOOPER flinch
 // The real weather in Ann Arbor, once it's known: rain, snow or a storm comes down for as long as
 // it lasts there, and a dry day stays dry. Made-up showers only happen if it can't be reached:
 // about one visit in six it starts raining soon after you arrive, otherwise only after a while
-let real = null;
+let real = null, early = false;
 const rain = { on: false, t: 0, amt: 0, snow: false, wait: Math.random() < 1 / 6 ? 150 + Math.floor(Math.random() * 450) : 1800 + Math.floor(Math.random() * 4200) };
 const wet = () => real && ["rain", "snow", "storm"].includes(real.kind);
 // (without the real weather, it snows in winter)
@@ -642,8 +601,8 @@ document.addEventListener("weatherreading",e=>{
 });
 function setReal(wx) {
   if (!wx || !L) return;
-  const was = real;
-  real = wx;
+  const was = early ? null : real;
+  real = wx; early = false;
   canvas.dataset.weather = wx.kind;
   // (the numbers: the first reading as it is, later ones eased into)
   const first = !feel.want;
@@ -3216,6 +3175,7 @@ function paintActors() {
       const climbing = al.y > al.ty + 8 * L.k || al.vy > 0.7 * L.k;
       const alLift = beat(al, 0.3, climbing || al.sing > 0, 0.1);
       al.vy = (al.vy + (0.035 - alLift * 0.9) * L.k) * 0.95;
+      if (gem.n > 12 && gem.n < 36) { al.vx *= 0.6; al.vy *= 0.6; } // (it hangs there while it changes)
       al.x += al.vx; al.y += al.vy;
       if (al.y > bottom) { al.y = bottom; al.vy = Math.min(0, al.vy); }
       if (al.y < top - 20 * L.k) { al.y = top - 20 * L.k; al.vy = Math.max(0, al.vy); }
@@ -3224,11 +3184,10 @@ function paintActors() {
       if (Math.abs(al.vx) > 0.25 * L.k) al.face = Math.sign(al.vx);
       alRot = Math.max(-0.14, Math.min(0.14, al.vx * 0.04 + al.vy * 0.05 * al.face));
     }
-    const big = gem.n >= 0 ? changed(gem.n) !== gem.on : gem.on, def = big && MEGA_ALTARIA.base ? MEGA_ALTARIA : ALTARIA, als = al.s * (def === ALTARIA ? 1 : 1.16);
+    const mp = megaPose(gem.n), big = (gem.n > 0 && megaPose(gem.n - 1).changed) !== gem.on, def = big && MEGA_ALTARIA.base ? MEGA_ALTARIA : ALTARIA, als = al.s * (def === ALTARIA ? 1 : 1.16);
     const puff = def === ALTARIA ? 0 : stroke(al.ph || 0) * 0.035;
     al.box = actor(def, al.x - (def.w * als - alw) / 2, al.y - (def.h * als - alh) / 2, als, { t, ph: al.ph, amp: al.amp, sing: al.sing > 0, blink: Math.random() < 0.015 },
-      { flip: al.face > 0, mid: true, rot: alRot, sx: (alT ? alT.sx : 1) * (1 - puff), sy: (alT ? alT.sy : 1) * (1 + puff), glow: gem.n >= 0 ? glowAt(gem.n) * 0.92 : 0 });
-    if (gem.on && gem.n < 0 && tick % 5 === 0) sparkle(al.box[0] + al.box[2] * Math.random(), al.box[1] + al.box[3] * Math.random());
+      { flip: al.face > 0, mid: true, rot: alRot, sx: (alT ? alT.sx : 1) * (1 - puff) * mp.size, sy: (alT ? alT.sy : 1) * (1 + puff) * mp.size, glow: mp.glow });
   }
   stepGem();
 
@@ -3250,14 +3209,6 @@ function paintActors() {
   }
 }
 
-// Sampling the painting into colored characters (see shade.js), only around the Pokémon:
-// each one's patch of the grid (merged where they overlap) is read and shaded on its own
-const shade = createShader();
-if (vivid) {
-  under.style.cssText = "position:absolute;inset:0;pointer-events:none;image-rendering:pixelated";
-  under.setAttribute("aria-hidden", "true");
-  canvas.before(under);
-}
 // Where an actor's painting can reach: its art and margin, turned and stretched the way
 // paintActor draws it (the corners of that box, put through the same steps)
 function actorBox(d) {
@@ -3274,39 +3225,13 @@ function actorBox(d) {
   }
   return [x0, y0, x1, y1];
 }
-let pigment;
-function sampleActors(list) {
-  if (vivid) {
-    if (pigment?.length !== cols * rows) pigment = new Uint8Array(cols * rows);
-    pigment.fill(0); fills.fill(0);
-  }
-  let rects = list.map((d) => {
-    // (with a cell more than the softening in shade.js reaches, so it comes out the same)
-    const [x0, y0, x1, y1] = actorBox(d), rx = Math.max(2, Math.round((6 / cw) * 2)) + 1, ry = Math.max(1, Math.round((rx - 1) / 2)) + 1;
-    return [Math.floor(x0 / cw) - rx, Math.floor(y0 / ch) - ry, Math.ceil(x1 / cw) + rx, Math.ceil(y1 / ch) + ry];
-  }).map(([a, b, c, e]) => [Math.max(0, a), Math.max(0, b), Math.min(cols, c), Math.min(rows, e)]).filter(([a, b, c, e]) => c > a && e > b);
-  for (let merged = true; merged;) {
-    merged = false;
-    for (let i = 0; i < rects.length && !merged; i++) {
-      for (let j = i + 1; j < rects.length && !merged; j++) {
-        const A = rects[i], B = rects[j];
-        if (A[0] < B[2] && B[0] < A[2] && A[1] < B[3] && B[1] < A[3]) {
-          rects[i] = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])];
-          rects.splice(j, 1);
-          merged = true;
-        }
-      }
-    }
-  }
-  if (!rects.length) return;
-  // (one read of the pixels around all of them is quicker than one read each)
-  const ux0 = Math.min(...rects.map((r) => r[0])), uy0 = Math.min(...rects.map((r) => r[1]));
-  const ux1 = Math.max(...rects.map((r) => r[2])), uy1 = Math.max(...rects.map((r) => r[3]));
-  const data = pg.getImageData(ux0 * SX, uy0 * SY, (ux1 - ux0) * SX, (uy1 - uy0) * SY).data;
-  for (const [x0, y0, x1, y1] of rects) {
-    shade(data, x1 - x0, y1 - y0, cw, ch, light, { chars, inks, rgb, mask: pigment, fill: vivid ? fills : null, scene: phase },
-      { ox: x0, oy: y0, stride: cols, dx: x0 - ux0, dy: y0 - uy0, dataCols: ux1 - ux0 });
-  }
+// Reading the painting into colored characters (see ascii.js), only around the Pokémon
+function sampleActors(list, more) {
+  for (const d of list) people.reached(...actorBox(d));
+  if (more) people.reached(...more);
+  people.sample();
+  behind.fill(0);
+  people.covered((x, y) => { const i = Math.min(rows - 1, ((y + 0.5) * people.ch / ch) | 0) * cols + Math.min(cols - 1, ((x + 0.5) * people.cw / cw) | 0); chars[i] = 32; behind[i] = 1; });
 }
 
 /* ---------- Tall grass: drawn over Wooper's feet, rustles when walked through ---------- */
@@ -3486,14 +3411,13 @@ function updateTag() {
   tag.show({ key: found, name: STATS[found][0], lv: level(found), shiny: isShiny(found), xp: ((save.xp[found] || 0) % 3) / 3 }, box, W, [L.introBox[0] * cw, L.introBox[1] * ch, L.introBox[2] * cw, L.introBox[3] * ch]);
 }
 
-/* ---------- The Mega Stone over the water: clicking it (or, now and then, luck) turns ALTARIA
-   into MEGA ALTARIA for half a minute ---------- */
-const gem = { n: -1, on: false, left: 0, wait: 900, box: null };
-function gemAt() { return [W * (L.narrow ? 0.92 : 0.565), L.waterY - (L.narrow ? 3.4 : 4.2) * ch + Math.sin(tick * 0.07) * 4 * L.k]; }
+/* ---------- ALTARIA gives off a glint now and then: click it (or, now and then, by luck) and it
+   turns into MEGA ALTARIA for half a minute ---------- */
+const gem = { n: -1, on: false, left: 0, wait: 900 };
 function megaEvolve() {
   if (gem.n >= 0 || gem.on) return;
   const al = L.altaria;
-  if (al.away || !al.box || (grip && grip.key === "altaria")) { say("The Mega Stone is glowing, but ALTARIA is busy.", true); return; }
+  if (al.away || !al.box || (grip && grip.key === "altaria")) return;
   gem.n = 0; gem.wait = Infinity;
   (MEGA_ALTARIA.base ? Promise.resolve() : loadCast([MEGA_ALTARIA])).then(() => {
     // (its art didn't load: nothing happens after all)
@@ -3501,28 +3425,34 @@ function megaEvolve() {
     if (!running) { gem.n = -1; gem.on = true; gem.left = 380; say("ALTARIA Mega Evolved into MEGA ALTARIA!", true); frame(); }
   });
   al.trick = null; al.sing = 0;
-  say("ALTARIA is reacting to the Mega Stone!", true); sfx("mega");
+  L.gull.flee = 60; L.swablu.tx = W * 0.4; // (the others give it room)
+  say("ALTARIA is gathering light!", true); sfx("mega");
 }
 function stepGem() {
   if (gem.n >= 0) {
     // (waiting inside the light until its art has arrived)
-    if (gem.n === 38 && !gem.on && !MEGA_ALTARIA.base) return;
+    if (gem.n === 21 && !gem.on && !MEGA_ALTARIA.base) return;
     gem.n++;
-    if (gem.n === 40) {
+    if (gem.n === 26) {
       STATS.altaria = [gem.on ? "ALTARIA" : "MEGA ALTARIA", STATS.altaria[1]];
       say(gem.on ? "MEGA ALTARIA turned back into ALTARIA." : "ALTARIA Mega Evolved into MEGA ALTARIA!", true);
     }
     if (gem.n >= MEGA) { gem.n = -1; gem.on = !gem.on; gem.left = 380; }
-  } else if (gem.on) { if (--gem.left <= 0) gem.n = 8; }
+  } else if (gem.on) { if (--gem.left <= 0) gem.n = WANE; }
   else if (--gem.wait <= 0 && !L.entry && !L.together && !L.wooper.evolve && !L.altaria.away && Math.random() < 0.004) megaEvolve();
 }
-function drawGem(a) {
-  if (L.entry) { gem.box = null; return; }
-  const [x, y] = gemAt(), al = L.altaria.box, still = 1 - a, put = (u, v, c, n) => { if (!inIntro(Math.round(u), Math.round(v))) putRgb(u, v, c, n); };
-  gem.box = [x - 34, y - 34, 68, 68];
-  megaStone(tick - still, x / cw, y / ch, put, light, gem.on || gem.n >= 0);
-  if (gem.n >= 0 && al) megaLight(gem.n - still, (al[0] + al[2] / 2) / cw, (al[1] + al[3] / 2) / ch, al[2] * 0.56 / cw, al[3] * 0.56 / ch, gem.on ? null : { x: x / cw, y: y / ch }, put, light);
-  else if (gem.on && al) megaAura(tick - still, (al[0] + al[2] / 2) / cw, (al[1] + al[3] / 2) / ch, al[2] * 0.42 / cw, al[3] * 0.42 / ch, L.altaria.face || -1, put, light);
+// Its light, painted round it: where ALTARIA is this frame, how far the light reaches, and the painting
+function megaShow(now, a) {
+  const d = now.find((d) => d.def === ALTARIA || d.def === MEGA_ALTARIA), sub = a - 1, C = LIGHT.altaria;
+  if (!d || L.entry) return null;
+  const x = d.x + (d.def.w * d.s) / 2, y = d.y + (d.def.h * d.s) / 2, R = L.altaria.s * Math.max(ALTARIA.w, ALTARIA.h) * 0.5, n = Math.max(0, gem.n + sub);
+  const glints = gem.n < 0 && !gem.on && !L.altaria.away && !reduceMotion.matches && !(grip && grip.key === "altaria"), far = gem.n >= 0 ? REACH : gem.on ? 1.9 : 1;
+  if (gem.n < 0 && !gem.on && !glints) return null;
+  return { d, box: [x - R * far, y - R * far, x + R * far, y + R * far], paint(front) {
+    if (gem.n >= 0) megaPaint(pg, n, x, y, R, C, front, { wane: gem.on });
+    else if (gem.on) { if (!front) megaTrail(pg, tick + sub, x, y, R, L.altaria.face || -1, C); }
+    else if (front) hint(pg, tick + sub + 40, x + R * 0.34, y - R * 0.3, R, C);
+  } };
 }
 
 /* ---------- Overlays: fishing line, speech ---------- */
@@ -3686,9 +3616,7 @@ function playPondPair(list, time) {
 // One frame, a of the way from last tick to this one
 function compose(a) {
   chars.set(baseChars); inks.set(baseInks); rgb.set(baseRgb);
-  pg.setTransform(1, 0, 0, 1, 0, 0);
-  pg.clearRect(0, 0, paintBig.width, paintBig.height);
-  pg.setTransform(SX / cw, 0, 0, SY / ch, 0, 0);
+  people.clear();
   const before = new Map(drawnBefore.map((d) => [d.def, d]));
   const now = drawn.map((c) => between(before.get(c.def), c, a));
   if (grip && L[grip.key].carry) {
@@ -3700,31 +3628,23 @@ function compose(a) {
     }
   }
   const action=playPondPair(now,tick+a);
-  for (const d of now) paintActor(d.def, d.x, d.y, d.s, d.st, d.opt);
-  sampleActors(now);
-  if (vivid) underG.putImageData(flat, 0, 0);
-  // (only for those on the ground or the water: the birds keep the scene behind them)
-  if (route) { solidActors(now); patchWash(actorSpans.filter((s) => !s[4])); }
-  if (peeking) peeking.actors = { chars: chars.slice(), rgb: rgb.slice(), boxes: now.map((d) => ({ wooper: d.def === SPRITES.wooper, box: actorBox(d) })) };
+  const shine = megaShow(now, a);
+  for (const d of now) { if (shine && d === shine.d) shine.paint(false); paintActor(d.def, d.x, d.y, d.s, d.st, d.opt); if (shine && d === shine.d) shine.paint(true); }
+  sampleActors(now, shine?.box);
   action?.paint((x,y,c,n)=>{if(!inIntro(x,y))putRgb(x,y,c,n)});
-  drawGem(a);
-  if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32) { chars[i] = fogChars[i]; inks[i] = INK.line; }
+  if (fogOn) for (let i = 0; i < fogChars.length; i++) if (fogChars[i] && chars[i] === 32 && !behind[i]) { chars[i] = fogChars[i]; inks[i] = INK.line; }
   for (let i = 0; i < overChars.length; i++) if (overChars[i]) { chars[i] = overChars[i]; inks[i] = overInks[i]; if (route && inks[i] === DIRECT) rgb[i] = overRgb[i]; }
 
 }
 function frame() { update(); compose(1); render(); }
 // (for the tests: this tick's cells at each step, and the route's, as copies)
-let peeking = null;
 export function peek() {
   if (!L) return null;
-  peeking = {};
   compose(1);
-  const out = { ...peeking, cols, rows, cw, ch, waterRow: L.waterRow, bankEnd: L.bankEnd, base: { chars: baseChars.slice(), rgb: baseRgb.slice() },
+  const out = { cols, rows, cw, ch, waterRow: L.waterRow, bankEnd: L.bankEnd, base: { chars: baseChars.slice(), rgb: baseRgb.slice() },
     over: { chars: overChars.slice(), inks: overInks.slice() }, frame: { chars: chars.slice(), rgb: rgb.slice() }, DIRECT,
     route: route && { chars: route.base.slice(), rgb: route.rgb.slice(), sky: route.sky.slice(), snow: route.snow.slice(), snowRows: route.snowRows, ice: route.ice.slice(), wash: route.wash.slice() },
-    spans: { wooper: actorSpans.filter((s) => s[3]).map((s) => s.slice(0, 3)), fliers: actorSpans.filter((s) => s[4]).map((s) => s.slice(0, 3)), ground: actorSpans.filter((s) => !s[4]).map((s) => s.slice(0, 3)) }, plain: route && Array.from(route.plain),
     drops: (L.fall || []).map((d) => [d.x, d.y, d.drawn ? 1 : 0]), fogBands: fogCells, leaned, feel: { ...feel, want: undefined } };
-  peeking = null;
   return out;
 }
 
@@ -3736,13 +3656,17 @@ function styleFor(i) {
   return s;
 }
 
+let flashed = "";
 // Painting runs of same-colored characters
 function render() {
-  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT, bolt.t >= 3 ? (light ? [1, 1, 1, 0.35] : [200 / 255, 220 / 255, 1, 0.07]) : null, pigment); return; }
+  people.render();
+  // (a flash of lightning, or the dark of a Mega Evolution's held beat, is behind everyone)
+  const flash = bolt.t >= 3 ? (light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)") : gem.n > 0 && megaPose(gem.n - 1).held ? "rgba(5, 13, 36, 0.6)" : "";
+  if (flash !== flashed) under.style.background = flashed = flash;
+  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (bolt.t >= 3) { ctx.fillStyle = light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)"; ctx.fillRect(0, 0, W, H); }
-  let current = "", heavy = false;
+  let current = "";
   ctx.font = measure.font;
   for (let y = 0; y < rows; y++) {
     const base = y * cols;
@@ -3750,13 +3674,10 @@ function render() {
     while (x < cols) {
       const i = base + x;
       if (chars[i] === 32) { x++; continue; }
-      const bold = !!pigment?.[i];
-      if (heavy !== bold) { ctx.font = bold ? "800 " + measure.font : measure.font; heavy = bold; }
       const style = styleFor(i);
       let s = "", end = x;
       while (end < cols) {
         const j = base + end;
-        if (!!pigment?.[j] !== bold) break;
         if (chars[j] === 32) {
           if (end + 1 >= cols || chars[j + 1] === 32 || styleFor(j + 1) !== style) break;
         } else if (styleFor(j) !== style) break;
@@ -3894,10 +3815,11 @@ function poke(e) {
   }
   else if (hit(L.altaria.box, p)) {
     const al = L.altaria;
+    if (gem.n >= 0) return;
+    if (!gem.on && running && !reduceMotion.matches && !L.entry && !al.away) { megaEvolve(); meet("altaria"); return; }
     if (!al.trick || al.trick.name !== "loop") { startTrick(al, "loop", 36, 70 * L.k); al.sing = 0; }
     say(`${STATS.altaria[0]} used DRAGON DANCE!`, true); meet("altaria");
   }
-  else if (hit(gem.box, p)) { if (gem.on || gem.n >= 0) say("The Mega Stone has gone quiet for now.", true); else megaEvolve(); }
   else if (hit(L.gull.box, p)) {
     L.gull.flee = 40; L.gull.flap = 30; L.gull.skim = 0;
     say("The wild WINGULL flew away!", true); meet("gull");
@@ -3957,7 +3879,7 @@ canvas.addEventListener("pointermove", (e) => {
     grip.vx += (((p.x - grip.px) / dt) * TICK_MS - grip.vx) * 0.5;
     grip.vy += (((p.y - grip.py) / dt) * TICK_MS - grip.vy) * 0.5;
     Object.assign(grip, { px: p.x, py: p.y, pt: now });
-  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : hit(gem.box, p) ? "pointer" : !fish && p.y >= L.waterY && p.x >= shallows() ? "crosshair" : "";
+  } else if (L && running) canvas.style.cursor = whoAt(p) ? "grab" : !fish && p.y >= L.waterY && p.x >= shallows() ? "crosshair" : "";
   if (!running) updateTag();
 });
 function release() { if (grip) letGo(); press = null; }
@@ -4019,7 +3941,8 @@ new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.content
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
 
 // Starting once the mono font is ready, so the grid lines up
-Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(), Promise.race([huron(), new Promise((r) => setTimeout(r, 600))])]).then(() => {
+Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(), Promise.race([huron(), new Promise((r) => setTimeout(r, 600))]), Promise.race([annArbor(), new Promise((r) => setTimeout(r, 600))])]).then(([, , , wx]) => {
+  if (wx) { real = wx; early = true; } // (known already, so the scenery is only worked out once)
   readPalette();
   resize();
   if (SHINY === "lapras" && !L.showLapras) SHINY = "quag"; // (Lapras stays home on phones)
