@@ -4,7 +4,7 @@
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1243";
+import { seats } from "./reef.js?v=1244";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
@@ -352,6 +352,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     set redraw(f) { redraw = f; },
     // How far down the middle of the view has to be to look at one, with room for its hologram over it
     stop: (id, H) => { const w = list.find((o) => o.id === id); return w?.row ? (w.row * G.ch - w.h * 0.5 - G.H * 0.17) / H : null; },
+    card: () => (on && !holo.hidden && card.w ? [card.x, card.y, card.w, card.h] : null),
     bodies: () => list.filter((w) => w.seen).map((w) => { const [x, y, a, b] = w.art.body.map((n) => n * w.z); return [w, [w.box[0] + x, w.box[1] + y, a, b]]; }),
   };
 }

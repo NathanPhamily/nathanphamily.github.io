@@ -35,7 +35,7 @@ function words(g, s, size, c) { g.font = `800 ${size}px ${FONT}`; g.textAlign = 
 const stamps = new Map();
 function stamp(g, p) {
   const w = Math.round(p.wide / 4) * 4, key = [p.prop, w, p.c, p.c2].join(); let s = stamps.get(key);
-  if (!s) { s = document.createElement("canvas"); s.width = s.height = w * 2.6; const k = s.getContext("2d"); k.translate(s.width / 2, s.height / 2); k.scale(2, 2); prop(k, p.prop, w, p.c, p.c2 || p.c); if (stamps.size > 40) stamps.clear(); stamps.set(key, s); }
+  if (!s) { s = document.createElement("canvas"); s.width = s.height = w * 2.6 * max(1, tallness(p.prop) / 1.2); const k = s.getContext("2d"); k.translate(s.width / 2, s.height / 2); k.scale(2, 2); prop(k, p.prop, w, p.c, p.c2 || p.c); if (stamps.size > 40) stamps.clear(); stamps.set(key, s); }
   const z = (s.width / 2) * (p.wide / w); g.drawImage(s, -z / 2, -z / 2, z, z);
 }
 
@@ -82,6 +82,13 @@ export function createFx(most = 460) {
         }
       }
     },
+    // a stream along a path, as wide as `wide(k)` says at each point
+    jet(fn, k0, k1, wide, c, o = {}) {
+      const pts = [], n = 22; for (let i = 0; i <= n; i++) { const k = k0 + (k1 - k0) * i / n, [x, y] = fn(k), [u, v] = fn(k + 0.01), [s, t] = fn(k - 0.01), d = hypot(u - s, v - t) || 1; pts.push([x, y, (t - v) / d, (u - s) / d, max(0.5, wide(k) / 2)]); }
+      now({ x: pts[0][0], y: pts[0][1], jet: pts, c, flat: o.flat, a: o.a ?? 1, back: o.back });
+    },
+    // (all of it moved up or down, along with what it's in front of)
+    shift(dy) { for (const p of list) { p.y += dy; if (p.floor != null) p.floor += dy; } },
     // a sweep: from angle a0, as far as a1, thickest in the middle
     arc(x, y, r, a0, a1, c, size, thick = 3, a = 1) { now({ x, y, r, a0, a1, c, sweep: size * big * thick * 0.34, a }); },
     advance(dt) {
@@ -97,7 +104,7 @@ export function createFx(most = 460) {
       const g = A.brush, T = 72, spots = new Set();
       const reached = (x0, y0, x1, y1) => { for (let y = max(0, floor(y0 / T)); y * T < min(A.H, y1); y++) for (let x = max(0, floor(x0 / T)); x * T < min(A.W, x1); x++) spots.add(y * 512 + x); };
       const one = (p, back) => {
-        const k = p.n / p.life, a = min(1, (p.a ?? 1) * (p.life < 1 || p.band || p.sweep ? 1 : k > 0.6 ? (1 - k) / 0.4 : 1));
+        const k = p.n / p.life, a = min(1, (p.a ?? 1) * (p.life < 1 || p.band || p.sweep || p.jet ? 1 : k > 0.6 ? (1 - k) / 0.4 : 1));
         if (!(a > 0.03)) return;
         if (p.band) {
           if (p.at && p.at.length < 2) return;
@@ -108,6 +115,19 @@ export function createFx(most = 460) {
           // (darker down its sides, lightest along the middle, and a little above it)
           const coats = [[tone(p.c, 0.6, 0), w, 0], [p.c, w * 0.76, -w * 0.05], [tone(p.c, 1, 0.45), w * 0.36, -w * 0.12]];
           for (const [c, wide, up] of back ? coats.reverse() : coats) { g.save(); g.translate(0, up); g.strokeStyle = c; g.lineWidth = max(1, wide); g.stroke(way); g.restore(); }
+          return;
+        }
+        if (p.jet) {
+          const P = p.jet, w = max(...P.map((v) => v[4])) + 2, X = P.map((v) => v[0]), Y = P.map((v) => v[1]); reached(min(...X) - w, min(...Y) - w, max(...X) + w, max(...Y) + w);
+          g.globalAlpha = a;
+          const coats = [[tone(p.c, 0.6, 0), 1, 0], [p.c, 0.78, -0.05], [tone(p.c, 1, 0.5), 0.4, -0.14]];
+          for (const [c, f, up] of back ? coats.reverse() : coats) {
+            g.fillStyle = c; g.beginPath();
+            for (const [x, y, nx, ny, r] of P) g.lineTo(x + nx * r * f, y + ny * r * f + r * up);
+            const [ex, ey, nx, ny, r] = P[P.length - 1], q = atan2(ny, nx); if (!p.flat) g.arc(ex, ey + r * up, r * f, q, q - Math.PI, true);
+            for (let i = P.length; i--;) { const [x, y, nx, ny, r] = P[i]; g.lineTo(x - nx * r * f, y - ny * r * f + r * up); }
+            g.fill();
+          }
           return;
         }
         if (p.sweep) {

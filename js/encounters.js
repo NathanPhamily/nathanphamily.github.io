@@ -72,8 +72,9 @@ const arc=u=>4*clamp(u)*(1-clamp(u));
 const bump=(t,c,d)=>.5+.5*cos(PI*min(1,abs(t-c)/d));
 const windowed=(t,a,b,c,d)=>ease(a,b,t)*(1-ease(c,d,t));
 
-// Actual actor centres and sizes, in CSS pixels. Motion and effects use the same coordinates.
-export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
+// Actual actor centres and sizes, in CSS pixels. `kit` (the dive's, in moves.js) paints the marks in
+// with the Pokémon; without one they come back as characters. Motion and effects use the same coordinates.
+export function stagePair(e,t,boxes,{W,H,cw,ch,light=false,kit=null}){
   if(!e)return;
   const {a,b,n,kind}=e, A=boxes[a],B=boxes[b];
   if(!A||!B)return;
@@ -88,8 +89,9 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
   const poses={};
   for(const id of [a,b])poses[id]={x:0,y:0,r:0,s:0,power:0};
   const p=poses[a],q=poses[b];
-  function dot(x,y,c='*',col=white){if(x>=0&&y>=0&&x<W&&y<H)fx.push([round(x/cw),round(y/ch),c,col])}
+  function dot(x,y,c='*',col=white){if(kit){if(x>-20&&y>-20&&x<W+20&&y<H+20)kit.dot(x,y,c,col,size);return}if(x>=0&&y>=0&&x<W&&y<H)fx.push([round(x/cw),round(y/ch),c,col])}
   function oval(x,y,r,ry,col,c='o',s=0,z=tau){
+    if(kit){kit.oval(x,y,r,ry,col,s,z,size);return}
     const count=min(190,max(8,Math.ceil((z-s)*r/cw)));
     for(let i=0;i<count;i++){const v=mix(s,z,i/count);dot(x+r*cos(v),y+ry*sin(v),c,col)}
   }
@@ -101,6 +103,7 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
   }
   function burst(x,y,u,col=blue,k=1,gravity=1){
     if(u<0||u>=1)return;
+    if(kit){kit.burst(x,y,u,col,k*unit,gravity,size);return}
     for(let i=0;i<38;i++){
       const v=i*2.4,f=(.25+(i*17%29)/42)*k*unit;
       if(u>.65+.35*(i%6)/5)continue;
@@ -108,6 +111,7 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
     }
   }
   function trail(at,u,color,count=22,span=.12){
+    if(kit){kit.trail(at,max(0,u-span),min(1,u),color,size);return}
     for(let j=count;j>=0;j--){
       const v=u-j*span/count;if(v<0||v>1)continue;
       const [x,y]=at(v);
@@ -203,6 +207,7 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
       q.y=(search?.17:-.28)*unit*lit;
       if(lit>0){
         const x=A.x+p.x,y=A.y+p.y;
+        if(kit)kit.beam(x,y,midX,floor,unit*.34,lit);else
         for(let i=0;i<9;i++)for(let j=0;j<14;j++){
           const f=j/14*lit;
           dot(mix(x,midX+(i-4)*unit*.08,f),mix(y,floor,f),i===0||i===8?'+':'.',gold);
@@ -313,7 +318,8 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
       p.x=dx*.32*hide+side*unit*.38*jump;p.y=A.h*.27*hide-unit*.9*jump;
       q.x=-dx*.24*hide;q.r=side*.2*sin(22*t)*hide;
       q.y=-unit*.35*arc((t-.63)/.29);
-      if(gate>.05)for(let i=-10;i<=10;i++)for(let j=0;j<14;j++){
+      if(gate>.05&&kit)for(let i=-6;i<=6;i++)kit.blade(A.x+dx*.32+i*A.w*.085,A.y+A.h*.56,A.h*gate*(.86+.18*cos(i*4)),sin(t*8+i)*size,i&1?0x3fae8e:0x5fc37f);
+      else if(gate>.05)for(let i=-10;i<=10;i++)for(let j=0;j<14;j++){
         const v=j/14;
         dot(A.x+dx*.32+i*A.w*.05+sin(t*8+i)*size*v,A.y+A.h*(.54-v*gate*(.77+.16*cos(i*4))),j===13?'*':i%2?'(':')',j===13?gold:n===1?0x47cdad:0x80bb60);
       }
@@ -344,7 +350,8 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
       const dart=windowed(t,.29,.54,.72,.98);
       p.x=-side*unit*.38*dart;p.y=-unit*.92*dart;
       p.r=side*.39*sin(t*16)*gate;p.power=dart;
-      for(let i=0;i<430;i++){
+      if(kit){const u=(t-.19)/.7;if(u>0&&u<1)kit.cloud(A.x+dx*.42*ease(0,.5,u),A.y+dy*.42*ease(0,.5,u)-unit*(.21+u*.32),unit*Math.sqrt(u)*.8,1-ease(.66,1,u),t*9)}
+      else for(let i=0;i<430;i++){
         const u=(t-.19-(i%31)*.005)/.59;
         if(u<=0||u>=1||u>.71+.29*(i%9)/8)continue;
         const spread=unit*Math.sqrt(u)*(.18+.68*((i*43)%101)/101);
@@ -473,6 +480,10 @@ export function stagePair(e,t,boxes,{W,H,cw,ch,light=false}){
         const ax=from.x+r.x+d*from.w*.26,ay=from.y+r.y-from.h*.18;
         const bx=to.x+s.x-d*to.w*.24,by=to.y+s.y;
         const len=Math.ceil(Math.hypot(bx-ax,by-ay)/cw)*2;
+        if(kit){
+          const at=v=>[mix(ax,bx,v),mix(ay,by,v)-arc(v)*.27*unit];
+          kit.stream(at,clamp((u-.59)/.35),clamp(u/.35),size*1.5,t*50);
+        }else
         for(let k=0;k<len;k++){
           const v=k/len,age=u-.35*v;
           if(age<0||age>.59)continue;

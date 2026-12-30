@@ -1,19 +1,19 @@
-import { foldable } from "./fold.js?v=1243";
+import { foldable } from "./fold.js?v=1244";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1243";
+import { WATER, createScene, seabed } from "./reef.js?v=1244";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
-import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1243";
+import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny } from "./cast.js";
+import { createShoals } from "./shoals.js?v=1244";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1243";
-import { createWrecks } from "./wrecks.js?v=1243";
-import { createNest } from "./nest.js?v=1243";
-import { MOVES, playMove } from "./moves.js";
+import { createCove } from "./cove.js?v=1244";
+import { createWrecks } from "./wrecks.js?v=1244";
+import { createNest } from "./nest.js?v=1244";
+import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets, GATE } from "./secrets.js?v=1243";
+import { createSecrets, GATE } from "./secrets.js?v=1244";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -53,11 +53,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const water = createWater(G, canvas.parentElement), scene = createScene(G, canvas.parentElement);
   let around = []; // (who was just drawn, by their middles, and the way they're going)
   let ptr = null, plankton = [], beams = [], floorBits = [], bg = [0, 0, 0];
-  const shoals = createShoals(G, { others: () => swimmers.map((m) => m.box).filter(Boolean), say: (...a) => say(...a), quiet: () => performance.now() < (say.until || 0), sfx, burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }) }); // (everyone else who lives down here, in groups)
+  const moves = createMoves(G);
+  const shoals = createShoals(G, { moves, others: () => swimmers.map((m) => m.box).filter(Boolean), say: (...a) => say(...a), quiet: () => performance.now() < (say.until || 0), sfx, burst: (...a) => burst(...a), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }) }); // (everyone else who lives down here, in groups)
   // What's hidden down here (js/secrets.js), and the jolt when something big happens: the view
   // shakes, and rings run out through the water
   let quake = 0, shocks = [];
-  const secrets = createSecrets(G, { say: (...a) => say(...a), sfx, card: (...a) => (a.length ? card.show(...a) : card.hide()), burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }), shoals, bg: () => bg, shiny: () => allShiny, wall: (wy, side) => reefAt(wy, side),
+  const secrets = createSecrets(G, { moves, say: (...a) => say(...a), sfx, card: (...a) => (a.length ? card.show(...a) : card.hide()), burst: (...a) => burst(...a), light: () => isLight(), redraw: () => redraw(), calm: () => reduceMotion.matches, shake: (v) => { quake = Math.max(quake, v); }, shock: (x, y, power) => shocks.push({ x, wy: depthAt().top + y, t: tick, power }), shoals, bg: () => bg, shiny: () => allShiny, wall: (wy, side) => reefAt(wy, side),
     scare() { for (const m of swimmers) if (m.box && !m.hold) { emote(m, "!", 16); m.dash = 18; m.dir = m.box[0] + m.box[2] / 2 < G.W / 2 ? -1 : 1; } } });
   function drawShocks(top) {
     for (const s of shocks) {
@@ -456,6 +457,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     boxed(kyo, kyo.box, -kyo.v);
     boxed(secrets.pool, secrets.pool.body || secrets.clearing());
     for (const [w, b] of wrecks.bodies()) boxed(w, b);
+    boxed(wrecks, wrecks.card()); // (nobody swims in behind a hologram, where they couldn't be reached)
     for (const b of secrets.balls) if (!b.done) add(b, b.x * G.cw, (b.wy - 1) * G.ch, 44 * k, 40 * k, 0, Infinity);
     const S = fishy.school;
     if (S) add(S, S.x + S.w / 2, S.y + S.h / 2, S.w, S.h, S.dir * 2 * k, S.w * S.h, (dx, dy) => { S.x += dx; S.y += dy; });
@@ -753,7 +755,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
      close by on a phone) and they swim together into their School form, like in the games;
      after a while, or a second click, the school breaks up again ---------- */
   const fishy = { solos: [], school: null, still: 0, at: null, gather: null };
-  const soloW = () => 50 * Math.max(0.8, k);
+  const soloW = () => 58 * Math.max(0.8, k);
   function makeSolos(n, cx, cy, spread) {
     return Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2 + Math.random();
@@ -777,7 +779,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function stepFishy(top) {
     const S = fishy.school;
+    for (const f of fishy.solos) fishyMove(f);
     if (S) {
+      fishyMove(S);
       S.prev = { x: S.x, y: S.y };
       S.t++;
       if (S.emote && --S.emote.t <= 0) S.emote = null;
@@ -843,59 +847,40 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     dexBusy.add(id);
     dexEntry(id).then((t) => { dexBusy.delete(id); if ((say.until || 0) === until) say(name + ": " + t, 5200); });
   }
-  function clickFishy() {
-    if (fishy.school && ++fishy.school.hits >= 2) { scatterFishy(); return; }
-    dexSay(746, "WISHIWASHI");
+  // Clicked: a little one squirts and the rest scatter from it; the school blasts, and a second click breaks it up
+  function clickFishy(f) {
+    const S = fishy.school;
+    if (reduceMotion.matches) { dexSay(746, "WISHIWASHI"); return; }
+    if (S && ++S.hits >= 2) { scatterFishy(); return; }
+    const c = S || f, x = S ? S.x + S.w / 2 : f.x + soloW() / 2;
+    if (!c.mv || c.mv.n > MOVES[c.mv.name][0] * 0.62) { c.turnNo = (c.turnNo || 0) + 1; c.mv = { name: S ? "HYDRO PUMP" : c.turnNo % 2 ? "WATER GUN" : "AQUA TAIL", n: 0, loud: true }; used("WISHIWASHI", c.mv.name, 746); }
+    const way = x < G.W / 2 ? 1 : -1;
+    if (S) { if (!S.turn) S.dir = way; S.emote = { mark: "!", t: 18 }; } else { f.face = way; for (const o of fishy.solos) if (o !== f) { const d = Math.hypot(o.x - f.x, o.y - f.y) || 1; o.vx += ((o.x - f.x) / d) * 7 * k; o.vy += ((o.y - f.y) / d) * 5 * k; } }
+    sfx("bubble"); burst(c.box, S ? 10 : 5, depthAt().top);
+  }
+  const fishyMove = (o) => { if (o.mv && ++o.mv.n >= MOVES[o.mv.name][0]) o.mv = null; };
+  // One of the little ones, middle at (cx, cy)
+  function littleFish(cx, cy, w, dir, t, ph, mv, pitch = 0) {
+    const s = w / WISHIWASHI.w, h = WISHIWASHI.h * s, d = dir > 0 ? 1 : -1;
+    return G.actor(WISHIWASHI, cx - w / 2 + (mv ? mv.x * w * d : 0), cy - h / 2 + (mv ? mv.y * h : 0), s, { t }, { flip: dir > 0, rot: pitch * d + Math.sin(t * 0.13 + ph) * 0.05 + (mv ? mv.r * d : 0), mid: true, sx: (0.82 + 0.18 * Math.abs(dir)) * (mv ? mv.sx : 1), sy: mv ? mv.sy : 1, wave: { amt: WISHIWASHI.w * 0.1, ph: t * 0.75 + ph } });
   }
   function drawFishy(top, t) {
-    const S = fishy.school;
-    if (S) {
-      const y = blendPose(S, "y") - top;
-      // (breathing in and out; squashed thin halfway through a turn)
-      const breathe = Math.sin(t * 0.18) * 0.04, turn = S.turn ? Math.max(0.08, Math.abs(Math.cos((Math.PI * (12 - S.turn)) / 12))) : 1;
-      const rot = Math.max(-0.12, Math.min(0.12, S.vy * 0.06)) * (S.dir > 0 ? 1 : -1);
-      S.box = G.actor(WISHIWASHI_SCHOOL, blendPose(S, "x"), y, S.s, { t }, { flip: S.dir > 0, rot, sx: (1 - breathe * 0.6) * turn, sy: 1 + breathe });
-    }
-  }
-  // The little ones are typed straight into the grid, after the puppets are shaded, so they
-  // stay crisp: a round body, the big shining eye, and a tail that flicks
-  const SOLO = [" .--.  ", "(@  )><", " `--'  "], MINI = ["<@)><"];
-  const MIRROR = { "(": ")", ")": "(", "<": ">", ">": "<", "`": "'", "'": "`", "/": "\\", "\\": "/" };
-  function typeFish(rows, cx, cy, right, wag, skip) {
-    const day = isLight(), body = day ? [36, 98, 160] : [106, 168, 224], tail = day ? [70, 130, 186] : [168, 208, 240], eye = day ? [20, 40, 70] : [244, 250, 255];
-    const w = rows[0].length, x0 = Math.round(cx / G.cw - w / 2), y0 = Math.round(cy / G.ch - rows.length / 2);
-    rows.forEach((r, j) => {
-      // (the inside of the body is cleared, so nothing behind shows through)
-      const a = r.search(/\S/), z = r.trimEnd().length - 1;
-      for (let i = 0; i < w; i++) {
-        let ch = r[i];
-        if (ch === " " && (i < a || i > z)) continue;
-        const isTail = i >= w - 2 && j === (rows.length >> 1);
-        if (isTail && wag && ch === ">") ch = "~";
-        if (right) ch = MIRROR[ch] || ch;
-        const x = right ? x0 + w - 1 - i : x0 + i, y = y0 + j;
-        if (skip && skip(x, y)) continue;
-        G.putRgb(x, y, ch, ch === "@" ? (day ? 0x14284a : 0xf4faff) : (isTail ? tail : body).reduce((n, v) => (n << 8) | v, 0));
-      }
-    });
-    return [x0 * G.cw, y0 * G.ch, w * G.cw, rows.length * G.ch];
-  }
-  function typeFishy(top, t) {
-    const S = fishy.school, flick = (ph) => Math.sin(t * 0.5 + ph) > 0.4;
-    if (S && S.box) {
-      const y = S.y - top, cx = S.x + S.w / 2, cy = y + S.h / 2, b = S.box;
-      const behind = (x, yy) => x * G.cw >= b[0] && x * G.cw <= b[0] + b[2] && yy * G.ch >= b[1] && yy * G.ch <= b[1] + b[3];
-      for (const f of S.ring) {
-        const back = Math.sin(f.a) < 0;
-        typeFish(MINI, cx + Math.cos(f.a) * S.w * 0.55 * f.r, cy + Math.sin(f.a) * S.h * 0.5 * f.r, -Math.sin(f.a) * f.v > 0, flick(f.a * 3), back ? behind : null);
-      }
-      return;
-    }
-    if (S) return;
-    for (const f of fishy.solos) {
+    if (!WISHIWASHI.base) return;
+    const S = fishy.school, body = (o) => o.mv && moveBody(o.mv.name, o.mv.n + (t % 1));
+    if (!S) for (const f of fishy.solos) {
       const y = f.y - top;
-      if (y < -40 || y > G.H + 40) { f.box = null; continue; }
-      f.box = typeFish(SOLO, f.x + soloW() / 2, y + Math.sin(t * 0.2 + f.ph) * 1.5, f.vx > 0, flick(f.ph));
+      f.look = (f.look ?? 1) + (((f.mv && f.face) || (f.vx > 0 ? 1 : -1)) - (f.look ?? 1)) * 0.12;
+      f.box = y < -60 || y > G.H + 60 ? null : littleFish(f.x + soloW() / 2, y + Math.sin(t * 0.2 + f.ph) * 2, soloW(), f.look, t, f.ph, body(f), Math.max(-0.4, Math.min(0.4, f.vy * 0.07 / k)));
+    }
+    const ring = (back) => { for (const f of S.ring) if (Math.sin(f.a) < 0 === back) littleFish(S.x + S.w / 2 + Math.cos(f.a) * S.w * 0.6 * f.r, S.y - top + S.h / 2 + Math.sin(f.a) * S.h * 0.55 * f.r, soloW() * 0.7, -Math.sin(f.a) * f.v > 0 ? 1 : -1, t, f.a * 3); };
+    if (S) {
+      ring(true);
+      const mv = body(S), y = blendPose(S, "y") - top;
+      // (breathing in and out; squashed thin halfway through a turn)
+      const breathe = Math.sin(t * 0.18) * 0.04, turn = S.turn ? 0.8 + 0.2 * Math.abs(Math.cos((Math.PI * (12 - S.turn)) / 12)) : 1;
+      const rot = Math.max(-0.12, Math.min(0.12, S.vy * 0.06)) * (S.dir > 0 ? 1 : -1);
+      S.box = G.actor(WISHIWASHI_SCHOOL, blendPose(S, "x"), y, S.s, { t }, { flip: S.dir > 0, rot: rot + (mv ? mv.r * S.dir : 0), sx: (1 - breathe * 0.6) * turn * (mv ? mv.sx : 1), sy: (1 + breathe) * (mv ? mv.sy : 1) });
+      ring(false);
     }
   }
   const fishyAt = (p) => [fishy.school, ...fishy.solos].find((f) => f && f.box && p.x >= f.box[0] && p.x <= f.box[0] + f.box[2] && p.y >= f.box[1] && p.y <= f.box[1] + f.box[3]);
@@ -1232,8 +1217,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   };
 
   // Clicking one makes it dart off in a burst of bubbles, and startles any close by
-  const KNOWS = { MANTINE: "WATER PULSE", HORSEA: "TWISTER", WAILMER: "HYDRO PUMP", CHINCHOU: "DISCHARGE" }, IDS = { MANTINE: 226, HORSEA: 116, WAILMER: 320, CHINCHOU: 170 };
-  let spout = -1;
+  const KNOWS = { MANTINE: ["WATER PULSE", "AQUA RING"], HORSEA: ["TWISTER", "WATER GUN"], WAILMER: ["WATER SPOUT", "HYDRO PUMP"], CHINCHOU: ["DISCHARGE", "BUBBLE BEAM"], LANTURN: ["DISCHARGE", "BUBBLE BEAM"] }, IDS = { MANTINE: 226, HORSEA: 116, WAILMER: 320, CHINCHOU: 170 };
+  let spout = null;
   // (what it did, then who it is)
   function used(name, move, id) {
     say(`${name} used ${move}!`, 2600);
@@ -1242,8 +1227,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function dart(m) {
     const b = m.box;
-    if (!m.mv) { m.mv = { name: KNOWS[m.name], n: 0 }; react(m); used(m.name, m.mv.name, IDS[m.name]); }
-    m.dash = 18; m.dir = press.x < b[0] + b[2] / 2 ? 1 : -1;
+    if (!m.mv || m.mv.n > MOVES[m.mv.name][0] * 0.62) { m.turnNo = (m.turnNo || 0) + 1; m.mv = { name: KNOWS[m.name][(m.turnNo - 1) % 2], n: 0, loud: true }; if (m.def !== MANTINE || !m.loop) react(m); used(m.name, m.mv.name, IDS[m.name]); }
+    else { m.dash = 8; emote(m, "!", 14); }
+    m.dir = b[0] + b[2] / 2 < G.W / 2 ? 1 : -1; // (towards wherever there's more room for it)
     sfx("bubble");
     if (m.def.shiny) m.glint = 15;
     if (meet && (meet.v === m || meet.h === m)) { meet.phase = "part"; meet.t = 0; }
@@ -1296,7 +1282,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const wm = wild.find((o) => !o.flee && inBox(o.box));
     if (wm) { wm.flee = true; wm.dir = p.x < wm.box[0] + wm.box[2] / 2 ? 1 : -1; say(`The wild ${wm.name} fled!`); sfx("bubble"); burst(wm.box, 8, depthAt().top); return; }
     const fw = fishyAt(p);
-    if (fw) { clickFishy(); return; }
+    if (fw) { clickFishy(fw); return; }
     if (inBox(kyo.box) && !inBox(chest.box)) { if (reduceMotion.matches || !revert()) dexSay(382, "KYOGRE"); return; }
     if ((reduceMotion.matches || e.pointerType !== "mouse") && near(p, depthAt().top) >= 3) gatherFishy(p, depthAt().top);
     const hit = whoAt(p);
@@ -1307,11 +1293,16 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if (!hit || h) {
       if (h) { if (h.hit) h.hit(); else { sfx("bubble"); dexSay(h.id, h.name); } if (reduceMotion.matches) redraw(); return; }
       if (hit) tapped(hit.s);
+      // (the one with the lantern has a flash of its own)
+      else if (lan.on && !reduceMotion.matches && (() => { const P = lanPose(); return onBody(LANTURN, [P.x0, P.y0, LANTURN.w * P.s, LANTURN.h * P.s], P.flip, p); })()) {
+        if (!lan.mv || lan.mv.n > MOVES[lan.mv.name][0] * 0.62) { lan.turnNo = (lan.turnNo || 0) + 1; lan.mv = { name: KNOWS.LANTURN[(lan.turnNo - 1) % 2], n: 0, loud: true }; used("LANTURN", lan.mv.name, 171); }
+        sfx("bubble"); return;
+      }
       else if (whale.x != null) {
         const [x, y, w, h] = whaleBox(depthAt().top, depthAt().H);
         if (((p.x - x - w / 2) / (w / 2)) ** 2 + ((p.y - y - h / 2) / (h / 2)) ** 2 < 0.8) {
           secrets.found("wailord"); sfx("whale");
-          if (spout < 0 && !reduceMotion.matches) { spout = 0; quake = 5; used("WAILORD", "WATER SPOUT", 321); } else dexSay(321, "WAILORD");
+          if (!spout && !reduceMotion.matches) { spout = { name: "WATER SPOUT", n: 0, loud: true }; quake = 5; used("WAILORD", "WATER SPOUT", 321); } else dexSay(321, "WAILORD");
           return;
         }
       }
@@ -1510,7 +1501,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     roomy(top, H);
     for (const m of swimmers) if (m.mv && ++m.mv.n >= MOVES[m.mv.name][0]) m.mv = null;
-    if (spout >= 0 && ++spout >= MOVES["WATER SPOUT"][0]) spout = -1;
+    if (spout && ++spout.n >= MOVES[spout.name][0]) spout = null;
+    if (lan.mv && ++lan.mv.n >= MOVES[lan.mv.name][0]) lan.mv = null;
     if (held) { held.hold.vx *= 0.7; held.hold.vy *= 0.7; }
     for (const s of sparks) s.age++;
     sparks = sparks.filter((s) => s.age < SHINE.length * 2);
@@ -1583,9 +1575,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const cx=m.x+width(m)*.5, cy=m.depth*H+m.off-top;
       if(!m.hold && !m.dash && cx>0 && cx<G.W && cy>0 && cy<G.H)points[i+6]={x:cx,y:cy+Math.sin(blendPose(m,"ph"))*m.bob*k,w:width(m),h:m.def.h*m.size*k};
     });
+    moves.begin(tide, top);
     const pair=reefDirector(now,points,!!(meet||held||reduceMotion.matches));
     exchanging=!!pair.e;
-    const stage={W:G.W,H:G.H,cw:G.cw,ch:G.ch,light:false};
+    const stage={W:G.W,H:G.H,cw:G.cw,ch:G.ch,light:false,kit:moves.kit};
     const acts=stagePair(pair.e,pair.t,points,stage);
     whalePose=lanPoseOffset=null;
     deepPoints=[];
@@ -1603,12 +1596,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     if(acts)aside(pair.e,acts.poses,points);
     if(abyss)aside(deepPair.e,abyss.poses,deepPoints);
     whalePose=abyss?.poses[10];lanPoseOffset=abyss?.poses[11];
-    shoals.draw(top, true, sub);
     drawWhale(top, H);
     drawKyogre(top, H);
     secrets.back(top, tide);
     secrets.body(sub);
-    shoals.draw(top, false, sub);
+    shoals.draw(top, sub);
     // The Pokémon, drifting by
     const paintOne = (m) => {
       if (m.gone) { m.box = null; return; }
@@ -1627,9 +1619,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const flap = m.def === MANTINE ? 1 + Math.sin(phase * (m.loop || m.hold ? 9 : 3)) * 0.08 : m.def === WAILMER ? 1 + Math.sin(phase * 2) * 0.03 : 1;
       const puff = m.puff ? 1 + Math.sin((m.puff / 30) * Math.PI) * 0.22 : 1;
       // (tumbling while it spins, then turning upright the short way round)
-      const sway = m.hold ? m.hold.tilt + Math.sin(now * 1.1) * 0.05 : blendPose(m, "pitch"), turn = m.prev ? m.prev.turn + (m.turn - m.prev.turn) * sub : m.turn, thin = 0.3 + 0.7 * Math.min(1, Math.abs(turn)) ** 0.7, up = m.hold ? m.hold.lift : 1;
-      const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(phase * 1.3) * 0.05 + sway + (m.tumble||0);
-      m.box = G.actor(m.def, px - width(m) * (up - 1) / 2, y - h * (up - 1) / 2, s * up, { t:now, surge: m.surge || 0 }, { flip: turn > 0, mid: !m.loop, rot:rot+(act?.r||0)*.6, sy: flap * puff*(1+(act?.s||0)), sx: thin * (m.def === WAILMER ? 2 - flap : 1) * puff*(1+(act?.s||0)*.46) });
+      const sway = m.hold ? m.hold.tilt + Math.sin(now * 1.1) * 0.05 : blendPose(m, "pitch"), turn = m.prev ? m.prev.turn + (m.turn - m.prev.turn) * sub : m.turn, thin = 0.82 + 0.18 * Math.min(1, Math.abs(turn)), mv = m.mv && moveBody(m.mv.name, m.mv.n + sub), fwd = m.dir > 0 ? 1 : -1, up = m.hold ? m.hold.lift : 1;
+      const rot = m.loop ? (m.dir > 0 ? 1 : -1) * (1 - m.loop / 24) * Math.PI * 2 : Math.sin(phase * 1.3) * 0.05 + sway + (m.tumble||0) + (mv ? mv.r * fwd : 0) - fwd * 0.3 * (1 - Math.min(1, Math.abs(turn)));
+      m.box = G.actor(m.def, px - width(m) * (up - 1) / 2 + (mv ? mv.x * width(m) * fwd : 0), y - h * (up - 1) / 2 + (mv ? mv.y * h : 0), s * up, { t:now, surge: m.surge || 0 }, { flip: turn > 0, mid: !m.loop, rot:rot+(act?.r||0)*.6, sy: flap * puff*(1+(act?.s||0)) * (mv ? mv.sy : 1), sx: thin * (mv ? mv.sx : 1) * (m.def === WAILMER ? 2 - flap : 1) * puff*(1+(act?.s||0)*.46) });
     };
     for (const m of swimmers) if (!m.hold) paintOne(m);
     drawFishy(top, tide);
@@ -1651,13 +1643,19 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     // (kelp and seaweed go behind them: typed across a face they'd look like a mistake)
     drawKelp(row0, tide, true);
     drawSeaweed(row0, tide);
+    // Whatever anybody's doing, painted in with them
+    const play = (o, n, b, d, fx = 0.88, up = 0.08) => { const x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; moves.play(o, n, { x, y, w: b[2], h: b[3], d, mx: x + d * fx * b[2] / 2, my: y - up * b[3] / 2 }); };
+    for (const m of swimmers) if (m.mv && m.box) play(m.mv, m.mv.n + sub, m.box, m.dir > 0 ? 1 : -1, ...(m.def === HORSEA ? [0.86, 0.42] : []));
+    if (lan.mv && lan.on) { const P = lanPose(); play(lan.mv, lan.mv.n + sub, [P.x0, P.y0, LANTURN.w * P.s, LANTURN.h * P.s], lan.dir > 0 ? 1 : -1, 0.8, -0.2); }
+    if (spout && whale.x != null) { const [x, y, w, h] = whaleBox(top, H); play(spout, spout.n + sub, [x + w * (whale.dir > 0 ? 0.2 : -0.1), y + h * 0.08, w * 0.9, h * 0.84], 1); }
+    for (const o of [fishy.school, ...fishy.solos]) if (o && o.mv && o.box) play(o.mv, o.mv.n + sub, o.box, (o === fishy.school ? o.dir : o.face) > 0 ? 1 : -1);
+    secrets.blast(tide);
+    shoals.lights(sub);
+    moves.draw();
     wrecks.clear(top);
     const lamp = lan.on ? lure() : null;
     G.lighting?.(top / Math.max(1, H - G.H), lamp?.x ?? 0, lamp?.y ?? 0, lamp ? lightR() : 0);
     G.sample();
-    acts?.paint(G.putRgb);
-    abyss?.paint(G.putRgb);
-    typeFishy(top, t);
     reflectSurface(row0, tide);
     shimmer(row0, floor, tide, sl);
     // CHINCHOU's lures glow, brighter and dimmer (lime when it's shiny), and flash when it's excited
@@ -1676,15 +1674,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       if (l.on) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) G.put(l.x / G.cw + dx, l.y / G.ch + dy, "*", INK.gold);
       chinGlow.push({ ...l, shiny: allShiny });
     }
-    for (const m of swimmers) if (m.mv && m.box) {
-      const [x, y, w, h] = m.box, fwd = m.dir > 0 ? 1 : -1, cx = (x + w / 2) / G.cw, cy = (y + h / 2) / G.ch, rx = w / 2 / G.cw, ry = h / 2 / G.ch;
-      playMove(m.mv.name, m.mv.n + sub, { cx, cy, rx, ry, dir: fwd, mx: cx + fwd * rx * 0.92, my: cy - ry * 0.1 }, G.putRgb, isLight());
-    }
-    if (spout >= 0 && whale.x != null) { const [x, y, w, h] = whaleBox(top, H); playMove("WATER SPOUT", spout + sub, { cx: (x + w * 0.4) / G.cw, cy: (y + h / 2) / G.ch, rx: w / 2 / G.cw, ry: h * 0.42 / G.ch, dir: 1 }, G.putRgb, isLight()); }
     secrets.front(tide);
     wrecks.front();
     nest.front(top);
-    shoals.lights(top, tide);
     drawShocks(top);
     // HORSEA squirting water out of its snout
     const hs = swimmers[1];
@@ -1734,6 +1726,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     glowKyogre(top, H);
     drawSpot(shoals.spot(sub) || secrets.spot());
+    moves.glow(ctx, (y) => 0.25 + 0.75 * darkAt(y, top, H));
     secrets.glow(ctx, tide);
     // (down in the dark, CHINCHOU's lures still glow)
     for (const l of chinGlow) {
@@ -1841,7 +1834,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
   });
 
-  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
+  Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast([...swimmers.map((m) => m.def), LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE])]).then(() => {
     G.readPalette();
     if (section.hidden) return; // (already out of the water)
     layout();

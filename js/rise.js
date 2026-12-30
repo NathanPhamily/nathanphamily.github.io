@@ -1,18 +1,20 @@
-// Going up: WOOPER hops onto somebody who's out just then, and they carry it up through the clouds to the sky
-// above (js/heights.js, js/flock.js), or across from one sky to the other. Coming back is the same ride the
-// other way round
+// Going up: somebody with wings swoops down and scoops WOOPER up, or it hops onto a flyer who's out just then,
+// and they carry it up through the clouds to the sky above (js/heights.js, js/flock.js), or across from one sky
+// to the other. Coming back is the same ride the other way round
 import { createGrid } from "./ascii.js";
-import { WOOPER, ALTARIA, BRAVIARY, loadCast } from "./cast.js";
+import { WOOPER, loadCast } from "./cast.js";
+import { FLYERS } from "./flyers.js";
 import { createFx } from "./meadow-fx.js";
-import { createHeights, sheet, cloud, DAY, DUSK, INK } from "./heights.js";
+import { createHeights, sheet, cloud } from "./heights.js";
+import { airReady, onAir } from "./air.js";
 import { createFlock, MOUNTS } from "./flock.js";
 import { meadowControls } from "./meadow-controls.js";
-import { mix, hs } from "./flora.js?v=1243";
+import { mix, hs } from "./flora.js?v=1244";
 import { sfx } from "./sound.js";
 
-const { sin, cos, min, max, PI, random, floor, ceil, round, sign, hypot } = Math, TAU = PI * 2;
+const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), seg = (t, a, b) => cl((t - a) / (b - a)), ease = (t) => { t = cl(t); return t * t * t * (t * (t * 6 - 15) + 10); }, hump = (t, a, b) => sin(seg(t, a, b) * PI), lerp = (a, b, k) => a + (b - a) * k;
-const UP = 2300, OVER = 2000, el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
+const UP = 2300, OVER = 2000, SWOOP = 880, el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
 
 // ground(k): who's out on the pond ("day") or in the valley ("night"), with their boxes. hide(k, list): those
 // not to draw, while they're away. place(p, k): the ground's to move p of the way down out of view
@@ -29,9 +31,9 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   function make(k) {
     return ((skies[k] ||= {}).making ||= (async () => {
       const Z = skies[k], g = await ground(k);
-      if (!ready) { size(); ready = loadCast([WOOPER, ALTARIA, BRAVIARY]); }
-      const sky = await createHeights(k, rest), fits = A.W + "x" + A.H; await sky.build(A.W, A.H); Z.sky = sky; Z.sky.box.setAttribute("aria-hidden", "true"); view.insertBefore(Z.sky.box, bank);
-      Z.flock = createFlock(Z.sky, A, fx, say, { noctowl: g.noctowl }); await Z.flock.loaded; await ready; await rest();
+      if (!ready) { size(); ready = loadCast([WOOPER, ...Object.values(FLYERS)]); }
+      await airReady; const sky = await createHeights(k, rest), fits = A.W + "x" + A.H; await sky.build(A.W, A.H); Z.sky = sky; Z.sky.box.setAttribute("aria-hidden", "true"); view.insertBefore(Z.sky.box, bank);
+      Z.flock = createFlock(Z.sky, A, fx, say, { noctowl: g.noctowl, board: () => sign(k) }); await Z.flock.loaded; await ready; await rest();
       Z.flock.size(); await puffs(k); await rest(); wall();
       // what you point at and press: everyone there, and the sky itself
       Z.hits = el("div", "heights__hits"); Z.pad = el("div", "heights__pad"); Z.hits.append(Z.pad); Z.hits.hidden = true; view.append(Z.hits);
@@ -41,25 +43,48 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
       return Z;
     })());
   }
+  // The weather turned, or the hour did: each sky's drawn again behind what's there, whichever you're in first
+  let turning = null, turned = false;
+  const tone = () => { const Z = skies[kind]; if (Z?.sky) document.documentElement.dataset.skytone = Z.sky.dark ? "dark" : "light"; };
+  async function turn() {
+    if (turning) { turned = true; return; }
+    turning = (async () => {
+      do {
+        turned = false;
+        for (const k of kind === "day" ? ["day", "night"] : ["night", "day"]) {
+          const Z = skies[k]; if (!Z?.fits) continue;
+          while (mode || sizing) await new Promise((r) => setTimeout(r, 300));
+          await Z.sky.build(A.W, A.H); if (k === kind) tone(); await puffs(k); await rest(); if (still() && at === 1 && k === kind && !mode) { scene(); draw(); }
+        }
+        if (banks.wall) { banks.wall = null; wall(); }
+      } while (turned);
+    })(); await turning; turning = null;
+  }
+  onAir(turn);
+  // Where the name of the place is, up in the corner
+  function sign(k) {
+    const e = host.querySelector(".sky__intro--" + k), r = e?.getBoundingClientRect(); if (!r?.width) return A.W < 700 ? [16, 78, 328, 116] : [A.W * 0.05, A.H * 0.1, 330, 132];
+    const o = host.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.width, r.height];
+  }
   // The cloud you go through: a bank that covers where the ground ends and the sky starts, and heaps nearer
   // by, in bigger cells, that go past faster
   const canvas = (w, h, big, draws) => { const cw = 3.9 * big, ch = 8 * big, S = sheet(ceil(w / cw), ceil(h / ch) * 2, cw, ch); draws(S); return S.paint(); };
   async function puffs(k) {
-    const pal = k === "day" ? DAY : DUSK.map((c) => mix(c, [112, 126, 154], 0.3)), W = A.W, H = A.H, w = max(W * 1.16, 620);
-    const some = (pal) => [0.04, 0.9, 0.42].map((u, i) => { const s = H * [0.56, 0.62, 0.5][i], c = canvas(s * 1.5, s * 0.86, 2.3, (S) => cloud(S, S.cols / 2, S.rows * 0.7, S.cols * 0.38, S.rows * 0.52, 7 + i * 9, pal, INK[k], 0.8)); return { c, u, w: s * 1.5, h: s * 0.86 }; });
+    const { pal: own, ink, dark } = skies[k].sky, pal = dark ? own.map((c) => mix(c, [112, 126, 154], 0.3)) : own, W = A.W, H = A.H, w = max(W * 1.16, 620);
+    const some = (pal) => [0.04, 0.9, 0.42].map((u, i) => { const s = H * [0.56, 0.62, 0.5][i], c = canvas(s * 1.5, s * 0.86, 2.3, (S) => cloud(S, S.cols / 2, S.rows * 0.7, S.cols * 0.38, S.rows * 0.52, 7 + i * 9, pal, ink, 0.8)); return { c, u, w: s * 1.5, h: s * 0.86 }; });
     banks.some = some;
     const B = banks[k] = { bank: canvas(w, H * 1.16, 1.5, (S) => {
       for (let y = round(S.rows * 0.3); y < S.rows * 0.7; y++) for (let x = 0; x < S.cols; x++) S.set(x, y, pal[2]);
-      const n = max(5, round(w / H * 5)); for (const [v, tall, s] of [[0.36, 0.26, 3], [0.55, 0.28, 31], [0.76, 0.27, 57]]) for (let i = 0; i < n; i++) cloud(S, ((i + 0.5 * hs(i, s)) / (n - 0.5)) * S.cols, (v + 0.035 * hs(i, s + 1)) * S.rows, S.rows * S.asp * (0.17 + 0.07 * hs(i, s + 2)), S.rows * tall * (0.74 + 0.36 * hs(i, s + 4)), i + s, pal, INK[k], 0.9);
+      const n = max(5, round(w / H * 5)); for (const [v, tall, s] of [[0.36, 0.26, 3], [0.55, 0.28, 31], [0.76, 0.27, 57]]) for (let i = 0; i < n; i++) cloud(S, ((i + 0.5 * hs(i, s)) / (n - 0.5)) * S.cols, (v + 0.035 * hs(i, s + 1)) * S.rows, S.rows * S.asp * (0.17 + 0.07 * hs(i, s + 2)), S.rows * tall * (0.74 + 0.36 * hs(i, s + 4)), i + s, pal, ink, 0.9);
     }), near: some(pal) };
   }
   // (and one standing on its end, between the two skies)
   function wall() {
     if (banks.wall || !skies.day?.flock || !skies.night?.flock) return;
-    const pal = [[92, 112, 150], [130, 152, 188], [174, 192, 216], [216, 227, 240]], H = A.H, w = max(A.W * 0.72, H * 0.7);
+    const pal = skies.day.sky.pal.map((c, i) => mix(mix(c, skies.night.sky.pal[i], 0.5), [150, 166, 196], 0.25)), H = A.H, w = max(A.W * 0.72, H * 0.7);
     banks.wide = w; banks.over = banks.some(pal); banks.wall = canvas(w, H * 1.1, 1.5, (S) => {
       const r = S.rows * S.asp; for (let y = 0; y < S.rows; y++) for (let x = round(S.cols / 2 - r * 0.13); x < S.cols / 2 + r * 0.13; x++) S.set(x, y, pal[1]);
-      for (let i = 0; i < 7; i++) for (const o of i % 2 ? [-1, 1] : [1, -1]) cloud(S, S.cols / 2 + o * r * (0.1 + 0.05 * hs(i, o + 4)), (0.13 + i * 0.16) * S.rows, r * (0.15 + 0.05 * hs(i, 8 + o)), S.rows * 0.2, i * 3 + o + 9, pal, [40, 62, 96], 0.9);
+      for (let i = 0; i < 7; i++) for (const o of i % 2 ? [-1, 1] : [1, -1]) cloud(S, S.cols / 2 + o * r * (0.1 + 0.05 * hs(i, o + 4)), (0.13 + i * 0.16) * S.rows, r * (0.15 + 0.05 * hs(i, 8 + o)), S.rows * 0.2, i * 3 + o + 9, pal, skies.day.sky.ink, 0.9);
     });
   }
 
@@ -91,23 +116,33 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     const F = skies[kind].flock, P = F.pair; if (!P || !ride) return;
     const { W, H } = A, g = ground(kind, ride.key), w = g.wooper?.box || [W * 0.5, H * 0.7, H * 0.1, H * 0.1], b = ride.away ? null : g.mount?.box || ride.box;
     const from = b ? { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, h: b[3] } : { x: w[0] + w[2] / 2 + (w[0] > W / 2 ? -1 : 1) * w[2] * 1.3, y: w[1] + w[3] - P.th * 0.36, h: P.th * 0.72 };
-    const u = seg(at, 0.2, 1), k = ease(u), hop = seg(at, 0.02, 0.17), lean = sign(ride.to.x - from.x) || 1;
+    if (ride.swoop) return scoop(P, w);
+    const u = seg(at, 0.2, 1), k = ease(u), hop = seg(at, 0.02, 0.17), lean = Math.sign(ride.to.x - from.x) || 1;
     P.x = lerp(from.x, ride.to.x, k); P.y = lerp(from.y, ride.to.y, k) - H * 0.13 * hump(u, 0, 0.55) + H * 0.02 * hump(at, 0.12, 0.22); P.grow = lerp(from.h / P.th, 1, k) * (1 + 0.24 * hump(u, 0.1, 0.8));
     P.dir = P.s = at < 0.2 && b && g.mount ? g.mount.dir || lean : lean; P.rot = -lean * 0.3 * hump(u, 0, 0.75); P.pose = { happy: at > 0.2, amp: 1, sy: 1 - 0.13 * hump(at, 0.12, 0.21) }; F.fit(P);
     P.wg = lerp(w[3] / (0.12 * H * ride.small), 1, ease(seg(at, 0.02, 0.5))); P.alone = hop < 1; P.carry = true;
     if (hop < 1) { const S = F.seat(P), e = hop * hop * (3 - 2 * hop); ride.hop = [{ x: lerp(w[0] + w[2] / 2, S.x, e), y: lerp(w[1] + w[3], S.y, e) - max(w[3] * 1.1, H * 0.07) * sin(hop * PI), q: -lean * 0.4 * sin(hop * PI) }, lerp(0, 1, e) > 0.5 ? P.s > 0 : S.x > w[0]]; } else ride.hop = null;
-    // how it gets off the ground, if it hasn't wings
-    const foot = [P.x, P.y + P.h * 0.42], deck = from.y + from.h * 0.4 + place.y;
-    if (P.how === "spout" && at > 0.15 && at < 0.74) {
-      const a = 1 - seg(at, 0.6, 0.74), top = foot[1], low = min(H + 40, deck);
-      fx.path((q) => [lerp(from.x, foot[0], q) + sin(q * 9 - t * 0.9) * P.w * 0.05, lerp(low, top, q)], 0, 1, "#4f9fe0", P.h * 0.12, { wide: 2, flow: t * 2.2, core: "#f2fbff", a });
-      fx.spray(3, (i, q, r) => ({ x: foot[0] + (r - 0.5) * P.w * 0.9, y: top + 4, vx: (r - 0.5) * 5, vy: -1.8 - random() * 1.6, g: 0.3, ch: "o'.O"[floor(random() * 4)], c: i % 2 ? "#ffffff" : "#9bd8ff", size: 13 + r * 9, life: 18 }));
-    } else if (P.how === "leaves" && at > 0.14 && at < 0.8) {
-      const e = min(1, hump(at, 0.12, 0.82) * 1.6);
-      for (let i = 0; i < 30; i++) { const v = (i / 30 + t * 0.045) % 1, q = i * 2.4 + t * (1.15 - v * 0.4), r = P.w * (0.16 + v * 0.62) * e; if (sin(q) > 0.25 && v > 0.45) continue; fx.now({ x: P.x + cos(q) * r, y: foot[1] + P.h * (0.95 - v * 1.35) + sin(q) * r * 0.2, prop: "leaf", wide: P.h * (0.1 + 0.07 * hs(i, 2)) * e, c: ["#a5e860", "#5fb04e", "#e9ffb8"][i % 3], c2: "#3f7a3a", rot: q + i }); }
-      for (const o of [0, PI]) fx.path((q) => [P.x + cos(t * 1.1 + q * 7 + o) * P.w * (0.12 + q * 0.58) * e, foot[1] + P.h * (0.95 - q * 1.2)], 0, 1, "#d9f7c4", P.h * 0.035, { a: 0.75 * e });
-    } else if (at > 0.17 && at < 0.3 && want) fx.spray(2, (i, q, r) => ({ x: P.x + (r - 0.5) * P.w, y: from.y + from.h * 0.45 + place.y, vx: (r - 0.5) * 6, vy: -0.4 - r, drag: 0.9, prop: "puff", wide: P.h * (0.14 + r * 0.14), c: "#f3f8fb", life: 14, grow: 1 }));
+    // (dust, as it gets off the ground)
+    if (at > 0.17 && at < 0.3 && want) fx.spray(2, (i, q, r) => ({ x: P.x + (r - 0.5) * P.w, y: from.y + from.h * 0.45 + place.y, vx: (r - 0.5) * 6, vy: -0.4 - r, drag: 0.9, prop: "puff", wide: P.h * (0.14 + r * 0.14), c: "#f3f8fb", life: 14, grow: 1 }));
   }
+  // Down out of the sky on a long curve, under WOOPER and up again without stopping. It's waiting, then it's gone
+  function scoop(P, w) {
+    const { W, H } = A, d = ride.way, g = 0.12 * H * ride.small, foot = { x: w[0] + w[2] / 2, y: w[1] + w[3] }, dive = ride.dive, u = seg(at, 0, 1), k = ease(u);
+    P.carry = true; P.dir = P.s = d; P.grow = lerp(w[3] / g, 1, ease(seg(at, 0.05, 0.6))) * (1 + 0.2 * hump(u, 0.12, 0.8)); P.wg = P.grow; P.fold = 0;
+    // (where it has to be for its back to come in just under WOOPER's feet)
+    P.x = P.y = 0; P.rot = 0; P.pose = {}; F0(P); const S = skies[kind].flock.seat(P), low = { x: foot.x - S.x, y: foot.y - S.y };
+    if (dive < 1) {
+      const e = dive * (0.55 + 0.45 * dive), a = { x: foot.x - d * W * 0.52, y: -P.h * 0.8 }, m = { x: foot.x - d * W * 0.2, y: low.y + H * 0.03 }, at2 = (e) => [(1 - e) ** 2 * a.x + 2 * e * (1 - e) * m.x + e * e * low.x, (1 - e) ** 2 * a.y + 2 * e * (1 - e) * m.y + e * e * low.y], [x, y] = at2(e), [x1, y1] = at2(min(1, e + 0.03)), q = Math.atan2(y1 - y, Math.abs(x1 - x) + 1);
+      P.x = x; P.y = y; P.rot = d * min(0.75, q * 0.8); P.pose = { amp: dive < 0.75 ? 0.12 : 0.7 }; P.alone = true;
+      // (WOOPER sees it coming, and jumps)
+      const j = seg(dive, 0.74, 1); ride.hop = [{ x: foot.x, y: foot.y - w[3] * 0.34 * sin(j * PI * 0.5), q: 0 }, d < 0 === false]; if (dive > 0.1 && random() < 0.7) fx.add({ x: x - d * P.w * 0.45, y: y - P.h * 0.1 + (random() - 0.5) * P.h * 0.5, prop: "puff", wide: P.h * (0.06 + random() * 0.08), c: "#f3f8fb", life: 9 });
+      return;
+    }
+    const run = u * (1 - u) ** 4 * W * 0.62; P.x = lerp(low.x, ride.to.x, k) + d * run; P.y = lerp(low.y, ride.to.y, k) + H * 0.05 * hump(u, 0, 0.16) - H * 0.1 * hump(u, 0.08, 0.6);
+    P.rot = -d * 0.42 * hump(u, 0, 0.7); P.pose = { happy: 1, amp: 1 }; P.alone = false; ride.hop = null;
+    if (!ride.got && want) { ride.got = 1; fx.spray(12, (i, q, r) => ({ x: foot.x + (q - 0.5) * P.w, y: foot.y, vx: (q - 0.5) * 7 + d * 2, vy: -0.6 - r * 1.6, drag: 0.9, g: 0.05, prop: i % 3 ? "puff" : "star", wide: P.h * (0.1 + r * 0.12), c: i % 3 ? "#f3f8fb" : "#ffe88a", c2: "#ffffff", life: 16, grow: 1 })); }
+  }
+  const F0 = (P) => skies[kind].flock.fit(P);
   place.y = 0;
 
   function draw(dt = 0) {
@@ -138,8 +173,8 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     if (now - last < gap) return;
     const ms = min(60, now - last), dt = ms / 1000 * 12; last = now; t += dt;
     if (mode === "up") {
-      at = cl(at + (want ? 1 : -1) * ms / UP); fx.advance(dt); F.advance(dt, t); carry(); scene();
-      if (at === (want ? 1 : 0)) finish();
+      if (ride?.swoop && (want ? ride.dive < 1 : at === 0)) ride.dive = cl(ride.dive + (want ? 1 : -1) * ms / SWOOP); else at = cl(at + (want ? 1 : -1) * ms / UP); fx.advance(dt); F.advance(dt, t); carry(); scene();
+      if (at === (want ? 1 : 0) && (at || !ride?.swoop || !ride.dive)) finish();
     } else if (mode === "over") {
       over = cl(over + (want ? 1 : -1) * ms / OVER); fx.advance(dt); for (const k of ["day", "night"]) skies[k].flock.advance(dt, t); across(); scene();
       if (over === (want ? 1 : 0)) landed();
@@ -154,22 +189,27 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   const run = () => { for (const k of ["day", "night"]) skies[k]?.sky?.run(at > 0 && !still() && !document.hidden && (k === kind || mode === "over")); };
 
   /* ---------- Up and down ---------- */
-  function choose(k) {
-    const g = ground(k), list = g.list.filter((m) => MOUNTS[m.name]), fresh = list.filter((m) => m.name !== wasMount);
-    const m = (fresh.length ? fresh : list)[floor(random() * (fresh.length || list.length))] || { name: k === "day" ? "Altaria" : "Braviary", def: k === "day" ? ALTARIA : BRAVIARY, key: "", lv: 40 };
-    wasMount = m.name; return { ...m, wooper: g.wooper?.def };
+  function choose(k, name) {
+    const g = ground(k), out = skies[k].flock.all, wooper = g.wooper?.def, list = g.list.filter((m) => MOUNTS[m.name] && m.name !== wasMount && m.box);
+    // (a new face most times, from wherever in the sky it was, and never the last one again)
+    if (name ? FLYERS[name] : !list.length || random() < 0.65) {
+      const from = Object.keys(FLYERS).filter((n) => n !== wasMount && !out.some((m) => m.name === n)); name ||= from[floor(random() * from.length)]; wasMount = name;
+      return { name, def: FLYERS[name], key: "", lv: 40, swoop: true, cry: name.toLowerCase(), wooper };
+    }
+    const m = (name && list.find((o) => o.name === name)) || list[floor(random() * list.length)]; wasMount = m.name; return { ...m, wooper };
   }
   const opened = () => { for (const k of ["day", "night"]) if (skies[k]?.hits) skies[k].hits.hidden = !(at === 1 && !mode && k === kind); view.inert = at !== 1 || !!mode; };
+  const swoop = (who, k, P) => { if (!who.swoop) return {}; const w = ground(k).wooper?.box || [A.W / 2, 0, 0, 0]; return { swoop: true, dive: 0, way: Math.sign(P.x - w[0] - w[2] / 2) || 1 }; };
   async function up(k, how = {}) {
     if (mode === "up" && kind === k) { want = 1; return; }
     const Z = await make(k); if (at > 0) return;
-    kind = k; const who = choose(k), P = Z.flock.welcome(who); P.wooper = who.wooper; P.wild = k;
+    kind = k; tone(); const who = choose(k), P = Z.flock.welcome(who); P.wooper = who.wooper; P.wild = k;
     Z.flock.all.forEach((m) => { if (m.kind === "sit") m.act = null; }); Z.flock.clear(P);
     view.classList.add("on"); view.dataset.sky = k; off = null; fx.clear();
     hide(k, [who.key, "wooper"]); want = 1;
     if (how.now) { at = 1; P.alone = P.carry = false; scene(); finish(); return; }
-    P.th = P.h; ride = { key: who.key, box: who.box, to: { x: P.x, y: P.y }, small: P.h / (P.tall * A.H) }; P.guided = true;
-    mode = "up"; run(); Z.sky.haste(3); sfx("skyup"); opened(); go();
+    P.th = P.h; ride = { key: who.key, box: who.box, to: { x: P.x, y: P.y }, small: P.h / (P.tall * A.H), ...swoop(who, k, P) }; P.guided = true;
+    mode = "up"; run(); Z.sky.haste(3); sfx(who.swoop ? "swoop" : "skyup"); if (who.swoop) sfx("cry", who.cry); opened(); go();
   }
   function down(how = {}) {
     const Z = skies[kind], P = Z.flock.pair; want = 0;
@@ -182,7 +222,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   }
   function finish() {
     const Z = skies[kind], P = Z.flock.pair; mode = ""; Z.sky.haste(1);
-    if (want) { at = 1; P.guided = P.alone = P.carry = false; P.grow = P.wg = 1; Z.flock.fit(P); P.rot = 0; P.vx = P.vy = 0; ride = null; if (P.how !== "fly") fx.spray(6, (i, k, r) => ({ x: P.x + (k - 0.5) * P.w, y: P.y + P.h * 0.5, vx: (k - 0.5) * 3, vy: -0.4, drag: 0.9, prop: "nimbus", wide: P.h * 0.26, c: kind === "night" ? "#8796b4" : "#ffffff", c2: kind === "night" ? "#4c5a78" : "#a3c2de", life: 18, grow: 1 })); }
+    if (want) { at = 1; P.guided = P.alone = P.carry = false; P.grow = P.wg = 1; Z.flock.fit(P); P.rot = 0; P.vx = P.vy = 0; ride = null; }
     else { at = 0; const p = Z.flock.leave(); hide(kind, []); if (ride?.away && p) { p.guided = false; p.vx = p.vy = 0; off = { flock: Z.flock, p, n: 0 }; } ride = null; }
     scene(); run(); opened(); if (still()) { if (at) { Z.sky.float(t, 0); Z.sky.shine(0); Z.flock.advance(0, t); draw(); } if (!off) stop(); } else go();
     arrived(at ? "sky" : "ground", kind);
@@ -204,10 +244,10 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     const e1 = ease(seg(u, 0, 0.4)), e2 = ease(seg(u, 0.6, 1)); P.x = lerp(lerp(ride.a.x, mid.x, e1), ride.b.x, e2); P.y = lerp(lerp(ride.a.y, mid.y, e1), ride.b.y, e2) + sin(t * 0.4) * A.H * 0.012 * hump(u, 0.1, 0.9);
     P.dir = d; P.s += Math.max(-0.16, Math.min(0.16, d - P.s)); P.rot = d * 0.12 * hump(u, 0, 1); P.grow = 1 + 0.22 * hump(u, 0, 1); P.wg = P.grow; ride.src.fit(P); P.pose = { happy: 1, amp: 1 }; P.carry = false; void k;
     if (random() < 0.5 && u > 0.1 && u < 0.9) fx.add({ x: P.x - d * P.w * 0.45, y: P.y + (random() - 0.5) * P.h * 0.6, vx: -d * 9, prop: "puff", wide: P.h * (0.1 + random() * 0.12), c: "#eef5fb", life: 12, grow: 1 });
-    if (kind !== (over > 0.5 ? "night" : "day")) { kind = over > 0.5 ? "night" : "day"; seen(kind); }
+    if (kind !== (over > 0.5 ? "night" : "day")) { kind = over > 0.5 ? "night" : "day"; tone(); seen(kind); }
   }
   function landed() { const src = ride.src, P = src.pair, k = want ? "night" : "day"; kind = k; if (skies[k].flock !== src) skies[k].flock.take(src.leave()); P.guided = false; P.grow = P.wg = 1; skies[k].flock.fit(P); P.vx = P.vy = 0; ride = null; for (const q of ["day", "night"]) skies[q].sky.haste(1); finish2(); }
-  function finish2() { mode = ""; view.dataset.sky = kind; scene(); run(); opened(); if (still()) { stop(); skies[kind].flock.advance(0, t); skies[kind].sky.shine(0); draw(); } else go(); arrived("sky", kind); }
+  function finish2() { mode = ""; tone(); view.dataset.sky = kind; scene(); run(); opened(); if (still()) { stop(); skies[kind].flock.advance(0, t); skies[kind].sky.shine(0); draw(); } else go(); arrived("sky", kind); }
 
   // A click on the sky itself: a cloud gives, a star falls, and on the blue the wind gets up
   function poke(k, x, y) {
@@ -239,7 +279,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
     pause() { if (still()) { if (!mode) { stop(); run(); if (at) draw(); } } else { run(); if (at > 0) go(); } },
     get high() { return at === 1 && !mode; }, get busy() { return !!mode; }, get kind() { return kind; }, get wants() { return mode === "over" ? "over" : want; }, get at() { return at; },
     // (for the tests: anywhere along the way, held still)
-    async hold(k, a, name) { const Z = await make(k); stop(); if (!ride) { kind = k; const g = ground(k), m = name && g.list.find((o) => o.name === name); const w = m ? { ...m, wooper: g.wooper?.def } : choose(k), P = Z.flock.welcome(w); P.key = w.key; P.wild = k; P.th = P.h; ride = { key: w.key, box: w.box, to: { x: P.x, y: P.y }, small: P.h / (P.tall * A.H) }; P.guided = true; hide(k, [w.key, "wooper"]); view.classList.add("on"); view.dataset.sky = k; } want = 1; mode = "up"; at = a; for (let i = 0; i < 14; i++) { t += 0.4; fx.advance(0.4); Z.flock.advance(0.4, t); carry(); Z.sky.shine(0.4); Z.sky.float(t, 0.4); draw(); } scene(); },
+    async hold(k, a, name) { const Z = await make(k); stop(); if (!ride) { kind = k; const w = choose(k, name), P = Z.flock.welcome(w); P.key = w.key; P.wild = k; P.th = P.h; ride = { key: w.key, box: w.box, to: { x: P.x, y: P.y }, small: P.h / (P.tall * A.H), ...swoop(w, k, P) }; P.guided = true; hide(k, [w.key, "wooper"]); view.classList.add("on"); view.dataset.sky = k; } want = 1; mode = "up"; at = max(0, a); if (ride.swoop) ride.dive = a < 0 ? 1 + a : 1; for (let i = 0; i < 14; i++) { t += 0.4; fx.advance(0.4); Z.flock.advance(0.4, t); carry(); Z.sky.shine(0.4); Z.sky.float(t, 0.4); draw(); } scene(); },
     skies, get t() { return t; }, step(n) { for (let i = 0; i < n; i++) { t += 1; fx.advance(1); const F = skies[kind].flock; F.advance(1, t); skies[kind].sky.float(t, 1); skies[kind].sky.shine(1); if (i < n - 1) { A.clear(); F.draw(); fx.draw(A); } } draw(); }, freeze() { stop(); },
   };
 }

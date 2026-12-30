@@ -81,6 +81,18 @@ const CRIES = {
   cleffa: () => run([1318, 1568, 1976], 0.07, { type: "triangle", vol: 0.42 }),
   mantine: () => { tone(330, 0, 0.26, { type: "triangle", vol: 0.6, to: 494 }); tone(494, 0.24, 0.3, { type: "triangle", vol: 0.5, to: 370 }); },
   pelipper: () => { tone(660, 0, 0.12, { to: 520 }); tone(520, 0.14, 0.2, { to: 700 }); },
+  togekiss: () => run([784, 988, 1175, 1568], 0.1, { type: "triangle", vol: 0.5 }),
+  taillow: () => { for (const at of [0, 0.1, 0.24]) tone(1865, at, 0.07, { vol: 0.4, to: 2490 }); },
+  starly: () => { tone(1480, 0, 0.09, { vol: 0.4, to: 1976 }); tone(1760, 0.12, 0.14, { vol: 0.4, to: 1320 }); },
+  pidove: () => { for (const at of [0, 0.17]) tone(587, at, 0.14, { type: "triangle", vol: 0.55, to: 698 }); },
+  talonflame: () => { tone(1397, 0, 0.12, { vol: 0.5, to: 1865 }); tone(1760, 0.12, 0.34, { vol: 0.45, to: 932 }); },
+  emolga: () => { tone(1245, 0, 0.06, { vol: 0.4, to: 1865 }); tone(1480, 0.08, 0.06, { vol: 0.4, to: 2093 }); tone(1865, 0.17, 0.09, { vol: 0.35, to: 1568 }); },
+  honchkrow: () => { tone(330, 0, 0.16, { type: "sawtooth", vol: 0.35, to: 262 }); tone(294, 0.2, 0.28, { type: "sawtooth", vol: 0.35, to: 208 }); },
+  skarmory: () => { tone(1047, 0, 0.3, { vol: 0.4, to: 1976 }); hiss(0.05, 0.3, 6000, 3200, 0.16, "highpass"); },
+  dragapult: () => { tone(185, 0, 0.34, { type: "sawtooth", vol: 0.32, to: 311 }); tone(370, 0.28, 0.4, { type: "triangle", vol: 0.5, to: 220 }); },
+  noivern: () => { tone(622, 0, 0.18, { type: "sawtooth", vol: 0.3, to: 1245 }); tone(1245, 0.18, 0.4, { type: "sawtooth", vol: 0.26, to: 466 }); },
+  minior: () => run([1568, 2093, 1865, 2349], 0.06, { type: "triangle", vol: 0.4 }),
+  corviknight: () => { tone(392, 0, 0.2, { type: "sawtooth", vol: 0.34, to: 523 }); tone(440, 0.2, 0.46, { type: "sawtooth", vol: 0.32, to: 196 }); },
 };
 // A few have their real cry (PokeAPI/cries); if it can't load, the chiptune one plays instead
 const CRY_FILES = { wishiwashi: 746, kyogre: 382, suicune: 245, pelipper: 279 }, cryBuf = {};
@@ -139,6 +151,8 @@ const SOUNDS = {
   pondside: () => [587, 494, 392].forEach((f, i) => tone(f, i * 0.12, 0.7, { type: "sine", vol: 0.24 })),
   // (up through the clouds on somebody's back, wings beating, and down again)
   skyup: () => { tone(330, 0.05, 0.1, { to: 660 }); for (let i = 0; i < 5; i++) hiss(0.42 + i * 0.24, 0.17, 420, 1900, 0.3 - i * 0.03, "bandpass"); hiss(0.4, 1.6, 260, 4200, 0.3, "bandpass"); [392, 494, 587, 784, 988, 1175].forEach((f, i) => tone(f, 0.6 + i * 0.2, 0.55, { type: "sine", vol: 0.2 })); },
+  // (somebody big coming down fast, and up again with a passenger)
+  swoop: () => { hiss(0, 0.8, 500, 4200, 0.34, "bandpass"); tone(1175, 0, 0.7, { type: "triangle", vol: 0.18, to: 330 }); tone(620, 0.78, 0.08, { vol: 0.3, to: 990 }); hiss(0.82, 1.5, 3600, 420, 0.26, "bandpass"); },
   skydown: () => { hiss(0, 1.7, 4200, 300, 0.3, "bandpass"); [1175, 988, 784, 587, 494, 392].forEach((f, i) => tone(f, 0.05 + i * 0.2, 0.5, { type: "sine", vol: 0.18 })); tone(660, 1.95, 0.1, { to: 330 }); },
   hoot: () => { for (const at of [0, .24]) tone(410, at, .19, {type:"sine", vol:.22, to:310}); },
   rustle: () => { hiss(0, 0.14, 3800, 1900, 0.13, "bandpass"); hiss(0.07, 0.12, 5200, 2400, 0.08, "bandpass"); },

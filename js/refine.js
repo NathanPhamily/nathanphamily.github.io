@@ -52,5 +52,5 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1243';
-import './press.js?v=1243';
+import './hints.js?v=1244';
+import './press.js?v=1244';

@@ -1,10 +1,9 @@
 // The rest of the dive's neighborhood: Pokémon that live down here in groups, passing at their
-// own depths between the big swimmers in deep.js. Near ones part around the pointer and dart off
-// when clicked; far ones are smaller, hazier and slide by slower as you sink, which is what makes
-// the water look deep. CORSOLA and CLAMPERL sit on the reef's ledges and the sand
+// own depths between the big swimmers in deep.js. They part around the pointer and dart off
+// when clicked. CORSOLA and CLAMPERL sit on the reef's ledges and the sand
 import { MAGIKARP, REMORAID, FEEBAS, WISHIWASHI, HORSEA, WAILMER, CHINCHOU, RELICANTH, CORSOLA, CLAMPERL, LANTURN, GYARADOS, SEADRA, KINGDRA, MILOTIC, OCTILLERY, HUNTAIL, GOREBYSS, SHARPEDO, MEGA_GYARADOS, MEGA_SHARPEDO, makeShiny, loadCast } from "./cast.js";
 import { EVOLVE, MEGA, WANE, REACH, LIGHT, glowAt, evolvedShape, evolvePaint, megaPose, megaPaint, megaTrail, hint } from "./mega.js";
-import { MOVES, playMove, moveBody } from "./moves.js";
+import { MOVES, moveBody } from "./moves.js";
 import { nudge } from "./space.js";
 import { within, onBody, frontmost } from "./grab.js";
 
@@ -16,8 +15,13 @@ const DEX = new Map([[MAGIKARP, [129, "MAGIKARP"]], [REMORAID, [223, "REMORAID"]
 const GROWS = new Map([[MAGIKARP, [[GYARADOS], 1.9]], [REMORAID, [[OCTILLERY], 1.5]], [FEEBAS, [[MILOTIC], 1.9]], [HORSEA, [[SEADRA], 1.35]], [SEADRA, [[KINGDRA], 1.3]],
   [CHINCHOU, [[LANTURN], 1.45]], [CLAMPERL, [[HUNTAIL, GOREBYSS], 1.9]]]);
 // Each one's move
-const KNOWS = new Map([[MAGIKARP, "SPLASH"], [FEEBAS, "SPLASH"], [REMORAID, "BUBBLE BEAM"], [WISHIWASHI, "WATER GUN"], [HORSEA, "WATER GUN"], [SEADRA, "BUBBLE BEAM"], [KINGDRA, "TWISTER"], [GYARADOS, "HYDRO PUMP"], [MEGA_GYARADOS, "HYPER BEAM"],
-  [SHARPEDO, "AQUA JET"], [MEGA_SHARPEDO, "AQUA JET"], [MILOTIC, "AQUA RING"], [OCTILLERY, "OCTAZOOKA"], [CHINCHOU, "DISCHARGE"], [LANTURN, "DISCHARGE"], [RELICANTH, "ANCIENT POWER"], [HUNTAIL, "CRUNCH"], [GOREBYSS, "WATER PULSE"], [CORSOLA, "RECOVER"]]);
+const KNOWS = new Map([[MAGIKARP, ["SPLASH", "FLAIL"]], [FEEBAS, ["SPLASH", "FLAIL"]], [REMORAID, ["BUBBLE BEAM", "AURORA BEAM"]], [WISHIWASHI, ["WATER GUN", "AQUA TAIL"]], [HORSEA, ["WATER GUN", "TWISTER"]], [SEADRA, ["BUBBLE BEAM", "HYDRO PUMP"]],
+  [KINGDRA, ["TWISTER", "DRAGON PULSE"]], [GYARADOS, ["HYDRO PUMP", "CRUNCH"]], [MEGA_GYARADOS, ["HYPER BEAM", "CRUNCH"]], [SHARPEDO, ["AQUA JET", "CRUNCH"]], [MEGA_SHARPEDO, ["CRUNCH", "AQUA JET"]], [MILOTIC, ["AQUA RING", "WATER PULSE"]],
+  [OCTILLERY, ["OCTAZOOKA", "AURORA BEAM"]], [CHINCHOU, ["DISCHARGE", "BUBBLE BEAM"]], [LANTURN, ["DISCHARGE", "BUBBLE BEAM"]], [RELICANTH, ["ANCIENT POWER", "YAWN"]], [HUNTAIL, ["CRUNCH", "WHIRLPOOL"]], [GOREBYSS, ["WATER PULSE", "WHIRLPOOL"]],
+  [WAILMER, ["HYDRO PUMP", "WATER SPOUT"]], [CORSOLA, ["RECOVER", "SPIKE CANNON"]], [CLAMPERL, ["CLAMP", "WATER GUN"]]]);
+const turns = new Map(), pick = (def) => { const n = turns.get(def) || 0; turns.set(def, n + 1); return KNOWS.get(def)?.[n % 2]; };
+// Where each one's mouth is on its picture: how far to the front of the middle, and how far up (1 is the edge)
+const MOUTHS = new Map([[HORSEA, [0.86, 0.42]], [SEADRA, [0.9, 0.4]], [KINGDRA, [0.94, 0.42]], [GYARADOS, [0.72, 0.1]], [MEGA_GYARADOS, [0.78, -0.42]], [MILOTIC, [0.5, 0.62]], [OCTILLERY, [0.3, 0.36]], [SHARPEDO, [0.62, 0.06]], [MEGA_SHARPEDO, [0.7, 0.06]], [HUNTAIL, [0.72, -0.3]], [GOREBYSS, [0.86, 0.02]], [CORSOLA, [0.4, 0]], [CLAMPERL, [0.4, 0.1]], [LANTURN, [0.8, -0.2]]]);
 // How far each body waves as it swims (a share of its width), and which hang upright
 const WAVES = new Map([[GYARADOS, 0.1], [MEGA_GYARADOS, 0.09], [HUNTAIL, 0.1], [GOREBYSS, 0.1], [RELICANTH, 0.06], [SHARPEDO, 0.05], [MEGA_SHARPEDO, 0.05], [MILOTIC, 0.045], [WAILMER, 0.035]]);
 const UPRIGHT = new Set([SEADRA, KINGDRA, OCTILLERY]);
@@ -41,20 +45,18 @@ const nameOf = (def) => DEX.get(def)[1];
 // Who, how many, how deep (a share of the dive), how wide each one is, how fast, which way, how they swim
 const GROUPS = [
   [MAGIKARP, 3, 0.03, 128, 0.7, -1, "flop"],
-  [REMORAID, 6, 0.105, 80, 1.7, 1, "dart"],
-  [WAILMER, 2, 0.13, 190, 0.35, -1, "far"],
+  [REMORAID, 5, 0.105, 80, 1.7, 1, "dart"],
+  [WAILMER, 1, 0.13, 170, 0.45, -1, "drift"],
   [FEEBAS, 2, 0.165, 108, 0.6, 1, "drift"],
-  [WISHIWASHI, 7, 0.215, 70, 1.3, -1, "dart"],
-  [REMORAID, 6, 0.25, 56, 0.7, -1, "far"],
+  [WISHIWASHI, 5, 0.215, 70, 1.3, -1, "dart"],
   [MAGIKARP, 3, 0.275, 120, 0.8, 1, "flop"],
   [HORSEA, 3, 0.325, 92, 0.5, -1, "drift"],
-  [WAILMER, 3, 0.36, 180, 0.35, 1, "far"],
-  [WISHIWASHI, 6, 0.4, 66, 1.4, 1, "dart"],
+  [WAILMER, 1, 0.37, 165, 0.45, 1, "drift"],
+  [WISHIWASHI, 5, 0.4, 66, 1.4, 1, "dart"],
   [GYARADOS, 1, 0.45, 300, 0.9, -1, "roam", { def: MEGA_GYARADOS, grow: 1.32, light: "gyarados" }],
   [OCTILLERY, 1, 0.462, 150, 0.6, 1, "roam"],
   [HORSEA, 2, 0.475, 96, 0.5, 1, "drift"],
-  [REMORAID, 7, 0.505, 76, 1.6, -1, "dart"],
-  [WISHIWASHI, 7, 0.54, 46, 0.6, 1, "far"],
+  [REMORAID, 5, 0.505, 76, 1.6, -1, "dart"],
   [SHARPEDO, 1, 0.592, 200, 1.7, 1, "roam", { def: MEGA_SHARPEDO, grow: 1.3, light: "sharpedo" }],
   [CHINCHOU, 3, 0.56, 112, 0.6, 1, "drift"],
   [MILOTIC, 1, 0.635, 220, 0.6, -1, "roam"],
@@ -68,17 +70,27 @@ const GROUPS = [
 ];
 // Who else turns up at each depth, once the ones above have swum off: from, to, how many, how wide, how fast, how
 const LIVES = [
-  [MAGIKARP, 0, 0.33, 3, 124, 0.75, "flop"], [REMORAID, 0.03, 0.54, 5, 78, 1.6, "dart"], [FEEBAS, 0.06, 0.4, 2, 110, 0.65, "drift"],
+  [MAGIKARP, 0, 0.33, 3, 124, 0.75, "flop"], [WAILMER, 0.05, 0.5, 1, 165, 0.45, "drift"], [REMORAID, 0.03, 0.54, 5, 78, 1.6, "dart"], [FEEBAS, 0.06, 0.4, 2, 110, 0.65, "drift"],
   [WISHIWASHI, 0.14, 0.6, 6, 68, 1.35, "dart"], [HORSEA, 0.12, 0.52, 3, 94, 0.55, "drift"], [SEADRA, 0.28, 0.64, 1, 140, 0.8, "roam"],
   [OCTILLERY, 0.34, 0.6, 1, 150, 0.6, "roam"], [CHINCHOU, 0.48, 1, 3, 104, 0.55, "drift"], [MILOTIC, 0.5, 0.74, 1, 215, 0.65, "roam"],
   [GOREBYSS, 0.54, 0.82, 1, 170, 0.8, "roam"], [HUNTAIL, 0.58, 0.9, 1, 180, 0.85, "roam"], [RELICANTH, 0.6, 1, 2, 178, 0.45, "drift"], [KINGDRA, 0.64, 0.9, 1, 190, 0.65, "roam"],
 ];
-const FAR = [[WAILMER, 0, 0.5, 2, 185, 0.4, "far"], [REMORAID, 0.05, 0.55, 6, 56, 0.7, "far"], [WISHIWASHI, 0.15, 0.62, 6, 48, 0.65, "far"]];
 const PACE = 1.6; // (how briskly the near ones swim)
-const PAR = 0.72; // (how much of the scroll the far ones follow)
 const mix = (a, b, t) => a + (b - a) * t, cap = (v, most) => Math.max(-most, Math.min(most, v));
 
-export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, shake, shock, others = () => [] }) {
+// Larking about between moves: how long, and what it does to the body (as in js/moves.js)
+const bend = (p) => Math.sin(p * Math.PI), TURN = Math.PI * 2, glide = (p) => p * p * (3 - 2 * p);
+const LARKS = {
+  loop: [30, (p) => { const a = TURN * glide(p); return { x: Math.sin(a) * 0.55, y: -(1 - Math.cos(a)) * 0.6, r: -a }; }],
+  roll: [22, (p) => ({ y: -0.12 * bend(p), sy: Math.max(0.35, Math.abs(Math.cos(p * TURN))), r: -0.12 * bend(p) })],
+  wiggle: [26, (p) => ({ r: 0.24 * Math.sin(p * 34) * bend(p), x: 0.05 * Math.sin(p * 34) * bend(p) })],
+  nod: [24, (p) => ({ r: 0.3 * Math.sin(p * TURN * 2) * bend(p), y: 0.06 * Math.sin(p * TURN * 2) })],
+  spin: [26, (p) => ({ x: 0.3 * Math.sin(p * TURN) * bend(p), y: -0.35 * bend(p), r: 0.35 * Math.sin(p * TURN * 2) * bend(p) })],
+  blow: [28, (p) => ({ r: -0.2 * bend(p), sx: 1 + 0.07 * Math.sin(p * 40) * bend(p), sy: 1 - 0.07 * Math.sin(p * 40) * bend(p) })],
+};
+const larkBody = ({ kind, n }, sub) => ({ x: 0, y: 0, r: 0, sx: 1, sy: 1, ...LARKS[kind][1](Math.min(1, (n + sub) / LARKS[kind][0])) });
+
+export function createShoals(G, { moves, say, sfx, burst, redraw, calm, quiet, shake, shock, others = () => [] }) {
   let groups = [], sitters = [], H0 = 1, W = 0, k = 1, tick = 0;
   // (a shiny swimmer in deep.js shares its art with the ones here, and it should be the only one)
   const actor = (def, ...a) => { const was = def.shiny; def.shiny = all.shiny; const box = G.actor(def, ...a); def.shiny = was; return box; };
@@ -124,16 +136,16 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   // `home` is the depth whoever comes next will keep; without one, nobody takes their place
   function made(def, n, w, speed, how, dir, depth) {
     const all = Array.from({ length: n }, (_, j) => one({ ox: -Math.ceil(j / 2) * 0.95 - Math.random() * 0.35, oy: (j % 2 ? -1 : 1) * Math.ceil(j / 2) * 0.62 + (Math.random() - 0.5) * 0.3, size: 0.84 + Math.random() * 0.3, turn: dir }));
-    return { def, depth, home: null, w, speed: speed * (how === "far" ? 1 : PACE), how, dir, far: how === "far", x: 0, wy: depth * H0, v: null, turns: how === "roam" ? 1 : 0, dash: 0, ph: Math.random() * 6, emote: null, all, each: few2(all) };
+    return { def, depth, home: null, w, speed: speed * PACE, how, dir, x: 0, wy: depth * H0, v: null, turns: how === "roam" ? 1 : 0, dash: 0, ph: Math.random() * 6, emote: null, all, each: few2(all) };
   }
   // Somebody new, swimming in from one side: a kind that lives at that depth, and sooner one that isn't about already
-  function arrive(depth, far, home = null) {
-    const here = LIVES.length && (far ? FAR : LIVES).filter(([, a, b]) => depth >= a && depth <= b);
+  function arrive(depth, home = null) {
+    const here = LIVES.filter(([, a, b]) => depth >= a && depth <= b);
     if (!here.length) return null;
-    const about = (def) => groups.reduce((n, g) => n + (g.def === def && g.far === far ? (Math.abs(g.depth - depth) < 0.1 ? 3 : 1) : 0), 0);
+    const about = (def) => groups.reduce((n, g) => n + (g.def === def ? (Math.abs(g.depth - depth) < 0.1 ? 3 : 1) : 0), 0);
     // (one of each big kind at a time in any one view, two schools of the small, and never more than there's room for)
-    const y = depth * H0, close = groups.filter((g) => g.far === far && !g.leaving && Math.abs(g.wy - y) < G.H * 0.75);
-    if (!far && !roomAt(y)) return null;
+    const y = depth * H0, close = groups.filter((g) => !g.leaving && Math.abs(g.wy - y) < G.H * 0.75);
+    if (!roomAt(y)) return null;
     const picks = here.filter((l) => close.filter((g) => g.def === l[0]).length < (l[6] === "roam" ? 1 : 2)).map((l) => [l, 1 / (1 + about(l[0]) * 2.5)]);
     if (!picks.length) return null;
     let r = Math.random() * picks.reduce((n, p) => n + p[1], 0);
@@ -152,13 +164,13 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   // How much is swimming in the view around a depth: how many (the small fry count for less), and the share of it they cover
   function crowdAt(y) {
     let n = 0, area = 0;
-    for (const g of groups) if (!g.far && !g.off && Math.abs(g.wy - y) < G.H * 0.55) { n += g.each.length * (g.w < 90 ? 0.45 : 1); area += g.each.length * (g.w * k) ** 2 * 0.75; }
+    for (const g of groups) if (!g.off && Math.abs(g.wy - y) < G.H * 0.55) { n += g.each.length * (g.w < 90 ? 0.45 : 1); area += g.each.length * (g.w * k) ** 2 * 0.75; }
     return [n, area / (G.W * G.H)];
   }
   const roomAt = (y) => { const [n, area] = crowdAt(y); return share < 1 ? n < 6 && area < 0.12 : n < 11 && area < 0.1; };
   // Everybody's middle, down the whole dive
   const middles = (top) => [
-    ...groups.flatMap((g) => (g.far ? [] : g.each.map((m) => [g.x + g.dir * m.ox * g.w * k + m.sx, g.wy + m.oy * g.w * k + m.sy]))),
+    ...groups.flatMap((g) => g.each.map((m) => [g.x + g.dir * m.ox * g.w * k + m.sx, g.wy + m.oy * g.w * k + m.sy])),
     ...others().map((b) => [b[0] + b[2] / 2, top + b[1] + b[3] / 2]),
   ];
   // The middle of the emptiest water between two heights, and how empty: 1 is half the view away from anybody
@@ -188,14 +200,14 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     for (const from of [top + G.H * 1.15, top - G.H * 0.95]) {
       if (from < G.H * 0.1 || from + G.H * 0.8 > H0 * 0.955) continue;
       for (let i = 0; i < 3; i++) {
-        const hole = gap(top, from, from + G.H * 0.8), g = hole.room > wide && arrive(hole.y / H0, false);
+        const hole = gap(top, from, from + G.H * 0.8), g = hole.room > wide && arrive(hole.y / H0);
         if (!g) break;
         g.x = hole.x; g.extra = true;
       }
     }
-    const up = groups.filter((g) => !g.far && g.each.some((m) => m.box)), roomy = roomAt(top + G.H / 2);
+    const up = groups.filter((g) => g.each.some((m) => m.box)), roomy = roomAt(top + G.H / 2);
     const hole = roomy ? gap(top, top + G.H * 0.17, Math.min(top + G.H * 0.83, H0 * 0.955)) : { room: 0 };
-    const g = hole.room > wide && arrive(hole.y / H0, false);
+    const g = hole.room > wide && arrive(hole.y / H0);
     if (g) {
       const dir = hole.x < G.W / 2 ? 1 : -1;
       face(g, dir); g.x = dir > 0 ? -g.w * k * 0.7 : G.W + g.w * k * 0.7; g.to = hole.x; g.extra = true;
@@ -210,7 +222,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     if (off) { off.leaving = true; if (off.each.length < 3) face(off, off.x > G.W / 2 ? 1 : -1); }
   }
 
-  const screenY = (g, top) => (g.far ? (g.wy - top - G.H / 2) * PAR + G.H / 2 : g.wy - top);
+  const screenY = (g, top) => g.wy - top;
   const span = (g) => g.w * k * (Math.ceil(g.each.length / 2) + 1);
 
   function step(top, ptr) {
@@ -239,7 +251,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (Math.abs(go) < brisk && !g.mega && !(busy && busy.g === g) && !g.each.some((m) => m.mv)) go = g.dir * brisk;
       g.v = g.v == null ? go : g.v + (go - g.v) * (g.dash ? 0.4 : 0.14); // (picking up speed and gliding out of it, never all at once)
       g.x += g.v;
-      if (g.dash) { g.dash--; if (g.dash % 3 === 1 && !g.far) { const b = g.each[Math.floor(Math.random() * g.each.length)].box; if (b) burst(b, 1, top); } }
+      if (g.dash) { g.dash--; if (g.dash % 3 === 1) { const b = g.each[Math.floor(Math.random() * g.each.length)].box; if (b) burst(b, 1, top); } }
       if (g.mega) { g.wy += cap((g.home * H0 - g.wy) * 0.03, 2.4 * k); }
       if (g.emote && --g.emote.t <= 0) g.emote = null;
       // (the big ones turn round at the edges once or twice first; the two that Mega Evolve always do)
@@ -250,15 +262,17 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       // On the way out, whoever comes next is already on the way in; and past the edge, it's gone
       const s = span(g), left = g.dir > 0 ? G.W - g.x : g.x;
       if (!g.mega) {
-        if (g.home != null && left < G.W * 0.3 && !(g.how === "roam" && g.turns > 0 && !g.leaving)) { arrive(cap(g.home + (Math.random() - 0.5) * 0.03, 0.95), g.far, g.home); g.home = null; }
+        if (g.home != null && left < G.W * 0.3 && !(g.how === "roam" && g.turns > 0 && !g.leaving)) { arrive(cap(g.home + (Math.random() - 0.5) * 0.03, 0.95), g.home); g.home = null; }
         if (left < -s && !(busy && busy.g === g)) { g.off = gone = true; for (const m of g.each) m.box = null; continue; }
       }
-      if (g.far) continue;
       // Parting around the pointer, then closing up again
       const y0 = screenY(g, top), close = ptr && y0 > -200 && y0 < G.H + 200;
       for (const m of g.each) {
         m.px = m.sx; m.py = m.sy; m.turn0 = m.turn; m.pitch0 = m.pitch; m.beat0 = m.beat;
-        if (m.mv && ++m.mv.n >= MOVES[m.mv.name][0]) m.mv = null;
+        carryOn(g, m);
+        // Now and then, something for the fun of it
+        if (m.lark) { if (m.mv || m.n >= 0 || ++m.lark.n >= LARKS[m.lark.kind][0]) m.lark = null; else if (m.lark.kind === "blow" && m.lark.n % 4 === 2 && m.box) burst([m.box[0] + ((m.face || g.dir) > 0 ? m.box[2] * 0.7 : 0), m.box[1], m.box[2] * 0.3, m.box[3] * 0.7], 2, top); }
+        else if (m.box && !m.mv && m.n < 0 && !m.goal && !g.dash && !pull && Math.random() < 0.0045) { const up = UPRIGHT.has(m.shown), of = up ? ["nod", "blow", "spin"] : ["loop", "wiggle", "nod", "blow", "roll"]; m.lark = { kind: of[Math.floor(Math.random() * of.length)], n: 0 }; }
         if (m.emote && --m.emote.t <= 0) m.emote = null;
         if (pull) spun(g, m, y0);
         const mx = g.x + g.dir * m.ox * g.w * k + m.sx, my = y0 + m.oy * g.w * k + m.sy;
@@ -269,8 +283,8 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
           if (d < R && !m.goal) { const push = ((R - d) / R) * 7 * k; m.vx += (dx / d) * push; m.vy += (dy / d) * push; }
         }
         // (drawn back to its place in the group, but never faster than it could swim there; and none holds quite still)
-        const most = pull ? 1e4 : 0.8 * k;
-        m.vx = (m.vx - (solo ? 0 : cap(m.sx * 0.02, most))) * 0.84; m.vy = (m.vy - (solo ? 0 : cap(m.sy * 0.02, most)) + Math.sin(tick * 0.045 + m.ph * 3) * 0.05 * k) * 0.84;
+        const most = pull ? 1e4 : 0.8 * k, roam = solo || pull || m.goal || g.each.length < 2 ? 0 : g.w * k * 0.34, hx = Math.sin(tick * 0.021 + m.ph * 5) * roam, hy = Math.sin(tick * 0.029 + m.ph * 2) * roam * 0.8;
+        m.vx = (m.vx - (solo ? 0 : cap((m.sx - hx) * 0.02, most))) * 0.84; m.vy = (m.vy - (solo ? 0 : cap((m.sy - hy) * 0.02, most)) + Math.sin(tick * 0.045 + m.ph * 3) * (g.each.length < 2 ? 0.13 : 0.06) * k) * 0.84;
         m.sx += m.vx; m.sy += m.vy;
         poise(m, g.v + m.vx, m.vy + Math.cos(tick * 0.09 + m.ph) * 0.45 * k, m.face || g.dir, g.how === "dart" ? 0.62 : 0.3, UPRIGHT.has(m.shown) ? 0.4 : 1);
       }
@@ -285,11 +299,11 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     m.beat += beat * (0.8 + Math.min(4, Math.hypot(vx, vy) / (2.2 * k)) * 0.24);
   }
 
-  function draw(top, far, sub) {
+  function draw(top, sub) {
     const t = tick + sub;
     for (const g of groups) {
-      if (g.far !== far || g.held) continue;
-      const y0 = screenY(g, top) + (g.fromY != null && !far ? (g.fromY - g.wy) * (1 - sub) : 0), x0 = g.from == null ? g.x : mix(g.from, g.x, sub);
+      if (g.held) continue;
+      const y0 = screenY(g, top) + (g.fromY != null ? (g.fromY - g.wy) * (1 - sub) : 0), x0 = g.from == null ? g.x : mix(g.from, g.x, sub);
       if (Math.abs(y0 - G.H / 2) < G.H * 1.6) need(g.def);
       for (const m of g.each) {
         m.box = null;
@@ -305,16 +319,15 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
         const y = y0 + m.oy * g.w * k + mix(m.py ?? m.sy, m.sy, sub) + Math.sin(ph) * 5 * k - flop * 16 * k - h / 2;
         if (y > G.H + 10 || y + h < -10 || x > G.W + 10 || x + w < -10) continue;
         // The tail's beat shows as a small squeeze along its length, and a tilt into where it's going
-        const fast = g.how === "dart" || g.dash, mv = m.mv && moveBody(m.mv.name, m.mv.n + sub);
-        const beat = mix(m.beat0 ?? m.beat, m.beat, sub), wave = far ? null : { amt: def.w * (WAVES.get(def) ?? 0.075) * (g.dash ? 1.4 : 1), ph: beat * (def.w * s > 200 ? 0.8 : 1), up: UPRIGHT.has(def) };
-        const tail = Math.sin(far ? t * (fast ? 0.9 : 0.32) + m.ph : beat) * 0.03, turn = far ? g.dir : mix(m.turn0 ?? m.turn, m.turn, sub);
-        const rot = (far ? Math.sin(ph) * 0.06 : mix(m.pitch0 ?? m.pitch, m.pitch, sub)) + (mv ? mv.r * (m.face || g.dir) : 0) + (flop ? Math.sin(ph * 3.2) * 0.16 : 0);
-        if (!far) shine(g, m, x + w / 2, y + h / 2, t, false);
-        const box = actor(def, x + (mv ? mv.x * w * (m.face || g.dir) : 0), y + (mv ? mv.y * h : 0), s, { t, surge: 0 }, { flip: turn > 0, rot, mid: true, sx: (1 - tail) * wide(turn), sy: 1 + tail * 0.5, fade: far ? 0.5 : 1, glow, wave });
-        if (!far) { m.box = box; m.shown = def; shine(g, m, x + w / 2, y + h / 2, t, true); }
+        const fast = g.how === "dart" || g.dash, mv = m.mv ? moveBody(m.mv.name, m.mv.n + sub) : m.lark ? larkBody(m.lark, sub) : null;
+        const beat = mix(m.beat0 ?? m.beat, m.beat, sub), wave = { amt: def.w * (WAVES.get(def) ?? 0.1) * (g.dash ? 1.4 : 1), ph: beat * (def.w * s > 200 ? 0.8 : 1), up: UPRIGHT.has(def) };
+        const tail = Math.sin(beat) * 0.03, turn = mix(m.turn0 ?? m.turn, m.turn, sub);
+        const rot = mix(m.pitch0 ?? m.pitch, m.pitch, sub) + (mv ? mv.r * (m.face || g.dir) : 0) + (flop ? Math.sin(ph * 3.2) * 0.16 : 0) - (turn > 0 ? 1 : -1) * bank(turn);
+        shine(g, m, x + w / 2, y + h / 2, t, false);
+        const box = actor(def, x + (mv ? mv.x * w * (m.face || g.dir) : 0), y + (mv ? mv.y * h : 0), s, { t, surge: 0 }, { flip: turn > 0, rot, mid: true, sx: (1 - tail) * wide(turn) * (mv ? mv.sx : 1), sy: (1 + tail * 0.5) * (mv ? mv.sy : 1), glow, wave });
+        m.box = box; m.shown = def; shine(g, m, x + w / 2, y + h / 2, t, true);
       }
     }
-    if (far) return;
     for (const c of sitters) {
       if (c.held) continue;
       c.box = null;
@@ -335,18 +348,19 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     else if (first && front && !calm()) { hint(b, t, x + g.dir * R * 0.3, y - R * 0.24, Math.min(R, 90 * k), LIGHT[M.light]); far = 1; }
     if (far && front === (far !== 1.9)) G.reached(x - R * far, y - R * far, x + R * far, y + R * far);
   }
-  const wide = (turn) => 0.3 + 0.7 * Math.min(1, Math.abs(turn)) ** 0.7, flipped = (c) => (c.def.faces ? c.face < 0 : c.face > 0);
+  // (coming round it leans into the turn, and is only a little narrower halfway: any thinner looks squashed)
+  const wide = (turn) => 0.82 + 0.18 * Math.min(1, Math.abs(turn)), bank = (turn) => (1 - Math.min(1, Math.abs(turn))) * 0.3, flipped = (c) => (c.def.faces ? c.face < 0 : c.face > 0);
 
   /* ---------- Carrying one about (deep.js has the pointer): it leaves its group and comes along, in
      front of everybody. Let go and it swims on from there, the way it was thrown ---------- */
   function handled(g, m) {
-    if (m.mv && ++m.mv.n >= MOVES[m.mv.name][0]) m.mv = null;
+    carryOn(g, m);
     if (m.emote && --m.emote.t <= 0) m.emote = null;
     m.turn0 = m.turn; m.beat0 = m.beat; m.turn += cap(g.dir - m.turn, 0.3); m.beat += 0.8;
   }
   // From front to back, for finding who's under the pointer
   const layers = () => [...[...sitters].reverse().filter((c) => c.box).map((c) => [c.def, c.box, flipped(c), { c }]),
-    ...[...groups].reverse().filter((g) => !g.far).flatMap((g) => [...g.each].reverse().filter((m) => m.box).map((m) => [m.shown, m.box, (m.face || g.dir) > 0, { g, m }]))];
+    ...[...groups].reverse().flatMap((g) => [...g.each].reverse().filter((m) => m.box).map((m) => [m.shown, m.box, (m.face || g.dir) > 0, { g, m }]))];
   function take({ c, g, m }, hold) {
     if (c) { if (c.mv) c.mv = null; c.held = hold; c.off = null; c.emote = { mark: "!", t: 14 }; return { name: nameOf(c.def), kind: "sits" }; }
     if (m.n >= 0 || (busy && busy.m === m) || (g.mega && (g.mega.n >= 0 || (busy && busy.g === g)))) return null;
@@ -370,7 +384,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     const m = o.each?.[0], M = o.mega, big = M && M.on && M.def.base, def = !m ? o.def : big ? M.def : defOf(o, m), w0 = m ? o.w * k * m.size * m.grow * (big ? M.grow : 1) : o.w * k, h0 = (def.h * w0) / def.w, H = o.held;
     const cx = H.x + (0.5 - H.fx) * w0, cy = H.y + (0.5 - H.fy) * h0, w = w0 * H.lift, h = h0 * H.lift, rot = H.tilt + Math.sin(t * 1.1) * 0.05;
     const turn = m ? mix(m.turn0 ?? m.turn, m.turn, sub) : 0, up = UPRIGHT.has(def);
-    const box = actor(def, cx - w / 2, cy - h / 2, w / def.w, { t, surge: 0 }, m ? { flip: turn > 0, mid: true, rot, sx: wide(turn), wave: { amt: def.w * (WAVES.get(def) ?? 0.075) * 1.3, ph: mix(m.beat0 ?? m.beat, m.beat, sub), up } } : { flip: flipped(o), mid: true, rot });
+    const box = actor(def, cx - w / 2, cy - h / 2, w / def.w, { t, surge: 0 }, m ? { flip: turn > 0, mid: true, rot, sx: wide(turn), wave: { amt: def.w * (WAVES.get(def) ?? 0.1) * 1.3, ph: mix(m.beat0 ?? m.beat, m.beat, sub), up } } : { flip: flipped(o), mid: true, rot });
     if (m) { m.box = box; m.shown = def; o.x = cx; o.wy = cy + top; o.from = null; o.fromY = null; if (Math.abs(H.vx) > 5 * k) o.dir = Math.sign(H.vx); } else { o.box = box; }
   }
   function drop(vx, vy, top) {
@@ -397,7 +411,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   function bodies(top) {
     const out = [], still = (o, x, y, w, h) => out.push({ x, y, rx: w / 2, ry: h / 2, vx: 0, mass: Infinity, mind: o });
     for (const g of groups) {
-      if (g.far || Math.abs(g.wy - top - G.H / 2) > G.H * 1.3) continue;
+      if (Math.abs(g.wy - top - G.H / 2) > G.H * 1.3) continue;
       const M = g.mega, big = M && M.def.base && (M.on || M.n >= 0);
       // (a group that has to squeeze past somebody eases off, rather than ploughing on through)
       const ease = (d) => { if (d > 4 * k && g.v) g.v *= 0.82; };
@@ -405,7 +419,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
         const next = m.n >= 0 && m.next[0].base, def = next ? m.next[0] : big ? M.def : defOf(g, m);
         if (!def.base) continue;
         if (g.held) { if (m.box) still(m, m.box[0] + m.box[2] / 2, top + m.box[1] + m.box[3] / 2, m.box[2], m.box[3]); continue; }
-        const w = g.w * k * m.size * m.grow * (next ? m.next[1] : big ? M.grow : 1), h = (w * def.h) / def.w, mv = m.mv && moveBody(m.mv.name, m.mv.n), ph = tick * 0.09 + m.ph;
+        const w = g.w * k * m.size * m.grow * (next ? m.next[1] : big ? M.grow : 1), h = (w * def.h) / def.w, mv = m.mv ? moveBody(m.mv.name, m.mv.n) : m.lark ? larkBody(m.lark, 0) : null, ph = tick * 0.09 + m.ph;
         const x = g.x + g.dir * m.ox * g.w * k + m.sx + (mv ? mv.x * w * (m.face || g.dir) : 0); // (a leap or a lunge takes its body along)
         if (x < -w || x > G.W + w) continue;
         const up = Math.sin(ph) * 5 * k - (g.how === "flop" ? Math.abs(Math.sin(ph * 1.6)) * 16 * k : 0) + (mv ? mv.y * h : 0);
@@ -416,7 +430,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     return out;
   }
   // (and where they were just drawn, and which way they're off to, for the water to go round)
-  const shapes = () => groups.flatMap((g) => (g.far ? [] : g.each.filter((m) => m.box).map((m) => [m.box, m.face || g.dir])));
+  const shapes = () => groups.flatMap((g) => g.each.filter((m) => m.box).map((m) => [m.box, m.face || g.dir]));
 
   // Their lures, on or off, in canvas pixels: the light of the dark zones
   function lures(t) {
@@ -471,7 +485,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     const x = b[0] + b[2] / 2, y = b[1] + b[3] / 2;
     shake(power);
     shock(x, y, power);
-    for (const o of groups) if (o !== g && !o.far) for (const m of o.each) if (m.box) {
+    for (const o of groups) if (o !== g) for (const m of o.each) if (m.box) {
       const dx = m.box[0] + m.box[2] / 2 - x, dy = m.box[1] + m.box[3] / 2 - y, d = Math.hypot(dx, dy) || 1, f = Math.max(0, 1 - d / (620 * k)) * power * 1.7 * k;
       m.vx += (dx / d) * f; m.vy += (dy / d) * f;
     }
@@ -485,7 +499,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   }
   /* ---------- Scenes between two of them, and noticing whoever is watching ---------- */
   const mark = (m, sign, t = 16) => { m.emote = { mark: sign, t }; };
-  const perform = (m) => { const name = KNOWS.get(m.shown); if (name && !m.mv) m.mv = { name, n: 0 }; };
+  const perform = (m) => { const name = !m.mv && pick(m.shown); if (name) m.mv = { name, n: 0 }; };
   const mid = (m) => ({ x: m.box[0] + m.box[2] / 2, y: m.box[1] + m.box[3] / 2 });
   // True if it isn't one to shy away: it turns to look, and the friendly ones come closer
   function notice(g, m, ptr, x, y) {
@@ -500,7 +514,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     m.vx += (dx / d) * go; m.vy += (dy / d) * go;
     return true;
   }
-  const free = () => groups.filter((g) => !g.far && !g.dash && !g.held && !g.leaving && !(g.mega && g.mega.n >= 0)).flatMap((g) => g.each.filter((m) => m.n < 0 && !m.look && whole(m.box) && m.shown).map((m) => [g, m]));
+  const free = () => groups.filter((g) => !g.dash && !g.held && !g.leaving && !(g.mega && g.mega.n >= 0)).flatMap((g) => g.each.filter((m) => m.n < 0 && !m.look && whole(m.box) && m.shown).map((m) => [g, m]));
   function pair(want) {
     const up = free(), pairs = [];
     for (const a of up) for (const b of up) {
@@ -565,7 +579,24 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
       if (n === 64) mark(a, "♪", 18);
     }
   }
-  const act = (g, m) => { const name = KNOWS.get(m.shown); if (!name || m.mv || m.n >= 0 || (g.mega && g.mega.n >= 0)) return null; if (duo && (duo.a[1] === m || duo.b[1] === m)) endDuo(); m.look = 0; m.face = 0; m.mv = { name, n: 0 }; if (name === "AQUA JET") g.dash = 22; return name; };
+  // (`loud` when it's been clicked. One that's still busy with its last does the next as soon as that's done)
+  function act(g, m, loud) {
+    if (!KNOWS.has(m.shown) || m.n >= 0 || (g.mega && g.mega.n >= 0)) return null;
+    if (m.mv && m.mv.n < MOVES[m.mv.name][0] * 0.62) { if (!loud) return null; m.more ||= pick(m.shown); return m.more; }
+    if (duo && (duo.a[1] === m || duo.b[1] === m)) endDuo();
+    const name = m.more || pick(m.shown); m.more = null; m.look = 0; m.face = 0;
+    // (towards wherever there's more room for it)
+    if (loud && m.box) face(g, m.box[0] + m.box[2] / 2 < G.W / 2 ? 1 : -1);
+    m.mv = { name, n: 0, loud };
+    if (name === "AQUA JET") g.dash = 24;
+    return name;
+  }
+  // One more tick of it, and off again once it's over
+  function carryOn(g, m) {
+    if (!m.mv || ++m.mv.n < MOVES[m.mv.name][0]) return;
+    const { loud } = m.mv; m.mv = null;
+    if (m.more && g) act(g, m, true); else if (loud && g && !g.held && g.how !== "roam" && g.each.length > 1) g.dash = 10;
+  }
   function mega(g) {
     const M = g.mega;
     if (busy || M.n >= 0 || M.on) return false;
@@ -595,35 +626,22 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     }
     stepDuo();
     // Now and then somebody in view shows off its move
-    if (!duo && --nextMove <= 0) {
+    if (!duo && !pull && --nextMove <= 0) {
       nextMove = 50 + Math.random() * 70;
-      const up = groups.filter((g) => !g.far && !g.held).flatMap((g) => g.each.filter((m) => whole(m.box) && KNOWS.has(m.shown)).map((m) => [g, m]));
+      const up = groups.filter((g) => !g.held).flatMap((g) => g.each.filter((m) => whole(m.box) && KNOWS.has(m.shown)).map((m) => [g, m]));
       if (up.length) act(...up[Math.floor(Math.random() * up.length)]);
     }
     if (!busy && --nextGrow <= 0) {
       nextGrow = 480 + Math.random() * 420;
-      const ready = groups.filter((g) => !g.far && !g.mega && !g.held && g.each.every((m) => !m.def)).flatMap((g) => g.each.filter((m) => GROWS.has(g.def) && whole(m.box)).map((m) => [g, m]));
+      const ready = groups.filter((g) => !g.mega && !g.held && g.each.every((m) => !m.def)).flatMap((g) => g.each.filter((m) => GROWS.has(g.def) && whole(m.box)).map((m) => [g, m]));
       if (ready.length) evolve(...ready[Math.floor(Math.random() * ready.length)]);
     }
   }
-  // Their moves, in characters over the painted Pokémon
-  function lights(top, t) {
-    const day = light(), put = G.putRgb;
-    sitting(t);
-    for (const g of groups) {
-      for (const m of g.each) {
-        if (!m.box) continue;
-        const [x, y, w, h] = m.box, cx = (x + w / 2) / G.cw, cy = (y + h / 2) / G.ch, rx = w / 2 / G.cw, ry = h / 2 / G.ch, sub = t % 1;
-        if (m.mv) { const up = UPRIGHT.has(m.shown) ? 0.55 : 0.1; playMove(m.mv.name, m.mv.n + sub, { cx, cy, rx, ry, dir: m.face || g.dir, mx: cx + (m.face || g.dir) * rx * 0.92, my: cy - ry * up }, put, day); }
-      }
-    }
-  }
-
-  function sitting(t) {
-    for (const c of sitters) if (c.mv && c.box) {
-      const [x, y, w, h] = c.box, cx = (x + w / 2) / G.cw, cy = (y + h / 2) / G.ch, rx = w / 2 / G.cw, ry = h / 2 / G.ch;
-      playMove(c.mv.name, c.mv.n + (t % 1), { cx, cy, rx, ry, dir: c.face, mx: cx + c.face * rx * 0.8, my: cy }, G.putRgb, light());
-    }
+  // Their moves (js/moves.js), painted in with them
+  function lights(sub) {
+    const go = (o, def, b, d) => { const [f, up] = MOUTHS.get(def) || [0.88, 0.08], x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; moves.play(o.mv, o.mv.n + sub, { x, y, w: b[2], h: b[3], d, mx: x + d * f * b[2] / 2, my: y - up * b[3] / 2 }); };
+    for (const c of sitters) if (c.mv && c.box) go(c, c.def, c.box, c.face);
+    for (const g of groups) for (const m of g.each) if (m.mv && m.box) go(m, m.shown, m.box, m.face || g.dir);
   }
   // Where everything else goes dim, so the light stands out
   function spot(sub) {
@@ -640,7 +658,7 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
   // Clicking the same kind again and again (they dart off, so any of them counts): true if that takes the place of its Pokédex entry
   const pokes = new Map();
   function poked(def, go) {
-    if (!GROWS.has(def) || busy) return !!busy;
+    if (!GROWS.has(def) || busy) return false;
     if (held.has(def) || held.has(null)) return go();
     const n = (pokes.get(def) || 0) + 1;
     pokes.set(def, n);
@@ -653,11 +671,11 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     const who = frontmost(layers(), p), sure = who && onBody(...(who.c ? [who.c.def, who.c.box, flipped(who.c)] : [who.m.shown, who.m.box, (who.m.face || who.g.dir) > 0]), p);
     if (who?.m) {
       const { g, m } = who, [id, name] = DEX.get(m.shown);
-      return { id, name, box: m.box, who, sure, grow: () => (g.mega && m === g.each[0] && !g.held ? mega(g) || g.mega.n >= 0 : poked(defOf(g, m), () => evolve(g, m))), startle() { if (busy && busy.g === g) return; const used = act(g, m); if (g.how !== "roam") g.dash = 16; face(g, p.x < m.box[0] + m.box[2] / 2 ? 1 : -1); g.emote = { mark: "!", t: 14 }; g.box = m.box; g.who = m; return used; } };
+      return { id, name, box: m.box, who, sure, grow: () => m.n >= 0 || (g.mega && m === g.each[0] && !g.held ? mega(g) || g.mega.n >= 0 : poked(defOf(g, m), () => evolve(g, m))), startle() { const used = act(g, m, true); g.emote = { mark: "!", t: 14 }; g.box = m.box; g.who = m; m.vy -= 3 * k; return used; } };
     }
     if (who) {
       const { c } = who, [id, name] = DEX.get(c.def);
-      return { id, name, box: c.box, who, sure, grow: () => poked(c.def, () => hatchOff(c, H0)), startle() { c.hopAt = tick; c.emote = { mark: c.def === CLAMPERL ? "!" : "♪", t: 14 }; if (c.mv) return null; c.mv = { name: c.def === CLAMPERL ? "WATER GUN" : "RECOVER", n: 0 }; return c.mv.name; } };
+      return { id, name, box: c.box, who, sure, grow: () => poked(c.def, () => hatchOff(c, H0)), startle() { c.hopAt = tick; c.emote = { mark: c.def === CLAMPERL ? "!" : "♪", t: 14 }; if (!c.mv || c.mv.n > MOVES[c.mv.name][0] * 0.62) { c.face = c.x < G.W / 2 ? 1 : -1; c.mv = { name: pick(c.def), n: 0, loud: true }; } return c.mv.name; } };
     }
     return null;
   }
@@ -672,10 +690,10 @@ export function createShoals(G, { say, sfx, burst, light, redraw, calm, quiet, s
     held.set(def, next);
     const c = sitters.find((o) => o.def === def && whole(o.box));
     if (c) return hatchOff(c, H0);
-    for (const g of groups) if (!g.far) for (const m of g.each) if (whole(m.box) && (def ? defOf(g, m) === def : GROWS.has(defOf(g, m)))) return evolve(g, m);
+    for (const g of groups) for (const m of g.each) if (whole(m.box) && (def ? defOf(g, m) === def : GROWS.has(defOf(g, m)))) return evolve(g, m);
     return false;
   }
-  const boxes = (def) => groups.flatMap((g) => (g.far ? [] : g.each)).filter((m) => m.box && m.shown === def).map((m) => m.box);
+  const boxes = (def) => groups.flatMap((g) => g.each).filter((m) => m.box && m.shown === def).map((m) => m.box);
   const seen = () => groups.reduce((n, g) => n + g.each.filter((m) => m.box).length, sitters.filter((c) => c.box).length);
   return { all, load, take, drawHeld, drop, bodies, shapes, pair, scene: () => duo, layout, step, draw, lights, spot, give, boxes, swirl: (v) => { pull = v; }, show: (def) => { for (const g of groups) for (const m of g.each) if (whole(m.box) && m.shown === def) return act(g, m); return null; }, start: (what) => { const g = groups.find((o) => (what === "mega" ? o.mega && whole(o.each[0].box) : o.each.some((m) => GROWS.has(o.def) && whole(m.box)))); return !!g && (what === "mega" ? mega(g) : evolve(g, g.each.find((m) => whole(m.box)))); }, lures, at, talking, seen, defs: [...DEX.keys()] };
 }

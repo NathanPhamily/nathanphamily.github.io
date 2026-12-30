@@ -2,8 +2,8 @@
 // a page at a time, with a tab for each page. It's built from the page's own list, which is left as
 // it is if anything here goes wrong (and with no JavaScript at all). Both rows of tabs take arrow
 // keys. Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page" on a page
-import { showPond, stopPond } from "./dex-sprite.js?v=1243";
-import { bit } from "./bits.js?v=1243";
+import { showPond, stopPond } from "./dex-sprite.js?v=1244";
+import { bit } from "./bits.js?v=1244";
 
 const list = document.querySelector("ul.projects");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

@@ -1,7 +1,7 @@
 // The dive's secrets: the sealed chamber in the ruins, items glinting on the reef's ledges, and the
 // whirlpool LUGIA rises out of. Everything here is typed in characters except LUGIA itself
 import { LUGIA, HUNTAIL, GOREBYSS, MILOTIC, CLAMPERL, FEEBAS, RELICANTH, loadCast, makeShiny } from "./cast.js";
-import { MOVES, playMove } from "./moves.js";
+import { MOVES } from "./moves.js";
 import { twinkle } from "./mega.js";
 
 const TAU = Math.PI * 2, clamp = (v) => Math.max(0, Math.min(1, v)), ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
@@ -29,7 +29,7 @@ const OPEN = 46; // (how long finding one takes, from the flare to the item fadi
 
 const RISE = 190; // (the whirlpool's whole scene)
 
-export function createSecrets(G, { say, sfx, card, burst, light, redraw, calm, shake, shock, scare, shoals, bg, shiny, wall }) {
+export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, calm, shake, shock, scare, shoals, bg, shiny, wall }) {
   let H = 1, k = 1, tick = 0, top = 0;
   const gate = { n: wants("regi") != null ? 0 : -1, relicanth: false, wailord: false, seen: false, told: false, box: null, x: 0, y: 0 };
   const balls = ITEMS.map((item) => ({ item, x: 0, wy: 0, n: -1, done: false, box: null }));
@@ -235,9 +235,11 @@ export function createSecrets(G, { say, sfx, card, burst, light, redraw, calm, s
     const { x, y } = spinAt(), s = Math.min((0.5 * G.W) / LUGIA.w, (0.6 * G.H) / LUGIA.h) * ease(pool.n / 40), w = LUGIA.w * s, h = LUGIA.h * s;
     return [x - w / 2, y - h / 2, w, h];
   };
+  let blow = { name: "AEROBLAST" };
   function blastPool(t) {
     const b = pool.body, n = pool.n + (t % 1), name = "AEROBLAST";
-    if (b && !calm() && n > 114 && n < 114 + MOVES[name][0]) playMove(name, n - 114, { cx: (b[0] + b[2] / 2) / G.cw, cy: (b[1] + b[3] / 2) / G.ch, rx: b[2] / 2 / G.cw, ry: b[3] / 2 / G.ch, dir: -1, mx: (b[0] + b[2] * 0.27) / G.cw, my: (b[1] + b[3] * 0.37) / G.ch }, G.putRgb, light());
+    if (b && !calm() && n > 114 && n < 114 + MOVES[name][0]) moves.play(blow, n - 114, { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2, w: b[2], h: b[3], d: -1, mx: b[0] + b[2] * 0.19, my: b[1] + b[3] * 0.37 });
+    else if (n < 114) blow = { name };
   }
   function glowPool(ctx, t) {
     const b = pool.body;
@@ -256,7 +258,8 @@ export function createSecrets(G, { say, sfx, card, burst, light, redraw, calm, s
     still(at) { top = at; stepGate(); },
     back(at, t) { top = at; funnel(t, true); },
     body: drawPool,
-    front(t) { funnel(t, false); blastPool(t); drawBalls(t); },
+    blast: blastPool,
+    front(t) { funnel(t, false); drawBalls(t); },
     light() {
       const p = gate.n < 0 ? 0 : ease((gate.n - 4) / 20);
       return gate.box && p > 0.01 ? { x: gate.box[0] + gate.box[2] / 2, y: gate.box[1] + gate.box[3] / 2, r: gate.box[2] * 1.5, p: p * 0.92 } : null;

@@ -13,7 +13,7 @@ export function stroke(ph) {
   return Math.cos(ph + 0.45 * Math.sin(ph));
 }
 
-function sprite(file, crop, extra = {}) {
+export function sprite(file, crop, extra = {}) {
   const [x0, y0, x1, y1] = crop;
   const def = {
     img: new Image(),
@@ -74,7 +74,7 @@ function sprite(file, crop, extra = {}) {
       return [x, y];
     },
   };
-  def.src = new URL("../assets/pokemon/" + file, import.meta.url).href; // (works from any page, the 404 too)
+  def.src = new URL("../assets/" + (extra.dir || "pokemon") + "/" + file, import.meta.url).href; // (works from any page, the 404 too)
   // Rigs written in the artwork's own pixels are moved into crop pixels
   if (extra.art) {
     const mv = ([x, y]) => [x - x0, y - y0];
@@ -82,6 +82,7 @@ function sprite(file, crop, extra = {}) {
     for (const p of def.parts) {
       p.pivot = mv(p.pivot);
       p.poly = p.poly.map(mv);
+      if (p.cut) p.cut = p.cut.map(mv);
       if (p.patch) p.patch = [p.patch[0].map(mv), mv(p.patch[1])];
     }
   }
@@ -128,7 +129,7 @@ function drawBlinks(def, c, partName, st) {
   });
 }
 
-const part = (name, z, pivot, poly, more = {}) => ({ name, z, pivot, poly, ...more });
+export const part = (name, z, pivot, poly, more = {}) => ({ name, z, pivot, poly, ...more });
 // Half of an oval as a polygon (for a rounded patch behind a wing)
 const arc = (cx, cy, rx, ry, a0, a1) => Array.from({ length: 13 }, (_, i) => {
   const a = a0 + ((a1 - a0) * i) / 12;
@@ -537,6 +538,20 @@ function canvasOf(w, h) {
   return c;
 }
 
+// Slivers a cut leaves along its edges, too thin to be any of the body
+function sweep(g, d) {
+  const w = Math.ceil(d.w), h = Math.ceil(d.h), near = canvasOf(w, h), n = near.getContext("2d", { willReadFrequently: true });
+  n.lineWidth = 14; for (const p of d.parts) if (!p.copy) { trace(n, p.poly); n.stroke(); }
+  const M = n.getImageData(0, 0, w, h).data, img = g.getImageData(0, 0, w, h), a = img.data, R = 2;
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4 + 3] > 70, keep = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let all = true; for (let j = -R; j <= R && all; j++) for (let i = -R; i <= R; i++) if (!on(x + i, y + j)) { all = false; break; }
+    if (all) for (let j = -R - 1; j <= R + 1; j++) for (let i = -R - 1; i <= R + 1; i++) { const q = (y + j) * w + x + i; if (q >= 0 && q < keep.length) keep[q] = 1; }
+  }
+  for (let i = 0; i < keep.length; i++) if (!keep[i] && M[i * 4 + 3]) a[i * 4 + 3] = 0;
+  g.putImageData(img, 0, 0);
+}
+
 // Cutting the artwork into its parts once, leaving the rest as the base
 function rig(d) {
   const full = canvasOf(d.w, d.h);
@@ -574,7 +589,7 @@ function rig(d) {
     trace(g, p.poly); g.fill();
     // Later parts own the pixels they share with this one
     g.globalCompositeOperation = "destination-out";
-    for (const q of d.parts.slice(i + 1)) if (!q.copy) { trace(g, q.poly); g.fill(); }
+    for (const q of d.parts.slice(i + 1)) if (!q.copy) { trace(g, q.cut || q.poly); g.fill(); }
     // Copies melt into the body at their top and take on the shade where they're put
     if (p.fade) {
       const [f0, f1] = p.fade, fade = g.createLinearGradient(0, f0, 0, f1);
@@ -589,6 +604,7 @@ function rig(d) {
   bg.drawImage(full, 0, 0);
   bg.globalCompositeOperation = "destination-out";
   for (const p of d.parts) if (!p.copy) { trace(bg, p.poly); bg.fill(); }
+  if (d.sweep) sweep(bg, d);
   // Filling the holes a part leaves when it turns away, in the body color behind it
   bg.globalCompositeOperation = "destination-over";
   for (const p of d.parts) {

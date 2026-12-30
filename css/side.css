@@ -58,7 +58,7 @@
 .vale__cast { transition: filter 0.6s; }
 :root[data-vale="night"] .vale__cast { filter: brightness(0.94); }
 :root[data-vale="day"] .vale__cast { filter: brightness(1.06); }
-:root[data-vale="night"][data-side="vale"] .hero > .nav.nav, :root[data-vale="night"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: #f4f1e4; --muted: #d5deea; --link: #f4f1e4; --bg: #14223c; color: var(--text); }
+:root[data-valetone="dark"][data-side="vale"] .hero > .nav.nav, :root[data-valetone="dark"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: #f4f1e4; --muted: #d5deea; --link: #f4f1e4; --bg: #14223c; color: var(--text); }
 
 .textbox.vale__say { z-index: 5; opacity: 0; visibility: hidden; translate: 0 0.5rem; }
 :root[data-side="vale"]:not([data-talk="off"]) .textbox.vale__say.on { opacity: 1; visibility: visible; translate: 0 0; }
@@ -98,6 +98,13 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .heights > * { position: absolute; left: 0; top: 0; }
 .heights__scene { width: 100%; height: 100%; visibility: hidden; will-change: transform; }
 .heights__layer { position: absolute; inset: 0; transform: translate3d(calc(var(--lagx, 0px) * var(--d, 0)), calc(var(--lag, 0px) * var(--d, 0)), 0); }
+.heights__was, .falling { position: absolute; inset: 0; }
+.falling { overflow: hidden; pointer-events: none; }
+.falling > div { position: absolute; inset: 0; will-change: transform; }
+.falling canvas { position: absolute; will-change: transform; }
+.heights__veil { width: 100%; height: 100%; }
+.falling__flash { background: #e6eeff; opacity: 0; }
+.falling__bolt { top: 0; opacity: 0; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgb(150 190 255 / 0.8)); }
 .heights__layer canvas { position: absolute; left: 0; will-change: transform; }
 .heights__layer .heights__light { image-rendering: pixelated; }
 .heights__isle { transform-origin: 50% 70%; }
@@ -137,8 +144,10 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 /* What steps aside while you're up there */
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is(.intro, .textbox:not(.vale__say)), :root[data-high="moving"] .hero .hero__foot { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is([data-weather], [data-tag], .legend, .legend__card, .hero__dive), :root:is([data-high="moving"], [data-high="sky"]) .hero .vale__intro:not(.sky__intro) { display: none; }
-:root[data-loft="day"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: #0d1b26; --muted: #15293a; --link: #15293a; --bg: #dbe8f1; color: var(--text); }
-:root[data-loft="night"] .hero > .nav.nav { --text: #f7f3e6; --muted: #dde3ea; --link: #f7f3e6; --bg: #1a2230; color: var(--text); }
+:root[data-loft]:not([data-loft=""])[data-skytone="light"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: #0d1b26; --muted: #15293a; --link: #15293a; --bg: #dbe8f1; color: var(--text); }
+:root[data-loft]:not([data-loft=""])[data-skytone="dark"] .hero > .nav.nav { --text: #f7f3e6; --muted: #dde3ea; --link: #f7f3e6; --bg: #1a2230; color: var(--text); }
+/* (a wash of the sky behind the words, so they read over stars, snow and bright cloud alike) */
+:root[data-loft]:not([data-loft=""]) .hero > .nav.nav :is(.nav__pages, div:first-child) { width: fit-content; background: color-mix(in srgb, var(--bg) 74%, transparent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--bg) 74%, transparent); }
 :root:is([data-loft="day"], [data-loft="night"], [data-high="moving"]) .hero > .nav.nav::before { background: none; }
 :root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: rgb(219 232 241 / 0.9); }
 :root[data-high="sky"] .hero > .nav { pointer-events: none; }
