@@ -20,6 +20,38 @@ const RIDER = 0.12, ROAM = [0.28, 0.86, 0.26, 0.5];
 
 const RAIN = ["#ff8f8f", "#ffc27a", "#fff08a", "#9be59a", "#8cc8ff", "#c5a5ff"];
 
+// Pokédex heights in meters. A readable minimum and compressed scale keep small visitors legible beside the rider.
+const SKY_VISITORS = {
+  pond: [["Togekiss", 1.5], ["Taillow", 0.3], ["Starly", 0.3], ["Pidove", 0.3], ["Talonflame", 1.2], ["Emolga", 0.4]],
+  mountains: [["Honchkrow", 0.9], ["Skarmory", 1.7], ["Dragapult", 3.0], ["Noivern", 1.5], ["Minior", 0.3], ["Corviknight", 2.2]],
+};
+const silhouetteScale = { Taillow: .87, Emolga: .84, Dragapult: .89 };
+const visitorHeight = (name, meters) => (.105 + .15 * Math.sqrt(meters)) * (silhouetteScale[name] ?? 1);
+
+async function visitorArt(name) {
+  const image = new Image();
+  image.src = new URL("../assets/sky/" + name.toLowerCase() + ".png", import.meta.url).href;
+  try { await image.decode(); } catch { return null; }
+  // Measure once so flying poses with wide wings do not inherit square PNG padding.
+  const canvas = document.createElement("canvas");
+  const width = canvas.width = image.naturalWidth, height = canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (pixels[(y * width + x) * 4 + 3] < 12) continue;
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
+  if (right < left) return null;
+  const w = right - left + 1, h = bottom - top + 1;
+  return {
+    w, h, parts: [],
+    draw(ctx) { ctx.drawImage(image, left, top, w, h, 0, 0, w, h); },
+  };
+}
+
 export function createFlock(sky, A, fx, say, extra = {}) {
   const night = sky.night, make = (id, name, lv, def, tall, kind, more) => ({ id, name, lv, def, tall, kind, x: 0, y: 0, vx: 0, vy: 0, s: -1, dir: -1, ph: random() * 9, t0: random() * 60, amp: 0.7, rot: 0, sq: 0, vsq: 0, rest: random() * 40, pace: 0.5, pose: {}, box: null, did: -1, ...more });
   const all = night ? [
@@ -37,11 +69,25 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     make(107, "Lugia", 70, LUGIA, 0.3, "fly", { cry: "lugia", zone: [0.08, 0.92, 0.16, 0.42], pace: 0.42, rare: 1 }),
   ];
   let here = all.filter((m) => !m.rare), pair = null, placed = false, lead = 260, rare = 520 + random() * 700, t = 0, last = null;
-  const loaded = loadCast([...new Set(all.map((m) => m.def).concat(WOOPER))].filter((d) => d?.src));
+  let rotation = [];
+  const fallback = loadCast([...new Set(all.map((m) => m.def).concat(WOOPER))].filter((d) => d?.src));
+  const names = SKY_VISITORS[night ? "mountains" : "pond"];
+  const ready = names.map(async ([name, meters], index) => {
+    const def = await visitorArt(name);
+    return def && make(120 + index, name, 20, def, visitorHeight(name, meters), "fly", {
+      zone: [0.08, 0.92, 0.18, 0.55], pace: .55, visitor: true,
+    });
+  });
+  const loaded = Promise.all([fallback, Promise.all(ready)]).then(([, visitors]) => {
+    rotation = visitors.filter(Boolean);
+    if (rotation.length) here = rotation.slice(0, 2);
+  });
+  let next = 2, dwell = 1400;
+
 
   const HEAP = night ? ["#8796b4", { back: true, c2: "#4c5a78" }] : ["#ffffff", { back: true, c2: "#a3c2de" }];
   const small = () => clamp(A.W / (A.H * 1.05), 0.5, 1);
-  function fit(m) { m.h = m.tall * A.H * small() * (m.grow ?? 1); m.k = m.h / m.def.h; m.w = m.def.w * m.k; }
+  function fit(m) { m.h = m.tall * A.H * small() * (m.grow ?? 1); if (m.visitor) m.h = min(m.h, A.W * .38 * m.def.h / m.def.w); m.k = m.h / m.def.h; m.w = m.def.w * m.k; }
   const wide = (m) => (m === pair ? max(m.w, m.h) : m.w), reach = (m) => (wide(m) + m.h) / 4;
   const zone = (m) => { const z = m.zone, x0 = z[0] * A.W + m.w * 0.5, x1 = z[1] * A.W - m.w * 0.5; return [min(x0, x1), max(x0, x1), max(z[2] * A.H, 72 + m.h * 0.5), z[3] * A.H]; };
   // Where somebody who sits has its feet
@@ -49,7 +95,7 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   const seatX = (m) => (night ? sky.X(m.spot) : sky.islands[m.isle].x + sky.islands[m.isle].w * m.spot);
 
   function size() {
-    for (const m of [...all, pair]) if (m) {
+    for (const m of [...(rotation.length ? here : all), pair]) if (m) {
       const ox = m.x, oy = m.y; fit(m); m.act = m.held = m.toss = m.lift = null;
       if (m.kind === "sit") { m.x = seatX(m); m.y = ground(m) - m.h / 2; }
       else if (!placed || !m.lw) { const [a, b, c, d] = zone(m); m.x = m.x0 ? m.x0 * A.W : a + random() * (b - a); m.y = c + random() * (d - c); m.to = null; }
@@ -197,16 +243,20 @@ export function createFlock(sky, A, fx, say, extra = {}) {
     ],
   };
   const title = (m) => (m === pair ? "WOOPER and " : "") + m.name.toUpperCase();
+  const generic = [["rode the breeze!", 32, (m) => {
+    if (once(m, "puff", true)) puffs(m.x, m.y + m.h * .3, 4, m.h);
+  }]];
+  const moves = (m) => m === pair ? MOVES.pair : MOVES[m.name] || generic;
   function perform(m, n) {
-    const list = m === pair ? MOVES.pair : MOVES[m.name]; m.did = n ?? (m.did + 1) % list.length;
+    const list = moves(m); m.did = n ?? (m.did + 1) % list.length;
     const [line, long, run] = list[m.did]; m.act = { p: 0, long, run, n: -1 }; m.to = null; lead = 480 + random() * 420;
     return title(m) + " " + line;
   }
   function greet(m) {
     if (!m?.box || m.leaving || m.held) return;
-    sfx(m.name === "Noctowl" ? "hoot" : "cry", m.cry || "wooper", pan(m)); hurt("vale" + m.id);
+    sfx(rotation.includes(m) ? "pop" : m.name === "Noctowl" ? "hoot" : "cry", m.cry || (rotation.includes(m) ? undefined : "wooper"), pan(m)); hurt("vale" + m.id);
     m.vsq -= 0.16;
-    if (A.quiet) { say(title(m) + " " + (m === pair ? MOVES.pair : MOVES[m.name])[0][0]); return; }
+    if (A.quiet) { say(title(m) + " " + moves(m)[0][0]); return; }
     if (m.act || m.toss || m.lift) return;
     say(perform(m));
   }
@@ -231,6 +281,20 @@ export function createFlock(sky, A, fx, say, extra = {}) {
       }
       const dx = m.to ? m.to[0] - m.x : 0, dy = m.to ? m.to[1] - m.y : sin(t * 0.07 + m.t0) * 2, L = hypot(dx, dy) || 1, go = m.to ? top * min(1, L / (m.w * 0.9) + 0.25) : 0.2;
       m.vx += ((dx / L) * go - m.vx) * 0.07 * dt; m.vy += ((dy / L) * go * 0.8 - m.vy) * 0.07 * dt;
+    }
+    // A moving visitor climbs on its power stroke and banks into its turn.
+    // Apply acceleration to its flight path so its painted body and grab target stay together.
+    if (m.visitor && !m.leaving && !A.quiet) {
+      const speed = hypot(m.vx, m.vy);
+      const glide = m.name === "Emolga" || m.name === "Dragapult";
+      const floating = m.name === "Minior";
+      const beat = m.ph * (floating ? .34 : glide ? .52 : 1);
+      const lift = sin(beat) * m.h * (floating ? .0012 : .0021);
+      const bank = clamp((m.vx - (m.previousVX ?? m.vx)) / max(1, top), -.4, .4);
+      m.previousVX = m.vx;
+      m.vy += (lift + (clamp(m.y, y0, y1) - m.y) * .035) * dt;
+      m.pose.rot = bank * .42 + sin(beat) * (floating ? .09 : .024);
+      m.pose.sy = 1 + sin(beat) * (glide || floating ? .006 : .019) * min(1, speed / max(1, top));
     }
     // (they give each other room)
     for (const o of out().concat(pair || [])) if (o !== m && o.box && !o.held) { const X = m.x - o.x, Y = m.y - o.y, L = hypot(X, Y) || 1, close = (reach(m) + reach(o)) * 1.12 - L; if (close > 0) { const f = min(1.6, close * 0.03) * dt; m.vx += (X / L) * f; m.vy += (Y / L) * f; } }
@@ -283,14 +347,34 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   function step() {
     if (here.some((m) => m.held || m.act) || pair?.act || pair?.held) return;
     if (--lead <= 0) { const list = out().concat(pair || []).filter((m) => m !== last && m.box && !m.toss && !m.lift && !m.leaving); last = list[floor(random() * list.length)]; if (last) perform(last); else lead = 30; }
+    if (rotation.length) {
+      if (here.length < Math.min(2, rotation.length)) {
+        const incoming = rotation[next++ % rotation.length];
+        enter(incoming);
+        dwell = 1400 + random() * 500;
+      } else if (rotation.length > here.length && --dwell <= 0 && !here.some(m => m.leaving)) {
+        const departing = here[0];
+        if (!departing.held && !departing.toss && !departing.act) {
+          departing.dir = departing.x < A.W / 2 ? -1 : 1;
+          departing.leaving = true;
+        }
+      }
+      return;
+    }
     const who = all.find((m) => m.rare);
     if (--rare <= 0 && who.def !== pair?.def) {
       if (here.includes(who)) { who.leaving = true; rare = 2400 + random() * 1800; } else visit();
     }
   }
+  function enter(m) {
+    fit(m); m.dir = random() < 0.5 ? 1 : -1; m.s = m.dir; m.x = m.dir > 0 ? -m.w * 0.7 : A.W + m.w * 0.7; m.y = A.H * 0.28; m.vx = m.vy = 0; m.to = [A.W * 0.5, A.H * 0.26]; m.leaving = false; here = here.concat(m);
+  }
   function visit() {
-    const m = all.find((o) => o.rare); if (here.includes(m) || pair?.name === m.name) return;
-    rare = 700; fit(m); m.dir = random() < 0.5 ? 1 : -1; m.s = m.dir; m.x = m.dir > 0 ? -m.w * 0.7 : A.W + m.w * 0.7; m.y = A.H * 0.28; m.vx = m.vy = 0; m.to = [A.W * 0.5, A.H * 0.26]; m.leaving = false; here = here.concat(m);
+    if (rotation.length) return;
+    const m = all.find((o) => o.rare);
+    if (here.includes(m) || pair?.name === m.name) return;
+    rare = 700;
+    enter(m);
     sfx("cry", m.cry); say("Oh! " + title(m) + (night ? " came down out of the stars!" : " came up through the clouds!"));
   }
 
