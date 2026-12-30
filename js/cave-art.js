@@ -1,7 +1,7 @@
 // The hidden cave behind the sunken door: its rock, pool and crystals, drawn once onto a sheet of cells the
 // way the two skies are (js/heights.js), and the fusion machine, drawn with shapes like the sunken projects
-import { sheet } from "./heights.js?v=1248";
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1248";
+import { sheet } from "./heights.js?v=1249";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1249";
 import { poly, disc, box, path, blend } from "./wreck-art.js";
 
 const { sin, cos, abs, max, min, round, floor, ceil, hypot, PI } = Math, TAU = PI * 2;
@@ -22,27 +22,29 @@ const MARKS = {
 // they come (across the view), and the island: its middle, how wide and how deep
 export const lie = (W, H) => (W < 760 ? { shore: 0.45, bank: 0.6, reach: 0.15, isle: 0.555, rx: min(0.2, 0.36 * W / H), ry: 0.03 } : { shore: 0.545, bank: 0.645, reach: min(0.29, 0.44 * H / W + 0.02), isle: 0.655, rx: min(0.3, 0.24 * W / H), ry: 0.052 });
 
-// homes: what else is painted on the rock, in pixels (js/cave-homes.js)
-export function caveBack(W, H, homes) {
+// homes: what else is painted on the rock, in pixels (js/cave-homes.js). land: the lie of it, there; its holes: where
+// the roof's open, and how far across
+export function caveBack(W, H, homes, land) {
   const size = W < 520 ? 5 : W < 900 ? 5.5 : W < 1600 ? 6.5 : 7, cw = size * 0.6, ch = round(size * 1.2), cols = ceil(W / cw), rows = ceil(H / ch) * 2, S = sheet(cols, rows, cw, ch), { W: P, set } = S, R = W / H;
-  const Q = (x) => (x / cols - 0.5) * R, at = (q) => (q / R + 0.5) * cols, small = W < 760, { shore: SHORE, bank: BANK, reach, isle: IV, rx: isle, ry: IR } = lie(W, H), bank = reach * R;
-  const hole = small ? 0.13 : 0.2;
+  const Q = (x) => (x / cols - 0.5) * R, at = (q) => (q / R + 0.5) * cols, { shore: SHORE, bank: BANK, reach, isle: IV, rx: isle, ry: IR, holes = [[0, 0.2]] } = land || lie(W, H), bank = reach * R;
+  // (which of the openings q is nearest, how far from its middle, and how wide that one is)
+  const under = (q) => holes.reduce((a, [m, r]) => (abs(q - m) / r < abs(a[0]) / a[1] ? [q - m, r] : a), [q - holes[0][0], holes[0][1]]);
   // the roof, hung with stone, open in the middle where the light comes in
   const teeth = (q, gap, seed) => { const i = floor(q / gap), f = q / gap - i, c = 0.3 + 0.4 * hs(i, seed); return max(0, 1 - abs(f - c) / 0.26) ** 1.5 * (0.35 + 0.65 * hs(i, seed + 1)); };
-  const roof = (q) => { const open = st(hole * 0.72, hole * 1.35, abs(q + 0.012 * sin(q * 30))); return -0.05 + open * (0.12 + 0.05 * vn(q * 4 + 3, 2) + 0.1 * st(0.35, 1.1, abs(q)) + 0.13 * teeth(q, 0.085, 5) + 0.06 * teeth(q + 0.03, 0.031, 9)); };
+  const roof = (q) => { const [o, hole] = under(q), open = st(hole * 0.72, hole * 1.35, abs(o + 0.012 * sin(q * 30))); return -0.05 + open * (0.12 + 0.05 * vn(q * 4 + 3, 2) + 0.1 * st(0.3, 0.62, abs(o)) + 0.13 * teeth(q, 0.085, 5) + 0.06 * teeth(q + 0.03, 0.031, 9)); };
   const side = (v, s) => 0.05 + 0.05 * vn(v * 6, 4 + s) + 0.03 * vn(v * 19, 8 + s) + 0.07 * st(0.3, 0, v) + 0.05 * st(0.4, 0.62, v);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const q = Q(x), v = y / rows, edge = R / 2 - abs(q), s = q < 0 ? 0 : 1;
+    const q = Q(x), v = y / rows, edge = R / 2 - abs(q), s = q < 0 ? 0 : 1, [o, hole] = under(q);
     // the far wall, folded, lit by the shaft and from the water below
-    const shaft = 1 - abs(q) / (hole * 0.62 + v * 0.13), fold = vn(q * 6 + vn(q * 3 + 9, v * 5) * 1.7, v * 2.4) * 0.62 + vn(q * 19 + 5, v * 7) * 0.38;
-    let k = 0.02 + fold * 0.5 + 0.3 * Math.exp(-((q / 0.42) ** 2)) * (1 - v * 0.6) + 0.26 * st(0.3, SHORE, v) - 0.16 * st(0.5, 1.1, abs(q)), w = ramp(WALL, k), g = " ", c;
+    const shaft = 1 - abs(o) / (hole * 0.62 + v * 0.13), fold = vn(q * 6 + vn(q * 3 + 9, v * 5) * 1.7, v * 2.4) * 0.62 + vn(q * 19 + 5, v * 7) * 0.38;
+    let k = 0.02 + fold * 0.5 + (0.1 + hole) * Math.exp(-((o / (0.12 + hole * 1.5)) ** 2)) * (1 - v * 0.6) + 0.26 * st(0.3, SHORE, v) - 0.1 * st(0.4, 0.9, abs(o)), w = ramp(WALL, k), g = " ", c;
     if (hs(x, y) > 0.985) { g = "'"; c = mix(w, [170, 206, 214], 0.3); }
     const r = roof(q);
     if (v < r) { const d = r - v, lip = d < 0.011; w = ramp(WALL, 0.03 + (lip ? 0.3 : 0.16 * st(0.12, 0, d)) + 0.12 * (vn(q * 17, v * 20) - 0.5)); g = lip ? "v" : " "; c = mix(w, [150, 190, 206], 0.3); }
     else if (edge < side(v, s) && v < BANK + 0.04) { const d = side(v, s) - edge; w = ramp(WALL, 0.07 + (d < 0.012 ? 0.22 : 0) + 0.2 * (vn(q * 13, v * 15) - 0.35)); g = d < 0.012 ? (s ? "(" : ")") : " "; c = mix(w, [150, 190, 206], 0.3); }
     if (v > SHORE + 0.008 * vn(q * 9, 3)) {
       // the pool, lit from underneath, brightest round the island
-      const d = (v - SHORE) / (1 - SHORE), far = hypot(q / 0.62, (v - IV) / 0.24), band = vn(q * 7, v * 46) * 0.6 + vn(q * 19 + 4, v * 90) * 0.4, net = abs(vn(q * 11 + v * 9, v * 40) - 0.5);
+      const d = (v - SHORE) / (1 - SHORE), far = min(hypot(q / 0.72, (v - IV) / 0.24), 0.55 + hypot(o / 0.4, (v - IV) / 0.3)), band = vn(q * 7, v * 46) * 0.6 + vn(q * 19 + 4, v * 90) * 0.4, net = abs(vn(q * 11 + v * 9, v * 40) - 0.5);
       k = 0.78 - far * 0.46 + (band - 0.5) * 0.3 - d * 0.1 + (net < 0.028 && far < 1.5 ? 0.15 : 0); w = ramp(POOL, k); g = band > 0.66 ? "~" : band < 0.26 && hs(x, y) > 0.6 ? "-" : " "; c = mix(w, [226, 255, 246], 0.4);
       if (d < 0.03) { w = mix(w, WALL[1], 0.55); g = "_"; }
     }
@@ -51,8 +53,8 @@ export function caveBack(W, H, homes) {
   }
   // the old drawings
   const draw = (art, q, v, big, ink) => art.forEach((row, j) => [...row].forEach((m, i) => { if (m !== "1") return; const x0 = round(at(q)) + (i - (row.length >> 1)) * big, y0 = round(v * rows) + j * big; for (let a = 0; a < big; a++) for (let b = 0; b < big; b++) { const n = (y0 + b) * cols + x0 + a; if (P[n] && hs(x0 + a, y0 + b) > 0.12) P[n] = mix(P[n], ink, 0.62); } }));
-  const big = max(1, round(rows / 118)), out = small ? R * 0.32 : min(0.62, R * 0.32), dv = small ? 0.05 : -0.07;
-  draw(MARKS.face, -out, 0.34 - dv, big, [226, 170, 112]); draw(MARKS.curl, out, 0.33 - dv, big, [226, 170, 112]); draw(MARKS.wave, -out, (small ? 0.475 : 0.5), big, [214, 146, 108]); if (!small) draw(MARKS.wave, out, 0.5, big, [214, 146, 108]);
+  const big = max(1, round(rows / 118)), out = R * 0.082;
+  draw(MARKS.face, -out, SHORE - 0.24, big, [226, 170, 112]); draw(MARKS.curl, out, SHORE - 0.24, big, [226, 170, 112]); for (const s of [-1, 1]) draw(MARKS.wave, s * out, SHORE - 0.12, big, [214, 146, 108]);
   // the island the machine is on, and a bank to each side
   for (let y = floor((IV - 0.07) * rows); y < min(rows, (IV + 0.14) * rows); y++) for (let x = floor(at(-isle - 0.04)); x < at(isle + 0.04); x++) {
     const q = Q(x), v = y / rows, e = isle * (1 + 0.05 * (vn(q * 24, 6) - 0.5)), top = hypot(q / e, (v - IV) / IR), low = IV + IR * Math.sqrt(max(0, 1 - (q / e) ** 2)) + 0.034 + 0.012 * vn(q * 30, 2);
@@ -72,13 +74,13 @@ export function caveBack(W, H, homes) {
   const bunch = (q, v, k, name, seed) => { const pal = GEMS[name]; glow(q, v - 0.05 * k, 0.2 * k, pal[2], 0.42); [[-0.034, 0.09, -0.34], [0.036, 0.08, 0.4], [-0.016, 0.135, -0.12], [0.014, 0.17, 0.1], [0.052, 0.045, 0.62]].forEach(([dq, h, tilt], i) => gem(q + dq * k, v + 0.008 * (i % 2), h * k * (0.8 + 0.4 * hs(i, seed)), 0.013 * k * (0.9 + 0.4 * hs(i, seed + 2)), tilt, pal)); };
   const cap = (q, v, k, c) => { glow(q, v - 0.02 * k, 0.07 * k, c, 0.4); const x0 = at(q), y0 = v * rows, r = 0.017 * k * rows; for (let j = 0; j < r * 1.7; j++) for (let i = -r * 0.24 * S.asp; i <= r * 0.24 * S.asp; i++) set(round(x0 + i), round(y0 - j), [226, 236, 214]); for (let j = 0; j < r; j++) for (let i = -r * S.asp * Math.sqrt(1 - (j / r) ** 2); i <= r * S.asp * Math.sqrt(1 - (j / r) ** 2); i++) set(round(x0 + i), round(y0 - r * 1.5 - j), hs(round(i / 3), round(j / 2)) > 0.8 ? [255, 255, 240] : mix(c, [255, 255, 255], j / r * 0.45), j < 1 ? "_" : " "); };
   const e = R / 2;
-  bunch(-e + 0.1, BANK + 0.005, small ? 0.8 : 1.15, "violet", 3); bunch(e - 0.09, BANK + 0.005, small ? 0.8 : 1.2, "rose", 7);
-  if (!small) { bunch(-e * 0.47, SHORE + 0.012, 0.6, "sea", 11); bunch(e * 0.5, SHORE + 0.012, 0.66, "violet", 15); }
-  bunch(-isle * 0.93, IV + 0.03, small ? 0.4 : 0.5, "sea", 19); bunch(isle * 0.95, IV + 0.028, small ? 0.36 : 0.46, "rose", 23);
+  bunch(-e + 0.1, BANK + 0.005, 1.15, "violet", 3); bunch(e - 0.09, BANK + 0.005, 1.2, "rose", 7);
+  bunch(-e * 0.44, SHORE + 0.012, 0.6, "sea", 11); bunch(e * 0.44, SHORE + 0.012, 0.66, "violet", 15); bunch(-e * 0.29, SHORE + 0.01, 0.4, "rose", 31); bunch(e * 0.27, SHORE + 0.01, 0.44, "sea", 35);
+  bunch(-isle * 0.93, IV + 0.03, 0.5, "sea", 19); bunch(isle * 0.86, IV + 0.024, 0.36, "rose", 23);
   for (const [q, v, k, c] of [[-e + bank * 0.62, BANK + 0.03, 1, [120, 232, 214]], [-e + bank * 0.76, BANK + 0.045, 0.7, [120, 232, 214]], [e - bank * 0.66, BANK + 0.035, 1.05, [255, 190, 120]], [e - bank * 0.52, BANK + 0.05, 0.7, [255, 190, 120]]]) cap(q, v, k, c);
   // vines down from the opening
-  for (let i = 0; i < 11; i++) {
-    const s = i % 2 ? 1 : -1, q0 = s * hole * (0.62 + 0.7 * hs(i, 30)), long = 0.05 + 0.2 * hs(i, 31) ** 1.6;
+  for (const [m, hole] of holes) for (let i = 0; i < 11; i++) {
+    if (m && i > 6) break; const s = i % 2 ? 1 : -1, q0 = m + s * hole * (0.62 + 0.7 * hs(i, 30 + (m && 7))), long = 0.05 + 0.2 * hs(i, 31) ** 1.6;
     for (let j = 0; j < long * rows; j++) { const x = round(at(q0 + 0.007 * sin(j * 0.07 + i))); set(x, j, MOSS[0], "|"); if (hs(j, i) > 0.66) { const d = hs(j, i + 40) > 0.5 ? 1 : -1; for (let a = 0; a < 3; a++) { set(x + d * (a + 1), j + (a >> 1), MOSS[a ? 1 : 2]); if (a) set(x + d * a, j + 1, MOSS[1]); } } }
   }
   // and everybody's homes, laid over it cell by cell

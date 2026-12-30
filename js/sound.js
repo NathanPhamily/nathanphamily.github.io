@@ -182,6 +182,9 @@ const SOUNDS = {
   curtain: () => { hiss(0, 0.4, 500, 2600, 0.24, "bandpass"); [523, 659, 784, 659, 1046].forEach((f, i) => tone(f, 0.34 + i * 0.1, i === 4 ? 0.4 : 0.1, { vol: 0.2 })); tone(1318, 0.74, 0.4, { type: "triangle", vol: 0.2 }); },
   rise: () => { hiss(0, 0.4, 420, 3600, 0.4); hiss(0.2, 0.5, 2800, 300, 0.24); tone(294, 0.12, 0.5, { type: "triangle", vol: 0.32, to: 1175 }); tone(1568, 0.66, 0.24, { type: "triangle", vol: 0.24 }); },
   sink: () => { tone(1175, 0, 0.4, { type: "triangle", vol: 0.24, to: 294 }); hiss(0.36, 0.5, 3400, 260, 0.4); },
+  // (up through every colour in the sky: the wind rising, a note for each, and the stars going by)
+  climb: () => { hiss(0, 2.4, 260, 5200, 0.3, "bandpass"); [262, 330, 392, 523, 587, 784, 988, 1175].forEach((f, i) => tone(f, 0.2 + i * 0.27, 0.8, { type: "sine", vol: 0.2 })); for (let i = 0; i < 9; i++) tone(1760 + (i * 523) % 1300, 1.7 + i * 0.12, 0.16, { type: "triangle", vol: 0.1 }); hiss(2.35, 0.6, 3800, 300, 0.24, "bandpass"); },
+  plunge: () => { hiss(0, 2.1, 5200, 280, 0.32, "bandpass"); [1175, 988, 784, 587, 523, 392, 330].forEach((f, i) => tone(f, 0.12 + i * 0.25, 0.7, { type: "sine", vol: 0.18 })); hiss(1.95, 0.5, 320, 1700, 0.26, "bandpass"); },
   glide: () => { hiss(0, 1.1, 300, 2200, 0.24, "bandpass"); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.16 + i * 0.16, 0.7, { type: "sine", vol: 0.2 })); hiss(1.0, 0.12, 1400, 300, 0.3); },
   screen: () => { tone(70, 0, 0.12, { type: "triangle", vol: 0.5 }); tone(2200, 0.05, 0.3, { type: "sine", vol: 0.1, to: 3400 }); hiss(0.04, 0.18, 6000, 2400, 0.14, "highpass"); },
   screenoff: () => { tone(2600, 0, 0.2, { type: "sine", vol: 0.12, to: 200 }); tone(70, 0.16, 0.1, { type: "triangle", vol: 0.4 }); },

@@ -95,6 +95,7 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .heights.on { visibility: visible; }
 .heights > * { position: absolute; left: 0; top: 0; }
 .heights__scene { width: 100%; height: 100%; visibility: hidden; will-change: transform; }
+.heights__strip, .heights__rush { image-rendering: pixelated; will-change: transform; }
 .heights__layer { position: absolute; inset: 0; transform: translate3d(calc(var(--lagx, 0px) * var(--d, 0)), calc(var(--lag, 0px) * var(--d, 0)), 0); }
 .heights__was, .falling { position: absolute; inset: 0; }
 .falling { overflow: hidden; pointer-events: none; }
@@ -110,6 +111,9 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .heights__cast { width: 100%; height: 100%; }
 .heights__hits { inset: 0; pointer-events: auto; }
 .heights__pad { position: absolute; inset: 0; }
+.heights__play { image-rendering: pixelated; transition: opacity 0.5s; transform-origin: 50% 80%; }
+.heights__key { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 12px; background: none; pointer-events: none; }
+.heights__key:focus-visible { outline: 3px solid #ffd45e; outline-offset: 4px; }
 :root[data-high="sky"] .hero { touch-action: pinch-zoom; }
 
 /* The small board on each post, for up and down */

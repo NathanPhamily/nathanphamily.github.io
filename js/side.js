@@ -109,7 +109,7 @@ const riseP = plank("side--rise", "Sky", "Fly up to the sky above the pond", "cl
 const toStars = sign("side--stars", "Stars", "Fly right, to the sky above the mountains", "star", true, HAZE), toClouds = sign("side--clouds", "Clouds", "Fly left, to the sky above the pond", "cloud", false, MIST);
 const downP = plank("side--down side--downp", "Pond", "Go back down to the pond", "lily", "down", 44), downV = plank("side--down side--downv", "Valley", "Go back down to the mountains", "peaks", "down", 52);
 const above = { day: [toStars, downP], night: [toClouds, downV] }, skyIntro = {};
-for (const [k, title, text] of [["day", "Cloudtop", "Click a Pokémon to see its moves, pick one up, or poke a cloud. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."], ["night", "Starlight Summit", "Click a Pokémon to see its moves, or click the sky to send a star falling. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."]]) {
+for (const [k, title, text] of [["day", "Cloudtop", "Click a Pokémon to see its moves, or rub the small cloud into a new shape. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."], ["night", "Starlight Summit", "Click a Pokémon to see its moves, or join up the big stars to find who's hiding there. <span class=by-key>Press ↓</span><span class=by-hand>Swipe up</span> to ride back down."]]) {
   const box = skyIntro[k] = el("section", "vale__intro sky__intro sky__intro--" + k, { innerHTML: `<h2>${title}</h2><p>${text}</p>` });
   foldable(box, title + " box", "fold-" + k, { later: 7 }); above[k].push(box);
 }

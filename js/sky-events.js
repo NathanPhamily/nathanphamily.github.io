@@ -4,7 +4,8 @@
 import { WOOPER } from "./cast.js";
 import { FLYERS } from "./flyers.js";
 import { sheet, cloud } from "./heights.js";
-import { mix, hs, vn } from "./flora.js?v=1248";
+import { SHAPES, puffed } from "./puffs.js";
+import { mix, hs, vn } from "./flora.js?v=1249";
 import { sfx } from "./sound.js";
 
 const { sin, cos, abs, min, max, PI, random, floor, ceil, round, hypot, atan2 } = Math, TAU = PI * 2;
@@ -160,7 +161,7 @@ export function createSkyEvents(sky, flock, A, fx, say) {
       };
     },
     shape: () => {
-      const name = random() < 0.6 ? "WOOPER" : "WAILMER", c = puffed(name), secs = 32, y = A.H * 0.15; sky.pass(c, y, secs);
+      const name = random() < 0.6 ? "WOOPER" : "WAILMER", c = puffed(sky, 2 * round(A.H * (sky.slim ? 0.2 : 0.29) / sky.cell[1]), SHAPES[name]), secs = 32, y = A.H * 0.15; sky.pass(c, y, secs);
       return { long: secs * 12, line: `That cloud looks just like ${name}!`, open: sky.air.cover > 0.8 ? 0.7 : sky.air.cover > 0.2 ? 0.45 : 0 };
     },
     shafts: () => ({ long: 200, line: "The sun came through a gap in the clouds.", open: 0.7, light: (put, e, p) => beams(put, e, stay(p, 0.16, 0.8), e.n), go(p) { if (random() < 0.3 && p > 0.15 && p < 0.8) fx.add({ x: A.W * (0.25 + random() * 0.6), y: A.H * (0.25 + random() * 0.4), vy: 0.25, sway: random() * 6, ch: random() < 0.4 ? "+" : ".", c: "#fff3b0", size: 11, life: 26 }); } }),
@@ -333,29 +334,10 @@ export function createSkyEvents(sky, flock, A, fx, say) {
     def.draw(g, { t: 0, ph: 0.6, amp: 1, flap: 0.5, beat: 0, fly: 1, fold: 0, visible: 1, mood: "idle", phase: 0, wind: 0, swing: 0, look: 0, effort: 0 });
     const D = g.getImageData(0, 0, w, tall).data; return { w, h: tall, on: Uint8Array.from({ length: w * tall }, (_, i) => (D[i * 4 + 3] > 110 ? 1 : 0)) };
   }
-  // Somebody, as a cloud: a heap for each part of them, back to front, lit like the rest of the clouds.
-  // [across, down, how big] in heights of the whole thing, then the eyes and a smile
-  const SHAPES = {
-    WOOPER: { wide: 1.6, heaps: [[-0.42, -0.24, 0.07], [0.42, -0.24, 0.07], [-0.55, -0.4, 0.085], [0.55, -0.4, 0.085], [-0.64, -0.22, 0.09], [0.64, -0.22, 0.09], [-0.55, -0.04, 0.085], [0.55, -0.04, 0.085], [0.52, 0.12, 0.085], [0.43, 0.24, 0.1], [0.29, 0.31, 0.11], [-0.13, 0.43, 0.09], [0.13, 0.43, 0.09], [0, 0.24, 0.2], [-0.15, -0.16, 0.25], [0.15, -0.16, 0.25], [0, -0.19, 0.29]], eyes: [[-0.17, -0.2], [0.17, -0.2]], smile: [0, -0.13, 0.1] },
-    WAILMER: { wide: 1.9, heaps: [[0.52, 0.02, 0.13], [0.68, -0.1, 0.11], [0.8, -0.24, 0.12], [0.62, -0.28, 0.1], [-0.12, -0.42, 0.06], [-0.24, -0.46, 0.055], [0, -0.46, 0.055], [-0.3, 0.38, 0.1], [0.18, 0.4, 0.1], [0.24, 0.06, 0.32], [-0.36, 0.07, 0.3], [-0.06, 0.04, 0.38]], eyes: [[-0.46, 0], [-0.02, 0]], smile: [-0.24, 0.02, 0.13] },
-  };
-  function puffed(name) {
-    const { wide, heaps, eyes, smile } = SHAPES[name], [cw, ch] = sky.cell, tall = 2 * round(A.H * (sky.slim ? 0.2 : 0.29) / ch), asp = ch / 2 / cw, cols = ceil(tall * wide * asp), rows = 2 * ceil(tall * 0.56), S = sheet(cols, rows, cw, ch), pal = sky.pal, own = new Int8Array(cols * rows).fill(-1), near = 1.5 / tall;
-    const lumps = heaps.map(([a, b, r], i) => Array.from({ length: r > 0.15 ? 13 : 7 }, (_, k) => { const q = (k + hs(k, i)) / (r > 0.15 ? 13 : 7) * TAU; return [a + cos(q) * r * 0.86, b + sin(q) * r * 0.86, r * (0.2 + 0.16 * hs(i, k))]; }));
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const p = (x - cols / 2) / asp / tall, q = (y - rows / 2) / tall; for (let i = heaps.length; i--;) { const [a, b, r] = heaps[i]; if (hypot(p - a, q - b) > r * 1.3) continue; if (hypot(p - a, q - b) < r * 0.94 || lumps[i].some(([c, d, e]) => hypot(p - c, q - d) < e)) { own[y * cols + x] = i; break; } } }
-    const at = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? -1 : own[y * cols + x]);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const i = at(x, y); if (i < 0) continue; const p = (x - cols / 2) / asp / tall, q = (y - rows / 2) / tall, [a, b, r] = heaps[i], k = max(0, min(3, round(4.0 - hypot((p - a) / r * 0.9 + 0.36, (q - b) / r + 0.5) * 1.62)));
-      const eye = eyes.some(([c, d]) => hypot(p - c, (q - d) * 0.8) < 0.036), grin = q > smile[1] && abs(hypot(p - smile[0], q - smile[1]) - smile[2]) < near && abs(p - smile[0]) < smile[2] * 0.86, l = at(x - 1, y), up = at(x, y - 1), edge = l < 0 || up < 0 || at(x + 1, y) < 0 || at(x, y + 1) < 0, w = eye || grin ? mix(pal[0], sky.ink, 0.62) : (l >= 0 && l !== i) || (up >= 0 && up !== i) ? pal[max(0, k - 1)] : pal[k];
-      S.set(x, y, w, eye || grin || !edge ? " " : l < 0 ? "(" : up < 0 ? "~" : at(x + 1, y) < 0 ? ")" : "_", mix(w, sky.ink, 0.45));
-    }
-    return S.paint();
-  }
-
   /* ---------- One at a time ---------- */
   // (nobody stands about in front of it: whoever's there moves off to one side)
-  function aside([u, v, r], dt) {
-    const X = sky.X(u), Y = v * A.H, R = r * A.H;
+  function aside([u, v, r], dt, X = sky.X(u)) {
+    const Y = v * A.H, R = r * A.H;
     for (const m of everyone().concat(flock.pair || [])) {
       if (m.kind === "sit" || m.act || m.held || m.toss || m.perch || m.guided) continue; const far = (x, y) => hypot(x - X, y - Y) - R - max(m.w, m.h) * 0.4;
       if (m.to && far(...m.to) < 0) { m.to = null; m.rest = 20; } if (far(m.x, m.y) > 0) continue;
@@ -369,7 +351,7 @@ export function createSkyEvents(sky, flock, A, fx, say) {
   }
   function end() { if (!on) return; on.e.off?.(); on = null; sky.scene = null; sky.dim(0); sky.part(0); wait = asked ? 40 : 900 + random() * 600; }
   return {
-    begin, end, names: () => ALL[sky.air.kind] || ALL.clear, all: () => Object.keys(E),
+    begin, end, aside, names: () => ALL[sky.air.kind] || ALL.clear, all: () => Object.keys(E),
     get on() { return on?.name; },
     advance(dt, now) {
       t = now; if (!on) return; const e = on.e, p = (on.n += dt) / e.long; if (p >= 1) return end();

@@ -4,7 +4,7 @@ import { WOOPER, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { countUp } from "./count.js";
 import { sfx } from "./sound.js";
-import { onStage } from "./bits.js?v=1248";
+import { onStage } from "./bits.js?v=1249";
 
 const card = document.querySelector("[data-card]"), opener = document.querySelector("[data-card-open]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");

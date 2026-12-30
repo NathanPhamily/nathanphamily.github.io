@@ -2,13 +2,17 @@
 .cave { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0d112a; color: #eefaff; font-family: var(--mono); --x: 50%; --y: 50%; }
 .cave::backdrop { background: transparent; }
 :where(.cave button, .cave a) { font: inherit; }
-.cave__back, .cave__stage { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 58%; }
+.cave__back, .cave__stage { position: absolute; inset: 0; overflow: clip; transform-origin: 50% 58%; }
 .cave__back canvas { display: block; image-rendering: pixelated; }
-.cave__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
+.cave__stage > canvas { position: absolute; left: 0; top: 0; height: 100%; touch-action: none; }
+/* The room's wider than the view, and slides under it (js/cave.js, `aim`) */
+.cave__room { position: absolute; inset: 0 auto 0 0; will-change: transform; }
+.cave__spots, .cave__stage > canvas { will-change: transform; }
+.cave__stage.is-sliding, .cave__stage.is-sliding * { cursor: grabbing !important; }
 .cave__back .cave__live { position: absolute; left: 0; top: 0; }
 /* Things in the room that do something: nothing over them but a name, when pointed at */
 .cave__spots { position: absolute; inset: 0; pointer-events: none; }
-.cave__spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: #eefaff; pointer-events: auto; cursor: pointer; }
+.cave__spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: #eefaff; pointer-events: auto; cursor: pointer; touch-action: none; }
 .cave__spot::after { content: attr(aria-label); position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0.25rem 0.55rem; font-size: 0.76rem; font-weight: 700; white-space: nowrap; background: #0b1b2fee; border-radius: 5px; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 .cave__spot:focus-visible::after { opacity: 1; }
 @media (hover: hover) { .cave__spot:hover::after { opacity: 1; transition: opacity 0.15s 0.12s; } .is-feeding .cave__spot:hover::after { opacity: 0; } }
@@ -21,10 +25,30 @@
 @keyframes cave-fly { from { scale: 1.7; } to { scale: 1; } }
 @keyframes cave-ui { from { opacity: 0; } to { opacity: 1; } }
 
-.cave__top { position: absolute; left: max(0.8rem, env(safe-area-inset-left)); top: max(0.7rem, env(safe-area-inset-top)); max-width: calc(100vw - 1.6rem); display: flex; align-items: stretch; gap: 0.5rem; pointer-events: none; }
+.cave__top { position: absolute; left: max(0.8rem, env(safe-area-inset-left)); top: max(0.7rem, env(safe-area-inset-top)); right: max(0.8rem, env(safe-area-inset-right)); display: flex; align-items: stretch; gap: 0.5rem; pointer-events: none; }
 .cave__sign { display: flex; align-items: center; gap: 0.8rem; padding: 0 0.9rem; background: #0b1b2ff2; border-radius: 7px; corner-shape: notch; }
 .cave h2 { margin: 0; font: 400 1.25rem/1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; color: #fff; }
 .cave__sign p { margin: 0; font-size: 0.82rem; line-height: 1.3; color: #cfeef0; text-wrap: pretty; }
+/* A small picture of the whole room: the frame on it is what you're looking at */
+.cave__map { position: relative; flex: none; margin-left: auto; height: 44px; width: calc(44px * var(--wide, 4)); pointer-events: auto; border-radius: 6px; corner-shape: notch; overflow: clip; outline: 3px solid #0b1b2ff2; background: #0b1b2f; }
+.cave__map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cave__map input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; cursor: ew-resize; }
+.cave__map input::-webkit-slider-thumb { appearance: none; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid #ffd45e; border-radius: 5px; background: #ffffff1f; box-shadow: 0 0 0 40rem #060d1c8c; }
+.cave__map input::-moz-range-thumb { box-sizing: border-box; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid #ffd45e; border-radius: 5px; background: #ffffff1f; }
+.cave__map:focus-within:has(:focus-visible) { outline-color: #ffd45e; } .cave .cave__map input:focus { outline: none; }
+
+/* A machine from the arcade, to play */
+.cave__game { position: absolute; left: max(0.8rem, calc(50% - 27rem)); bottom: max(0.8rem, env(safe-area-inset-bottom)); width: min(31rem, 100vw - 1.6rem, (100dvh - 11.5rem) * 1.6); box-sizing: border-box; padding: 0.7rem; background: #0b1b2f; border-radius: 10px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink, #f59ac4); animation: cave-game 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes cave-game { from { opacity: 0; scale: 0.94; } }
+.cave__game[data-game="1"] { --ink: #7fb0ff; }
+.cave:has(.cave__game) .cave__dock { visibility: hidden; } .cave:has(.cave__game) .cave__spot::after { display: none; }
+.cave__game header { display: flex; align-items: center; gap: 0.8rem; padding: 0 3rem 0.4rem 0.3rem; } .cave__game h3 { flex: 1; margin: 0; font: 400 1.25rem/1.2 var(--serif-display); color: #fff; }
+.cave__game p { margin: 0; } .cave__game header p { font-size: 1.15rem; font-weight: 800; color: #ffd45e; } .cave__game small { margin-left: 0.5rem; font-size: 0.76rem; font-weight: 700; color: #cfe6f2; }
+.cave__game .cave__x { top: 0.3rem; right: 0.3rem; translate: none; }
+.cave__screen { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: clip; background: #0c2038; cursor: pointer; touch-action: none; } .cave__screen canvas { display: block; width: 100%; image-rendering: pixelated; }
+.cave__who-plays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-top: 0.5rem; } .cave__who-plays button { min-height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px; corner-shape: notch; background: #1b3150; cursor: pointer; } .cave__who-plays button[aria-pressed="true"] { background: #eefaff; } .cave__who-plays canvas { image-rendering: pixelated; }
+.cave__how { padding-top: 0.45rem; font-size: 0.78rem; text-align: center; color: #cfe6f2; }
+
 .cave__out, .cave__pick, .cave__pull, .cave__modes button { position: relative; min-height: 44px; border: 0; border-radius: 6px; corner-shape: notch; cursor: pointer; pointer-events: auto; overflow: clip; isolation: isolate; transition: translate 0.12s; }
 .cave__out { flex: none; padding: 0 1rem; color: #eafcff; background: #0b4a72; font-weight: 700; font-size: 0.86rem; box-shadow: inset 0 2px 0 #7fdcec, inset 0 -4px 0 #06304f; }
 .cave :is(.cave__out, .cave__pick, .cave__pull, .cave__modes button):active { translate: 0 3px; transition-duration: 40ms; }
@@ -74,7 +98,7 @@
   .cave__card { flex-wrap: wrap; align-content: center; gap: 0.35rem 1.4rem; } .cave__about { order: 3; flex: 1 0 100%; } .cave__mix { display: none; }
 }
 @media (max-width: 640px) {
-  .cave__top { flex-direction: column; gap: 0.4rem; right: 0.8rem; } .cave__out { align-self: start; } .cave__sign { padding: 0.45rem 0.8rem; min-height: 1.4rem; } .cave h2 { display: none; }
+  .cave__top { flex-wrap: wrap; gap: 0.4rem; } .cave__out { padding: 0 0.7rem; font-size: 0.8rem; } .cave__sign { order: 3; box-sizing: border-box; max-width: 100%; padding: 0.45rem 0.8rem; min-height: 1.4rem; } .cave h2 { display: none; }
   .cave__modes { gap: 0.2rem; flex: 1.5; } .cave__modes button { padding: 0 0.3rem; font-size: 0.8rem; } .cave__pull { font-size: 0.78rem; padding: 0 0.2rem; }
   .cave__picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; } .cave__pick { font-size: 0.7rem; gap: 0.2rem; padding: 0 0.15rem; }
   .cave__card { padding: 0.5rem 0.9rem; font-size: 0.76rem; gap: 0.3rem 1rem; align-content: center; } .cave__x { top: 0.2rem; translate: none; } .cave__who { flex: 1 0 100%; } .cave__card a { max-width: none; order: 4; } .cave__card dl { gap: 1rem; } .cave__card dt { display: none; }

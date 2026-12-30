@@ -101,8 +101,8 @@ export function createFx(most = 460) {
     },
     // Everything there is, painted in with the Pokémon on the grid A
     draw(A) {
-      const g = A.brush, T = 72, spots = new Set();
-      const reached = (x0, y0, x1, y1) => { for (let y = max(0, floor(y0 / T)); y * T < min(A.H, y1); y++) for (let x = max(0, floor(x0 / T)); x * T < min(A.W, x1); x++) spots.add(y * 512 + x); };
+      const g = A.brush, T = 72, spots = new Set(), pan = A.pan || 0;
+      const reached = (x0, y0, x1, y1) => { x0 -= pan; x1 -= pan; for (let y = max(0, floor(y0 / T)); y * T < min(A.H, y1); y++) for (let x = max(0, floor(x0 / T)); x * T < min(A.W, x1); x++) spots.add(y * 512 + x); };
       const one = (p, back) => {
         const k = p.n / p.life, a = min(1, (p.a ?? 1) * (p.life < 1 || p.band || p.sweep || p.jet ? 1 : k > 0.6 ? (1 - k) / 0.4 : 1));
         if (!(a > 0.03)) return;
@@ -161,7 +161,7 @@ export function createFx(most = 460) {
       g.globalCompositeOperation = "source-over"; for (const p of list) if (!p.back) one(p, false);
       g.restore();
       // where the paint went, in runs along each row
-      for (const q of [...spots].sort((a, b) => a - b)) { if (spots.has(q - 1) && q % 512) continue; let e = q; while (spots.has(e + 1)) e++; const x = q % 512, y = floor(q / 512); A.reached(x * T, y * T, (e % 512 + 1) * T, (y + 1) * T); }
+      for (const q of [...spots].sort((a, b) => a - b)) { if (spots.has(q - 1) && q % 512) continue; let e = q; while (spots.has(e + 1)) e++; const x = q % 512, y = floor(q / 512); A.reached(pan + x * T, y * T, pan + (e % 512 + 1) * T, (y + 1) * T); }
       // (what's set for one frame goes once it's drawn)
       list = list.filter((p) => p.life > 0.5);
     },

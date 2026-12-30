@@ -20,7 +20,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // onto the canvas in one go; without WebGL they're written out as text, below
   const sheet = opts.gl ? document.createElement("canvas") : null, gl = sheet && glGrid(sheet);
   let paletteNum = [], reach = []; // (reach: the patches of painted pixels anyone could be in, this frame)
-  const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0 };
+  const G = { INK, W: 0, H: 0, cols: 0, rows: 0, cw: 0, ch: 0, pan: 0 }; // (pan: how far along a wider scene the view is, set before `clear`)
 
   // The Pokémon can have a finer sheet of their own (opts.cast: its letters' size), laid under this one's characters
   const cast = opts.cast ? createGrid(document.createElement("canvas"), inkNames, { gl: true, fine: true, fontSize: opts.cast }) : null;
@@ -68,7 +68,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
     reach = [];
     pg.setTransform(1, 0, 0, 1, 0, 0);
     pg.clearRect(0, 0, paint.width, paint.height);
-    pg.setTransform(SX / G.cw, 0, 0, SY / G.ch, 0, 0);
+    pg.setTransform(SX / G.cw, 0, 0, SY / G.ch, -G.pan * SX / G.cw, 0);
   };
 
   G.put = (x, y, c, ink) => {
@@ -136,7 +136,7 @@ export function createGrid(canvas, inkNames, opts = {}) {
   // Paint of any other kind goes in with the puppets, and is read into characters along with them:
   // `reached` says where it was put (in the grid's own pixels)
   G.brush = pg;
-  G.reached = (x0, y0, x1, y1) => { reach.push([x0 / G.cw * SX, y0 / G.ch * SY, x1 / G.cw * SX, y1 / G.ch * SY]); };
+  G.reached = (x0, y0, x1, y1) => { reach.push([(x0 - G.pan) / G.cw * SX, y0 / G.ch * SY, (x1 - G.pan) / G.cw * SX, y1 / G.ch * SY]); };
 
   // Noting where a puppet about to be painted reaches: its art and margin, as pg has it turned
   function cover(def, more) {

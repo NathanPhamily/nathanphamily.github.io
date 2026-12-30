@@ -93,15 +93,18 @@ export function createFlock(sky, A, fx, say, extra = {}) {
       m.lw = A.W; m.lh = A.H;
     }
     // (nobody starts out on top of anybody)
-    if (!placed) for (let n = 0; n < 60; n++) for (const m of here) if (m.kind !== "sit" && (behind(m.x, m.y, m) || here.some((o) => o !== m && near(m, o, 1.25)))) { const [a, b, c, d] = zone(m); m.x = a + random() * (b - a); m.y = c + random() * (d - c); }
+    if (!placed) for (let n = 0; n < 60; n++) for (const m of here) if (m.kind !== "sit" && (off(m.x, m.y, m) || here.some((o) => o !== m && near(m, o, 1.25)))) { const [a, b, c, d] = zone(m); m.x = a + random() * (b - a); m.y = c + random() * (d - c); }
     placed = true;
   }
   // (never two of the same: whoever's carrying WOOPER isn't also out by itself)
-  const twin = (m) => m !== pair && m.kind !== "sit" && !!pair && pair.def === m.def, out = () => here.filter((m) => !twin(m));
+  const twin = (m) => m !== pair && !!pair && pair.def === m.def, out = () => here.filter((m) => !twin(m));
   // The name of the place, up in the corner: nobody flies about behind it
   let sign2 = null, looked = -99;
-  const board = () => { if (t - looked > 24 || t < looked) { looked = t; sign2 = extra.board?.() || null; } return sign2; };
-  const behind = (x, y, m, B = board()) => !!B && x + m.w * 0.45 > B[0] && x - m.w * 0.45 < B[0] + B[2] && y + m.h * 0.45 > B[1] && y - m.h * 0.45 < B[1] + B[3];
+  const board = () => { if (t - looked > 24 || t < looked || !sign2) { looked = t; sign2 = extra.board?.() || null; } return sign2; };
+  const behind = (x, y, m, B = board()) => !!B && x + wide(m) * 0.48 > B[0] && x - wide(m) * 0.48 < B[0] + B[2] && y + m.h * 0.45 > B[1] && y - m.h * 0.45 < B[1] + B[3];
+  // (nor in front of what there is to play with up there, js/sky-play.js)
+  let keep = null, due = null;
+  const over = (x, y, m, g = 1) => !!keep && abs(x - keep[0]) < (keep[2] + wide(m) * 0.9) / 2 * g && abs(y - keep[1]) < (keep[3] + m.h * 0.95) / 2 * g, off = (x, y, m) => behind(x, y, m) || over(x, y, m);
   const near = (m, o, k = 1) => hypot(m.x - o.x, m.y - o.y) < (reach(m) + reach(o)) * k;
 
   /* ---------- What each of them does ---------- */
@@ -269,20 +272,25 @@ export function createFlock(sky, A, fx, say, extra = {}) {
         // (somewhere it can get to without going through anybody)
         for (let i = 0; i < 24 && !m.to; i++) {
           const x = x0 + random() * (x1 - x0), y = y0 + random() * max(1, y1 - y0), L = hypot(x - m.x, y - m.y); if (L < m.w * (i < 12 ? 1.1 : 0.4) && x1 - x0 > m.w) continue;
-          if ([0.25, 0.5, 0.75, 1].some((k) => behind(m.x + (x - m.x) * k, m.y + (y - m.y) * k, m))) continue;
-          if (out().concat(pair || []).every((o) => { if (o === m || !o.box) return true; const k = clamp(((o.x - m.x) * (x - m.x) + (o.y - m.y) * (y - m.y)) / (L * L || 1), 0, 1); return hypot(m.x + (x - m.x) * k - o.x, m.y + (y - m.y) * k - o.y) > (reach(m) + reach(o)) * 1.05; })
+          if ([0.25, 0.5, 0.75, 1].some((k) => off(m.x + (x - m.x) * k, m.y + (y - m.y) * k, m) && !(k < 0.4 && over(m.x, m.y, m)))) continue;
+          if (out().concat(pair || due || []).every((o) => { if (o === m || !o.box) return true; const k = clamp(((o.x - m.x) * (x - m.x) + (o.y - m.y) * (y - m.y)) / (L * L || 1), 0, 1); return hypot(m.x + (x - m.x) * k - o.x, m.y + (y - m.y) * k - o.y) > (reach(m) + reach(o)) * 1.05; })
             // (nor across the way of anybody who's on their own way somewhere)
-            && out().concat(pair || []).every((o) => o === m || !o.to || [0.25, 0.5, 0.75, 1].every((k) => hypot(m.x + (x - m.x) * k - o.x - (o.to[0] - o.x) * k, m.y + (y - m.y) * k - o.y - (o.to[1] - o.y) * k) > (reach(m) + reach(o)) * 1.1))) m.to = [x, y];
+            && out().concat(pair || due || []).every((o) => o === m || !o.to || [0.25, 0.5, 0.75, 1].every((k) => hypot(m.x + (x - m.x) * k - o.x - (o.to[0] - o.x) * k, m.y + (y - m.y) * k - o.y - (o.to[1] - o.y) * k) > (reach(m) + reach(o)) * 1.1))) m.to = [x, y];
         }
         if (!m.to) m.rest = 12;
       }
       const dx = m.to ? m.to[0] - m.x : 0, dy = m.to ? m.to[1] - m.y : sin(t * 0.07 + m.t0) * 2, L = hypot(dx, dy) || 1, go = m.to ? top * min(1, L / (m.w * 0.9) + 0.25) : 0.2;
       m.vx += ((dx / L) * go - m.vx) * 0.07 * dt; m.vy += ((dy / L) * go * 0.8 - m.vy) * 0.07 * dt;
     }
+    // (out of the way of it, by whichever side's nearer that there's room on)
+    if (!m.leaving && over(m.x, m.y, m, 1.06)) {
+      const [kx, ky, kw, kh] = keep, ww = wide(m), ways = [[-1, 0, kx - kw / 2 - ww / 2 > -ww * 0.1, m.x - kx + (kw + ww) / 2], [1, 0, kx + kw / 2 + ww / 2 < A.W + ww * 0.1, kx + (kw + ww) / 2 - m.x], [0, -1, ky - kh / 2 - m.h > 60, m.y - ky + (kh + m.h) / 2], [0, 1, ky + kh / 2 + m.h < A.H * 0.94, ky + (kh + m.h) / 2 - m.y]].filter((w) => w[2] && !behind(w[0] ? kx + w[0] * (kw + ww) / 2 : m.x, w[1] ? ky + w[1] * (kh + m.h) / 2 : m.y, m)).sort((a, b) => a[3] - b[3])[0];
+      if (ways) { m.vx += ways[0] * 0.0016 * A.H * dt; m.vy += ways[1] * 0.0014 * A.H * dt; } if (m.to && over(...m.to, m)) m.to = null;
+    }
     // (and out from behind the sign, if it's opened over them)
     const B = !m.leaving && m.kind !== "drift" && board(); if (B && behind(m.x, m.y, m, B)) { m.vy += 0.5 * dt; m.vx += 0.3 * dt; if (m.to && behind(...m.to, m, B)) m.to = null; }
     // (they give each other room)
-    for (const o of out().concat(pair || [])) if (o !== m && !m.leaving && o.box && !o.held) { const [ox, oy] = o.act ? middle(o) : [o.x, o.y], X = m.x - ox, Y = m.y - oy, L = hypot(X, Y) || 1, close = (reach(m) + reach(o)) * 1.12 - L; if (close > 0) { const f = min(2.6, close * 0.05) * dt; m.vx += (X / L) * f; m.vy += (Y / L) * f; } }
+    for (const o of out().concat(pair || due || [])) if (o !== m && !m.leaving && o.box && !o.held) { const [ox, oy] = o.act ? middle(o) : [o.x, o.y], X = m.x - ox, Y = m.y - oy, L = hypot(X, Y) || 1, close = (reach(m) + reach(o)) * 1.12 - L; if (close > 0) { const f = min(2.6, close * 0.05) * dt; m.vx += (X / L) * f; m.vy += (Y / L) * f; } }
     m.x += m.vx * dt; m.y += m.vy * dt;
     if (!m.leaving && m.kind !== "drift") { m.x = clamp(m.x, min(x0, m.x + 1.2 * dt), max(x1, m.x - 1.2 * dt)); }
     if (abs(m.vx) > top * 0.16 && !m.turning) m.dir = sign(m.vx);
@@ -291,7 +299,7 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   function settle(m) {
     for (let i = 0; i < 8; i++) {
       const isle = floor(random() * sky.islands.length), I = sky.islands[isle], u = 0.3 + random() * 0.4, x = night ? A.W * (0.12 + random() * 0.76) : I.x + I.w * u, y = foot(m, x, isle);
-      if (y == null || y > A.H * 0.86 || behind(x, y, m) || out().concat(pair || []).some((o) => o !== m && hypot(o.x - x, o.y - y) < reach(m) + reach(o) * 1.3)) continue;
+      if (y == null || y > A.H * 0.86 || off(x, y, m) || out().concat(pair || due || []).some((o) => o !== m && hypot(o.x - x, o.y - y) < reach(m) + reach(o) * 1.3)) continue;
       // (nowhere too steep to stand)
       if (abs((foot(m, x - m.w * 0.22, isle) ?? 1e4) - (foot(m, x + m.w * 0.22, isle) ?? 1e4)) > m.h * 0.22) continue;
       m.perch = { x, isle, n: 0, stay: 130 + random() * 220 }; return;
@@ -433,27 +441,35 @@ export function createFlock(sky, A, fx, say, extra = {}) {
   }
 
   // Where WOOPER and whoever it's on come in to; and everybody else out of the way of there, before they do
-  const spot = () => ({ x: A.W * (sky.slim ? 0.5 : night ? 0.71 : 0.6), y: A.H * (sky.slim ? (night ? 0.36 : 0.42) : night ? 0.4 : 0.5) });
+  const SPOTS = () => (sky.slim ? (night ? [[0.5, 0.36], [0.28, 0.32], [0.74, 0.32], [0.26, 0.6], [0.74, 0.6]] : [[0.4, 0.62], [0.5, 0.68]]) : night ? [[0.71, 0.4], [0.62, 0.34], [0.8, 0.5], [0.42, 0.42]] : [[0.6, 0.5], [0.68, 0.56], [0.42, 0.5]]);
+  const spot = () => { const some = SPOTS().map(([x, y]) => ({ x: A.W * x, y: A.H * y })), r = A.H * 0.085; if (!keep) return some[0]; const room = (p) => max(abs(p.x - keep[0]) - keep[2] / 2, abs(p.y - keep[1]) - keep[3] / 2) - r; return some.find((p) => room(p) > 0) || some.sort((a, b) => room(b) - room(a))[0]; };
   function clear(p) {
     const s = { ...spot(), w: p.w, h: p.h }, movers = here.filter((m) => m.kind !== "sit" && !m.held);
+    // (and it stays free until they're there)
+    due = pair ? null : { ...s, box: true, to: null };
     for (const m of movers) {
-      const far = (x, y) => min(hypot(x - s.x, y - s.y) / (reach(m) + max(s.w, s.h) * 0.6), ...here.filter((o) => o !== m).map((o) => hypot(x - o.x, y - o.y) / (reach(m) + reach(o)))), [a, b, c, d] = zone(m); let best = far(m.x, m.y);
-      for (let i = 0; i < 40 && best < 1.3; i++) { const x = a + random() * (b - a), y = c + random() * (d - c), k = far(x, y); if (k > best) { best = k; m.x = x; m.y = y; } }
+      const far = (x, y) => min(hypot(x - s.x, y - s.y) / (reach(m) + max(s.w, s.h) * 0.6), ...here.filter((o) => o !== m).map((o) => hypot(x - o.x, y - o.y) / (reach(m) + reach(o)))), [a, b, c, d] = zone(m); let best = off(m.x, m.y, m) ? 0 : far(m.x, m.y);
+      for (let i = 0; i < 160 && best < 1.3; i++) { const x = a + random() * (b - a), y = c + random() * (d - c), k = off(x, y, m) ? 0 : far(x, y); if (k > best) { best = k; m.x = x; m.y = y; } }
       m.to = null;
     }
   }
 
   return {
+    // box: [its middle, how wide, how high], or nothing
+    avoid(box) { keep = box; },
     sky, spot, clear, size, advance, step, draw, loaded, greet, pickup, moveHeld, release, perform, visit, enter, rider, seat, fit, puffs,
     // (for the tests: just this one out)
     only(name) { here = all.filter((m) => m.name === name).slice(0, 1); },
     get pair() { return pair; }, get all() { return here; },
     // who: { name, def, wooper, lv }, whoever's brought WOOPER up
+    // (never two of the same: one who's here goes, before whoever's bringing WOOPER comes)
+    part(def) { const m = here.find((o) => o.def === def); if (m) gone(m); },
     welcome(who) {
+      this.part(who.def);
       const M = MOUNTS[who.name] || MOUNTS.Altaria; pair = make(100, who.name, who.lv || 30, who.def, "fly", { cry: who.cry, wooper: who.wooper, seat: M.seat, beat: Object.values(TWELVE).flat().find((v) => v[0] === who.name)?.[2].beat, fold: 0, pad: who.pad, zone: ROAM, pace: 0.42 });
       pair.tall = max(pair.tall, 0.15); fit(pair); Object.assign(pair, spot()); pair.rest = 90; pair.key = who.key; return pair;
     },
-    take(p) { pair = p; if (p) { p.id = 100; p.to = null; p.act = null; p.zone = ROAM; fit(p); } }, leave() { const p = pair; pair = null; return p; },
+    take(p) { pair = p; due = null; if (p) { this.part(p.def); p.id = 100; p.to = null; p.act = null; p.zone = ROAM; fit(p); } }, leave() { const p = pair; pair = null; return p; },
     get lively() { return here.some((m) => m.held || m.toss) || !!(pair?.held || pair?.toss); },
     visitors: () => out().concat(pair || []), name: (m) => m.name, lv: (m) => m.lv, shiny: isShiny,
   };
