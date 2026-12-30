@@ -57,7 +57,6 @@ const SCENES = {
   github: ["#4fc470", "#b8f29a", "right", (S) => { for (let x = 1; x < S.w - 2; x += 4) for (let y = 1; y < S.h - 2; y += 4) { const n = rnd(x * 7 + y), on = S.t * 1.8 > n * 1.6 + (x / S.w) * 0.8; if (on) S.box(x, y, 3, 3, n > 0.8 && mod(S.t + n * 5, 2) < 1 ? 3 : n > 0.42 ? 2 : 1); } }],
   linkedin: ["#5b9ff0", "#dbeaff", "iris", (S) => { const P = [0, 1, 2, 3, 4, 5].map((i) => [round(((i + 0.5) / 6) * S.w), round(2 + rnd(i * 3 + 2) * (S.h - 5))]), n = S.t * 3.2; P.forEach((p, i) => { if (i && n > i - 1) { const k = min(1, n - i + 1), q = P[i - 1]; line(S, q[0], q[1], q[0] + (p[0] - q[0]) * k, q[1] + (p[1] - q[1]) * k, 2); } if (n > i) disc(S, ...p, mod(floor(n), 6) === i ? 2 : 1, mod(floor(n), 6) === i ? 3 : 2); }); }],
   // The ruins, and the cave behind them: a door of light, a way back up, who WOOPER can mix with, and the lever
-  temple: ["#6fe6cf", "#ffd45e", "doors", (S) => { const c = S.w / 2, o = 2 + min(1, S.t * 1.6) * S.w * 0.2 + sin(S.t * 2); for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const d = abs(x - c); if (d < o) S.put(x, y, d < o * 0.4 ? 1 : mod(x + y - S.t * 8, 5) < 1 ? 2 : 0); else if (y % 4 === 3 || mod(x + (y >> 2) * 5, 10) < 1) S.put(x, y, 1); } for (let y = 0; y < S.h; y++) { S.put(c - o, y, 3); S.put(c + o, y, 3); } }],
   tunnel: ["#5cc6e8", "#e8fbff", "iris", (S) => { const x = S.w * 0.5, y = S.h * 0.5; for (let i = 0; i < 5; i++) { const u = mod(S.t * 0.55 + i / 5, 1); ring(S, x, y, 2 + u * u * S.w * 0.62, u > 0.6 ? 2 : 1, 0.55); } bubbles(S, 5, 1.4, 3); }],
   halo: ["#e8d48a", "#ffffff", "down", (S) => { const x = spot(S, 9) + 4; ring(S, x, 3 + sin(S.t * 3), 5, 3, 0.35); for (let i = 0; i < 4 + S.w / 12; i++) { const X = rnd(i) * S.w, y = mod(S.t * 9 + rnd(i + 9) * 30, S.h + 6) - 3; S.put(X, y, 3); S.put(X - 1, y, 2); S.put(X + 1, y, 2); S.put(X, y - 1, 2); S.put(X, y + 1, 2); } }],
   bolts: ["#ff9a4a", "#9df0ff", "blinds", (S) => { const f = floor(S.t * 7); for (let j = 0; j < 3; j++) { if ((f + j) % 3 === 0) continue; let x = S.w * rnd(j + f * 3), y = 0; while (y < S.h) { const X = x + (rnd(y + f + j * 7) - 0.5) * 9, Y = y + 3; line(S, x, y, X, Y, 3); line(S, x + 1, y, X + 1, Y, 2); x = X; y = Y; } } }],
@@ -176,7 +175,7 @@ const BADGES = { octagon: "weave", diamond: "steam", hexagon: "plus", circle: "l
 const say = (el) => el.textContent.trim();
 const FUSE = { arcper: "halo", roper: "bolts", krookoper: "dunes", wailper: "spout", goleper: "glyphs", gooper: "slime" };
 const RULES = [
-  ["[data-door]", "temple"], ["[data-cave-out]", "tunnel"], ["[data-pick]", (el) => FUSE[el.dataset.pick]], ["[data-pull]", "lever"], [".cave__card a", "easel"],
+  ["[data-cave-out]", "tunnel"], ["[data-pick]", (el) => FUSE[el.dataset.pick]], ["[data-pull]", "lever"], [".cave__card a", "easel"],
   [".skip, .side, .wreck, .treasure, .nest, .sonar, .mail, .dock__box, .board__mark, [data-name], .heights__pad button, [aria-hidden=true]", null],
   [".badge", (el) => BADGES[el.className.match(/badge--(\w+)/)?.[1]]],
   [".entry__tab", (el) => TABS[say(el)] || "info"], ["[data-try]", (el) => BEASTS[say(el)] || "paw"], ["[data-stop]", (el) => DIVE[el.dataset.stop]],
