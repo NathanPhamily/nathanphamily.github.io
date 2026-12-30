@@ -141,8 +141,8 @@ a.key--gold:hover { color: #0a2c41; }
    Every other button takes water. It's all in the background, so nothing moves out from under the pointer */
 @property --rise { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 @property --drift { syntax: "<length>"; inherits: false; initial-value: 0px; }
-:root { --tide: #1b5470; --crest: #6fc4dc; }
-:root[data-theme="light"], :root[data-skytone="light"] .hero > .nav { --tide: #b9dcea; --crest: #3f8fb4; }
+:root { --tide: #194d67; --crest: #6fc4dc; }
+:root[data-theme="light"], :root[data-skytone="light"] .hero > .nav { --tide: #c8e5f0; --crest: #3f8fb4; }
 .key, .prize, .daydoor, .to-water, .wreck__tag { --tide: #1f6a8e; --crest: #8fdcf0; }
 .key--gold, .entry__go button { --tide: #ffe7a6; --crest: #fffbe6; }
 
@@ -169,7 +169,7 @@ a.key--gold:hover { color: #0a2c41; }
 :root:root:root:root :is(.nav__pages, #links, .cmd__list) a[href^="projects.html"] {
   background-image:
     linear-gradient(var(--crest), var(--crest)),
-    repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--crest) 22%, transparent) 0 4px),
+    repeating-linear-gradient(transparent 0 3px, color-mix(in srgb, var(--crest) 7%, transparent) 0 4px),
     linear-gradient(var(--tide), var(--tide));
   background-size: 100% min(2px, var(--rise)), 100% var(--rise), 100% var(--rise);
   background-position: left top var(--rise), left top, left top;
