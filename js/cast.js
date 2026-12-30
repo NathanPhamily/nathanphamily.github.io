@@ -28,7 +28,7 @@ export function sprite(file, crop, extra = {}) {
       def.last = P;
       const pieces = (c) => {
         for (const p of def.parts) if (p.z === "back") drawPart(def, c, p, P, st);
-        c.drawImage(def.shiny && def.shinyBase ? def.shinyBase : def.base, 0, 0);
+        c.drawImage(def.coat || (def.shiny && def.shinyBase ? def.shinyBase : def.base), 0, 0);
         drawBlinks(def, c, null, st);
         for (const p of def.parts) if (p.z !== "back") drawPart(def, c, p, P, st);
       };
@@ -107,7 +107,7 @@ function drawPart(def, c, p, P, st) {
   if (P[p.name] && P[p.name].hide) return;
   c.save();
   place(def, c, p, P);
-  c.drawImage(def.shiny && p.shinyCanvas ? p.shinyCanvas : p.canvas, p.bx, p.by);
+  c.drawImage(p.coat || (def.shiny && p.shinyCanvas ? p.shinyCanvas : p.canvas), p.bx, p.by);
   drawBlinks(def, c, p.name, st);
   c.restore();
 }
@@ -637,6 +637,11 @@ export function makeShiny(d) {
   d.shinyBase = shinyCopy(d.base, turn);
   for (const p of d.parts) if (p.canvas) p.shinyCanvas = shinyCopy(p.canvas, turn);
   d.shinySkin = d.skin.map((c) => `rgb(${turn(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`);
+}
+// Somebody else's colours for a while (turn: a colour in, a colour out), or its own again
+export function recoat(d, turn) {
+  d.coat = turn ? shinyCopy(d.base, turn) : null;
+  for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
 }
 // Whether this one's shiny, decided as it arrives. The pond's own six are decided there (`tamed`), and
 // the secret code or the terminal makes it everybody (`luck.all`)

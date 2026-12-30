@@ -1,7 +1,7 @@
 // The hidden cave behind the sunken door: its rock, pool and crystals, drawn once onto a sheet of cells the
 // way the two skies are (js/heights.js), and the fusion machine, drawn with shapes like the sunken projects
-import { sheet } from "./heights.js?v=1247";
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1247";
+import { sheet } from "./heights.js?v=1248";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1248";
 import { poly, disc, box, path, blend } from "./wreck-art.js";
 
 const { sin, cos, abs, max, min, round, floor, ceil, hypot, PI } = Math, TAU = PI * 2;
@@ -22,7 +22,8 @@ const MARKS = {
 // they come (across the view), and the island: its middle, how wide and how deep
 export const lie = (W, H) => (W < 760 ? { shore: 0.45, bank: 0.6, reach: 0.15, isle: 0.555, rx: min(0.2, 0.36 * W / H), ry: 0.03 } : { shore: 0.545, bank: 0.645, reach: min(0.29, 0.44 * H / W + 0.02), isle: 0.655, rx: min(0.3, 0.24 * W / H), ry: 0.052 });
 
-export function caveBack(W, H) {
+// homes: what else is painted on the rock, in pixels (js/cave-homes.js)
+export function caveBack(W, H, homes) {
   const size = W < 520 ? 5 : W < 900 ? 5.5 : W < 1600 ? 6.5 : 7, cw = size * 0.6, ch = round(size * 1.2), cols = ceil(W / cw), rows = ceil(H / ch) * 2, S = sheet(cols, rows, cw, ch), { W: P, set } = S, R = W / H;
   const Q = (x) => (x / cols - 0.5) * R, at = (q) => (q / R + 0.5) * cols, small = W < 760, { shore: SHORE, bank: BANK, reach, isle: IV, rx: isle, ry: IR } = lie(W, H), bank = reach * R;
   const hole = small ? 0.13 : 0.2;
@@ -50,8 +51,8 @@ export function caveBack(W, H) {
   }
   // the old drawings
   const draw = (art, q, v, big, ink) => art.forEach((row, j) => [...row].forEach((m, i) => { if (m !== "1") return; const x0 = round(at(q)) + (i - (row.length >> 1)) * big, y0 = round(v * rows) + j * big; for (let a = 0; a < big; a++) for (let b = 0; b < big; b++) { const n = (y0 + b) * cols + x0 + a; if (P[n] && hs(x0 + a, y0 + b) > 0.12) P[n] = mix(P[n], ink, 0.62); } }));
-  const big = max(1, round(rows / 118)), out = small ? R * 0.32 : min(0.62, R * 0.32), dv = small ? 0.1 : 0;
-  draw(MARKS.face, -out, 0.34 - dv, big, [226, 170, 112]); draw(MARKS.curl, out, 0.33 - dv, big, [226, 170, 112]); draw(MARKS.wave, -out, 0.44 - dv, big, [214, 146, 108]); if (!small) draw(MARKS.wave, out, 0.44, big, [214, 146, 108]);
+  const big = max(1, round(rows / 118)), out = small ? R * 0.32 : min(0.62, R * 0.32), dv = small ? 0.05 : -0.07;
+  draw(MARKS.face, -out, 0.34 - dv, big, [226, 170, 112]); draw(MARKS.curl, out, 0.33 - dv, big, [226, 170, 112]); draw(MARKS.wave, -out, (small ? 0.475 : 0.5), big, [214, 146, 108]); if (!small) draw(MARKS.wave, out, 0.5, big, [214, 146, 108]);
   // the island the machine is on, and a bank to each side
   for (let y = floor((IV - 0.07) * rows); y < min(rows, (IV + 0.14) * rows); y++) for (let x = floor(at(-isle - 0.04)); x < at(isle + 0.04); x++) {
     const q = Q(x), v = y / rows, e = isle * (1 + 0.05 * (vn(q * 24, 6) - 0.5)), top = hypot(q / e, (v - IV) / IR), low = IV + IR * Math.sqrt(max(0, 1 - (q / e) ** 2)) + 0.034 + 0.012 * vn(q * 30, 2);
@@ -80,17 +81,22 @@ export function caveBack(W, H) {
     const s = i % 2 ? 1 : -1, q0 = s * hole * (0.62 + 0.7 * hs(i, 30)), long = 0.05 + 0.2 * hs(i, 31) ** 1.6;
     for (let j = 0; j < long * rows; j++) { const x = round(at(q0 + 0.007 * sin(j * 0.07 + i))); set(x, j, MOSS[0], "|"); if (hs(j, i) > 0.66) { const d = hs(j, i + 40) > 0.5 ? 1 : -1; for (let a = 0; a < 3; a++) { set(x + d * (a + 1), j + (a >> 1), MOSS[a ? 1 : 2]); if (a) set(x + d * a, j + 1, MOSS[1]); } } }
   }
+  // and everybody's homes, laid over it cell by cell
+  if (homes) {
+    const k = document.createElement("canvas"), g = (k.width = cols, k.height = rows, k.getContext("2d", { willReadFrequently: true })); g.scale(1 / cw, 2 / ch); homes(g); const D = g.getImageData(0, 0, cols, rows).data;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4; if (D[i + 3] < 120) continue; const w = [D[i], D[i + 1], D[i + 2]]; set(x, y, w, hs(x, y) > 0.985 ? "'" : " ", mix(w, [255, 255, 255], 0.3)); }
+  }
   const c = S.paint(); c.style.width = "100%"; c.style.height = (rows / 2) * ch + "px"; return c;
 }
 
 /* ---------- The machine: a tank to each side, pipes up to a gate in the middle, and a lever ---------- */
-// st: t; a, b: how full each tank is; ink: the second one's light; flow: how far along the pipes it's got;
+// st: t; a, b: how full each tank is; ink0, ink: the light in each; flow: how far along the pipes it's got;
 // mix: how far the two have gone together; lever: 0 up to 1 down
-const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), SKY = [116, 206, 244], INK = "#131a33";
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), INK = "#131a33";
 export const MACHINE = {
   w: 560, h: 440, parts: [1], pad: 20, gate: [280, 176], tanks: [[86, 262], [474, 262]],
   draw(g, st) {
-    const { t, a = 0, b = 0, flow = 0, mix: whirl = 0, lever = 0 } = st, P = rgb(st.ink), X = 280, Y = 176;
+    const { t, a = 0, b = 0, flow = 0, mix: whirl = 0, lever = 0 } = st, P = rgb(st.ink), SKY = rgb(st.ink0 || "#74cef4"), X = 280, Y = 176;
     // what it stands on
     poly(g, [[14, 408], [44, 356], [516, 356], [546, 408], [530, 436], [30, 436]], "#3b4a72", INK, 7); poly(g, [[44, 356], [516, 356], [526, 374], [34, 374]], "#6f86ad"); path(g, [[34, 408], [526, 408]], "#25305a", 5);
     for (let i = 0; i < 9; i++) disc(g, 76 + i * 51, 422, 5, 5, (floor(t / 3) + i) % 9 < flow * 9 ? "#fff1a8" : "#62779f");

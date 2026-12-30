@@ -3,7 +3,7 @@
 // left is pressed in, with a line of characters running through it like light over a plate. Nothing ever
 // comes loose from a button. With reduced motion a press only dims for a moment
 import { sfx } from "./sound.js";
-import { bit } from "./bits.js?v=1247";
+import { bit } from "./bits.js?v=1248";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
 const pressed = (el) => el.getAttribute("aria-pressed") === "true";

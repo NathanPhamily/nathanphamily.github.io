@@ -10,7 +10,7 @@ import { airReady, onAir } from "./air.js";
 import { createFlock, MOUNTS } from "./flock.js";
 import { meadowControls } from "./meadow-controls.js";
 import { createSkyEvents } from "./sky-events.js";
-import { mix, hs } from "./flora.js?v=1247";
+import { mix, hs } from "./flora.js?v=1248";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;

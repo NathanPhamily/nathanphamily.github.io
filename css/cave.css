@@ -1,57 +1,82 @@
-/* The fusion cave (js/cave.js): the view, a sign, a row of lights to pick from, and a card */
+/* The fusion cave (js/cave.js): the view, a sign, and one row at the foot with everything you can do */
 .cave { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0d112a; color: #eefaff; font-family: var(--mono); --x: 50%; --y: 50%; }
 .cave::backdrop { background: transparent; }
 :where(.cave button, .cave a) { font: inherit; }
 .cave__back, .cave__stage { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 58%; }
 .cave__back canvas { display: block; image-rendering: pixelated; }
 .cave__stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; }
+.cave__back .cave__live { position: absolute; left: 0; top: 0; }
+/* Things in the room that do something: nothing over them but a name, when pointed at */
+.cave__spots { position: absolute; inset: 0; pointer-events: none; }
+.cave__spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: #eefaff; pointer-events: auto; cursor: pointer; }
+.cave__spot::after { content: attr(aria-label); position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0.25rem 0.55rem; font-size: 0.76rem; font-weight: 700; white-space: nowrap; background: #0b1b2fee; border-radius: 5px; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.cave__spot:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .cave__spot:hover::after { opacity: 1; transition: opacity 0.15s 0.12s; } .is-feeding .cave__spot:hover::after { opacity: 0; } }
 .cave__stage .vale__visitors button:focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
 .cave.is-in { animation: cave-open 0.62s cubic-bezier(0.3, 0, 0.2, 1) both; }
 .cave.is-in :is(.cave__back, .cave__stage) { animation: cave-fly 0.95s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.cave.is-in :is(.cave__top, .cave__desk) { animation: cave-ui 0.3s 0.6s both; }
+.cave.is-in :is(.cave__top, .cave__dock) { animation: cave-ui 0.3s 0.6s both; }
 .cave.is-out { animation: cave-open 0.36s cubic-bezier(0.5, 0, 0.8, 0.4) reverse both; pointer-events: none; }
 @keyframes cave-open { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }
 @keyframes cave-fly { from { scale: 1.7; } to { scale: 1; } }
 @keyframes cave-ui { from { opacity: 0; } to { opacity: 1; } }
 
-.cave__top { position: absolute; left: max(1rem, env(safe-area-inset-left)); top: max(1rem, env(safe-area-inset-top)); display: grid; justify-items: start; gap: 0.7rem; pointer-events: none; }
-.cave__top > div { padding: 0.55rem 0.9rem 0.65rem; background: #0b1b2ff2; border: 3px solid #7fe0d2; border-radius: 8px; corner-shape: notch; width: min(18.5rem, 100vw - 2rem); box-sizing: border-box; }
-.cave h2 { margin: 0; font: 400 1.7rem/1.1 var(--serif-display); letter-spacing: -0.02em; color: #fff; }
-.cave__top p { margin: 0.25rem 0 0; min-height: 2.7em; font-size: 0.84rem; line-height: 1.35; color: #cfeef0; text-wrap: pretty; }
-.cave__out, .cave__pick, .cave__pull { position: relative; min-height: 44px; border: 0; border-radius: 6px; corner-shape: notch; cursor: pointer; pointer-events: auto; overflow: clip; isolation: isolate; transition: translate 0.12s; }
-.cave__out { padding: 0 1rem; color: #eafcff; background: #0b4a72; font-weight: 700; font-size: 0.88rem; box-shadow: inset 0 2px 0 #7fdcec, inset 0 -4px 0 #06304f; }
-.cave :is(.cave__out, .cave__pick, .cave__pull):active { translate: 0 3px; transition-duration: 40ms; }
-.cave :is(button, a):focus-visible { outline: 3px solid #ffd45e; outline-offset: 3px; }
+.cave__top { position: absolute; left: max(0.8rem, env(safe-area-inset-left)); top: max(0.7rem, env(safe-area-inset-top)); max-width: calc(100vw - 1.6rem); display: flex; align-items: stretch; gap: 0.5rem; pointer-events: none; }
+.cave__sign { display: flex; align-items: center; gap: 0.8rem; padding: 0 0.9rem; background: #0b1b2ff2; border-radius: 7px; corner-shape: notch; }
+.cave h2 { margin: 0; font: 400 1.25rem/1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; color: #fff; }
+.cave__sign p { margin: 0; font-size: 0.82rem; line-height: 1.3; color: #cfeef0; text-wrap: pretty; }
+.cave__out, .cave__pick, .cave__pull, .cave__modes button { position: relative; min-height: 44px; border: 0; border-radius: 6px; corner-shape: notch; cursor: pointer; pointer-events: auto; overflow: clip; isolation: isolate; transition: translate 0.12s; }
+.cave__out { flex: none; padding: 0 1rem; color: #eafcff; background: #0b4a72; font-weight: 700; font-size: 0.86rem; box-shadow: inset 0 2px 0 #7fdcec, inset 0 -4px 0 #06304f; }
+.cave :is(.cave__out, .cave__pick, .cave__pull, .cave__modes button):active { translate: 0 3px; transition-duration: 40ms; }
+.cave :is(button, a):focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
 
-.cave__desk { position: absolute; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: stretch; gap: 0.6rem; padding: 0.6rem; background: #0b1b2ff2; border: 3px solid #7fe0d2; border-radius: 9px; corner-shape: notch; }
-.cave__picks { display: flex; gap: 0.4rem; }
-.cave__pick { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem 0 0.65rem; font-size: 0.8rem; font-weight: 700; color: #eefaff; background: #1b3150; box-shadow: inset 0 2px 0 #44658c, inset 0 -3px 0 #0e1d33; }
-.cave__pick i, .cave__mix i { flex: none; width: 0.85rem; height: 0.85rem; background: var(--ink); border-radius: 50%; box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.6); }
-.cave__pick[aria-pressed="true"] { color: #12203a; background: #eefaff; box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #a9c4d6; }
-.cave__pull { padding: 0 1.25rem; font-size: 0.95rem; font-weight: 800; white-space: nowrap; color: #2b1c00; background: #ffd45e; box-shadow: inset 0 2px 0 #fff1c0, inset 0 -4px 0 #d49b2e; }
+.cave__dock { position: absolute; left: 50%; bottom: max(0.7rem, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 0.7rem; box-sizing: border-box; width: min(78rem, 100vw - 1.6rem); padding: 0.75rem; background: #0b1b2ff2; border-radius: 9px; corner-shape: notch; }
+.cave__modes { flex: none; display: flex; gap: 0.25rem; padding-right: 0.7rem; border-right: 2px solid #2c4a6e; }
+.cave__modes button { padding: 0 0.9rem; font-size: 0.86rem; font-weight: 700; color: #cfe6f2; background: #13263f; }
+.cave__modes button[aria-pressed="true"] { color: #fff; background: #2a5a8c; box-shadow: inset 0 -4px 0 #74cef4; }
+.cave__picks { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
+.cave__pick { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 0.4rem; font-size: 0.78rem; font-weight: 700; color: #eefaff; background: #1b3150; box-shadow: inset 0 2px 0 #44658c, inset 0 -3px 0 #0e1d33; }
+.cave__pick > canvas { flex: none; image-rendering: pixelated; }
+.cave__pick[aria-pressed="true"] { color: #12203a; background: #eefaff; box-shadow: inset 0 2px 0 #fff, inset 0 -5px 0 var(--ink); }
+.cave__pull { flex: none; width: 10.4rem; padding: 0 0.6rem; font-size: 0.9rem; font-weight: 800; white-space: nowrap; color: #2b1c00; background: #ffd45e; box-shadow: inset 0 2px 0 #fff1c0, inset 0 -4px 0 #d49b2e; }
 .cave__pull[aria-disabled="true"] { background: #b9a878; box-shadow: inset 0 2px 0 #d8cba4, inset 0 -4px 0 #8a7a50; cursor: progress; }
 
-.cave__card { position: absolute; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); width: min(19rem, 100vw - 2rem); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.8rem 1rem 0.9rem; font-size: 0.84rem; line-height: 1.4; background: #0b1b2ff7; border: 3px solid var(--ink); border-radius: 9px; corner-shape: notch; }
+/* Whoever you've picked, in the dock's own place, so nobody's ever covered */
+.cave__card { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; gap: 1.6rem; padding: 0.3rem 3.6rem 0.3rem 1.1rem; font-size: 0.8rem; line-height: 1.3; background: #0b1b2f; border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
 .cave__card[hidden] { display: none; }
+.has-card > :not(.cave__card) { visibility: hidden; }
 /* (it says all the little name tag does) */
 .cave:has(.cave__card:not([hidden])) .tag { display: none; }
 .cave__card p { margin: 0; text-wrap: pretty; }
-.cave__card small { font-size: 0.76rem; font-weight: 700; color: var(--ink); }
-.cave__name { display: flex; align-items: baseline; gap: 0.6rem; }
-.cave__name b { font: 400 1.9rem/1 var(--serif-display); letter-spacing: -0.02em; }
-.cave__name em { font-style: normal; font-size: 0.78rem; font-weight: 700; color: #ffe27a; }
-.cave__name span { margin-left: auto; font-weight: 700; }
+.cave__who { flex: none; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 0.8rem; }
+.cave__who small { grid-column: 1 / -1; font-size: 0.74rem; font-weight: 700; color: var(--ink); }
+.cave__who small span { margin-left: 0.5rem; color: #eefaff; }
+.cave__name { display: flex; align-items: baseline; gap: 0.35rem; }
+.cave__name b { font: 400 1.5rem/1.1 var(--serif-display); letter-spacing: -0.02em; }
+.cave__name em { font-style: normal; font-size: 0.9rem; color: #ffe27a; }
+.cave__about { flex: 1; min-width: 0; }
 .cave__mix { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.cave__mix i { flex: none; width: 0.8rem; height: 0.8rem; background: var(--ink); border-radius: 50%; }
 .cave__mix u { text-decoration: none; opacity: 0.8; }
-.cave__card dl { margin: 0; display: grid; gap: 0.15rem; }
-.cave__card dl div { display: flex; justify-content: space-between; }
-.cave__card dt { color: #a9c9dc; }
-.cave__card dd { margin: 0; font-weight: 700; }
-.cave__card a { color: #9fe4f6; text-underline-offset: 0.2em; }
-.cave__x { position: absolute; right: 0.3rem; top: 0.3rem; width: 44px; height: 44px; border: 0; background: none; color: #eefaff; cursor: pointer; border-radius: 6px; overflow: clip; }
-.cave__card.is-on { animation: cave-card 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-@keyframes cave-card { from { opacity: 0; translate: 0 -0.8rem; } to { opacity: 1; translate: 0 0; } }
+.cave__card dl { flex: none; margin: 0; display: flex; gap: 1.2rem; }
+.cave__card dt { color: #a9c9dc; font-size: 0.74rem; }
+.cave__card dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.cave__card a { flex: none; max-width: 11rem; color: #9fe4f6; text-underline-offset: 0.2em; }
+.cave__x { position: absolute; right: 0.3rem; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; background: none; color: #eefaff; cursor: pointer; border-radius: 6px; overflow: clip; }
+.cave__card.is-on { animation: cave-card 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes cave-card { from { opacity: 0; translate: 0 0.6rem; } to { opacity: 1; translate: 0 0; } }
 
-@media (max-width: 1020px) { .cave__desk { flex-direction: column; width: min(30rem, 100vw - 1.4rem); box-sizing: border-box; padding: 0.5rem; gap: 0.45rem; bottom: max(0.7rem, env(safe-area-inset-bottom)); } .cave__picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; } .cave__pick { padding: 0 0.4rem; gap: 0.35rem; font-size: 0.72rem; } }
-@media (max-width: 760px) { .cave__top { gap: 0.4rem; } .cave__top > div { padding: 0.4rem 0.7rem; width: calc(100vw - 2rem); } .cave h2 { font-size: 1.3rem; } .cave__top p { min-height: 0; font-size: 0.74rem; margin: 0; } .cave__card { top: auto; bottom: max(0.7rem, env(safe-area-inset-bottom)); right: 0.7rem; width: calc(100vw - 1.4rem); min-height: 11.6rem; align-content: start; font-size: 0.78rem; gap: 0.35rem; z-index: 2; } .cave__card dl { grid-template-columns: repeat(3, auto); } .cave__card dl div { display: grid; } .cave__name span { margin-right: 2.4rem; } }
+@media (max-width: 1160px) {
+  .cave__dock { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem; }
+  .cave__modes { flex: 1; border: 0; padding: 0; } .cave__modes button { flex: 1; }
+  .cave__pull { flex: 1; width: auto; }
+  .cave__picks { order: 3; flex: 1 0 100%; }
+  .cave__card { flex-wrap: wrap; align-content: center; gap: 0.35rem 1.4rem; } .cave__about { order: 3; flex: 1 0 100%; } .cave__mix { display: none; }
+}
+@media (max-width: 640px) {
+  .cave__top { flex-direction: column; gap: 0.4rem; right: 0.8rem; } .cave__out { align-self: start; } .cave__sign { padding: 0.45rem 0.8rem; min-height: 1.4rem; } .cave h2 { display: none; }
+  .cave__modes { gap: 0.2rem; flex: 1.5; } .cave__modes button { padding: 0 0.3rem; font-size: 0.8rem; } .cave__pull { font-size: 0.78rem; padding: 0 0.2rem; }
+  .cave__picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; } .cave__pick { font-size: 0.7rem; gap: 0.2rem; padding: 0 0.15rem; }
+  .cave__card { padding: 0.5rem 0.9rem; font-size: 0.76rem; gap: 0.3rem 1rem; align-content: center; } .cave__x { top: 0.2rem; translate: none; } .cave__who { flex: 1 0 100%; } .cave__card a { max-width: none; order: 4; } .cave__card dl { gap: 1rem; } .cave__card dt { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .cave, .cave * { animation: none !important; } }

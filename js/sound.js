@@ -193,6 +193,8 @@ const SOUNDS = {
   link: () => { hiss(0, 0.14, 3400, 1600, 0.14, "bandpass"); tone(784, 0.3, 0.05, { vol: 0.2 }); tone(1046, 0.34, 0.18, { type: "triangle", vol: 0.34 }); },
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
+// (one plain note, as high as it's asked for)
+SOUNDS.note = (f = 523) => { tone(f, 0, 0.5, { type: "triangle", vol: 0.42 }); tone(f * 2, 0, 0.22, { type: "sine", vol: 0.14 }); };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)
 const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
 
@@ -215,6 +217,13 @@ export function sfx(name, arg, pan = 0) {
     gain.setTargetAtTime(.48, t, .035);
     gain.setTargetAtTime(1, t + .23, .26);
   }
+}
+
+// A few notes ahead of time, for the band in the cave: [high, when, long, {type, vol, to}], or with a list for
+// how high, a hiss between those two
+export function music(notes) {
+  if (!on || !ac || document.hidden) return;
+  for (const [f, at, long, o = {}] of notes) Array.isArray(f) ? hiss(at, long, f[0], f[1], o.vol, o.type || "highpass") : tone(f, at, long, o);
 }
 
 let air, habitat, effects, filter, bus, depth = 0, mountains = false;

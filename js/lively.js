@@ -123,6 +123,18 @@ const SCENES = {
   typing: ["#a892ec", "#8ce0b0", "down", (S) => words(S, 2)],
   blocks: ["#eaa65c", "#69b2de", "up", (S) => { for (let i = 0; i < S.w / 6; i++) { const n = 1 + floor(rnd(i) * (S.h / 5)); for (let j = 0; j < n; j++) { const y = S.h - 4 - j * 4, f = max(0, 1 - (S.t * 4 - i * 0.25 - j * 0.6)) * -S.h; S.box(i * 6 + 1, y + f, 5, 3, (i + j) % 4 ? ((i + j) % 2 ? 1 : 2) : 3); } } }],
   hello: ["#f295b2", "#ffe08a", "iris", (S) => { for (let i = 0; i < 2 + S.w / 12; i++) { const u = mod(S.t * 0.7 + rnd(i), 1); rows(S, HEART, rnd(i + 4) * (S.w - 5) + sin(u * 8 + i), S.h - u * (S.h + 6), i % 3 ? (u > 0.5 ? 1 : 2) : 3); } }],
+  // The cave's three things to do, its berries (each moves its own way), and what the big button does in each
+  crossed: ["#74cef4", "#ff9a4d", "iris", (S) => { const x = S.w / 2, y = S.h / 2, r = 3 + (S.h / 2 - 3) * abs(cos(S.t * 1.6)); for (let i = 0; i < 2; i++) for (let j = 0; j < 7; j++) { const a = S.t * 5 + i * PI - j * 0.22; if (j) S.put(x + cos(a) * r * 1.8, y + sin(a) * r, i ? 3 : 2); else disc(S, round(x + cos(a) * r * 1.8), round(y + sin(a) * r), 2, i ? 3 : 2); } }],
+  bitten: ["#ff8a7a", "#9fe88a", "down", (S) => { const x = round(S.w / 2), y = round(S.h / 2) + 1, n = floor(mod(S.t * 2.4, 4)); disc(S, x, y, 4, 2); S.box(x - 1, y - 6, 3, 1, 3); S.put(x, y - 5, 3); for (let i = 0; i < n; i++) disc(S, x + 5 - i * 3, y - 2 + (i % 2) * 3, 2, 0); }],
+  tune: ["#c99bff", "#ffd45e", "left", (S) => { for (let i = 0; i < 4; i++) S.box(0, 3 + i * 3, S.w, 1, 1); for (let i = 0; i < S.w / 8 + 1; i++) { const x = mod(i * 8 - S.t * 12, S.w + 8) - 4, y = 5 + round(rnd(i) * (S.h - 9)); S.box(x, y, 3, 2, i % 2 ? 2 : 3); S.box(x + 2, y - 5, 1, 5, i % 2 ? 2 : 3); } }],
+  sitrus: ["#ffd45e", "#9fe88a", "up", (S) => { const y = S.h - 4 - abs(sin(S.t * 4)) * (S.h - 8); disc(S, S.w - 7, round(y), 3, 2); S.put(S.w - 7, y - 4, 3); S.box(S.w - 10, S.h - 1, 7, 1, 1); }],
+  cheri: ["#ff8a7a", "#9fe88a", "left", (S) => { const x = S.w - 9, a = sin(S.t * 4) * 0.5; for (const s of [-0.45, 0.45]) { const q = a + s, X = x + sin(q) * 9, Y = 1 + cos(q) * 9; line(S, x, 0, X, Y, 3); disc(S, round(X), round(Y), 2, 2); } }],
+  figy: ["#ffab6a", "#9fe88a", "right", (S) => { const x = mod(S.t * 14, S.w + 10) - 5; disc(S, round(x), S.h - 5, 4, 2); S.put(x + cos(S.t * 5) * 3, S.h - 5 + sin(S.t * 5) * 3, 3); S.put(x - cos(S.t * 5) * 3, S.h - 5 - sin(S.t * 5) * 3, 3); }],
+  oran: ["#7fb2ff", "#9fe88a", "doors", (S) => { const y = S.h * 0.55; disc(S, S.w - 8, round(y - 2 + sin(S.t * 3) * 2), 4, 2); for (let x = 0; x < S.w; x++) S.box(x, y + sin(x * 0.5 + S.t * 4), 1, S.h, 1); }],
+  lum: ["#8fe09a", "#fff1a8", "corner", (S) => { for (let i = 0; i < 5; i++) { const u = mod(S.t * 0.7 + i / 5, 1); disc(S, round(rnd(i) * S.w), round(u * (S.h + 8) - 4), i % 2 ? 2 : 1, i % 3 ? 2 : 3); } }],
+  wiki: ["#c99bff", "#9fe88a", "iris", (S) => { const x = S.w - 9, y = S.h / 2; for (let i = 0; i < 9; i++) { const a = S.t * 3 + i * 0.7, r = 1 + i * 0.75; disc(S, round(x + cos(a) * r), round(y + sin(a) * r), 1, i % 3 ? 2 : 3); } }],
+  tossed: ["#ff9a4d", "#9fe88a", "left", (S) => { const u = mod(S.t * 1.1, 1), at = (v) => [S.w * v, S.h - 2 - sin(v * PI) * (S.h - 5)]; for (let i = 1; i < 6; i++) S.put(...at(max(0, u - i * 0.05)), 1); disc(S, ...at(u).map(round), 2, 2); }],
+  lights: ["#ffb84d", "#c86ad8", "up", (S) => { for (let i = 0; i < 3; i++) { const x0 = ((i + 0.5) / 3) * S.w, k = sin(S.t * 3 + i * 2) * 0.9; for (let y = 0; y < S.h; y++) S.box(x0 + k * y - y * 0.25, S.h - y - 1, 1 + y * 0.5, 1, i % 2 ? 1 : 2); } }],
   // The rest
   run: ["#f4d468", "#ec7368", "left", (S) => { const x = S.w * (0.5 + 0.42 * sin(S.t * 3)); for (let y = 0; y < S.h; y++) S.box(x - 1 - y * 0.35, y, 3 + y * 0.7, 1, 1); disc(S, round(x), S.h - 2, 2, 2); }],
   hoof: ["#c89a6a", "#fff1d8", "left", steps(["1.1", "1.1", "1.1"], 1)], paw: ["#74b4cc", "#fff1d8", "up", steps(["1.1.1", ".111.", ".111."], 1)], claw: ["#b8a292", "#fff1d8", "right", steps([".1.", "111", "1.1"], -1)],
@@ -175,7 +187,7 @@ const BADGES = { octagon: "weave", diamond: "steam", hexagon: "plus", circle: "l
 const say = (el) => el.textContent.trim();
 const FUSE = { arcper: "halo", roper: "bolts", krookoper: "dunes", wailper: "spout", goleper: "glyphs", gooper: "slime" };
 const RULES = [
-  ["[data-cave-out]", "tunnel"], ["[data-pick]", (el) => FUSE[el.dataset.pick]], ["[data-pull]", "lever"], [".cave__card a", "easel"],
+  ["[data-cave-out]", "tunnel"], [".cave__pick", (el) => FUSE[el.dataset.id] || el.dataset.id], ["[data-mode]", (el) => ({ fuse: "crossed", feed: "bitten", band: "tune" })[el.dataset.mode]], ["[data-go]", (el) => ({ fuse: "lever", feed: "tossed", band: "lights" })[el.dataset.go]], [".cave__spot", null], [".cave__card a", "easel"],
   [".skip, .side, .wreck, .treasure, .nest, .sonar, .mail, .dock__box, .board__mark, [data-name], .heights__pad button, [aria-hidden=true]", null],
   [".badge", (el) => BADGES[el.className.match(/badge--(\w+)/)?.[1]]],
   [".entry__tab", (el) => TABS[say(el)] || "info"], ["[data-try]", (el) => BEASTS[say(el)] || "paw"], ["[data-stop]", (el) => DIVE[el.dataset.stop]],
@@ -215,7 +227,7 @@ function words2(S) {
   S.mask.fill(0); if (S.icon) return void (S.free = 0);
   const walk = document.createTreeWalker(S.el, NodeFilter.SHOW_TEXT), range = document.createRange(), inks = [];
   for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.trim()) { range.selectNodeContents(n); for (const r of range.getClientRects()) mark(r); inks.push(getComputedStyle(n.parentElement).color); }
-  for (const n of S.el.querySelectorAll("img, svg, i")) mark(n.getBoundingClientRect());
+  for (const n of S.el.querySelectorAll("img, svg, i, canvas:not(.lively canvas)")) mark(n.getBoundingClientRect());
   let last = 0; for (let i = 0; i < S.mask.length; i++) if (S.mask[i]) last = max(last, i % S.w); S.free = S.w - 1 - last;
   return [...new Set(inks)].map(read);
 }

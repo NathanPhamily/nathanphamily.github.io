@@ -4,7 +4,7 @@
 import { WOOPER } from "./cast.js";
 import { FLYERS } from "./flyers.js";
 import { sheet, cloud } from "./heights.js";
-import { mix, hs, vn } from "./flora.js?v=1247";
+import { mix, hs, vn } from "./flora.js?v=1248";
 import { sfx } from "./sound.js";
 
 const { sin, cos, abs, min, max, PI, random, floor, ceil, round, hypot, atan2 } = Math, TAU = PI * 2;
