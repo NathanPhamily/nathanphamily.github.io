@@ -31,6 +31,14 @@ function small(g, ch, r, c, turn) {
 }
 function words(g, s, size, c) { g.font = `800 ${size}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size * 0.16; g.strokeStyle = "#1b2637"; g.strokeText(s, 0, 0); g.fillStyle = c; g.fillText(s, 0, 0); }
 
+// (something slipped in under what's painted already has to go in whole, or its own layers come out in reverse)
+const stamps = new Map();
+function stamp(g, p) {
+  const w = Math.round(p.wide / 4) * 4, key = [p.prop, w, p.c, p.c2].join(); let s = stamps.get(key);
+  if (!s) { s = document.createElement("canvas"); s.width = s.height = w * 2.6; const k = s.getContext("2d"); k.translate(s.width / 2, s.height / 2); k.scale(2, 2); prop(k, p.prop, w, p.c, p.c2 || p.c); if (stamps.size > 40) stamps.clear(); stamps.set(key, s); }
+  const z = (s.width / 2) * (p.wide / w); g.drawImage(s, -z / 2, -z / 2, z, z);
+}
+
 export function createFx(most = 460) {
   let list = [], big = 1;
   const add = (o) => { if (list.length < most) list.push({ vx: 0, vy: 0, g: 0, drag: 1, spin: 0, life: 16, size: 12, n: 0, ...o }); };
@@ -120,7 +128,8 @@ export function createFx(most = 460) {
         const size = max(7, (p.size || 10) * big * 1.3), wide = p.prop ? p.wide : p.art ? p.art[0].length * size * 0.7 : size, half = max(wide, p.prop ? wide * tallness(p.prop) : size) * sc * (p.prop ? 0.72 : 0.62) + 2;
         reached(p.x - half, p.y - half, p.x + half, p.y + half);
         g.save(); g.globalAlpha = a; g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.scale((p.flip ? -sc : sc) * (p.sx ?? 1), sc);
-        if (p.prop) prop(g, p.prop, p.wide, p.c, p.c2 || p.c);
+        if (p.prop && back) stamp(g, p);
+        else if (p.prop) prop(g, p.prop, p.wide, p.c, p.c2 || p.c);
         else if (p.art) words(g, p.art[0], size, p.c);
         else if (p.bare) { g.rotate(p.q || 0); g.lineCap = "round"; line(g, [[-size * 0.3, 0], [size * 0.3, 0]], size * 0.2, p.c); }
         else small(g, p.spin ? p.ch[floor(p.n * p.spin) % p.ch.length] : p.ch, size / 2, p.c, p.q);

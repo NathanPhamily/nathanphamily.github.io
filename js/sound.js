@@ -77,6 +77,9 @@ const CRIES = {
   jumpluff: () => run([1174, 1397, 1568], 0.08, { type: "triangle", vol: 0.45 }),
   bibarel: () => { tone(196, 0, 0.12, { to: 247 }); tone(247, 0.14, 0.12, { to: 196 }); tone(220, 0.3, 0.18, { to: 165 }); },
   braviary: () => { tone(1568, 0, 0.16, { vol: 0.6, to: 1175 }); tone(1397, 0.17, 0.42, { vol: 0.5, to: 784 }); },
+  togepi: () => run([988, 1318, 1174], 0.08, { type: "triangle", vol: 0.5 }),
+  cleffa: () => run([1318, 1568, 1976], 0.07, { type: "triangle", vol: 0.42 }),
+  mantine: () => { tone(330, 0, 0.26, { type: "triangle", vol: 0.6, to: 494 }); tone(494, 0.24, 0.3, { type: "triangle", vol: 0.5, to: 370 }); },
   pelipper: () => { tone(660, 0, 0.12, { to: 520 }); tone(520, 0.14, 0.2, { to: 700 }); },
 };
 // A few have their real cry (PokeAPI/cries); if it can't load, the chiptune one plays instead
@@ -134,6 +137,9 @@ const SOUNDS = {
   walk: () => { for (let i = 0; i < 6; i++) { const at = 0.1 + i * 0.25; hiss(at, 0.1, 1500 - i % 2 * 400, 260, 0.34); hiss(at + 0.05, 0.09, 5200, 2200, 0.07, "bandpass"); } hiss(0.1, 1.7, 700, 2600, 0.12, "bandpass"); },
   valley: () => [392, 494, 587, 740, 988].forEach((f, i) => tone(f, i * 0.13, 1.5 - i * 0.12, { type: "sine", vol: 0.26 })),
   pondside: () => [587, 494, 392].forEach((f, i) => tone(f, i * 0.12, 0.7, { type: "sine", vol: 0.24 })),
+  // (up through the clouds on somebody's back, wings beating, and down again)
+  skyup: () => { tone(330, 0.05, 0.1, { to: 660 }); for (let i = 0; i < 5; i++) hiss(0.42 + i * 0.24, 0.17, 420, 1900, 0.3 - i * 0.03, "bandpass"); hiss(0.4, 1.6, 260, 4200, 0.3, "bandpass"); [392, 494, 587, 784, 988, 1175].forEach((f, i) => tone(f, 0.6 + i * 0.2, 0.55, { type: "sine", vol: 0.2 })); },
+  skydown: () => { hiss(0, 1.7, 4200, 300, 0.3, "bandpass"); [1175, 988, 784, 587, 494, 392].forEach((f, i) => tone(f, 0.05 + i * 0.2, 0.5, { type: "sine", vol: 0.18 })); tone(660, 1.95, 0.1, { to: 330 }); },
   hoot: () => { for (const at of [0, .24]) tone(410, at, .19, {type:"sine", vol:.22, to:310}); },
   rustle: () => { hiss(0, 0.14, 3800, 1900, 0.13, "bandpass"); hiss(0.07, 0.12, 5200, 2400, 0.08, "bandpass"); },
   drip: () => { tone(1180, 0, 0.07, { type: "sine", vol: 0.3, to: 1760 }); tone(880, 0.1, 0.09, { type: "sine", vol: 0.16, to: 1320 }); },

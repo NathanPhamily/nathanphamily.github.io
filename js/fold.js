@@ -17,7 +17,14 @@ export function foldable(box, name, key, { hold, tab = "", later = 0 } = {}) {
   b.addEventListener("click", () => { clearTimeout(wait); later = 0; set(!shut); sfx("cursor"); });
   box.append(b); show();
   if (!later || was) return;
-  // (not while it's being used, nor before it's been seen)
-  const idle = () => { if (!later) return; if (document.hidden || box.matches(":hover, :focus-within") || !box.getClientRects().length) wait = setTimeout(idle, 1500); else set(true); };
-  requestAnimationFrame(() => requestAnimationFrame(() => { wait = setTimeout(idle, later * 1000); }));
+  // (counted from when it's first seen, and not while it's being used)
+  let seen = false;
+  const idle = () => {
+    if (!later) return;
+    if (document.hidden || !box.getClientRects().length) { seen = false; wait = setTimeout(idle, 700); }
+    else if (!seen) { seen = true; wait = setTimeout(idle, later * 1000); }
+    else if (box.matches(":hover, :focus-within")) wait = setTimeout(idle, 1500);
+    else set(true);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(idle));
 }

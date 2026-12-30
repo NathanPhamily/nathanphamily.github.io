@@ -9,7 +9,7 @@ const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.line
 const fill = (g, c, line = 5) => { if (line) { g.lineWidth = line * pen; g.strokeStyle = INK; g.stroke(); } g.fillStyle = c; g.fill(); };
 const dot = (g, x, y, r, c, line = 0, ry = r, q = 0) => { g.beginPath(); g.ellipse(x, y, r, ry, q, 0, TAU); fill(g, c, line); };
 // (several rounds as one shape: every outline first, then every fill)
-const lumps = (g, list, c, line = 6) => { for (const [x, y, r] of list) dot(g, x, y, r + line * pen / 2, INK); for (const [x, y, r] of list) dot(g, x, y, r, c); };
+const lumps = (g, list, c, line = 6, ink = INK) => { for (const [x, y, r] of list) dot(g, x, y, r + line * pen / 2, ink); for (const [x, y, r] of list) dot(g, x, y, r, c); };
 // (shadow, only where there's paint already)
 const shade = (g, list, c) => { g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.75; for (const [x, y, r] of list) dot(g, x, y, r, c); g.restore(); };
 const petals = (g, x, y, n, far, rx, ry, c, line = 4) => { for (const pass of [1, 0]) for (let i = 0; i < n; i++) { const q = i / n * TAU - PI / 2; if (pass) dot(g, x + cos(q) * far, y + sin(q) * far, rx, INK, line, ry, q); else dot(g, x + cos(q) * far, y + sin(q) * far, rx, c, 0, ry, q); } };
@@ -22,6 +22,8 @@ const PROPS = {
   line: { h: 780, p(g, c) { g.beginPath(); g.moveTo(50, 780); g.quadraticCurveTo(20, 380, 70, 0); g.strokeStyle = c; g.lineWidth = 11; g.stroke(); } },
   float: { h: 104, p(g, c) { g.beginPath(); g.ellipse(50, 56, 42, 42, 0, 0, TAU); fill(g, "#fbfbf4", 9); g.beginPath(); g.arc(50, 56, 42, PI, TAU); g.closePath(); fill(g, c, 6); g.fillStyle = "#2a3444"; g.fillRect(43, 0, 14, 18); g.fillStyle = "#ffd2cc"; g.beginPath(); g.ellipse(34, 38, 9, 6, -0.6, 0, TAU); g.fill(); } },
   cloud: { h: 60, p(g, c) { lumps(g, [[20, 40, 15], [38, 27, 20], [61, 25, 21], [81, 39, 15], [50, 42, 15]], c); shade(g, [[20, 60, 17], [50, 66, 22], [80, 60, 17]], "#a9c0d8"); dot(g, 33, 18, 8, "#ffffff"); dot(g, 58, 14, 9, "#ffffff"); } },
+  // (one to stand on, edged and shaded like the sky's own)
+  nimbus: { h: 54, p(g, c, c2) { lumps(g, [[14, 36, 12], [32, 26, 18], [55, 22, 20], [76, 29, 16], [89, 38, 10], [50, 38, 14]], c, 5, c2); shade(g, [[14, 53, 14], [40, 58, 20], [68, 56, 18], [90, 52, 12]], c2); } },
   heartcloud: { h: 88, p(g) { lumps(g, [[27, 27, 20], [73, 27, 20], [16, 38, 11], [84, 38, 11], [40, 38, 18], [60, 38, 18], [34, 52, 17], [66, 52, 17], [50, 58, 20], [50, 74, 9]], "#ffffff", 5); shade(g, [[8, 52, 14], [92, 52, 14], [24, 68, 15], [76, 68, 15], [38, 82, 14], [62, 82, 14], [50, 92, 14]], "#b9d0e6"); } },
   sun: { h: 100, p(g, c, c2) { spikes(g, 50, 50, 12, 47, 31); fill(g, c2); dot(g, 50, 50, 28, c, 4); dot(g, 43, 42, 11, "#fff3b8"); } },
   moon: { h: 100, p(g, c) { dot(g, 50, 50, 45, c, 5); dot(g, 34, 38, 9, "#dccb8e"); dot(g, 63, 31, 6, "#dccb8e"); dot(g, 62, 63, 12, "#dccb8e"); dot(g, 34, 68, 5, "#dccb8e"); } },
@@ -31,6 +33,7 @@ const PROPS = {
   notes: { h: 90, p(g, c) { stroke(g, [[33, 72], [33, 14]], c, 6); stroke(g, [[85, 66], [85, 8]], c, 6); poly(g, [[31, 10], [87, 4], [87, 20], [31, 26]]); fill(g, c); dot(g, 20, 74, 17, c, 5, 12, -0.3); dot(g, 72, 68, 17, c, 5, 12, -0.3); } },
   burst: { h: 100, p(g, c, c2) { spikes(g, 50, 50, 10, 48, 22); fill(g, c, 4); spikes(g, 50, 50, 8, 26, 13, 0); fill(g, c2 === c ? "#ffffff" : c2, 0); } },
   star: { h: 96, p(g, c, c2) { spikes(g, 50, 52, 5, 48, 22); fill(g, c, 6); spikes(g, 50, 52, 5, 25, 11); fill(g, c2 === c ? "#ffffff" : c2, 0); } },
+  mail: { h: 68, p(g, c, c2) { g.beginPath(); g.roundRect(4, 4, 92, 60, 5); fill(g, c, 7); stroke(g, [[8, 9], [50, 40], [92, 9]], "#d9d2bd", 3); heart(g, 50, 40, 15); fill(g, c2, 3); } },
   leaf: { h: 62, p(g, c, c2) { blade(g, 4, 48, 97, 10, 0.55, c, 6); stroke(g, [[4, 48], [80, 17]], c2, 1); } },
   feather: { h: 46, p(g, c, c2) { blade(g, 14, 34, 97, 8, 0.4, c, 6); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(38 + i * 13, 26 - i * 4); g.lineTo(34 + i * 13, 38 - i * 5); g.lineWidth = 2.5; g.strokeStyle = "rgba(40,50,60,.45)"; g.stroke(); } stroke(g, [[3, 38], [84, 12]], c2, 2); } },
   blossom: { h: 100, p(g, c, c2) { petals(g, 50, 50, 5, 25, 21, 19, c, 7); dot(g, 50, 50, 14, c2, 5); } },

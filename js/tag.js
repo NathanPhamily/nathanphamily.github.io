@@ -10,6 +10,7 @@ const DATA = {
   ALTARIA: ["Dragon Flying", 75], "MEGA ALTARIA": ["Dragon Fairy", 75], ARTICUNO: ["Ice Flying", 90], LUGIA: ["Psychic Flying", 106], SUICUNE: ["Water", 100], KYOGRE: ["Water", 100],
   LEAFEON: ["Grass", 65], SHAYMIN: ["Grass", 100], CELEBI: ["Psychic Grass", 100], BULBASAUR: ["Grass Poison", 45], CHIKORITA: ["Grass", 45], TURTWIG: ["Grass", 55],
   ROWLET: ["Grass Flying", 68], WHIMSICOTT: ["Grass Fairy", 60], DRAGONAIR: ["Dragon", 61], SWANNA: ["Water Flying", 75], BRAVIARY: ["Normal Flying", 100], NOCTOWL: ["Normal Flying", 100],
+  TOGEPI: ["Fairy", 35], PELIPPER: ["Water Flying", 60], JUMPLUFF: ["Grass Flying", 75], MANTINE: ["Water Flying", 85], CLEFFA: ["Fairy", 50],
   REGIROCK: ["Rock", 80], REGICE: ["Ice", 80], REGISTEEL: ["Steel", 80],
 };
 export const typesOf = (name) => (DATA[name]?.[0] || "Normal").split(" ");

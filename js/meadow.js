@@ -617,6 +617,13 @@ export function createMeadow(V, river) {
     return T;
   }
 
+  const away = new Set();
+  const riders = () => ({
+    wooper: { box: residents[0].box || residents[0].ghost, def: art[0] }, noctowl: art[12], art,
+    list: guests.filter((m) => m.id && (away.has(m.id) ? m.ghost : m.box && !m.leaving && !m.gone && !m.held && !m.toss && !m.act && !m.pair && m.box[0] > 0 && m.box[0] + m.box[2] < G.W))
+      .map((m) => ({ key: String(m.id), name: cast[m.id].name, def: art[m.id], box: m.box || m.ghost, dir: m.dir, lv: cast[m.id].lv, cry: { Braviary: "braviary", Celebi: "swablu" }[cast[m.id].name] || "altaria", pad: !!cast[m.id].wing })),
+  });
+
   function draw() {
     const { W, H } = G, t = V.t, dt = clamp(t - was, 0, 3); was = t;
     if (V.quiet || !guests[0]?.pose) { const keep = V.quiet; if (keep) advance(0); else advance(max(dt, 0.001)); } else advance(dt);
@@ -647,6 +654,9 @@ export function createMeadow(V, river) {
       const roll = (m.turn?.style === "tumble" && !hold) || M.roll ? h / 2 : hold ? h * 0.7 : 0, lift = up * h + (1 - cos(lean)) * roll;
       cx -= sin(lean) * roll;
       const x = cx - w / 2, y = foot - h * visible - lift;
+
+      // (off carrying WOOPER up to the sky, or WOOPER itself: only its place is kept)
+      if (away.has(m.id)) { m.ghost = [x, y, w, h * visible]; m.box = null; m.home = [cx, foot]; continue; }
 
       // What's under it: shade on the grass, a line of foam in the water, or the spot it'd come down on
       if (hold) { const far = clamp((hold.gy - hold.y) / (h * 3), 0, 1), r = w * (0.4 - 0.18 * far); if (m.kind !== "sky") shade(cx, hold.gy, r, 0.62 - 0.3 * far); }
@@ -699,5 +709,5 @@ export function createMeadow(V, river) {
     else { y = clamp(y, G.H * 0.61, G.H * 0.9); if (signed(m, x, y)) { if (low(m) - y < edge(m) - x && low(m) < G.H * 0.92) y = low(m) + 1; else x = edge(m) + 1; } }
     m.x = clamp(x, m.w / 2, G.W - m.w / 2) / G.W; m.y = y / G.H; m.rest = 260;
   }
-  return { pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, lv: (m) => cast[m.id].lv, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
+  return { riders, away, pickup, moveHeld, release, visitors: () => guests, name: (m) => cast[m.id].name, lv: (m) => cast[m.id].lv, acts, solo, join, touch, loaded, size, step, draw, fx, greet, at, get lively() { return play.lively; }, play, boxes: () => guests.filter((m) => !m.held && !m.toss).map((m) => m.box).filter(Boolean) };
 }

@@ -164,7 +164,7 @@ document.addEventListener("click", (e) => {
 // It only counts if it starts at the edge, so a fling that just reaches it doesn't
 function edge(link, down) {
   const href = link.getAttribute("href"), leave = () => (!down && ashore() ? under() : dive(href)); // (up from Projects is the dive, if that's the way it was reached)
-  const at = () => !document.querySelector("dialog[open]") && (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
+  const at = () => !document.querySelector("dialog[open]") && !root.dataset.high && (down ? scrollY + innerHeight >= root.scrollHeight - 2 : scrollY <= 2);
   let pull = 0, armed = false, lastWheel = 0, touchY = null, touchT = 0, touchAt = false;
   window.addEventListener("wheel", (e) => {
     const now = performance.now();

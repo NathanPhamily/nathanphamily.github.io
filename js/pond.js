@@ -1361,7 +1361,7 @@ function drawRipples() {
 /* ---------- Painted layer ---------- */
 // Each tick lists where every Pokémon is and how it's posed; the frames paint that list
 function actor(def, x, y, s, st, opt = {}) {
-  drawn.push({ def, x, y, s, st, opt });
+  if (!offUp.has(def)) drawn.push({ def, x, y, s, st, opt });
   return [x, y, def.w * s, def.h * s];
 }
 
@@ -3639,11 +3639,11 @@ function update() {
   clearSign();
 }
 // (anybody passing the signpost, or carried across it, is seen through it)
-const signpost = () => document.querySelector(".side--go");
+const signpost = () => document.querySelectorAll(".side--go, .side--rise");
 function clearSign() {
-  const el = signpost(); if (!el) return;
-  const x0 = W - (W < 520 ? 68 : 122), y0 = L.waterY - 91, y1 = L.waterY - 4;
-  el.classList.toggle("is-faint", drawn.some((d) => d.x + d.def.w * d.s * 0.88 > x0 && d.x < W && d.y + d.def.h * d.s * 0.88 > y0 && d.y + d.def.h * d.s * 0.12 < y1));
+  const x0 = W - (W < 520 ? 68 : 122), y0 = L.waterY - 134, y1 = L.waterY - 4;
+  const faint = drawn.some((d) => d.x + d.def.w * d.s * 0.88 > x0 && d.x < W && d.y + d.def.h * d.s * 0.88 > y0 && d.y + d.def.h * d.s * 0.12 < y1);
+  for (const el of signpost()) el.classList.toggle("is-faint", faint);
 }
 
 const pondDirector = director("Pond");
@@ -3777,6 +3777,24 @@ function loop(now) {
 let timed = { ms: 0, up: 0, n: 0 };
 export function frameTime() { const out = { ms: timed.n ? timed.ms / timed.n : 0, up: timed.n ? timed.up / timed.n : 0, n: timed.n }; timed = { ms: 0, up: 0, n: 0 }; return out; }
 
+/* ---------- Up in the sky (js/side.js) ---------- */
+// Who's out and free to carry WOOPER up; who's gone up, and isn't drawn till they're back; and a rest while
+// the pond's out of view
+const offUp = new Set();
+let resting = false;
+document.addEventListener("riders", (e) => {
+  if (!L) return;
+  const d = e.detail, busy = L.entry || L.together || grip, w = L.wooper;
+  if (w.box) d.wooper = { box: w.box, def: SPRITES.wooper };
+  for (const key of ["quag", "lapras", "swablu", "gull", "altaria"]) {
+    const o = L[key], def = SPRITES[key], up = offUp.has(def);
+    if (!o.box || (!up && (busy || o.carry || o.act?.big || (key === "quag" && o.dive != null) || (key === "lapras" && (!L.showLapras || o.away || o.spout)) || o.box[0] < 0 || o.box[0] + o.box[2] > W))) continue;
+    d.list.push({ key, name: { quag: "Quagsire", lapras: "Lapras", swablu: "Swablu", gull: "Wingull", altaria: def === MEGA_ALTARIA ? "Mega Altaria" : "Altaria" }[key], def, box: o.box, dir: o.face, lv: level(key), cry: key });
+  }
+});
+document.addEventListener("riding", (e) => { offUp.clear(); for (const key of e.detail) if (SPRITES[key]) offUp.add(SPRITES[key]); if (!running && L) frame(); });
+document.addEventListener("pond-rest", (e) => { if (resting === e.detail) return; resting = e.detail; cancelAnimationFrame(rafId); if (!resting && running) setRunning(true); });
+
 /* ---------- Controls ---------- */
 function setRunning(on) {
   running = on;
@@ -3784,7 +3802,7 @@ function setRunning(on) {
   pauseBtn.setAttribute("aria-label", on ? "Pause animation" : "Play animation");
   pauseBtn.dataset.state = on ? "playing" : "paused";
   cancelAnimationFrame(rafId);
-  if (on && L && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(loop); }
+  if (on && L && !document.hidden && !resting) { last = performance.now(); rafId = requestAnimationFrame(loop); }
 }
 
 function local(e) {
