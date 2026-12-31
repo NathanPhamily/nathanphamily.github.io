@@ -51,12 +51,12 @@ export const inCave = () => !!on;
 
 export async function enterCave({ from, back, fuse: first, now } = {}) {
   if (on) return;
-  // (the first time in, you're introduced: js/cave-meet.js. ?cave=tour always does it)
-  let hello = first === "tour"; if (hello) first = undefined; else if (!now && !first) try { hello = !sessionStorage.getItem("cave-met"); } catch { hello = true; } if (calm.matches) hello = false;
+  // (coming in, you're introduced: js/cave-meet.js. ?cave=tour does it from the address)
+  let hello = first === "tour"; if (hello) first = undefined; else if (!now && !first) hello = true; if (calm.matches) hello = false;
   const box = document.createElement("dialog"); box.className = "cave"; box.setAttribute("aria-labelledby", "cave-name");
   on = box;
   box.innerHTML = `<div class="cave__back" aria-hidden="true"><div class="cave__room"></div></div><div class="cave__stage"><canvas aria-hidden="true"></canvas><div class="cave__spots"></div></div>
-    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${HERE}</p></div><button type="button" class="cave__again">Meet all six</button><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label>${["left", "right"].map((d) => `<button type="button" class="cave__side" data-side="${d}" hidden><svg viewBox="0 0 19 9" aria-hidden="true">${[0, 5, 10].map((x) => `<path d="M${x} 0h3v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z"/>`).join("")}</svg><canvas aria-hidden="true"></canvas><span></span></button>`).join("")}</header>
+    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${HERE}</p></div><button type="button" class="cave__again">Meet all six</button><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label>${["left", "right"].map((d) => `<button type="button" class="cave__side" data-side="${d}" hidden><canvas aria-hidden="true"></canvas><svg viewBox="0 0 7 9" aria-hidden="true"><path d="M0 0h3v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z"/></svg><span></span></button>`).join("")}</header>
     <div class="cave__dock"><div class="cave__modes" role="group" aria-label="What to do">${[["fuse", "Fuse"], ["feed", "Feed"], ["band", "Band"]].map(([k, n]) => `<button type="button" data-mode="${k}" aria-pressed="${k === "fuse"}">${n}</button>`).join("")}</div><div class="cave__picks" role="group"></div><button type="button" class="cave__pull" data-go="fuse">${GO.fuse}</button><aside class="cave__card" hidden></aside></div>`;
   document.body.append(box); document.dispatchEvent(new Event("cave")); const deep = waterDepth(0);
   const q = (s) => box.querySelector(s), canvas = q("canvas"), stage = q(".cave__stage"), room = q(".cave__room"), map = q(".cave__map input"), said = q("[role=status]"), card = q(".cave__card"), pull = q(".cave__pull"), chips = q(".cave__picks"), dock = q(".cave__dock"), layer = q(".cave__spots");
@@ -87,15 +87,15 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   /* ---------- Looking along the room ---------- */
   // (the wall and the buttons slide; what's drawn slides with them until it's next drawn)
   function aim() { room.style.transform = layer.style.transform = `translate3d(${-cam}px,0,0)`; canvas.style.transform = `translate3d(${A.pan - cam}px,0,0)`; const v = String(round(cam / max(1, W - V) * 100) * 10); if (map.value !== v) map.value = v; sides(); }
-  // An arrow each way, with whoever's next along that way on it: there's always somewhere left to look
+  // An arrow on each edge, with whoever's next along that way on it: there's always somewhere left to look
   const ways = [...box.querySelectorAll(".cave__side")].map((el) => ({ el, d: el.dataset.side === "left" ? -1 : 1, who: null, shown: "" }));
   function sides() {
     for (const w of ways) {
-      const left = w.d < 0 ? cam : W - V - cam, off = list.filter((m) => !m.held && !m.pose.hide && (w.d < 0 ? m.x < cam + m.wide * 0.1 : m.x > cam + V - m.wide * 0.1));
-      if (!off.includes(w.who)) w.who = off.sort((a, b) => (b.x - a.x) * -w.d)[0] || null;
+      const left = w.d < 0 ? cam : W - V - cam, off = list.filter((m) => !m.held && !m.pose.hide && !run?.who.includes(m) && (w.d < 0 ? m.x < cam + m.wide * 0.1 : m.x > cam + V - m.wide * 0.1));
+      const near = off.sort((a, b) => (a.x - b.x) * w.d)[0] || null; if (!off.includes(w.who) || abs(near.x - w.who.x) > 60) w.who = near;
       const shown = left < 24 ? "" : (w.who?.id || "more") + (w.who?.def.base ? 1 : 0) + (w.who && shiny(w.who) ? "s" : ""); if (shown === w.shown) continue; w.shown = shown;
       w.el.hidden = !shown; if (!shown) continue;
-      const art = w.who?.def.base ? face(w.who, 40) : Object.assign(document.createElement("canvas"), { width: 1, height: 40 }); art.setAttribute("aria-hidden", "true"); w.el.querySelector("canvas").replaceWith(art);
+      const art = w.who?.def.base ? face(w.who, 38) : Object.assign(document.createElement("canvas"), { width: 1, height: 40 }); art.setAttribute("aria-hidden", "true"); w.el.querySelector("canvas").replaceWith(art);
       w.el.querySelector("span").textContent = w.who?.name || "More room"; w.el.setAttribute("aria-label", w.who ? `Go ${w.d < 0 ? "left" : "right"} to ${w.who.name}` : `Look further ${w.d < 0 ? "left" : "right"}`);
     }
   }
@@ -430,7 +430,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
     // light sliding over the pool
     if (S.stage < 0.3) { g.lineCap = "butt"; for (let i = 0; i < 26; i++) { const v = lerp(L.isle + 0.11, P.foot / H, (i * 0.618) % 1), x = W * 0.5 + sin(i * 7.3) * W * 0.26 + sin(t * 0.03 + i) * 16, w = (14 + 26 * abs(sin(i * 3.1))) * abs(sin(t * 0.045 + i * 1.7)) * max(0.6, P.u); if (!inPool(x, v * H) || x - w < P.reach || x + w > W - P.reach || onStone(x, v * H)) continue; g.fillStyle = i % 3 ? "#7fd8d4" : "#d8fff6"; g.fillRect(x - w / 2, v * H, w, 3); A.reached(x - w, v * H - 2, x + w, v * H + 4); } }
     for (const r of rings) { const k = (r.n + sub) / 22; for (const d of [0, 0.3]) if (k > d) { const R = (k - d) * 74 * r.k * max(0.6, P.u) + 4; g.strokeStyle = "#c8fff4"; g.globalAlpha = max(0, 1 - k); g.lineWidth = 3; g.beginPath(); g.ellipse(r.x, r.y, R, R * 0.28, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; A.reached(r.x - R - 4, r.y - R * 0.3 - 4, r.x + R + 4, r.y + R * 0.3 + 4); } }
-    const R = run, n = R ? R.n + sub : -1, F = { t, ink0: R ? R.inks[0] : picks[1] ? picks[0].ink : BLUE, ink: R ? R.inks[1] : (picks[1] || picks[0] || list[0]).ink, a: 0, b: 0, flow: 0, mix: 0, lever: ease(lever) };
+    const R = run, n = R ? R.n + sub : -1, F = { t, ink0: R ? R.inks[0] : picks[1] ? picks[0].ink : BLUE, ink: R ? R.inks[1] : (picks[1] || picks[0] || list[0]).ink, a: 0, b: 0, flow: 0, mix: 0, lever: ease(lever) }; if (!R && S.wake) { F.a = F.b = S.wake; F.flow = S.wake; F.mix = S.wake; }
     if (R) { const full = seg(n, ...T.fill) * (1 - 0.85 * seg(n, T.flow[0] + 3, T.mix[1] - 4)); F.a = F.b = n > T.out + 4 ? 0 : full; F.flow = n < R.over + 6 ? cl((n - T.flow[0]) / (T.flow[1] - T.flow[0])) : 0; F.mix = n < T.out ? seg(n, ...T.mix) : R.two && n < R.over ? 0.35 + 0.65 * seg(n, R.over - 10, R.over) : 1 - seg(n, R.over, R.over + 14); }
     const shake = quake ? [sin(t * 7) * quake, cos(t * 9) * quake * 0.6] : [0, 0];
     const layers = [{ y: (L.isle + 0.01) * H, go: () => { A.actor(MACHINE, M.x + shake[0], M.y + shake[1], M.s, F); } }], inside = (m) => R && R.who.includes(m) && !m.toss; layers.push(...fun.layers(g));
@@ -518,9 +518,9 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
     if (tour || run || show || calm.matches) return; hide(); fun.quit(); for (const s of [...scenes]) end(s, true); picks = []; deck(); let cut = false, over = false;
     for (const m of list) {
       if (m.held || m.toss) { m.held = m.toss = null; } m.met = false; m.act = null; [m.x, m.y] = [m.px, m.py] = m.home;
-      start([m], function* () { m.pose = { hide: true }; while (!m.met && !cut) yield; m.pose = {}; m.born = 0; if (cut) return; m.dir = 1; sfx("cry", m.id, pan(m.x)); burst(m.x, m.y - m.H / 2, m.ink, 26); if (SWIMS[m.id]) splash(m.x, m.y, 40); yield* wait(6); m.act = { n: 0, of: MOVES[moveOf(m)][0] }; m.happy = 30; while (!over && !cut) yield; });
+      start([m], function* () { m.pose = { hide: true }; while (!m.met && !cut) yield; m.pose = {}; m.born = 0; if (cut) return; m.dir = 1; sfx("cry", m.id, pan(m.x)); burst(m.x, m.y - m.H / 2, m.ink, 44); if (SWIMS[m.id]) splash(m.x, m.y, 40); yield* wait(6); m.act = { n: 0, of: MOVES[moveOf(m)][0] }; m.happy = 30; while (!over && !cut) yield; });
     }
-    tour = meet({ box, stage, back: q(".cave__back"), list, say, shiny, to: (x) => { cam = goal = x; aim(); }, cut: () => { cut = true; }, done: () => { over = true; try { sessionStorage.setItem("cave-met", "1"); } catch { /* storage blocked */ } nextAct = tick + 30; nextShow = max(nextShow, tick + 12 * 120); say(HERE); }, get cam() { return cam; }, get V() { return V; }, get W() { return W; }, get H() { return H; } });
+    tour = meet({ box, stage, back: q(".cave__back"), list, say, shiny, face, gate: M.gate, wake: (v) => { if (v && !S.wake) { sfx("power"); } S.wake = v; if (v) quake = max(quake, 2.4 * v); }, blast: () => { quake = 9; sfx("thunder"); burst(...M.gate, "#8fe8ff", 50); }, whoosh: (m, d) => sfx("swoop", 0, d), to: (x) => { cam = goal = x; aim(); }, cut: () => { cut = true; }, done: () => { over = true; nextAct = tick + 30; nextShow = max(nextShow, tick + 12 * 120); say(HERE); }, get cam() { return cam; }, get V() { return V; }, get W() { return W; }, get H() { return H; } });
   }
   { const b = q(".cave__again"); if (b) b.onclick = introduce; }
   const onSize = () => { tour?.stop(); layout(); draw(); }, onSight = () => { cancelAnimationFrame(raf); last = 0; if (!document.hidden && !calm.matches && on === box) raf = requestAnimationFrame(frame); };
