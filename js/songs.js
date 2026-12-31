@@ -1,4 +1,4 @@
-// The two tunes in the secret (js/austin.js), in 8 bits: no words, no recordings, only notes and a little noise.
+// The two tunes in the secret (js/austin.js), for a small brass band: no words, no recordings, only notes and a little noise.
 // Both are out of copyright in the US, and written out here from the old pages themselves:
 //   eyes     "The Eyes of Texas" goes to the tune of "Levee Song", from its chorus in Carmina Princetonia, 1894
 //   victors  "The Victors", Louis Elbel, 1898: the last strain of the band's solo cornet part, 1899
@@ -24,7 +24,14 @@ function score(name) {
   S.bass.split(" ").forEach((n, i) => { if (i * 2 < at) { list.push([pitch(n), i * 2, 0.9, "bass"]); list.push([0, i * 2 + 1, 0.3, "snare"]); list.push([pitch(n) * 2, i * 2 + 1, 0.45, "off"]); } });
   return { list: list.sort((a, b) => a[1] - b[1]), long: at, beat: S.beat };
 }
-const VOICE = { lead: ["square", 0.3], bass: ["triangle", 0.62], off: ["square", 0.09] };
+// (how loud, how bright, and how strong each overtone is: a cornet, a tuba and a horn)
+const VOICE = { lead: [0.4, 6, [1, 0.8, 0.62, 0.42, 0.28, 0.16, 0.1, 0.05]], bass: [0.66, 5, [1, 0.6, 0.34, 0.16, 0.07]], off: [0.13, 4, [1, 0.5, 0.26, 0.1]] };
+const waves = new WeakMap();
+function reed(ac, who) {
+  if (!waves.has(ac)) waves.set(ac, {});
+  const kept = waves.get(ac), h = VOICE[who][2];
+  return kept[who] ||= ac.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h]));
+}
 
 // Writes a song out onto any audio clock (a real one, or one that only makes a file): from beat `from`, starting
 // at `t0`. down: it slows, sinks and stops dead in the middle of a note that many seconds later
@@ -45,14 +52,16 @@ export function lay(ac, to, name, t0, { from = 0, down = 0 } = {}) {
     let o;
     if (who === "snare") { o = ac.createBufferSource(); o.buffer = hissing(ac); g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); }
     else {
-      const [type, vol] = VOICE[who]; o = ac.createOscillator(); o.type = type;
+      const [vol] = VOICE[who]; o = ac.createOscillator(); o.setPeriodicWave(reed(ac, who));
       // (sinking as it slows, like a tape)
       if (down) { const c = new Float32Array(12); for (let i = 0; i < 12; i++) c[i] = f * pow(pace(s + ((e - s) * i) / 11), 0.8); o.frequency.setValueCurveAtTime(c, t, max(0.02, e - s)); } else o.frequency.value = f;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.linearRampToValueAtTime(vol * (who === "lead" ? 0.62 : 0.4), t + min(e - s, 0.16) * 0.95);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.022); g.gain.linearRampToValueAtTime(vol * (who === "lead" ? 0.62 : 0.4), t + min(e - s, 0.16) * 0.95);
       if (e - s > 0.2) g.gain.setValueAtTime(vol * (who === "lead" ? 0.62 : 0.4), end - 0.03);
       g.gain.linearRampToValueAtTime(0, end + 0.005);
     }
-    o.connect(g); o.start(t); o.stop(who === "snare" ? t + 0.1 : end + 0.02); nodes.push(o);
+    if (who === "snare") o.connect(g);
+    else { const lid = ac.createBiquadFilter(); lid.frequency.setValueAtTime(f * 1.4, t); lid.frequency.setTargetAtTime(f * VOICE[who][1], t, 0.025); lid.frequency.setTargetAtTime(f * VOICE[who][1] * 0.55, t + 0.1, 0.16); o.connect(lid).connect(g); }
+    o.start(t); o.stop(who === "snare" ? t + 0.1 : end + 0.02); nodes.push(o);
   }
   return { nodes, long: down || (long - from) * beat };
 }

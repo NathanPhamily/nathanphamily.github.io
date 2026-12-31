@@ -31,12 +31,12 @@ export function sound(id, n) {
   const q = 0.25;
   return bar(id, n).flatMap(([i, f, long]) => {
     const at = i * q;
-    if (id === "krookoper") return f ? [[[5200, 1400], at, 0.13, { vol: 0.42, type: "bandpass" }], [190, at, 0.07, { type: "triangle", vol: 0.3, to: 120 }]] : [[130, at, 0.17, { type: "triangle", vol: 1, to: 44 }], [[9000, 7000], at + q / 2, 0.03, { vol: 0.12 }]];
-    if (id === "goleper") return [[hz(f), at, long * q * 0.9, { type: "triangle", vol: 0.75 }]];
-    if (id === "roper") return [[hz(f), at, 0.17, { vol: 0.13 }], [hz(f + 7), at, 0.15, { vol: 0.07 }]];
-    if (id === "gooper") return [[hz(f), at, 0.42, { type: "sine", vol: 0.26 }], [hz(f + 12), at, 0.16, { type: "sine", vol: 0.1 }]];
-    if (id === "wailper") return [[hz(f), at, long * q * 0.96, { type: "sawtooth", vol: 0.13 }], [hz(f), at, long * q, { type: "sine", vol: 0.32 }]];
-    return [[hz(f), at, long * q * 1.05, { type: "sine", vol: 0.42 }], [hz(f) * 1.006, at, long * q, { type: "triangle", vol: 0.16 }]];
+    if (id === "krookoper") return f ? [[0, at, 0.13, "snare", 0.42]] : [[0, at, 0.17, "kick", 0.9], [0, at + q / 2, 0.03, "hat", 0.12]];
+    if (id === "goleper") return [[hz(f), at, long * q * 0.9, "bass", 0.6]];
+    if (id === "roper") return [[hz(f), at, 0.4, "tine", 0.17], [hz(f + 7), at, 0.35, "tine", 0.09]];
+    if (id === "gooper") return [[hz(f), at, 0.42, "wood", 0.28]];
+    if (id === "wailper") return [[hz(f), at, long * q * 0.96, "horn", 0.22]];
+    return [[hz(f), at, long * q * 1.05, "flute", 0.4]];
   });
 }
 
