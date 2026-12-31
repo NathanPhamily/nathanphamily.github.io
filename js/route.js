@@ -6,6 +6,7 @@
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
 import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1253";
+import { utTower, UT } from "./towers.js";
 
 // (worked out two cells to a character's height, as the skies and the mountains are; see `whole` below)
 const K = 2, shore = (d, bankEnd) => Math.round(shoreX(d / K, bankEnd));
@@ -52,6 +53,14 @@ const PAL = {
   fall: { skyT: "#7db4dc", skyB: "#f0e2c6", haze: "#d8ccb0", far: "#b5ae8a", mid: "#cfa857", near: "#d7ae5c", deep: "#a2722e", tall: "#946022", leaf: "#e2772d", leaf2: "#c6412b", leaf3: "#f3b53b", leafMix: 0.45, trunk: "#5e4026", stone: "#a29b8c", path: "#b98a5c", water: "#3b8cc4", flowers: ["#c6412b", "#e2772d", "#f3b53b"], flowerAmt: 0.08, leafGlyph: true },
   winter: { skyT: "#6fa3d2", skyB: "#cfe0ee", haze: "#c3d0da", far: "#9fb0b0", mid: "#a7ab84", near: "#b3ad80", deep: "#8c8656", tall: "#7d7444", leaf: "#24553c", leaf2: "#2f6848", leafMix: 0.4, trunk: "#5a4232", stone: "#959a9c", path: "#b9a585", water: "#5b8fb8", flowers: [], flowerAmt: 0, pine: true },
 };
+// Austin's (js/town.js), by the same four names. Spring is bluebonnets, with paintbrush among them; summer has
+// burnt the grass off; fall keeps its green with a tree here and there turned; winter is tan grass under green oaks
+Object.assign(PAL, {
+  txspring: { skyT: "#5fb4ee", skyB: "#d3edf8", haze: "#bcd8dc", far: "#9dbd9c", mid: "#9cc46c", near: "#a5cb68", deep: "#6c9c44", tall: "#4f8636", leaf: "#5f7f3f", leaf2: "#c46294", leafMix: 0.2, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#dcc79c", water: "#3f9ccb", flowers: ["#3f4fb4", "#5a6fd6", "#3f4fb4", "#e8603c"], flowerAmt: 0.1, bonnets: true, leaves: "txspring" },
+  txsummer: { skyT: "#3f9de8", skyB: "#dcebee", haze: "#d3d3ba", far: "#a9b38c", mid: "#b3ae66", near: "#c9b56c", deep: "#978745", tall: "#857638", leaf: "#4e6b38", leaf2: "#6f8a48", leafMix: 0.3, trunk: "#5f4c3e", stone: "#d2c6aa", path: "#e2cda0", water: "#3a94bd", flowers: ["#f2c230", "#e8823a"], flowerAmt: 0.015, leaves: "txsummer" },
+  txfall: { skyT: "#5fa9e2", skyB: "#eee6d0", haze: "#d2cfb4", far: "#adb58e", mid: "#a9ae62", near: "#b4b464", deep: "#848641", tall: "#757a38", leaf: "#5f7a3c", leaf2: "#d79a35", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#d9c194", water: "#3b90bf", flowers: ["#f2c230", "#d79a35", "#ffffff"], flowerAmt: 0.04, leaves: "txfall" },
+  txwinter: { skyT: "#69abe0", skyB: "#dde8ea", haze: "#cfccb8", far: "#a9ae92", mid: "#b7aa72", near: "#c8b57c", deep: "#a08c56", tall: "#937e48", leaf: "#58713e", leaf2: "#86745f", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cdc2a9", path: "#d9c398", water: "#4a8fb4", flowers: [], flowerAmt: 0, leaves: "txwinter" },
+});
 const COLORS = {};
 for (const k in PAL) {
   COLORS[k] = { flowers: PAL[k].flowers.map(hex) };
@@ -115,16 +124,18 @@ const snowRowsOf = (depth, woopRows) => (depth >= 1 ? Math.max(1, Math.round((Ma
 
 export function routeKey(o) {
   const q = quant(o);
-  return [o.cols, o.rows, o.waterRow, o.bankEnd, o.narrow ? 1 : 0, o.season, o.look, o.clock, JSON.stringify(o.grass || []), (o.open || []).join("-"),
+  return [o.town === "tx" ? "tx" : "mi", o.cols, o.rows, o.waterRow, o.bankEnd, o.narrow ? 1 : 0, o.season, o.look, o.clock, JSON.stringify(o.grass || []), (o.open || []).join("-"),
     "s" + snowRowsOf(q.depth, o.woopRows), "c" + q.cloud, "v" + q.vis + "." + q.ramp, "d" + q.depth, "f" + q.fdd,
     ...(q.wet ? ["r" + q.wet] : []), ...(q.sunny ? ["u" + q.sunny] : [])].join("|");
 }
 
 // Everything a scene needs, worked out once: W is the waterline row, lake whether there's one
 function setup(o, W, lake) {
-  const q = quant(o), season = PAL[o.season] ? o.season : "summer", L = LOOK[o.look] || LOOK.day, s = PAL[season];
+  const q = quant(o), named = (o.town === "tx" ? "tx" : "") + o.season, season = PAL[named] ? named : "summer", L = LOOK[o.look] || LOOK.day, s = PAL[season];
   const C = { ...COLORS[season] };
   if (L.skyT) { C.skyT = hex(L.skyT); C.skyB = hex(L.skyB); }
+  // (the "violet crown": what they've called an Austin sunset since the 1890s)
+  if (o.town === "tx" && L.dusk) { C.skyT = [112, 98, 176]; C.skyB = [255, 176, 134]; }
   const cols = o.cols, bankEnd = o.bankEnd ?? Math.round(cols * 0.36);
   const S = {
     s, C, L, W, cols, rows: o.rows, lake, bankEnd, cloud: q.cloud / 100, D: q.depth, F: q.fdd,
@@ -140,7 +151,7 @@ function setup(o, W, lake) {
     C.mid = [126, 148, 175]; C.far = [180, 167, 197];
     C.near = [208, 183, 147]; C.deep = [165, 143, 132];
   }
-  S.narrow = o.narrow; S.reed = o.reed;
+  S.narrow = o.narrow; S.reed = o.reed; S.tx = o.town === "tx";
   const [hour, minute] = o.clock || [12, 0];
   S.hands = [(hour + minute / 60) / 12, minute / 60].map(turn =>
     [Math.sin(turn * 2 * Math.PI), -Math.cos(turn * 2 * Math.PI)]);
@@ -287,6 +298,15 @@ function wall(S, c, x, y, d) {
   c.col = mix(C.stone, top ? WHITE : BLACK, 0.25); c.bg = top ? mix(C.stone, WHITE, 0.22) : mix(C.stone, BLACK, joint ? 0.42 : 0.08 + 0.18 * hs(Math.floor((x + (r > 1 ? 2 : 0)) / 5), r >> 1));
   return true;
 }
+// Bluebonnets: they come up in drifts, blue spikes with white tips, and here and there a paintbrush
+function bonnets(S, c, x, y, t, meadow) {
+  const thick = fbm(x * 0.017 + 11, y * 0.11 + 4) - 0.4;
+  if (thick < 0 || hs(x, y * 1.7) > 0.3 + thick * 3.4) return false;
+  const h = hs(x * 1.3, y * 2.1), tip = t > 0.12 && hs(x, (y - 1) * 1.7) > 0.3 + thick * 3.4;
+  c.bg = h > 0.955 ? [226, 92, 58] : tip && h > 0.35 ? [206, 214, 246] : mix(h > 0.5 ? [44, 62, 176] : [72, 96, 214], meadow, 0.04 + 0.3 * (1 - t));
+  c.sh = 0;
+  return true;
+}
 // The near field and the bank: meadow, the path, flowers, the shore's edge
 function field(S, c, x, y, u, v, t, d) {
   const { C, s, W } = S;
@@ -310,6 +330,8 @@ function field(S, c, x, y, u, v, t, d) {
     tallGrass(S, c, x, top, meadow, tallN > 0.7);
     if (top) c.bg = mix(c.bg, [250, 246, 170], S.night ? 0.08 : 0.22);
     c.g = top && x % 3 === 0 && !S.night ? "v" : " ";
+  } else if (s.bonnets && bonnets(S, c, x, y, t, meadow)) {
+    // (bluebonnets)
   } else if (hs(x * 3.1, y * 5.7) < s.flowerAmt * 0.4 * (0.6 + 1.3 * t)) {
     c.col = C.flowers[Math.floor(hs(x, y * 2) * C.flowers.length)]; c.g = s.leafGlyph ? "%" : t > 0.5 ? "*" : ".";
   } else {
@@ -393,6 +415,7 @@ function overcast(S, c, x, y, v) {
 // Burton Tower and campus roofs on the ridge. Painted once with the terrain,
 // behind the trees, so the same fog, snow and passing clouds frame the skyline.
 function campus(S, c, x, y) {
+  if (S.tx) { fortyAcres(S, c, x, y); return; }
   const dx = x - Math.round(S.cols * (S.narrow ? .63 : .74));
   const center = x - dx;
   const a = Math.abs(dx);
@@ -445,6 +468,27 @@ function campus(S, c, x, y) {
     c.col = [255, 240, 177];
     c.lamp = true;
   }
+}
+
+// In Austin it's the UT Tower instead, over the red tile roofs and pale limestone of the old campus
+function fortyAcres(S, c, x, y) {
+  const mid = Math.round(S.cols * (S.narrow ? .63 : .74)), dx = x - mid, a = Math.abs(dx);
+  if (a > (S.narrow ? 34 : 66)) return;
+  const tall = S.narrow ? 58 : 82, night = S.night ? 1 : S.L === LOOK.evening ? 0.45 : 0;
+  const t = utTower(dx, y - (S.hedge[mid] + 4 - tall), tall, { hands: S.hands, night, glow: S.night || S.L === LOOK.evening ? 1 : 0 });
+  if (t) {
+    c.mat = "campus"; c.dist = 1.4; c.g = " "; c.col = null; c.bg = t.c; c.sh = 0; c.lamp = t.lamp;
+    return;
+  }
+  if (a <= UT.wide) return;
+  const block = Math.floor((dx + 66) / 12), base = Math.min(S.cols - 1, Math.max(0, mid + block * 12 - 60));
+  const k = (dx + 66) % 12, h = S.hedge[base] - y, roof = 9 + Math.floor(9 * hs(block, 5));
+  // (each its own height, with the tiles sloping up from the eaves)
+  if (k === 0 || h > roof + 3 || (h > roof && (k < h - roof || k > 12 - (h - roof)))) return;
+  const tile = h > roof, win = !tile && h % 4 > 1 && k % 3 === 1 && h < roof - 1;
+  c.mat = "campus"; c.dist = 1.6; c.g = " "; c.col = null;
+  c.bg = tile ? [184, 98, 68] : h === roof ? [246, 234, 208] : win ? [120, 112, 118] : k < 6 ? [206, 190, 160] : [226, 212, 184]; c.sh = 0;
+  if (win && (S.night || S.L === LOOK.evening) && hs(k + block * 12, h >> 2) > 0.35) { c.bg = [255, 196, 116]; c.lamp = true; }
 }
 
 /* ---------- The scene ---------- */

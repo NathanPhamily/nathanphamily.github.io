@@ -2,13 +2,14 @@
 // sky there, a morning, day, evening or night look (see timeOfDay in js/sky.js), and is the
 // default; a choice of day or dusk is kept in localStorage ("theme")
 import { annArbor } from "./weather.js";
+import { town } from "./town.js";
 import { timeOfDay, moonAt } from "./sky.js";
 import { bit } from "./bits.js?v=1253";
 
 const root = document.documentElement;
 const toggle = document.querySelector("[data-theme-toggle]");
 const NEXT = { light: "dark", dark: "auto", auto: "light" };
-const NAMES = { light: "day", dark: "dusk", auto: "Ann Arbor time" };
+const NAMES = { light: "day", dark: "dusk", get auto() { return `${town().name} time`; } };
 
 let mode = (() => {
   if(new URLSearchParams(location.search).has("event")) return "auto";

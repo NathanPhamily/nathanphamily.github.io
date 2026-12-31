@@ -5,6 +5,7 @@ import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
+import { town } from "./town.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
 import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, moonLight, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
@@ -229,7 +230,7 @@ function syncRoute() {
   // (the swim lanes stay open water: Quagsire's and Lapras's, or Quagsire's alone on a phone)
   const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
   const o = {
-    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: townTime(),
+    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, town: town().id, clock: townTime(),
     look: document.documentElement.dataset.time || (document.documentElement.dataset.theme === "light" ? "day" : "night"), grass: L.grass, reed: L.farReed,
     woopRows: (WOOPER.h * L.woopS) / ch, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis, rain: n.rain,
     // (really sunny: by day, cover at most 30%, 500 W/m2 and up, richer the stronger)
@@ -364,7 +365,7 @@ function dressRoute(r) {
 }
 // The pond's label: in Ann Arbor time, with the weather there said at the end
 function sayWeather() {
-  const v = eventPreview ? LABEL + " Weather preview." : route && real && FEELS[real.kind] ? `${LABEL} It's ${FEELS[real.kind]} in Ann Arbor right now.` : LABEL;
+  const v = eventPreview ? LABEL + " Weather preview." : route && real && FEELS[real.kind] ? `${LABEL} It's ${FEELS[real.kind]} in ${town().name} right now.` : LABEL;
   if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
@@ -628,7 +629,7 @@ const SEASONS = ["winter", "spring", "summer", "fall"];
 function seasonNow() {
   const asked = new URLSearchParams(location.search).get("season");
   if (SEASONS.includes(asked)) return asked;
-  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:"America/Detroit"}).format(new Date()));
+  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:town().zone}).format(new Date()));
   return SEASONS[Math.floor((month % 12) / 3)];
 }
 let season = seasonNow();
@@ -638,6 +639,13 @@ const SEASON_LINES = {
   summer: ["The pond is warm and buzzing with summer."],
   fall: ["Leaves are falling into the pond.", "WOOPER is crunching through the leaves."],
 };
+const TX_LINES = {
+  winter: ["It's winter in Austin. WOOPER is sunbathing.", "That's not snow. That's cedar pollen.", "WOOPER sneezed. It's cedar season.", "The live oaks kept all their leaves."],
+  spring: ["The bluebonnets are out!", "Everyone's sitting in the bluebonnets for a photo.", "A live oak dropped its leaves. In spring. QUAGSIRE is confused."],
+  summer: ["It's so hot the pond is thinking about leaving.", "QUAGSIRE refuses to get out of the water.", "WOOPER found the one patch of shade."],
+  fall: ["One tree turned orange. It's getting all the attention.", "The monarchs are passing through on their way south.", "It's fall. It's still shorts weather."],
+};
+const seasonLines = () => (town().id === "tx" ? TX_LINES : SEASON_LINES)[season];
 const SNOW_LINES = ["WOOPER is catching snowflakes on its tongue.", "The snow is piling up on the bank."];
 const PHASE_LINES = {
   dawn: ["The sun is coming up over the pond.", "WOOPER is still a little sleepy."],
@@ -646,7 +654,7 @@ const PHASE_LINES = {
   night: ["The fireflies are out over the pond.", "WOOPER is trying to stay up late.", "The stars are out tonight."],
 };
 const RAIN_LINES = ["WOOPER is splashing in the puddles.", "The rain is making rings all over the pond."];
-const STORM_LINES = ["Thunder rumbled somewhere over Ann Arbor.", "WOOPER flinched at the thunder."];
+const STORM_LINES = ["Thunder rumbled somewhere over town.", "WOOPER flinched at the thunder."];
 // The real weather in Ann Arbor, once it's known: rain, snow or a storm comes down for as long as
 // it lasts there, and a dry day stays dry. Made-up showers only happen if it can't be reached:
 // about one visit in six it starts raining soon after you arrive, otherwise only after a while
@@ -654,9 +662,9 @@ let real = null, early = false;
 const rain = { on: false, t: 0, amt: 0, snow: false, wait: Math.random() < 1 / 6 ? 150 + Math.floor(Math.random() * 450) : 1800 + Math.floor(Math.random() * 4200) };
 const wet = () => real && ["rain", "snow", "storm"].includes(real.kind);
 // (without the real weather, it snows in winter)
-const snowing = () => (real ? real.kind === "snow" : season === "winter");
+const snowing = () => (real ? real.kind === "snow" : season === "winter" && town().id !== "tx");
 // (snow on the ground: Ann Arbor's real snow depth, a centimetre or more; without it, winter)
-const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter");
+const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter" && town().id !== "tx");
 const FEELS = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "raining", snow: "snowing", storm: "storming" };
 function startRain(dur, quiet, snow = snowing()) {
   Object.assign(rain, { on: true, t: dur, snow });
@@ -681,7 +689,7 @@ huron().then((r) => {
   if (L && !running) frame();
 });
 function tellRiver() {
-  if (!weatherSaid || !L || riverTold || !river || !RIVER_LINES[river.state]) return;
+  if (!weatherSaid || !L || riverTold || town().id === "tx" || !river || !RIVER_LINES[river.state]) return;
   riverTold = true;
   try { if (sessionStorage.getItem("huron-told")) return; sessionStorage.setItem("huron-told", "1"); } catch { /* storage blocked: once this page */ }
   say(RIVER_LINES[river.state]);
@@ -706,7 +714,7 @@ function setReal(wx) {
   phase = phaseNow(wx);
   syncRoute();
   if (was && was.kind === wx.kind) return;
-  if (!was && !eventPreview && !new URLSearchParams(location.search).has("weather")) say(`Ann Arbor · ${wx.temp}°F · ${FEELS[wx.kind]}`);
+  if (!was && !eventPreview && !new URLSearchParams(location.search).has("weather")) say(`${town().name} · ${wx.temp}°F · ${FEELS[wx.kind]}`);
   if (wet()) {
     if (!rain.on || rain.snow !== snowing()) startRain(Infinity, !was);
     else rain.t = Infinity;
@@ -1308,6 +1316,9 @@ function drawRain() {
 // has its fireflies instead). Petals and leaves that reach the pond float off on it
 const drift = [];
 const DRIFT = { winter: 120, spring: 90, summer: 0, fall: 80 };
+// (in Austin the live oaks shed in spring, a few elms in fall, and what drifts in winter is cedar pollen)
+const TX_DRIFT = { winter: 34, spring: 16, summer: 0, fall: 18 };
+const drifts = () => (town().id === "tx" ? TX_DRIFT : DRIFT)[season];
 function newBit(anywhere) {
   const kind = season, top = anywhere ? Math.random() * L.waterRow : -1 - Math.random() * 4;
   const b = { kind, x: Math.random() * (cols + 20) - (kind === "spring" ? 20 : 0), y: top, ph: Math.random() * 6.28, float: 0 };
@@ -1319,7 +1330,7 @@ function newBit(anywhere) {
 }
 function drawSeason() {
   // (falling snow in winter only while it's really snowing, if the weather is known)
-  const want = Math.round(DRIFT[season] * (L.narrow ? 0.4 : 1) * (season === "winter" ? (live() || (real && real.kind !== "snow") ? 0 : 1) : 1 - rain.amt * 0.7));
+  const want = Math.round(drifts() * (L.narrow ? 0.4 : 1) * (season === "winter" && town().id !== "tx" ? (live() || (real && real.kind !== "snow") ? 0 : 1) : 1 - rain.amt * 0.7));
   for (let i = drift.length - 1; i >= 0; i--) if (drift[i].kind !== season) drift.splice(i, 1);
   // (the sky starts full; later ones come in from the top)
   const fresh = !drift.length;
@@ -1347,8 +1358,8 @@ function drawSeason() {
       continue;
     }
     if (b.y < 0 || (b.x >= x0 && b.x <= x1 && b.y >= y0 && b.y <= y1)) continue;
-    if (b.kind === "winter") put(b.x, b.y, b.vy > 0.2 ? "*" : ".", INK.white);
-    else if (b.kind === "spring") put(b.x, b.y, Math.sin(b.ph) > 0 ? "*" : "'", INK.pink);
+    if (b.kind === "winter") put(b.x, b.y, town().id === "tx" ? "." : b.vy > 0.2 ? "*" : ".", town().id === "tx" ? INK.gold : INK.white);
+    else if (b.kind === "spring") put(b.x, b.y, Math.sin(b.ph) > 0 ? "*" : "'", town().id === "tx" ? INK.leaf : INK.pink);
     else put(b.x, b.y, ["%", "*", "%", "~"][Math.floor(b.ph) % 4], INK[b.ink]);
   }
   const ground = covered() ? "snow" : "bare";
@@ -3443,7 +3454,7 @@ function stepTalk() {
   if (talk.queue.length) { talk.line = talk.queue.shift(); talk.shown = 0; talk.hold = 46; showTalk(); return; }
   if (--talk.idle <= 0) {
     const lines = (rain.on ? (rain.snow ? SNOW_LINES : real && real.kind === "storm" ? RAIN_LINES.concat(STORM_LINES) : RAIN_LINES) : PHASE_LINES[phase])
-      .concat(SEASON_LINES[season].filter((l) => (snowing() || !/snow/i.test(l)) && (covered() || !/froze/.test(l))), IDLE);
+      .concat(seasonLines().filter((l) => (town().id === "tx" || snowing() || !/snow/i.test(l)) && (covered() || !/froze/.test(l))), IDLE);
     let k;
     do k = Math.floor(Math.random() * lines.length); while (lines[k] === talk.lastIdle);
     talk.lastIdle = lines[k];
@@ -3964,7 +3975,7 @@ document.addEventListener("pond:cmd", (e) => {
   } else if (d.cmd === "rain") {
     if (rain.on) { d.reply = `it's already ${rain.snow ? "snowing" : "raining"}.`; return; }
     // (at freezing or below in Ann Arbor, it comes down as snow)
-    startRain(rnd(400, 600), false, real ? real.temp <= 32 : season === "winter");
+    startRain(rnd(400, 600), false, real ? real.temp <= 32 : season === "winter" && town().id !== "tx");
     d.reply = rain.snow ? "it started to snow." : "it started to rain.";
   } else if (d.cmd === "arrival") {
     if (reduceMotion.matches) { d.reply = "arrival: reduced motion is on, so everyone's already here."; return; }
@@ -3981,7 +3992,7 @@ document.addEventListener("pond:cmd", (e) => {
   } else if (d.cmd === "time") {
     const sun = !new URLSearchParams(location.search).has("time") && sunTimes(real);
     d.reply = [`${phase} at the pond, ${season} ` + (sun
-      ? `(in Ann Arbor the sun rises at ${sun.rise} and sets at ${sun.set})`
+      ? `(in ${town().name} the sun rises at ${sun.rise} and sets at ${sun.set})`
       : `(by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`),
     `moon: ${sky.moon.name}, ${Math.round(sky.moon.lit * 100)}% lit, ${sky.moon.alt > 0 ? "up" : "below the horizon"}` +
       (sky.kp != null ? ` · Kp ${sky.kp.toFixed(1)}${auroraStrength(sky.kp) ? ", northern lights possible" : ""}` : "")];
@@ -4143,6 +4154,14 @@ window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return;
 // again, the characters would stretch away from their colours)
 new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.contentRect.width - W) + Math.abs(e.contentRect.height - H) > 0.6) window.dispatchEvent(new Event("resize")); }).observe(canvas);
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
+// The whole pond moves to another town (js/austin.js, behind its scene): nothing of the last one's sky
+// or ground comes along, and that town's own weather is laid over it when it answers
+document.addEventListener("townchange", () => {
+  if (!L) return;
+  real = null; early = true; driftInches = 0; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
+  season = seasonNow(); phase = phaseNow(); talk.queue = [];
+  readPalette(); syncRoute(); lookUp(); frame();
+});
 
 // Starting once the mono font is ready, so the grid lines up
 Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(), Promise.race([huron(), new Promise((r) => setTimeout(r, 600))]), Promise.race([annArbor(), new Promise((r) => setTimeout(r, 600))])]).then(([, , , wx]) => {

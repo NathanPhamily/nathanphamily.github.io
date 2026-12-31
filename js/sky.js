@@ -4,8 +4,9 @@
 // (?sun=-5 sets the sun's height in degrees, ?moon=14 the moon's age in days and puts it up,
 // ?aurora=7 fakes the Kp index)
 import { annArbor } from "./weather.js";
+import { town } from "./town.js";
 
-const LAT = 42.28, LON = -83.74, RAD = Math.PI / 180, DAY = 864e5;
+const RAD = Math.PI / 180, DAY = 864e5;
 const J2000 = Date.UTC(2000, 0, 1, 12);
 const SYNODIC = 29.530588853, NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
 const ask = new URLSearchParams(location.search);
@@ -16,7 +17,7 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 // Height above the horizon and bearing (0 = due south, negative toward the east) of
 // something at right ascension ra and declination dec, in degrees
 function place(ra, dec, d) {
-  const ha = wrap(280.46061837 + 360.98564736629 * d + LON - ra) * RAD, la = LAT * RAD, de = dec * RAD;
+  const ha = wrap(280.46061837 + 360.98564736629 * d + town().lon - ra) * RAD, la = town().lat * RAD, de = dec * RAD;
   const alt = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha)) / RAD;
   const az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(de) * Math.cos(la)) / RAD;
   return { alt, az };
@@ -216,3 +217,4 @@ paint();
 annArbor().then((wx) => { weather = wx; paint(); });
 setInterval(() => { annArbor().then((wx) => { weather = wx; paint(); }); }, 60 * 1000);
 document.addEventListener("themechange", paint);
+document.addEventListener("weatherreading", (e) => { weather = e.detail; paint(); });

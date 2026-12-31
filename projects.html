@@ -22,17 +22,18 @@
     // by the same rule as timeOfDay in js/sky.js: night once the sun is 6° down there, then the
     // sunrise and sunset kept this visit, or the sun's height alone (low and rising is morning)
     try {
+      const tx = sessionStorage.getItem("town") === "tx"; if (tx) document.documentElement.dataset.town = "tx";
       const ask = new URLSearchParams(location.search), saved = ask.get("theme") || localStorage.getItem("theme");
       const picked = saved === "light" || saved === "dark", now = Date.now(), H = 36e5, root = document.documentElement;
       let time = { dawn: "morning", morning: "morning", day: "day", dusk: "evening", evening: "evening", night: "night" }[ask.get("time")];
-      const wx = picked || time ? null : JSON.parse(sessionStorage.getItem("weather"));
+      const wx = picked || time ? null : JSON.parse(sessionStorage.getItem(tx ? "weather-tx" : "weather"));
       const pair = wx && Array.isArray(wx.sun) && wx.sun.find(([r, s]) => now >= r - 6 * H && now < s + 6 * H);
       const R = Math.PI / 180, fake = parseFloat(ask.get("sun"));
       const alt = (t) => {
         if (isFinite(fake)) return fake;
         const d = (t - 946728e6) / 864e5, g = (357.529 + 0.98560028 * d) * R, l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
         const e = (23.439 - 3.6e-7 * d) * R, ra = Math.atan2(Math.sin(l) * Math.cos(e), Math.cos(l)), de = Math.asin(Math.sin(e) * Math.sin(l));
-        const ha = (280.46061837 + 360.98564736629 * d - 83.74) * R - ra, la = 42.28 * R;
+        const ha = (280.46061837 + 360.98564736629 * d - (tx ? 97.739 : 83.74)) * R - ra, la = (tx ? 30.286 : 42.28) * R;
         return Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha)) / R;
       };
       const a = picked || time ? 0 : alt(now);
@@ -81,6 +82,7 @@
   <link rel="stylesheet" href="css/dive.css?v=1253">
   <link rel="stylesheet" href="css/details.css?v=1253">
   <link rel="stylesheet" href="css/pokedex.css?v=1253">
+  <link rel="stylesheet" href="css/austin.css?v=1253">
   <script src="js/scene.js?v=1253"></script>
   <script src="js/scenes.js?v=1253"></script>
   <script src="js/ways.js?v=1253"></script>
@@ -526,6 +528,7 @@
   <footer class="footer" data-weather>ann arbor, michigan</footer>
 
   <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/austin.js"></script>
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>

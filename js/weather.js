@@ -7,8 +7,9 @@
 // rain and snowfall rates, wind, visibility, snow depth, a week of freezing degree-days) ride along
 // as `now`. (?weather=snow in the address fakes the sky, ?snow=1 or ?snow=0 the snow on the
 // ground, ?wx=rain:1,depth:4 any of the `now` numbers)
-const API = "https://api.open-meteo.com/v1/forecast?latitude=42.28&longitude=-83.74&current=temperature_2m,weather_code,snow_depth,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,is_day,direct_radiation&temperature_unit=fahrenheit&daily=sunrise,sunset,temperature_2m_mean&timezone=America%2FDetroit&timeformat=unixtime&forecast_days=2&past_days=7&wind_speed_unit=mph&precipitation_unit=inch";
-const STATION = "https://api.weather.gov/stations/KARB/observations/latest";
+import { town, TOWNS } from "./town.js";
+const API = (T) => `https://api.open-meteo.com/v1/forecast?latitude=${T.lat}&longitude=${T.lon}&current=temperature_2m,weather_code,snow_depth,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,is_day,direct_radiation&temperature_unit=fahrenheit&daily=sunrise,sunset,temperature_2m_mean&timezone=${encodeURIComponent(T.zone)}&timeformat=unixtime&forecast_days=2&past_days=7&wind_speed_unit=mph&precipitation_unit=inch`;
+const STATION = (T) => `https://api.weather.gov/stations/${T.station}/observations/latest`;
 const KEEP = 5 * 60 * 1000, HOUR = 3600000;
 export const KINDS = ["clear", "cloudy", "fog", "rain", "snow", "storm"];
 
@@ -33,6 +34,9 @@ export function stationKind(props) {
   if (/fog|mist|haze/.test(s)) return "fog";
   if (/cloud|overcast/.test(s)) return "cloudy";
   if (/clear|fair|sunny/.test(s)) return "clear";
+  // (Camp Mabry often leaves the words out, but it does say what cloud there is)
+  const deck = !s.trim() && props && Array.isArray(props.cloudLayers) ? props.cloudLayers.map((l) => l && l.amount) : [];
+  if (deck.length) return deck.some((a) => /BKN|OVC|VV/.test(a)) ? "cloudy" : "clear";
   return null;
 }
 
@@ -83,7 +87,7 @@ export function parseNow(d) {
 
 // Which daily entry is today in Ann Arbor: the one whose sunrise falls on today's date there
 function todayIndex(day) {
-  const date = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Detroit" });
+  const date = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: town().zone });
   const today = date(Date.now()), rise = Array.isArray(day.sunrise) ? day.sunrise : [];
   const i = rise.findIndex((r) => date(r * 1000) === today);
   return i >= 0 ? i : Math.max(0, rise.length - 2); // (two forecast days: today and tomorrow)
@@ -123,9 +127,11 @@ export function fakeNow(now, query) {
   return out;
 }
 
+// (named for home. While the site is in Austin, js/town.js, it answers for Austin: Camp Mabry, KATT)
 let asked = null;
 export function annArbor(fresh = false) {
   if (asked && !fresh) return asked;
+  const T = town();
   const ask = new URLSearchParams(location.search), fake = ask.get("weather");
   const snow = { 1: 0.05, 0: 0 }[ask.get("snow")];
   const wxAsk = ask.has("wx");
@@ -140,14 +146,14 @@ export function annArbor(fresh = false) {
   };
   if (KINDS.includes(fake)) return (asked = Promise.resolve(faked({ kind: fake, temp: fake === "snow" ? 27 : 61, at: Date.now(), now: skyFor(settle(fakeNow(null, ""), fake), fake) })));
   try {
-    const kept = JSON.parse(sessionStorage.getItem("weather"));
+    const kept = JSON.parse(sessionStorage.getItem(T.keep));
     // (a reading kept from before the sun times or `now` were asked for counts as out of date)
     if (!fresh && kept && kept.observed && kept.sun && kept.now && Date.now() - kept.at < KEEP) return (asked = Promise.resolve(faked(kept)));
   } catch { /* storage blocked */ }
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 5000);
   const get = (url) => fetch(url, { cache:"no-store", signal: stop.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  asked = Promise.all([get(API), get(STATION)])
+  asked = Promise.all([get(API(T)), get(STATION(T))])
     .then(([d, st]) => {
       const c = d && d.current;
       let wx = null;
@@ -165,14 +171,14 @@ export function annArbor(fresh = false) {
         else if (kind) wx = { kind, temp, at: Date.now(), snow: null, now: skyFor({ ...NEUTRAL, temp }, kind) };
         if(wx && kind) {
           wx.observed=Date.parse(p.timestamp);
-          wx.source="Ann Arbor airport";
+          wx.source=T.source;
           if(kind==='clear')wx.now.cloud=Math.min(20,wx.now.cloud);
           if(kind==='cloudy')wx.now.cloud=Math.max(65,wx.now.cloud);
           if(kind!=='storm')wx.now.code=Math.min(94,wx.now.code);
         }
       }
       if (wx && wx.now) settle(wx.now, wx.kind);
-      if (wx) try { sessionStorage.setItem("weather", JSON.stringify(wx)); } catch { /* storage blocked */ }
+      if (wx) try { sessionStorage.setItem(T.keep, JSON.stringify(wx)); } catch { /* storage blocked */ }
       return faked(wx);
     })
     .catch(() => faked(null))
@@ -184,14 +190,14 @@ export function annArbor(fresh = false) {
 export function sunTimes(wx, now = Date.now()) {
   if (!wx || !Array.isArray(wx.sun) || !wx.sun.length) return null;
   const [rise, set] = wx.sun.find(([, s]) => now < s + 0.75 * HOUR) || wx.sun[wx.sun.length - 1];
-  const at = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "America/Detroit" });
+  const at = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: town().zone });
   return { rise: at(rise), set: at(set) };
 }
 
 export const WORDS = { clear: "clear", cloudy: "cloudy", fog: "fog", rain: "rain", snow: "snow", storm: "storms" };
 
 // "ann arbor, michigan · 34°F, snow" wherever the page has a [data-weather] spot
-export const michiganTime=(at=Date.now())=>new Date(at).toLocaleTimeString('en-US',{timeZone:'America/Detroit',hour:'numeric',minute:'2-digit'});
+export const michiganTime=(at=Date.now())=>new Date(at).toLocaleTimeString('en-US',{timeZone:town().zone,hour:'numeric',minute:'2-digit'});
 let lastCheck=0;
 function show(wx) {
   lastCheck=Date.now();
@@ -199,19 +205,42 @@ function show(wx) {
   const preview = new URLSearchParams(location.search).get("event");
   for (const el of document.querySelectorAll("[data-weather]")) {
     if (preview) { el.textContent = "Weather preview · " + (({flock:"migration",stars:"meteor shower",snow:"snowfall",storm:"thunderstorm"})[preview] || "pond"); continue; }
-    el.textContent = wx ? `ann arbor, michigan · ${wx.temp}°F, ${WORDS[wx.kind]}` : "ann arbor, michigan";
+    el.textContent = wx ? `${town().place} · ${wx.temp}°F, ${WORDS[wx.kind]}` : town().place;
   }
 }
-annArbor().then(show);
+// (an answer that comes back after the site has moved is about the wrong town)
+const look=(fresh)=>{const T=town();return annArbor(fresh).then((wx)=>{if(T===town())show(wx);});};
+look();
+document.addEventListener("townchange",()=>{asked=null;look();});
 function refresh(){
  if(!document.hidden && Date.now()-lastCheck>=KEEP-1000){
    lastCheck=Date.now();
-   annArbor(true).then(show);
+   look(true);
  }
 }
 setInterval(refresh,30000);
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('pageshow',refresh);
+// How warm it is in the other town right now, for comparing the two: its own station, or Open-Meteo's estimate.
+// Only ever asked once the site's been to Austin. null when neither answers, or the weather here is made up
+const others = {};
+export const otherTown = () => TOWNS[town().id === "tx" ? "mi" : "tx"];
+export function otherTemp() {
+  if (["weather", "wx", "snow", "event"].some((k) => new URLSearchParams(location.search).has(k))) return Promise.resolve(null);
+  const T = otherTown(), had = others[T.id];
+  if (had && Date.now() - had.at < 4 * KEEP) return had.temp;
+  const get = (url) => fetch(url, { signal: AbortSignal.timeout?.(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const temp = get(STATION(T)).then((d) => {
+    const p = d && d.properties, c = p && p.temperature && num(p.temperature.value);
+    if (typeof c === "number" && Math.abs(Date.now() - Date.parse(p.timestamp)) < 75 * 60000) return Math.round((c * 9) / 5 + 32);
+    return get(API(T)).then((o) => (o && o.current && num(o.current.temperature_2m) !== null ? Math.round(o.current.temperature_2m) : null));
+  }).then((v) => { if (v === null) delete others[T.id]; return v; });
+  others[T.id] = { at: Date.now(), temp };
+  return temp;
+}
+// "41° warmer than Ann Arbor"
+export const against = (here, there) => (here === there ? `the same as ${otherTown().name}` : `${Math.abs(here - there)}° ${here > there ? "warmer" : "colder"} than ${otherTown().name}`);
+
 // The hour and minute there, for the hands on Burton Tower
-const hands=new Intl.DateTimeFormat('en-US',{timeZone:'America/Detroit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-export const townTime=()=>hands.format(new Date()).split(':').map(Number);
+const hands={};
+export const townTime=()=>(hands[town().zone]??=new Intl.DateTimeFormat('en-US',{timeZone:town().zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})).format(new Date()).split(':').map(Number);

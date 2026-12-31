@@ -1,5 +1,6 @@
 import {bindHints} from './previews.js?v=1253';
-import {annArbor,michiganTime,WORDS} from './weather.js';
+import {annArbor,michiganTime,WORDS,otherTemp,against} from './weather.js';
+import {town} from './town.js';
 const query=new URLSearchParams(location.search);
 const preview=['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));
 const tip=document.createElement('div');
@@ -8,15 +9,15 @@ tip.role='tooltip';
 tip.innerHTML='<strong></strong><span></span><small></small>';
 tip.hidden=true;
 document.body.append(tip);
-let reading;
+let reading,gap=null; // (gap: how warm it is in the other town, while the site's in Austin)
 const root=document.documentElement;
 function details(el){
  const on=el.getAttribute('aria-pressed')==='true';
  if(el.matches('[data-theme-toggle],[data-weather]')){
   const theme=el.hasAttribute('data-theme-toggle');
   const mode=theme?root.dataset.mode:'auto';
-  const next={auto:'Day',light:'Dusk',dark:'Ann Arbor time'};
-  const now=mode==='auto'?(preview?'Preview':'Ann Arbor time')+' · '+michiganTime():mode==='light'?'Day · fixed light':'Dusk · fixed light';
+  const next={auto:'Day',light:'Dusk',dark:town().name+' time'};
+  const now=mode==='auto'?(preview?'Preview':town().name+' time')+' · '+michiganTime():mode==='light'?'Day · fixed light':'Dusk · fixed light';
   const conditions=reading?reading.temp+'°F · '+WORDS[reading.kind]:'Weather unavailable';
   const age=reading?.observed?reading.source+' · '+Math.max(0,Math.round((Date.now()-reading.observed)/60000))+' min ago':'';
   return [now,preview?'Simulated conditions':conditions, [preview?'':age,theme?'Next · '+next[mode]:''].filter(Boolean).join('\n')];
@@ -37,11 +38,15 @@ const render=bindHints(tip,details);
 new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-mode']});
 const station=document.querySelector('[data-weather]');
 function clock(){
- if(station&&!preview)station.textContent='Ann Arbor · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+WORDS[reading.kind]:' · offline');
+ if(station&&!preview)station.textContent=town().name+' · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+WORDS[reading.kind]+(gap===null?'':' · '+against(reading.temp,gap)):' · offline');
  render();
 }
-function update(wx){reading=wx;clock()}
+function update(wx){
+ reading=wx;gap=null;clock();
+ if(wx&&town().id==='tx')otherTemp().then(t=>{if(reading===wx){gap=t;clock()}});
+}
 annArbor().then(update);
+document.addEventListener('townchange',()=>update(null));
 document.addEventListener('weatherreading',e=>update(e.detail));
 let lastMinute=Math.floor(Date.now()/60000);
 setInterval(()=>{

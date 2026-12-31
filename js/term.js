@@ -1,7 +1,8 @@
 // The pond terminal: press / (or the >_ button in the nav) for a little shell over the site.
 // Tab completes, up and down go through earlier commands. Anything that acts on the pond goes
 // to pond.js as a "pond:cmd" event, which answers in e.detail.reply
-import { annArbor, WORDS } from "./weather.js";
+import { annArbor, otherTemp, WORDS } from "./weather.js";
+import { town } from "./town.js";
 import { setSound, soundOn } from "./sound.js";
 import { onStage } from "./bits.js?v=1253";
 
@@ -56,6 +57,7 @@ function getProjects() {
 }
 getProjects();
 
+const leaveFor = (id) => { if (town().id === id) return id === "tx" ? "you're already in Texas. It's bigger than it looks" : "you're already home. Go Blue!"; box.close(); document.dispatchEvent(new CustomEvent("town-go", { detail: id })); return ""; };
 const go = (url) => setTimeout(() => { location.href = url; }, 250);
 const COMMANDS = {
   help: { about: "list the commands", run: () => Object.entries(COMMANDS).filter(([, c]) => c.about).map(([n, c]) => `${n.padEnd(8)} ${c.about}`) },
@@ -84,7 +86,7 @@ const COMMANDS = {
       return [...dl.querySelectorAll("div")].map((d) => `${d.querySelector("dt").textContent.toLowerCase().padEnd(8)} ${d.querySelector("dd").textContent}`);
     },
   },
-  weather: { about: "the weather in Ann Arbor right now", run: () => annArbor().then((wx) => wx ? `ann arbor, michigan: ${wx.temp}°F, ${WORDS[wx.kind]}` : "weather: couldn't reach the forecast") },
+  weather: { get about() { return `the weather in ${town().name} right now`; }, run: () => annArbor().then((wx) => wx ? `${town().place}: ${wx.temp}°F, ${WORDS[wx.kind]}` : "weather: couldn't reach the forecast") },
   dex: { about: "the pond's POKéDEX", run: () => pond("dex") || offHome },
   poke: { about: "poke one of them", args: () => ["wooper", "quagsire", "lapras", "swablu", "wingull", "altaria"], run: ([who]) => pond("poke", who) || offHome },
   summon: { about: "call a legend (lugia, articuno or suicune)", args: () => ["lugia", "articuno", "suicune"], run: ([who]) => pond("summon", who) || offHome },
@@ -98,15 +100,15 @@ const COMMANDS = {
     run: ([v]) => { setSound(v ? v === "on" : !soundOn()); return `sound ${soundOn() ? "on" : "off"}`; },
   },
   theme: {
-    about: "day, dusk, or ann-arbor (follows the sun there)", args: () => ["day", "dusk", "ann-arbor"],
+    get about() { return `day, dusk, or ${town().slug} (follows the sun there)`; }, args: () => ["day", "dusk", town().slug],
     run: ([v]) => {
-      const want = { day: "light", dusk: "dark", "ann-arbor": "auto", auto: "auto" }[v];
-      if (v && !want) return "theme: try day, dusk or ann-arbor";
+      const want = { day: "light", dusk: "dark", "ann-arbor": "auto", austin: "auto", auto: "auto" }[v];
+      if (v && !want) return `theme: try day, dusk or ${town().slug}`;
       const root = document.documentElement, btn = document.querySelector("[data-theme-toggle]");
       if (!want) btn.click();
       else for (let i = 0; i < 3 && root.dataset.mode !== want; i++) btn.click();
       const now = root.dataset.theme === "light" ? "day" : "dusk";
-      return `theme: ${root.dataset.mode === "auto" ? `Ann Arbor time (${now} there right now)` : now}`;
+      return `theme: ${root.dataset.mode === "auto" ? `${town().name} time (${now} there right now)` : now}`;
     },
   },
   dive: { about: "dive down to the projects", run: () => { const d = document.querySelector("[data-dive]"); if (!d) return "dive: you're already under the water"; box.close(); d.click(); return ""; } },
@@ -114,6 +116,25 @@ const COMMANDS = {
   clear: { about: "clear the screen", run: () => { out.textContent = ""; return ""; } },
   exit: { about: "close the terminal", run: () => { box.close(); return ""; } },
   echo: { run: (a) => a.join(" ") },
+  // (the secret, js/austin.js: no `about`, so help and Tab don't give it away)
+  texas: { run: () => leaveFor("tx") },
+  michigan: { run: () => leaveFor("mi") },
+  listen: {
+    run: async () => {
+      const { listen } = await import("./austin.js");
+      print("listening... say Texas, or Michigan. (your browser does the listening; nothing's kept here)", "dim");
+      const r = await listen();
+      return r.id ? leaveFor(r.id) : r;
+    },
+  },
+  // A year in each, from NOAA's 1991-2020 normals for Camp Mabry and Ann Arbor, and right now from the stations
+  compare: {
+    run: async () => {
+      const [wx, there] = await Promise.all([annArbor(), otherTemp()]), tx = town().id === "tx", here = wx ? wx.temp : null;
+      const deg = (v) => (v == null ? "?" : `${v}°F`), row = (a, b, c) => a.padEnd(17) + String(b).padStart(9) + String(c).padStart(11);
+      return [row("", "Austin", "Ann Arbor"), row("right now", deg(tx ? here : there), deg(tx ? there : here)), row("January high", "63°F", "32°F"), row("August high", "98°F", "82°F"), row("nights below 32°", 12, 130), row("days over 100°", 29, 0), row("snow a year", "0.2 in", "61.4 in"), "", "Austin has a winter. It was in February 2021."];
+    },
+  },
   sudo: { run: () => "nathan is not in the sudoers file. This incident will be reported to PROFESSOR OAK." },
   rm: { run: () => "rm: WOOPER is sitting on it. It won't budge." },
   pwd: { run: () => (onHome ? "/home/nathan/pond" : "/home/nathan/pond/deep") },

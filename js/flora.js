@@ -21,7 +21,12 @@ const RUST = [[108, 48, 32], [156, 72, 34], [204, 104, 40], [234, 146, 56], [250
 const RED = [[94, 34, 36], [140, 46, 38], [186, 66, 44], [218, 100, 60], [242, 148, 92]];
 const GOLD = [[122, 80, 32], [166, 112, 38], [210, 152, 50], [238, 190, 76], [252, 220, 124]];
 const FIR = [[20, 46, 56], [32, 68, 76], [54, 96, 102], [90, 136, 136], [136, 176, 170]];
-const LEAVES = { spring: [FRESH, BLOOM, FRESH, BLOOM], summer: [GREEN], fall: [RUST, GOLD, RED, RUST], winter: [FIR] };
+// (Austin's: live oaks, dark and dusty and green all year, the odd redbud in spring, and in fall only the
+// cedar elms and red oaks turn. In winter they, and the pecans, are bare twigs among the oaks)
+const LIVE = [[34, 56, 38], [52, 78, 46], [78, 106, 56], [112, 138, 72], [156, 174, 102]];
+const REDBUD = [[122, 48, 92], [160, 70, 118], [196, 98, 148], [222, 136, 178], [242, 182, 208]];
+const TWIG = [[84, 70, 62], [108, 92, 80], [134, 116, 100], [160, 142, 122], [188, 172, 150]];
+const LEAVES = { spring: [FRESH, BLOOM, FRESH, BLOOM], summer: [GREEN], fall: [RUST, GOLD, RED, RUST], winter: [FIR], txspring: [LIVE, FRESH, LIVE, REDBUD, FRESH], txsummer: [LIVE], txfall: [LIVE, LIVE, GOLD, LIVE, RED], txwinter: [LIVE, LIVE, TWIG, LIVE] };
 const BARK = [[58, 40, 36], [88, 62, 48], [124, 90, 64], [166, 126, 88]];
 // A crown is a pile of clumps, the back ones first: across, down and how big, in crown widths
 const BIG = [
@@ -33,7 +38,7 @@ const SMALL = [[0, -0.42, 0.56], [-0.5, 0.02, 0.5], [0.52, 0.04, 0.5], [0.04, 0.
 
 export function plant(S, shoreX) {
   const { cols, rows, W, C } = S, over = new Map(), shade = new Float32Array(cols * Math.max(rows, W + 1));
-  const winter = !!S.s.pine, sets = winter ? LEAVES.winter : S.s.blossom ? LEAVES.spring : S.s.leafGlyph ? LEAVES.fall : LEAVES.summer;
+  const winter = !!S.s.pine, broad = S.s.leaves ? 1.24 : 1, sets = S.s.leaves ? LEAVES[S.s.leaves] : winter ? LEAVES.winter : S.s.blossom ? LEAVES.spring : S.s.leafGlyph ? LEAVES.fall : LEAVES.summer;
   const water = (x, y) => S.lake && y >= W && x > shoreX(y - W, S.bankEnd);
   const set = (x, y, mat, bg, g = " ", col = null, dist = 0.02, lit = 0) => {
     if (x < 0 || y < 0 || x >= cols || y >= Math.max(rows, W)) return;
@@ -47,7 +52,7 @@ export function plant(S, shoreX) {
   const crown = (cx, cy, R, rank, seed) => {
     const list = rank === 2 && R > 9 ? BIG : SMALL;
     list.forEach(([a, b, r], n) => {
-      const x0 = cx + a * R, y0 = cy + b * R * A, rx = Math.max(1.4, r * R), ry = Math.max(2, rx * A * 0.95), tones = sets[Math.floor(hs(seed + n * 3, 9) * sets.length)];
+      const x0 = cx + a * R * broad, y0 = cy + b * R * A, rx = Math.max(1.4, r * R * broad), ry = Math.max(2, r * R * A * 0.95), tones = S.s.leaves && R > 9 ? LIVE : sets[Math.floor(hs(S.s.leaves ? seed : seed + n * 3, 9) * sets.length)];
       const inside = (x, y) => ((x - x0) / rx) ** 2 + ((y - y0) / ry) ** 2 < 1 + (vn(x * 0.55 + seed, y * 0.45 + n) - 0.5) * (R > 9 ? 0.6 : 0.3);
       for (let y = Math.floor(y0 - ry * 1.2); y <= y0 + ry * 1.2; y++) for (let x = Math.floor(x0 - rx * 1.2); x <= x0 + rx * 1.2; x++) {
         if (!inside(x, y)) continue;
@@ -119,7 +124,7 @@ export function plant(S, shoreX) {
 
   // The woods: along the middle hills in haze, then along the top of the field, in stands
   const stand = (u, k) => vn(u * 8 + k, 3 + k), campus = (u) => S.lake && Math.abs(u - (S.narrow ? 0.63 : 0.74)) < (S.narrow ? 0.12 : 0.13);
-  const kind = (seed) => winter || hs(seed, 41) > 0.72, wide = Math.max(0.6, cols / 256);
+  const kind = (seed) => !S.s.leaves && (winter || hs(seed, 41) > 0.72), wide = Math.max(0.6, cols / 256);
   for (let i = -1, n = Math.round(cols / 4.2); i <= n; i++) {
     const x = (i / n) * cols + (hs(i, 1) - 0.5) * 3, u = x / cols, s = stand(u, 0); if (s < 0.4) continue;
     const q = Math.max(0, Math.min(cols - 1, Math.round(x))), base = S.hedge[q] + 4, R = (2 + hs(i, 2) * 1.6 + s * 2) * Math.min(1.3, wide) * (campus(u) ? 0.7 : 1);

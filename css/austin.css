@@ -1,0 +1,24 @@
+/* The secret (js/austin.js): burnt orange where the site is maize, the way home, and the scene in between */
+:root[data-town="tx"] .hero .intro, :root[data-town="tx"] #links, :root[data-town="tx"] .post__who, :root[data-town="tx"] .tour { --gold: #ff9b4a; }
+:root[data-town="tx"][data-theme="light"] .hero .intro, :root[data-town="tx"][data-theme="light"] #links, :root[data-town="tx"][data-theme="light"] .post__who { --gold: #9c4300; }
+.townhome { display: block; width: fit-content; min-height: 28px; margin: 0.1rem 0 0.2rem; padding: 0.25rem 0; border: 0; background: none; color: var(--gold, inherit); font: 500 0.74rem/1.4 var(--mono); text-align: left; cursor: pointer; }
+.townhome u { text-underline-offset: 3px; } .townhome:hover u { text-decoration-thickness: 2px; }
+.townhome:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.evolve { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #fff6e6; cursor: pointer; }
+.evolve::backdrop { background: none; }
+.evolve canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.evolve__line {
+  position: absolute; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(46rem, calc(100% - 1.6rem)); max-width: none; min-height: 5.2rem; margin: 0; padding: 0.9rem 1.2rem;
+  display: flex; align-items: center; font: 400 clamp(1.05rem, 0.9rem + 0.8vw, 1.5rem)/1.35 var(--serif-display); text-wrap: balance; text-shadow: none;
+  color: #fff6e6; background: #0b1a33; border: 3px solid #fff6e6; border-radius: 9px; corner-shape: notch; visibility: hidden;
+}
+.evolve__line.is-on { visibility: visible; }
+.evolve__keys { position: absolute; right: max(0.8rem, env(safe-area-inset-right)); top: max(0.8rem, env(safe-area-inset-top)); display: flex; gap: 0.5rem; }
+.evolve__keys button { min-width: 44px; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.82rem var(--mono); color: #fff6e6; background: #1b3150; cursor: pointer; }
+.evolve__keys button[hidden] { display: none; }
+.evolve__keys button:hover { background: #2a5a8c; } .evolve__keys :focus-visible { outline: 2px solid #ffd45e; outline-offset: 2px; }
+.evolve__keys kbd { margin-left: 0.3rem; font: inherit; opacity: 0.7; }
+.evolve.is-over .evolve__keys { visibility: hidden; }
+.evolve.is-calm { animation: evolve-in 0.3s; transition: opacity 0.3s; } .evolve.is-calm.is-over { opacity: 0; }
+@keyframes evolve-in { from { opacity: 0; } }

@@ -1,3 +1,4 @@
+import {town} from './town.js';
 import {paint} from './films.js';
 import {sfx} from './sound.js';
 const control='button,a[href],.sensor-vote__inputs label,[data-weather],select[data-sky]';
@@ -32,7 +33,7 @@ export function scene(el){
  return rules.find(([selector])=>el.matches(selector))?.[1];
 }
 const labels={
- sunrise:'Switch to day',dusk:'Switch to dusk',local:'Follow Ann Arbor time',unmute:'Unmute sounds',mute:'Mute sounds',
+ sunrise:'Switch to day',dusk:'Switch to dusk',get local(){return `Follow ${town().name} time`},unmute:'Unmute sounds',mute:'Mute sounds',
  home:'Return to the pond',projects:'Browse engineering projects',resume:'Open résumé PDF',download:'Download PDF',
  contact:'Get in touch',profile:'View trainer card',draft:'Prepare email draft',vcard:'Save contact card',github:'View GitHub',linkedin:'View LinkedIn',
  openMail:'Open résumé',sonar:'Send a sonar pulse',vote:'Test two-of-three logic',reset:'Reset sensor vote',layers:'Inspect copper layers',top:'Show top copper',bottom:'Show bottom copper',power:'Trace board power',u2:'Find U2 capacitors',vias:'Follow the reset trace',

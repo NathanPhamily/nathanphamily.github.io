@@ -197,6 +197,9 @@ const SOUNDS = {
   whale: () => { tone(98, 0, 1.3, { type: "triangle", vol: 0.7, to: 147 }); tone(147, 1.1, 1.6, { type: "triangle", vol: 0.6, to: 104 }); },
 };
 // (one plain note, as high as it's asked for)
+// (the tower's bell striking, js/evolve-town.js: a low one, with the uneven overtones a bell has; and TAUROS trotting)
+SOUNDS.bell = () => [[0.5, 0.5, 2.6], [1, 0.42, 2.2], [1.19, 0.26, 1.5], [1.5, 0.16, 1.1], [2, 0.24, 0.9], [2.74, 0.08, 0.5]].forEach(([k, vol, long]) => tone(165 * k, 0, long, { type: "sine", vol }));
+SOUNDS.hoof = () => { hiss(0, 0.06, 900, 180, 0.35); hiss(0.1, 0.05, 700, 160, 0.25); };
 SOUNDS.note = (f = 523) => { tone(f, 0, 0.5, { type: "triangle", vol: 0.42 }); tone(f * 2, 0, 0.22, { type: "sine", vol: 0.14 }); };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)
 const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
