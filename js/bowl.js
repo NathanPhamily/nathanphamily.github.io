@@ -50,26 +50,28 @@ function cast() {
 }
 
 /* ---------- The stage: painted small, then every cell shaded with a character, the way the pond is ---------- */
-const GLYPHS = " .:-+=*%#/\\|_";
+const GLYPHS = " .:-+=*%#/\\|_", FINE = 2; // (FINE: how much sharper the painting is than the characters over it)
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 uniform sampler2D art, set; uniform vec2 cell, grid, size;
 float hash(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 float lum(vec3 c){ return dot(c, vec3(.3,.59,.11)); }
 void main(){
-  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), c = floor(p / cell), f = p / cell - c, all = grid * vec2(2., 4.);
-  vec3 ink = floor(texture2D(art, (floor(p / (cell.x * .5)) + .5) / all).rgb * 40. + .5) / 40.;
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), c = floor(p / cell), f = p / cell - c, all = grid * vec2(2., 4.) * ${FINE}.;
+  vec3 ink = floor(texture2D(art, (floor(p / (cell.x * .5 / ${FINE}.)) + .5) / all).rgb * 40. + .5) / 40.;
   vec3 a = texture2D(art, (c + vec2(.25, .25)) / grid).rgb, b = texture2D(art, (c + vec2(.75, .25)) / grid).rgb;
   vec3 d = texture2D(art, (c + vec2(.25, .75)) / grid).rgb, e = texture2D(art, (c + vec2(.75, .75)) / grid).rgb;
   float l = lum((a + b + d + e) * .25), gx = lum(b) + lum(e) - lum(a) - lum(d), gy = lum(d) + lum(e) - lum(a) - lum(b), g = length(vec2(gx, gy)), n;
-  if (g > .34) { float t = abs(gy) / (abs(gx) + .0001); n = t < .45 ? 11. : t > 2.2 ? (gy > 0. ? 12. : 3.) : gx * gy > 0. ? 9. : 10.; }
-  else { n = floor(l * 7.4 + hash(c) * 1.6 - .5); n = l < .1 ? 0. : clamp(n, 0., 8.); }
+  n = l < .1 ? 0. : clamp(floor(l * 7.4 + hash(c) * 1.6 - .5), 0., 8.);
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
-  gl_FragColor = vec4(mix(ink * .74, min(ink * 1.22 + .05, 1.), on), 1.);
+  // (the picture stays sharp and bright. The characters lie softly over it: none in the dark, and none on an outline)
+  float show = smoothstep(.2, .36, l) * (1. - smoothstep(.1, .3, g)) * .6;
+  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .82 : min(ink * 1.22 + .04, 1.), on * show), 1.);
 }`;
 function makeStage(cellCss) {
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
-  const small = document.createElement("canvas"), g = small.getContext("2d", { willReadFrequently: true });
+  const small = document.createElement("canvas"), g = small.getContext("2d"), set = g.setTransform.bind(g);
+  g.setTransform = (a, b, c, d, e, f) => set(a * FINE, b * FINE, c * FINE, d * FINE, e * FINE, f * FINE); // (painted in half cells, whatever it's made of)
   canvas.className = "bowl__stage"; canvas.setAttribute("aria-hidden", "true");
   const s = { canvas: canvas, small, g, w: 0, h: 0 };
   let u = null, tex = [];
@@ -90,7 +92,7 @@ function makeStage(cellCss) {
     const W = innerWidth, H = innerHeight, dpr = min(2, devicePixelRatio || 1), cw = max(4, round(min(cellCss, W < 760 ? 5 : 9) * dpr / 2) * 2), ch = cw * 2;
     canvas.width = round(W * dpr); canvas.height = round(H * dpr);
     const cols = Math.ceil(canvas.width / cw), rows = Math.ceil(canvas.height / ch);
-    s.w = small.width = cols * 2; s.h = small.height = rows * 4;
+    s.w = cols * 2; s.h = rows * 4; small.width = s.w * FINE; small.height = s.h * FINE;
     if (!gl) return;
     const set = document.createElement("canvas"), t = set.getContext("2d"); set.width = cw * GLYPHS.length; set.height = ch;
     t.font = `700 ${round(cw * 1.66)}px "JetBrains Mono", ui-monospace, Consolas, monospace`; t.textAlign = "center"; t.textBaseline = "middle"; t.fillStyle = "#fff";
@@ -189,16 +191,14 @@ function ballAt(t, top) {
 function eye(t, wide, low, top) {
   const h = homeAt(t), a = awayAt(t), b = () => { const q = ballAt(t, top); return q?.x != null ? q : { x: h.x, y: h.y + 0.6 }; }, near = wide ? 1 : 0.8;
   const SHOTS = [
-    [0, 0, () => [1.15, low, mix(0.94, 1.06, soft(part(t, 0, 2.3)))]],
-    // each of them, eye to eye
-    [2.3, 0.2, () => [a.x, 0.66, (2.15 + 0.16 * (t - 2.3)) * near]], [3.25, 0.2, () => [h.x, 0.66, (2.15 + 0.16 * (t - 3.25)) * near]],
-    // up with the ball, and back down for the somersault
-    [4.16, 0.14, () => [b().x + 0.25, max(0.6, b().y), 1.4 * near]], [4.82, 0.2, () => [h.x + 0.35, 0.36 + h.y * 0.45, 1.5 * near]], [5.62, 0.45, () => [h.x - 0.1, 0.8, wide ? 1.42 : 1.05]],
-    [6.4, 0.24, () => [mix(b().x, h.x, 0.3), max(0.9, b().y - 1.15), 1.12 * near]], [7.02, 0.22, () => [h.x + 0.15, 0.5, 2 * near]],
-    // the jump, all the way up with it
-    [7.65, 0.2, () => [h.x + 0.12, h.y + 0.66, mix(1.75, 2.3, soft(part(t, 7.7, CATCH))) * near + 0.3 * hump(part(t, CATCH, CATCH + 0.22))]],
-    [9.25, 0.35, () => [h.x + 0.1, h.y * 0.8 + 0.5, 1.6 * near]], [LAND, 0.08, () => [h.x + (wide ? -0.2 : 0.1), 0.45, (1.95 - 0.3 * part(t, LAND, 10.5)) * near]],
-    [10.56, 0.36, () => [wide ? 10.1 : 10.6, low, 1.02]], [12.86, 0.24, () => [h.x, 0.95, 1.6 * near]], [14, 0.7, () => [wide ? 9.75 : 9.6, low, 1]],
+    [0, 0, () => [1.15, low, mix(0.96, 1.04, soft(part(t, 0, 2.3)))]],
+    // in on the two of them, then along with WOOPER, all the way to the end zone
+    [2.1, 1.1, () => [1.15, 0.72, wide ? 1.55 : 0.98]], [4.05, 0.7, () => [h.x + (wide ? 0.55 : 0.2), 0.62 + h.y * 0.25, wide ? 1.3 : 0.98]],
+    // the crouch, and up with the jump
+    [6.9, 0.7, () => [h.x + 0.15, 0.62, 1.7 * near]], [7.65, 0.5, () => [h.x + 0.12, h.y + 0.66, mix(1.7, 2.15, soft(part(t, 7.7, CATCH))) * near]],
+    [9.25, 0.75, () => [h.x + (wide ? -0.1 : 0.1), 0.5 + h.y * 0.8, 1.6 * near]], [10.7, 0.8, () => [wide ? 10.1 : 10.6, low, 1.02]],
+    // the cup, and back for all of it
+    [12.8, 0.8, () => [wide ? 9.95 : 10.62, 1.02, wide ? 1.3 : 1.15]], [14, 1, () => [wide ? 9.75 : 9.6, low, 1]],
   ];
   let i = SHOTS.findLastIndex((s) => t >= s[0]); const [from, swing, on] = SHOTS[max(0, i)], now = on(), k = i > 0 && swing ? soft(part(t, from, from + swing)) : 1;
   if (k >= 1) return now;
@@ -278,7 +278,7 @@ function paint(S, T, t, art) {
   const yTop = h * 0.6, ground = h * 0.7, front = h * 0.775, on = t < 0.35 ? 0 : t < 0.62 ? 0.5 : 1, dim = part(t, 0, 0.5);
   const top = min(4.4, (ground - h * 0.02) / size + 0.6), low = (ground - h * 0.55) / size, [cx, cy, z] = eye(t, wide, low, top), sk = slow(t), tick = sk * 12;
   // (a knock shakes it: the flop most, and the catch, the somersault and the cup a little)
-  let shake = 0; for (const [at, much] of [[5.56, 0.007], [CATCH, 0.012], [9.4, 0.01], [LAND, 0.045], [10.46, 0.014], [13.25, 0.016]]) if (t > at && t < at + 0.7) shake += h * much * Math.exp((at - t) * 6) * cos((t - at) * 52);
+  let shake = 0; for (const [at, much] of [[CATCH, 0.008], [LAND, 0.026], [13.25, 0.01]]) if (t > at && t < at + 0.7) shake += h * much * Math.exp((at - t) * 6) * cos((t - at) * 52);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.clearRect(0, 0, w, h);
   // the whole picture moves, and comes closer, with what's going on
   const midX = w * 0.5, across = shake * 0.4, drop = h * mix(0.55, 0.5, cl((z - 1) * 2.4)) - (ground - size * cy) * z + shake;
@@ -386,12 +386,12 @@ function paint(S, T, t, art) {
     g.drawImage(art.c, 0, art.bank + rows * 0.1, art.c.width, rows * 0.9, midX - midX * z - slide * z, edge, art.c.width * kk, max(h - edge, rows * kk * 0.6));
     g.fillStyle = `rgb(7 20 48 / ${(T.day ? 0.4 : 0.2) * dim})`; g.fillRect(0, edge, w, h - edge);
     const tall = h - edge, from = min(edge, round(tall * 2.6)), strip = 2, m = T.mirror; if (m.width !== w || m.height !== from) { m.width = w; m.height = max(1, from); }
-    const mg = T.mg; mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, edge - from, w, from, 0, 0, w, from);
+    const mg = T.mg; mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, (edge - from) * FINE, w * FINE, from * FINE, 0, 0, w, from);
     g.imageSmoothingEnabled = true;
     for (let y = 0; y < tall; y += strip) { const q = y / tall, sy = from * (1 - pow(q, 0.92)) - strip; if (sy < 0) break; g.globalAlpha = (0.56 - 0.26 * q); const off = round(sin(y * 0.55 / px * 0.5 + step(t, 10) * 3.2) * (0.6 + q * 3.4)); g.drawImage(m, 0, sy, w, strip * 1.6, off, edge + y, w, strip); }
     g.globalAlpha = 1; for (let i = 0; i < 26; i++) { const y = edge + tall * (0.05 + rnd(i, 7) * 0.95), long = w * (0.008 + rnd(i, 8) * 0.018) * (0.6 + (y - edge) / tall), x = ((rnd(i, 9) * w * 1.2 + step(t, 8) * 6 * (rnd(i, 3) - 0.3)) % (w * 1.1) + w * 1.1) % (w * 1.1) - w * 0.05; box(g, i % 4 ? "rgb(190 222 255 / 0.4)" : "rgb(255 244 200 / 0.55)", x, round(y), long, max(1, round(h / 450))); }
   }
-  { const [ox, oy, oz] = eye(t - 0.022, wide, low, top), dx = (cx - ox) * size * z, dy = -(cy - oy) * size * z, far = Math.hypot(dx, dy); if (abs(oz - z) < 1 && far > w * 0.022 && t > 2 && t !== CATCH) { const m = T.mirror, mg = T.mg; if (m.width !== w || m.height !== h) { m.width = w; m.height = h; } mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, 0); g.imageSmoothingEnabled = true; for (let i = 1; i < 5; i++) { g.globalAlpha = 0.42 - i * 0.05; g.drawImage(m, dx * i * 0.3, dy * i * 0.3); } g.globalAlpha = 1; } }
+  { const [ox, oy, oz] = eye(t - 0.022, wide, low, top), dx = (cx - ox) * size * z, dy = -(cy - oy) * size * z, far = Math.hypot(dx, dy); if (abs(oz - z) < 1 && far > w * 0.022 && t > 2 && t !== CATCH) { const m = T.mirror, mg = T.mg; if (m.width !== w || m.height !== h) { m.width = w; m.height = h; } mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, 0, w, h); g.imageSmoothingEnabled = true; for (let i = 1; i < 5; i++) { g.globalAlpha = 0.42 - i * 0.05; g.drawImage(m, dx * i * 0.3, dy * i * 0.3); } g.globalAlpha = 1; } }
   if (t > 10.55 && t < 12.55) { const k = part(t, 12.25, 12.55); g.globalAlpha = 1; letters(g, "TOUCHDOWN!", w / 2, h * (wide ? 0.33 : 0.36) - into(k) * h * 0.5, min(w * 0.152, h * 0.26), t - 10.55, home.ink, home.ink2); }
 }
 
@@ -426,6 +426,8 @@ function makeSound(home) {
 }
 
 /* ---------- Playing it ---------- */
+// How fast its clock goes: slower where there's most to see (about 18 seconds in all)
+const RATE = [[0, 0.92], [4, 0.72], [7, 0.86], [9.25, 0.72], [10.5, 0.8], [13, 0.88]], rateAt = (t) => RATE.findLast((r) => t >= r[0])[1];
 let live = null;
 export const playing = () => !!live;
 export async function play(winner = homeOf()) {
@@ -438,7 +440,7 @@ export async function play(winner = homeOf()) {
     <div class="greet__hello bowl__say" style="--ink:${away.ink}"><p aria-live="polite"></p><button type="button">Skip</button></div>
     <div class="bowl__end" style="--ink:${home.ink}" hidden><h2>${home.name} WINS</h2><p>${home.name} 38 <s></s> ${away.name} 37</p><div><button type="button" data-rematch>Replay</button><button type="button" data-pond>Back to pond</button></div></div>`;
   const [score, say, end] = over.children, line = say.firstChild, points = score.querySelector("b span"), clock = score.querySelector("i span"), down = score.querySelector("em");
-  let S = null, sound = null, raf = 0, rested = false, art = null, T = null, t = 0, last = 0, said = -1;
+  let S = null, sound = null, raf = 0, rested = false, art = null, T = null, t = 0, last = 0, rate = 0.92, said = -1;
   function leave() {
     if (me.gone) return; me.gone = true; cancelAnimationFrame(raf); live = null;
     removeEventListener("keydown", key, true); removeEventListener("resize", refit); calm.removeEventListener("change", again);
@@ -476,7 +478,7 @@ export async function play(winner = homeOf()) {
     const over15 = t >= SHOW || me.still; if (end.hidden === over15) { end.hidden = !over15; say.hidden = over15; score.hidden = over15; if (over15) end.querySelector(calm.matches ? "[data-pond]" : "[data-rematch]").focus({ preventScroll: true }); else say.querySelector("button").focus({ preventScroll: true }); } else if (over15) score.hidden = true;
   }
   const draw = () => { paint(S, T, t, art); S.show(); };
-  function frame(now) { if (me.gone) return; raf = requestAnimationFrame(frame); const dt = last ? min(50, now - last) / 1000 : 0; last = now; if (me.held != null) t = me.held; else t += dt; words(); draw(); if (me.held == null) sound.to(t); }
+  function frame(now) { if (me.gone) return; raf = requestAnimationFrame(frame); const dt = last ? min(50, now - last) / 1000 : 0; last = now; if (me.held != null) t = me.held; else { rate += (rateAt(t) - rate) * min(1, dt * 8); t += dt * rate; } words(); draw(); if (me.held == null) sound.to(t); }
   function again() {
     cancelAnimationFrame(raf); last = 0; said = -1; me.still = calm.matches; end.querySelector("[data-rematch]").hidden = me.still;
     // (with motion turned down: the catch, held still, and how it ended)
