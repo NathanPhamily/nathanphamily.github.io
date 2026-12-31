@@ -3,7 +3,7 @@
 // to pond.js as a "pond:cmd" event, which answers in e.detail.reply
 import { annArbor, WORDS } from "./weather.js";
 import { setSound, soundOn } from "./sound.js";
-import { onStage } from "./bits.js?v=1251";
+import { onStage } from "./bits.js?v=1252";
 
 const opener = document.querySelectorAll("[data-term-open]");
 const onHome = !!document.querySelector("[data-textbox]");
@@ -50,7 +50,7 @@ function getProjects() {
   if (projects) return Promise.resolve(projects);
   const from = document.querySelector(".projects") ? Promise.resolve(document) : fetch("projects.html").then((r) => r.text()).then((t) => new DOMParser().parseFromString(t, "text/html"));
   return from.then((doc) => (projects = [...doc.querySelectorAll(".project[id]:not(.project--soon)")].map((li) => {
-    const h = li.querySelector("h2"), org = h.querySelector(".project__org");
+    const h = doc.querySelector(`#front-${li.id} h2, #${li.id} h2`), org = h.querySelector(".project__org");
     return { id: li.id, name: h.firstChild.textContent.trim(), org: org ? org.textContent.trim() : "" };
   }))).catch(() => (projects = []));
 }

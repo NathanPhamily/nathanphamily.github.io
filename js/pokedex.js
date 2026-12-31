@@ -1,14 +1,13 @@
-// Projects as a Pokédex: the projects down one side and the chosen one on the screen beside them,
-// a page at a time, with a tab for each page. It's built from the page's own list, which is left as
-// it is if anything here goes wrong (and with no JavaScript at all). Both rows of tabs take arrow
-// keys. Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page" on a page
-import { showPond, stopPond } from "./dex-sprite.js?v=1251";
-import { bit } from "./bits.js?v=1251";
+// Projects, one to a screen: their fronts slide past side by side (arrows, a swipe or the arrow keys),
+// with a row underneath to pick from, and more on the one that's showing further down, in tabs. It's
+// built from the page's own list, which is left as it is if anything here goes wrong (and with no
+// JavaScript at all). Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page"
+// on a page
+import { showPond, stopPond } from "./dex-sprite.js?v=1252";
+import { sfx } from "./sound.js";
 
 const list = document.querySelector("ul.projects");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const narrow = window.matchMedia("(max-width: 720px)");
-const across = window.matchMedia("(max-width: 1020px)");
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text) => { const b = el("button", cls, text); b.type = "button"; return b; };
@@ -20,24 +19,31 @@ const tabOf = (cls, id, panel, text) => {
   t.setAttribute("aria-controls", panel);
   return t;
 };
-// ("How it works" is #its-id/how, "The layout" is #its-id/layout)
+// ("How it works" is #its-id/how, unless its page names a data-key)
 const slug = (name) => name.toLowerCase().replace(/^the /, "").split(" ")[0];
+
+// (a long name can turn onto a second line where a capital starts a new word)
+function label(name) {
+  const s = el("span", "dexlist__name"), cut = name.search(/[a-z][A-Z]{2}/) + 1;
+  if (cut) s.append(name.slice(0, cut), document.createElement("wbr"), name.slice(cut)); else s.textContent = name;
+  return s;
+}
 
 // Reading each entry and making its tabs, without touching the page yet
 function read() {
   const rows = [...list.querySelectorAll(":scope > li.project")];
   if (!rows.length) throw new Error("no projects");
   return rows.map((li) => {
-    const h2 = li.querySelector("h2"), pages = [...li.querySelectorAll(":scope > .entry__page")];
-    if (!li.id || !h2 || !pages.length) throw new Error("an entry is missing its id, name or pages");
+    const h2 = li.querySelector("h2"), pages = [...li.querySelectorAll(":scope > .entry__page")], front = li.querySelector(":scope > .front");
+    if (!li.id || !h2 || !front || !pages.length) throw new Error("an entry is missing its id, name or pages");
     const name = h2.firstChild.textContent.trim(), tab = tabOf("dexlist__tab", "tab-" + li.id, li.id);
-    tab.append(el("span", "dexlist__no", li.querySelector(".project__no").textContent.trim()), el("span", "dexlist__name", name),
+    tab.append(el("span", "dexlist__no", li.querySelector(".project__no").textContent.trim()), label(name),
       el("span", "dexlist__line", h2.querySelector(".project__org").textContent.trim()));
     const row = el("div", "dexlist__row");
     row.setAttribute("role", "presentation");
     row.append(tab);
-    return { li, key: li.id, name, tab, row, at: 0, pages: pages.map((page) => {
-      const key = slug(page.dataset.page), id = `${li.id}-${key}`;
+    return { li, front, key: li.id, name, tab, row, at: 0, pages: pages.map((page) => {
+      const key = page.dataset.key || slug(page.dataset.page), id = `${li.id}-${key}`;
       return { page, key, id, tab: tabOf("entry__tab", "tab-" + id, id, page.dataset.page) };
     }) };
   });
@@ -48,17 +54,25 @@ function build() {
   const tablist = el("div", "dexlist");
   tablist.setAttribute("role", "tablist");
   tablist.setAttribute("aria-label", "Projects");
-  const orient = () => tablist.setAttribute("aria-orientation", across.matches ? "horizontal" : "vertical");
-  orient();
-  across.addEventListener("change", orient);
   tablist.append(...items.map((i) => i.row));
-  const screen = el("div", "dexscreen");
+  const screen = el("div", "show"), stage = el("div", "show__stage"), bar = el("div", "show__bar");
+  fronts = el("div", "fronts");
+  const arrow = (by, word) => {
+    const b = button("fronts__go");
+    b.dataset.by = by < 0 ? "back" : "on";
+    b.setAttribute("aria-label", word + " project");
+    b.innerHTML = `<svg viewBox="0 0 9 9" aria-hidden="true"><path d="M0 0h3v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z"/></svg>`;
+    b.addEventListener("click", () => step(by));
+    return b;
+  };
+  bar.append(arrow(-1, "Previous"), tablist, arrow(1, "Next"));
+  stage.append(fronts, bar);
 
   // Putting it on the page, undoing every step if any of them fails
   try {
     const before = list.previousSibling, parent = list.parentNode;
     parent.insertBefore(screen, list);
-    screen.append(tablist, list);
+    screen.append(stage, list);
     undo.push(() => { parent.insertBefore(list, before ? before.nextSibling : parent.firstChild); screen.remove(); });
     items.forEach((i, n) => {
       const { li, tab } = i;
@@ -70,7 +84,12 @@ function build() {
       baby.dataset.for = li.id;
       i.row.prepend(baby);
       undo.push(() => { li.insertBefore(baby, home); delete baby.dataset.for; });
-      // Its pages share one place on the screen, so the tabs under them stay put
+      // (and its front goes in with the others)
+      const under = i.front.nextSibling;
+      i.front.id = "front-" + li.id;
+      i.front.setAttribute("role", "group"); i.front.setAttribute("aria-label", i.name);
+      fronts.append(i.front);
+      undo.push(() => { li.insertBefore(i.front, under); i.front.inert = false; for (const a of ["id", "role", "aria-label"]) i.front.removeAttribute(a); });
       const tabs = el("div", "entry__tabs"), stack = el("div", "entry__pages");
       tabs.setAttribute("role", "tablist");
       tabs.setAttribute("aria-label", i.name + " pages");
@@ -81,18 +100,9 @@ function build() {
         p.page.setAttribute("aria-labelledby", p.tab.id);
         undo.push(() => { p.page.removeAttribute("id"); p.page.removeAttribute("role"); p.page.removeAttribute("aria-labelledby"); p.page.removeAttribute("tabindex"); p.page.classList.remove("is-on"); });
       }
-      const step = (to, word) => {
-        const b = button("entry__step"), o = items[to];
-        b.append(el("span", "entry__way", word), el("span", null, o.name));
-        b.setAttribute("aria-label", `${word} project: ${o.name}`);
-        b.addEventListener("click", () => show(o, () => select(o, { chosen: true, scroll: true })));
-        return b;
-      };
-      const steps = el("div", "entry__steps"), N = items.length;
-      steps.append(step((n + N - 1) % N, "Previous"), step((n + 1) % N, "Next"));
-      li.append(tabs, stack, steps);
+      li.append(tabs, stack);
       stack.append(...i.pages.map((p) => p.page));
-      undo.push(() => { li.append(...i.pages.map((p) => p.page)); tabs.remove(); stack.remove(); steps.remove(); });
+      undo.push(() => { li.append(...i.pages.map((p) => p.page)); tabs.remove(); stack.remove(); });
     });
     // (its items are tab panels now, so it isn't read out as a list)
     list.setAttribute("role", "none");
@@ -106,7 +116,7 @@ function build() {
   return items;
 }
 
-let items = [], current = null, undoSetup = null;
+let items = [], current = null, undoSetup = null, fronts = null;
 function teardown(undo) {
   for (const u of undo.reverse()) { try { u(); } catch { /* keep undoing */ } }
 }
@@ -134,7 +144,7 @@ function turn(item, at, { chosen = false, focus = false, hash = true } = {}) {
 
 // Choosing an entry. "chosen" means someone picked it (a click, Enter, or a link to it),
 // not just the first one shown or one passed with the arrow keys
-function select(item, { chosen = false, focus = false, scroll = false, hash = true, quiet = false, page = "" } = {}) {
+function select(item, { chosen = false, focus = false, slide = true, hash = true, quiet = false, page = "" } = {}) {
   const prev = current;
   current = item;
   for (const i of items) {
@@ -143,24 +153,33 @@ function select(item, { chosen = false, focus = false, scroll = false, hash = tr
     i.tab.tabIndex = on ? 0 : -1;
     i.li.hidden = !on;
     i.li.classList.toggle("is-open", on);
+    i.front.inert = !on;
+    if (on) i.front.classList.remove("is-waiting");
   }
   if (!quiet) {
     if (prev && prev !== item) prev.li.dispatchEvent(new CustomEvent("dex:deselect"));
     item.li.dispatchEvent(new CustomEvent("dex:select", { detail: { chosen } }));
   }
   turn(item, Math.max(0, item.pages.findIndex((p) => p.key === page)), { chosen: chosen && !!page, hash });
-  if (focus) item.tab.focus();
-  // (on a phone the entry is below the list, so choosing one goes to it; at any width,
-  // choosing one while scrolled past its top goes back up to its name)
-  if ((scroll && narrow.matches) || ((scroll || focus) && item.li.getBoundingClientRect().top < 0)) {
-    item.li.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
-  }
+  if (focus) item.tab.focus({ preventScroll: true });
+  if (slide) fronts.scrollTo({ left: items.indexOf(item) * fronts.clientWidth, behavior: quiet || !prev || reduceMotion.matches ? "auto" : "smooth" });
 }
 
-// Another project comes up out of the Pokédex's screen (js/bits.js), over the entry it takes the place of
-function show(item, swap) {
-  const on = current && current !== item && !narrow.matches && current.li;
-  if (!on || !bit("slot", on, { mid: swap, at: { which: items.indexOf(item) } })) swap();
+// The one before or after, round to the other end
+function step(by) {
+  const n = items.length;
+  sfx("swoop", 0, by * 0.5);
+  select(items[(items.indexOf(current) + by + n) % n], { chosen: true });
+}
+
+// Down to more on this one, at a page of it
+const down = (item, behavior) => window.scrollTo({ top: item.li.getBoundingClientRect().top + scrollY, behavior });
+const calmly = () => (reduceMotion.matches ? "auto" : "smooth");
+function open(item, key, focus) {
+  turn(item, Math.max(0, item.pages.findIndex((p) => p.key === key)), { chosen: true });
+  history.replaceState(null, "", `#${item.key}/${key}`);
+  if (focus) item.pages[item.at].tab.focus({ preventScroll: true });
+  down(item, calmly());
 }
 
 // Arriving at #its-id or #its-id/a-page (or following a link to one) chooses it
@@ -169,6 +188,11 @@ function fromHash(quiet = false) {
   try { [id, page] = decodeURIComponent(location.hash.slice(1)).split("/"); } catch { /* a mangled link names nothing */ }
   const item = id && items.find((i) => i.key === id);
   if (item) select(item, { chosen: true, hash: false, quiet, page });
+  if (item && !page && !quiet) scrollTo({ top: 0, behavior: calmly() });
+  if (item && page) {
+    if (document.readyState !== "complete") addEventListener("load", () => down(item, "instant"), { once: true });
+    down(item, "instant");
+  }
   return !!item;
 }
 
@@ -189,26 +213,38 @@ if (list) {
   try {
     items = build();
     for (const i of items) {
-      i.tab.addEventListener("click", (event) => {
-        show(i, () => select(i, { chosen: true, scroll: true }));
-        if (narrow.matches && event.detail === 0) {
-          const heading = i.li.querySelector("h2");
-          heading.tabIndex = -1;
-          heading.focus({ preventScroll: true });
-        }
-      });
-      i.li.addEventListener("dex:choose", () => select(i, { chosen: true, scroll: true }));
+      i.tab.addEventListener("click", () => select(i, { chosen: true }));
+      // (somebody arriving from the dive is there at once)
+      i.li.addEventListener("dex:choose", () => { select(i, { chosen: true, slide: false }); fronts.scrollTo({ left: items.indexOf(i) * fronts.clientWidth, behavior: "instant" }); });
       i.pages.forEach((p, n) => p.tab.addEventListener("click", () => { p.page.classList.toggle("from-left", n < i.at); turn(i, n, { chosen: true }); }));
       keys(i.pages[0].tab.parentNode, i.pages.map((p) => p.tab), () => true, (n) => turn(i, n, { focus: true }));
-      // (the big button on an entry's first page goes to the page it names)
-      i.li.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-open]");
-        if (!b) return;
-        turn(i, i.pages.findIndex((p) => p.key === b.dataset.open), { chosen: true, focus: true });
-        if (narrow.matches) i.li.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
-      });
+      // (the buttons on its front go down to the page they name)
+      i.front.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) open(i, b.dataset.open, e.detail === 0); });
     }
-    keys(items[0].tab.closest("[role=tablist]"), items.map((i) => i.tab), () => across.matches, (n) => select(items[n], { focus: true }));
+    keys(items[0].tab.closest("[role=tablist]"), items.map((i) => i.tab), () => true, (n) => select(items[n], { focus: true }));
+    // The big pictures nobody can see yet wait until the way in has finished, then come one at a time
+    // (all at once, they made it stutter). Anybody sliding there sooner gets them straight away
+    const waiting = () => items.filter((i) => i.front.classList.contains("is-waiting"));
+    const all = () => { list.classList.remove("is-waiting"); waiting().forEach((i) => i.front.classList.remove("is-waiting")); };
+    const next = () => { list.classList.remove("is-waiting"); const i = waiting()[0]; if (i) { i.front.classList.remove("is-waiting"); setTimeout(next, 350); } };
+    const begin = () => setTimeout(next, 1600);
+    for (const i of items) i.front.classList.add("is-waiting");
+    if (!/\//.test(location.hash)) list.classList.add("is-waiting"); // (and so do the ones further down, unless that's where the link goes)
+    if (document.prerendering) document.addEventListener("prerenderingchange", begin, { once: true }); else begin();
+    for (const t of ["pointerdown", "touchstart", "wheel", "keydown", "scroll"]) addEventListener(t, all, { once: true, passive: true });
+    // A swipe picks whichever one it settles on; the arrow keys work from anywhere on the front
+    let rest = 0;
+    fronts.addEventListener("scroll", () => {
+      clearTimeout(rest);
+      rest = setTimeout(() => { const at = items[Math.round(fronts.scrollLeft / fronts.clientWidth)]; if (at && at !== current) select(at, { chosen: true, slide: false }); }, 140);
+    }, { passive: true });
+    new ResizeObserver(() => { if (current) fronts.scrollTo({ left: items.indexOf(current) * fronts.clientWidth, behavior: "instant" }); }).observe(fronts);
+    addEventListener("keydown", (e) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!by || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector("[data-deep]:not([hidden])") || document.querySelector("dialog[open], :popover-open")) return;
+      if (e.target !== document.body && !e.target.closest(".front, .fronts__go")) return;
+      e.preventDefault(); step(by);
+    });
     // The first entry is shown at once, and announced once the other scripts (the babies and the
     // demos) are listening, so a link straight to a project still hatches its egg
     const linked = fromHash(true);

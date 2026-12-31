@@ -1,4 +1,4 @@
-// This Pond's clips of the site itself: the reel on its first page, and the tour, where the list of
+// This Pond's pictures of the site itself: four that take turns on its front, and the tour of clips, where the list of
 // places becomes a screen with a picture of each to pick from. A clip is only fetched when it's
 // wanted, and with reduced motion it stays a picture until it's played
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -27,12 +27,24 @@ function player(name, label) {
   return { box, show, run: (is) => { on = is; go(); } };
 }
 
-const reel = document.querySelector("[data-reel]"), tour = document.querySelector("[data-tour]");
+const shots = document.querySelector("[data-shots]"), tour = document.querySelector("[data-tour]");
 const clips = [];
-if (reel) {
-  const p = player("reel", reel.querySelector("img").alt);
-  reel.replaceChildren(p.box);
-  clips.push([reel, p]);
+// (each holds for a while, then the next comes up over it, only while it's on screen)
+if (shots) {
+  const all = [...shots.querySelectorAll("img")], b = el("button", "clip__pause"), front = shots.closest(".front");
+  let held = calm.matches, at = 0, timer = 0;
+  b.type = "button"; shots.append(b);
+  const go = () => {
+    clearInterval(timer);
+    b.textContent = held ? "Play" : "Pause"; b.setAttribute("aria-label", (held ? "Play" : "Pause") + " the pictures");
+    if (held || front.inert || document.hidden) return;
+    for (const i of all) i.loading = "eager";
+    timer = setInterval(() => { const n = (at + 1) % all.length; if (!all[n].complete) return; all[at].classList.remove("is-on"); all[at = n].classList.add("is-on"); }, 4200);
+  };
+  b.addEventListener("click", () => { held = !held; go(); });
+  document.addEventListener("visibilitychange", go);
+  new MutationObserver(go).observe(front, { attributes: true, attributeFilter: ["inert"] });
+  go();
 }
 if (tour) {
   const places = [...tour.querySelectorAll("a")].map((a) => ({ a, name: a.querySelector("b").textContent, line: a.querySelector("span").textContent, img: a.querySelector("img") }));

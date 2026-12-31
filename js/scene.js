@@ -263,6 +263,7 @@ const SCENES = {
 // The page itself moves too: it comes closer as it's left, and grows out of the frame as it's arrived at.
 // A scene says how with `page(T)`: [how big, how far right, how far down], in screens
 let live = null, seen = null;
+const told = new Set();
 // (the page is only drawn nearer or further: anything on it that measures itself meanwhile, as the pond
 // does while it loads, is given its real size)
 const measure = Element.prototype.getBoundingClientRect;
@@ -298,11 +299,13 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
   document.documentElement.append(canvas); canvas.style.opacity = "";
   if (sc.page !== null) document.documentElement.style.overflowX = "clip";
   lift(canvas);
-  let gone = 0, last = 0, held = 0, told = false, raf = 0;
+  let gone = 0, last = 0, held = 0, told = false, raf = 0, full = here ? 2 : 0;
   const draw = (T) => {
     if (mid && (back ? T <= sc.cut : T >= sc.cut)) { const f = mid; mid = null; f(); lift(canvas); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, s.w, s.h);
     sc.paint(g, s.w, s.h, T, (gone / 1000) * (back ? -1 : 1), day, place(typeof at === "function" ? at() : at, s.w / innerWidth)); s.show(); hold(T, sc);
+    // (a page coming up from small is first painted at its full size, while it's covered, so it isn't painted again on the way)
+    if (full && seen) { full--; document.body.style.transform = "scale(.999)"; }
     if (sc.fade) canvas.style.opacity = sc.fade(T);
   };
   const me = live = {
@@ -313,7 +316,7 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
   const frame = (now) => {
     // (a page busy loading slows it for a moment, rather than jumping it ahead)
     let d = last ? Math.min(34, now - last) : 0; last = now;
-    if (here && held < 900) { if (here()) here = null; else { held += d; d *= 0.3; } }
+    if (here && held < 1100) { if (here()) here = null; else { held += d; d *= 0.12; } }
     gone += d;
     const u = cl(gone / ms);
     draw(mix(from, to, u));
@@ -326,7 +329,7 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
   return me;
 }
 window.scenes = {
-  play, stop: () => live?.stop(), skip: () => live?.skip(), busy: () => !!live?.big,
+  play, stop: () => live?.stop(), skip: () => live?.skip(), busy: () => !!live?.big, on: () => !!live,
   has: (n) => Object.hasOwn(SCENES, n), cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms,
   add: (more) => Object.assign(SCENES, more),
   // (one at a time, so the page never waits on more than one of them)
@@ -334,7 +337,22 @@ window.scenes = {
     const todo = [ready, lid, ...Object.values(SCENES).map((s) => () => s.warm?.())], next = () => { if (live) return setTimeout(next, 400); if (todo.shift()?.() !== null && todo.length) setTimeout(next, 60); };
     next();
   },
-  still(n, T, run = T * 1.25, at) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth)); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
+// (drawn through once where nobody sees it, a frame at a time, so the first real time isn't the slow one)
+  near(n, back) {
+    const sc = SCENES[n]; if (!sc || live || told.has(n + !!back)) return;
+    told.add(n + !!back);
+    const s = ready(), half = document.prerendering, from = half ? sc.cut : back ? 1 : 0, to = half ? (back ? 0 : 1) : sc.cut, steps = 7; let i = 0;
+    if (!s) return;
+    const next = () => {
+      if (live) return;
+      const T = mix(from, to, i / (steps - 1));
+      s.fit(sc.cell); s.bold(sc.bold ?? 1); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h);
+      sc.paint(s.g, s.w, s.h, T, 0.1 + i * 0.1, isDay(), place({ left: innerWidth / 2, top: 20, width: 80, height: 30 }, s.w / innerWidth)); s.show();
+      if (++i < steps) setTimeout(next, 12);
+    };
+    next();
+  },
+    still(n, T, run = T * 1.25, at) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth)); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
   kit: { make, cl, part, mix, soft, out, into, spring, rnd, box, poly, fade, disc, swell, spray, tunnel, CARDS, SEA },
 };
 })();

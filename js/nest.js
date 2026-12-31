@@ -59,7 +59,7 @@ export function createNest(view, G, { calm, say }) {
   talk.className = "nest__say"; talk.setAttribute("role", "status"); talk.hidden = true;
   view.append(talk);
   let redraw = () => {}, speaker = null;
-  function label(b) { b.key.setAttribute("aria-label", b.egg ? `Hatch the ${document.getElementById(b.id).querySelector("h2").firstChild.textContent.trim()} egg` : `Say hi to ${b.name}`); }
+  function label(b) { b.key.setAttribute("aria-label", b.egg ? `Hatch the ${document.querySelector(`#front-${b.id} h2, #${b.id} h2`).firstChild.textContent.trim()} egg` : `Say hi to ${b.name}`); }
   function speak(b, line, ms = 3600) {
     speaker = b; talk.textContent = line; talk.hidden = false;
     clearTimeout(speak.t); speak.t = setTimeout(() => { talk.hidden = true; speaker = null; }, ms);

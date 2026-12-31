@@ -1,20 +1,20 @@
-import { foldable } from "./fold.js?v=1251";
+import { foldable } from "./fold.js?v=1252";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1251";
+import { WATER, createScene, seabed } from "./reef.js?v=1252";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1251";
+import { createShoals } from "./shoals.js?v=1252";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1251";
-import { createWrecks } from "./wrecks.js?v=1251";
-import { createNest } from "./nest.js?v=1251";
+import { createCove } from "./cove.js?v=1252";
+import { createWrecks } from "./wrecks.js?v=1252";
+import { createNest } from "./nest.js?v=1252";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1251";
-import { createDoor, MSG } from "./door.js?v=1251";
+import { createSecrets } from "./secrets.js?v=1252";
+import { createDoor, MSG } from "./door.js?v=1252";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -261,8 +261,8 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     document.dispatchEvent(new Event("ashore"));
     if (row.parentNode.classList.contains("is-dex")) row.dispatchEvent(new CustomEvent("dex:choose"));
     else dispatchEvent(new HashChangeEvent("hashchange"));
-    (row.parentNode.classList.contains("is-dex") && innerWidth > 720 ? document.getElementById("projects") : row).scrollIntoView({ block: "start", behavior: "instant" });
-    const h2 = row.querySelector("h2");
+    if (row.parentNode.classList.contains("is-dex")) scrollTo({ top: 0, behavior: "instant" }); else row.scrollIntoView({ block: "start", behavior: "instant" });
+    const h2 = document.querySelector(`#front-${row.id} h2`) || row.querySelector("h2");
     h2.tabIndex = -1; h2.focus({ preventScroll: true });
   }
   door.onclick=(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();cove.play(document.querySelector("#projects"))};
@@ -893,7 +893,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const habitats = [
     [0, "Sunlit Shallows", .053, "Four of my projects sank down here. " + PRESS + " a gold diamond on the map to swim to one."],
     [.13, "Fan Reef", .21, "This pond is a project too. It's drawn live, right in your browser."],
-    [.30, "Kelp Forest", .40, "MICHILLION: name something in Michigan that nobody else would say."],
+    [.30, "Kelp Forest", .40, "MICHILLION: seven questions a day about U-M and Ann Arbor. Rare answers score more."],
     [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
     [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
     [.72, "Quiet Abyss", .83, PRESS + " the glowing door up here: there's a cave behind it."],

@@ -4,7 +4,7 @@
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1251";
+import { seats } from "./reef.js?v=1252";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";
@@ -16,7 +16,7 @@ const PAD = 44, TOUCH = matchMedia("(hover: none)");
 const INFO = {
   "this-pond": { line: "A pond typed out in characters, drawn live in your browser", tags: ["Canvas", "JavaScript"] },
   caleb: { line: "Hears something closing in too fast and calls the brakes", tags: ["Arduino", "Digital logic", "Sensors"], src: "assets/caleb-photo.webp" },
-  michillion: { line: "A daily Michigan trivia game where rare answers go farther", tags: ["Canvas", "Coming soon"], src: "assets/michillion-question.webp", made: "assets/michillion-street.webp", dye: 0.55, extra: "assets/michillion-squirrel.webp" },
+  michillion: { line: "A daily U-M trivia game where rare answers go farther", tags: ["Canvas", "Live now"], src: "assets/michillion-home.webp", made: "assets/michillion-street.webp", dye: 0.55, extra: "assets/michillion-squirrel.webp" },
   thermistordaq: { line: "Reads a temperature sensor and sends it over the CAN bus", tags: ["Altium", "PCB design", "STM32"], src: "assets/thermistordaq-top.webp", made: "assets/thermistordaq-top.webp", dye: 1 },
 };
 
@@ -25,7 +25,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
   deck.className = "wrecks"; deck.setAttribute("aria-hidden", "true");
   view.querySelector(":scope > canvas[style]").after(deck); // (over the scenery, under everybody)
   const list = Object.entries(ART).map(([id, art]) => {
-    const li = document.getElementById(id), h2 = li.querySelector("h2"), canvas = document.createElement("canvas"), link = document.createElement("a");
+    const li = document.getElementById(id), h2 = document.querySelector(`#front-${id} h2, #${id} h2`), canvas = document.createElement("canvas"), link = document.createElement("a");
     const name = h2.firstChild.textContent.trim(), no = li.querySelector(".project__no").textContent.trim();
     deck.append(canvas);
     link.className = "wreck"; link.href = `projects.html#${id}`; link.hidden = true; link.dataset.wreck = id;
@@ -298,7 +298,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     const land = () => { if (landed) return; landed = true; leave(w.id); finish(); sfx("splash", 22); };
     const lerp = (a, b, u) => a + (b - a) * u;
     // (the part of it that fits the frame it has to land in, contained or covering)
-    const goal = () => { const el = document.getElementById(w.id).querySelector(".dexstage"), r = el?.getBoundingClientRect(); return r && r.width ? r : { left: W * 0.5, top: H * 0.4, width: 0, height: 0 }; };
+    const goal = () => { const el = document.querySelector(`#front-${w.id} .front__pic`), r = el?.getBoundingClientRect(); return r && r.width ? r : { left: W * 0.5, top: H * 0.4, width: 0, height: 0 }; };
     const frame = (now) => {
       const e = now - t0, out = e > IN;
       g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);

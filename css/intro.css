@@ -82,3 +82,16 @@
   @keyframes point { to { translate: 3px 0; } }
 }
 @media (forced-colors: active) { .cmd__list :is(a, button)::before { forced-color-adjust: none; background: Highlight; } }
+
+/* ---------- Meeting WOOPER and QUAGSIRE, the first time in (js/greet.js) ---------- */
+.greet { position: absolute; inset: 0; z-index: 4; cursor: pointer; touch-action: none; }
+.greet__hello { position: absolute; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(35rem, 100% - 1.6rem); padding: 1.1rem 6.2rem 1.1rem 1.3rem; background: #0b1b2ff2; border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
+.greet__hello p { margin: 0; font: 400 1.55rem/1.2 var(--serif-display); letter-spacing: -0.02em; color: #fff; }
+.greet__hello i { display: flex; gap: 0.35rem; margin-top: 0.7rem; } .greet__hello b { width: 1.5rem; height: 5px; background: #2c4a6e; } .greet__hello b.on { background: #ffd45e; }
+.greet__hello button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono, "JetBrains Mono", ui-monospace, monospace); color: #cfe6f2; background: #1b3150; cursor: pointer; }
+.greet__hello button:hover { color: #fff; background: #2a5a8c; }
+.greet__hello.is-new p { animation: greet-hello 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes greet-hello { from { opacity: 0; translate: 0.9rem 0; } to { opacity: 1; translate: 0 0; } }
+.hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar) { transition: opacity 0.4s, visibility 0s; }
+:root[data-greet] .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar, .legend__card) { opacity: 0; visibility: hidden; transition: none; }
+:root[data-greet] .pond { image-rendering: pixelated; }

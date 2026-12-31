@@ -1,0 +1,50 @@
+// The camera for the pond's opening (startEntry in js/pond.js): it goes in close on whoever's being met, with
+// their name, then draws back to the whole pond. A click, a key or a scroll ends it
+const { min, max } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, k) => a + (b - a) * k;
+const AIM = 0.47;
+
+export function createGreet(hero, names, stop) {
+  const root = document.documentElement, over = document.createElement("div"), scene = [...hero.querySelectorAll(":scope > :is(canvas, .clouds, .pond-gloom)")];
+  over.className = "greet";
+  over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"></p><i aria-hidden="true">${names.map(() => "<b></b>").join("")}</i><button type="button">Skip</button></div>`;
+  hero.querySelector(".nav").before(over);
+  const hello = over.firstChild, [line, pips] = hello.children;
+  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0;
+
+  function place() {
+    const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view;
+    const t = z < 1.001 ? "" : `${cl(W / 2 - x * z, W - W * z, 0).toFixed(2)}px ${cl(H * AIM - y * z, H - H * z, 0).toFixed(2)}px`;
+    for (const el of scene) { el.style.transformOrigin = t && "0 0"; el.style.translate = t; el.style.scale = t && z.toFixed(4); }
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = last ? min(40, now - last) : 0; last = now;
+    if (root.dataset.still != null) return; // (the page is still opening)
+    n += dt; const k = cl(n / (ms || 1)), e = ease(k);
+    // (it never quite stops: once it's there it keeps easing in a little)
+    view = { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e), z: lerp(from.z, to.z, e) * (1 + 0.05 * cl((n - ms) / 1800) * (to.z > 1)) };
+    place();
+    if (k >= 1 && done) { const f = done; done = null; f(); }
+  }
+  const go = (t, d) => { from = view; to = t; ms = d; n = 0; if (!d) view = t; place(); };
+  const key = (e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key) && !(["Enter", " "].includes(e.key) && e.target.closest?.("a, button"))) stop(); };
+  const wheel = (e) => { e.preventDefault(); stop(); };
+  over.addEventListener("click", stop); over.addEventListener("wheel", wheel, { passive: false }); addEventListener("keydown", key);
+  root.dataset.greet = ""; raf = requestAnimationFrame(frame);
+
+  return {
+    go,
+    hello(text, ink) {
+      line.textContent = text; pips.children[met++]?.classList.add("on"); hello.style.setProperty("--ink", ink);
+      hello.hidden = false; hello.classList.remove("is-new"); void hello.offsetWidth; hello.classList.add("is-new");
+    },
+    // Back to the whole pond; what's written on it comes back once WOOPER's down from there
+    end(d) {
+      if (over_) return; over_ = true;
+      hello.remove();
+      done = () => { cancelAnimationFrame(raf); view.z = 1; place(); };
+      go({ x: hero.clientWidth / 2, y: hero.clientHeight * AIM, z: 1 }, d);
+    },
+    words() { removeEventListener("keydown", key); over.remove(); delete root.dataset.greet; },
+  };
+}

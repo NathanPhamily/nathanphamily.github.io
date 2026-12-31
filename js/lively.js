@@ -181,7 +181,7 @@ const ICONS = {
 };
 
 /* ---------- Which button gets which ---------- */
-const TABS = { "Info": "info", "Play it": "play", "How it works": "cogs", "Tests": "ticks", "Explore": "look", "The layout": "layout", "Tour": "photos", "How it’s made": "bricks", "Ping": "ping", "Try one": "ask", "Pictures": "photos" };
+const TABS = { "Play it": "play", "How it works": "cogs", "Tests": "ticks", "Explore": "look", "Tour": "photos", "How I made it": "bricks", "Ping": "ping", "Try one": "ask", "Pictures": "photos" };
 const DIVE = ["shallows", "ping", "curtain", "caleb", "board", "abyss", "seabed"], PROJECTS = { caleb: "caleb", thermistordaq: "board", "this-pond": "ping", michillion: "curtain" };
 const BADGES = { octagon: "weave", diamond: "steam", hexagon: "plus", circle: "loop", bolt: "pins", star: "bits", leaf: "leaf", none: "blank" }, BEASTS = { Deer: "hoof", Otter: "paw", Mink: "claw" };
 const say = (el) => el.textContent.trim();
@@ -199,7 +199,7 @@ const RULES = [
   ["[href*='github.com']", "github"], ["[href*='linkedin.com']", "linkedin"], ["[href*='schematic']", "plan"], ["[href$='.pdf']", "resume"],
   ["[data-sensor]", (el) => "sensor" + "ABC"[el.dataset.sensor]], [".sensor-vote button", "undo"], ["[data-again]", "again"], ["[data-ping]", "ping"],
   ["[data-layer=top]", "copperTop"], ["[data-layer=bottom]", "copperBottom"], ["[data-spot=power]", "power"], ["[data-spot=u2]", "caps"], ["[data-spot=vias]", "holes"],
-  ["[data-open=play], .roll__go, [href*='#caleb']", "caleb"], ["[data-open=explore], [href*='#thermistordaq']", "board"], ["[data-open=try], [href*='#michillion']", "curtain"], ["[data-open=tour]", "photos"], ["[href*='#this-pond']", "ping"],
+  ["[data-open=play], .roll__go, [href*='#caleb']", "caleb"], ["[data-open=explore], [href*='#thermistordaq']", "board"], ["[data-open=try], [href*='#michillion'], [href*='michillion.com']", "curtain"], ["[data-open=tour]", "photos"], ["[data-open=made]", "bricks"], [".fronts__go", (el) => (el.dataset.by === "back" ? "back" : "next")], ["[href*='#this-pond']", "ping"],
   [".dexlist__tab", (el) => PROJECTS[el.getAttribute("aria-controls")] || PROJECTS[el.id.replace("tab-", "")]], [".trivia__ask button", "run"],
   ["[href*='?rain']", "rain"], ["[href*='?mega']", "mega"], ["[href*='#mountains']", "peaks"], ["[href*='legend=lugia']", "gale"], ["[href*='legend=kyogre']", "tidal"], ["[href*='depth=0.6']", "wreck"],
   [".to-water", "water"], [".back-pond, .deep__up", "rise"], ["[data-dive], [href*='dive=combined']", "dive"],

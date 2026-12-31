@@ -10,7 +10,7 @@ I'm a University of Michigan engineering student interested in embedded systems,
 | --- | --- |
 | [CALEB](https://nathanphamily.github.io/projects.html#caleb) | Try the two-of-three sensor vote on our team's collision-detection prototype and see the tabletop test setup. |
 | [ThermistorDAQ](https://nathanphamily.github.io/projects.html#thermistordaq) | Trace a temperature reading from a thermistor through an STM32 to the CAN bus on a board for Michigan Supermileage. |
-| [MICHILLION](https://nathanphamily.github.io/projects.html#michillion) | Try a sample round of the daily Michigan trivia game. |
+| [MICHILLION](https://nathanphamily.github.io/projects.html#michillion) | A daily trivia game about U-M and Ann Arbor. [Play today's game](https://michillion.com). |
 | [Wooper Pond](https://nathanphamily.github.io/#mountains) | Explore an ASCII landscape with animated water, rotating visitors, and mouse, touch, and keyboard interactions. |
 
 ## Run locally

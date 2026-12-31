@@ -37,6 +37,22 @@
 .cave__map input::-moz-range-thumb { box-sizing: border-box; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid #ffd45e; border-radius: 5px; background: #ffffff1f; }
 .cave__map:focus-within:has(:focus-visible) { outline-color: #ffd45e; } .cave .cave__map input:focus { outline: none; }
 
+/* An arrow each way, with who's along there: the three marks light up one after another, going that way */
+.cave__side { position: absolute; top: calc(100% + 0.6rem); display: grid; grid-template: auto auto / auto auto; align-items: center; justify-items: center; gap: 0.25rem 0.6rem; min-width: 7.6rem; padding: 0.55rem 0.8rem; border: 3px solid #ffd45e; border-radius: 8px; corner-shape: notch; color: #fff; background: #0b1b2ff2; font-size: 0.8rem; font-weight: 700; cursor: pointer; pointer-events: auto; transition: background 0.12s, color 0.12s; }
+.cave__side[hidden] { display: none; }
+.cave__side[data-side="left"] { left: 0; } .cave__side[data-side="right"] { right: 0; }
+.cave__side svg { width: 46px; height: 22px; shape-rendering: crispEdges; fill: #ffd45e; } .cave__side canvas { max-width: 52px; image-rendering: pixelated; }
+.cave__side span { grid-column: 1 / -1; }
+.cave__side[data-side="left"] svg { scale: -1 1; } .cave__side[data-side="right"] svg { order: 1; } .cave__side[data-side="right"] span { order: 2; }
+.cave__side path { opacity: 0.35; animation: cave-lead 1.5s steps(1) infinite; } .cave__side path:nth-child(2) { animation-delay: 0.18s; } .cave__side path:nth-child(3) { animation-delay: 0.36s; }
+@keyframes cave-lead { 0% { opacity: 1; } 40% { opacity: 0.35; } }
+.cave__side:hover { color: #0b1b2f; background: #ffd45e; } .cave__side:hover path { fill: #0b1b2f; } .cave__side:active { background: #ffe79a; }
+.cave__side:hover svg { animation: cave-nudge 0.5s steps(4) infinite alternate; }
+@keyframes cave-nudge { to { translate: 5px 0; } } .cave__side[data-side="left"]:hover svg { animation-name: cave-nudge-left; } @keyframes cave-nudge-left { to { translate: -5px 0; } }
+/* (with room for it, on the bare strip of wall between the ledges and the water, where nobody goes) */
+@media (min-width: 641px) { .cave__side { top: calc(47dvh - 0.7rem); display: flex; min-width: 0; min-height: 50px; padding: 0 0.8rem; } .cave__side canvas { height: 34px; } .cave__side[data-side="right"] span { order: 0; } }
+.cave.is-meeting .cave__side, .cave:has(.cave__game) .cave__side { visibility: hidden; }
+
 /* Meeting the six, on the way in (js/cave-meet.js) */
 .cave__again { flex: none; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 6px; corner-shape: notch; font-size: 0.82rem; font-weight: 700; color: #cfeef0; background: #0b1b2ff2; cursor: pointer; pointer-events: auto; transition: color 0.12s, background 0.12s; }
 .cave__again:hover { color: #fff; background: #2a5a8c; } .cave__again:active { translate: 0 3px; }

@@ -7,10 +7,10 @@ if (links && menuButton) {
   const projects = links.querySelector('[href="projects.html"]');
   projects.insertAdjacentHTML('afterend', `
     <div class="quick-work">
+      <a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy"><span>MICHILLION<small>Play today's game</small></span></a>
       <a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><span>CALEB<small>Roll a pencil at it</small></span></a>
       <a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><span>ThermistorDAQ<small>Trace a signal across two layers</small></span></a>
       <a href="projects.html#this-pond"><img src="assets/og.png" alt="" loading="lazy"><span>This Pond<small>Send a sonar ping</small></span></a>
-      <a href="projects.html#michillion"><img src="assets/michillion-question.webp" alt="" loading="lazy"><span>MICHILLION<small>Try a trivia question</small></span></a>
     </div>`);
   // (places first, then the projects, then the way out)
   links.prepend(links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('.quick-work'));
@@ -52,5 +52,5 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1251';
-import './press.js?v=1251';
+import './hints.js?v=1252';
+import './press.js?v=1252';

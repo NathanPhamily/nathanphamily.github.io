@@ -90,6 +90,8 @@ function dive(href) {
   going = true;
   if (reduceMotion.matches) { location.href = href; return; }
   document.dispatchEvent(new Event("dive"));
+  const to = new URL(href, location.href).href;
+  window.nextPage?.ahead(to); // (it's opened out of sight while the water rises, see js/ways.js)
   // The next page opens when the water's up, or shortly after it should have been: a page that's
   // stopped animating (a busy or hidden tab) still goes where it was told
   let gone = false;
@@ -97,7 +99,7 @@ function dive(href) {
     if (gone) return;
     gone = true;
     try { sessionStorage.setItem("tide", "1"); } catch { /* storage blocked */ }
-    location.href = href;
+    setTimeout(() => { location.href = to; }, window.nextPage?.due(to) || 0);
     // (still here seconds later, the connection must have dropped: the water drains so the page can be used)
     setTimeout(surface, 8000);
   };
@@ -137,7 +139,8 @@ function surface() {
 
 // Arriving through the water: it drains off the page (on Projects, js/deep.js takes over:
 // the page opens deep under the water instead)
-if (root.classList.contains("tide-in")) {
+const drain = () => {
+  if (!root.classList.contains("tide-in")) return;
   let arriving = false;
   try { arriving = !!sessionStorage.getItem("tide"); sessionStorage.removeItem("tide"); } catch { /* storage blocked */ }
   if (reduceMotion.matches || (!arriving && root.classList.contains("deep-in"))) root.classList.remove("tide-in");
@@ -145,7 +148,8 @@ if (root.classList.contains("tide-in")) {
     const c = play(false, () => c.remove());
     requestAnimationFrame(() => root.classList.remove("tide-in"));
   }
-}
+};
+if (document.prerendering) document.addEventListener("prerenderingchange", drain, { once: true }); else drain();
 // (coming back with the browser's back button shows the page, not the water)
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) surface();
@@ -172,6 +176,7 @@ function edge(link, down) {
     lastWheel = now;
     const d = (e.deltaMode ? 30 : 1) * (down ? e.deltaY : -e.deltaY);
     if (d <= 0 || !at()) { pull = 0; armed = false; return; }
+    if (armed && !(!down && ashore())) window.nextPage?.ahead(link.href);
     if (armed && (pull += d) > 260) { pull = 0; armed = false; leave(); }
   }, { passive: true });
   // (not a touch that picked up a Pokémon, see js/pond.js)

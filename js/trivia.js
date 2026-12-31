@@ -1,4 +1,4 @@
-// MICHILLION's "Try one" page: one question from the real game, with its answers and points. The
+// MICHILLION's "Try one" page: a practice question, with its answers and points. The
 // answer runs the game's own squirrel up State Street, as far as it's rare. (Nothing is saved or
 // sent anywhere)
 import { sfx } from "./sound.js";

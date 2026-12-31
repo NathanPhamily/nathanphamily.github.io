@@ -14,6 +14,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
+import { createGreet } from "./greet.js?v=1252";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -1739,10 +1740,12 @@ function highFive(w, q, ev) {
 }
 
 /* ---------- The entrance ---------- */
-// Once a visit the pond fills up: WOOPER waddles home, something stirs the water, QUAGSIRE
-// catches his hop and sets him down, and the others arrive on the wake (about four seconds)
+// Once a visit you're introduced: close up, WOOPER waddles in and says hello, something stirs the water, and
+// QUAGSIRE bursts out of it. Then the view draws back as it catches WOOPER's hop and sets it down, and the
+// others arrive on the wake. (HELLO is how long, in ticks, each has the view to itself)
 const smooth = (u) => u * u * (3 - 2 * u);
 const STEPS = [[0, 3], [3, 6], [9, 15]]; // two quick steps, a pause, one slow step
+const HELLO = { wooper: 8, quag: 20 };
 const RISE = 0.6; // how much of QUAGSIRE comes up for the catch
 function startEntry() {
   if (L.together) endTogether();
@@ -1768,11 +1771,15 @@ function startEntry() {
   p.away = L.showLapras; p.glide = null; p.spout = 0; p.box = null; p.dy = p.dy || 0; p.ty = p.ty || 0;
   gl.away = true; gl.box = null;
   al.away = true; al.box = null;
-  // SWABLU waits in the reeds at the far bank
+  // SWABLU waits in the reeds at the far bank (on a phone they're right by QUAGSIRE, so out of sight)
   const reed = L.reeds.find((r) => r.x === L.farReed) || L.reeds[L.reeds.length - 1];
   Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1,
-    x: reed.x * cw - (SWABLU.w * sb.s) / 2, y: L.waterY - reed.h * ch - SWABLU.h * sb.s * 0.55 });
+    x: L.narrow ? W + 8 : reed.x * cw - (SWABLU.w * sb.s) / 2, y: L.waterY - reed.h * ch - SWABLU.h * sb.s * 0.55 });
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
+  const e = L.entry, close = (x, h, w) => ({ x, y: L.waterY - h * 0.5, z: Math.max(1.25, Math.min(2.3, (0.4 * H) / h, (0.66 * W) / w)) });
+  e.near = { wooper: close(e.stop + ww / 2, wh, ww), quag: close(e.qx + e.qw / 2, QUAGSIRE.wet * q.s, e.qw) };
+  e.cam = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
+  e.cam.go(e.near.wooper, 0);
 }
 
 // Where the intro's words end (their lines, not their boxes), on the canvas
@@ -1793,7 +1800,7 @@ function textEdge() {
 function settleEntry() {
   const e = L.entry;
   if (!e) return;
-  L.entry = null;
+  L.entry = null; e.cam?.end(320); e.cam?.words();
   const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, al = L.altaria;
   if (w.script) Object.assign(w, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 20 });
   if (q.script) Object.assign(q, { script: null, turn: false, act: null, x: e.keep.quag, tx: e.keep.quag, vx: 0 });
@@ -1809,22 +1816,25 @@ function settleEntry() {
 function stepEntry() {
   const e = L.entry;
   if (!e || !(e.step = running)) return;
-  const t = ++e.t, q = L.quag, qs = q.script, mid = e.qx + e.qw / 2;
+  const q = L.quag, qs = q.script, mid = e.qx + e.qw / 2;
+  if (e.t === 17 && e.met === undefined) { e.met = "wooper"; e.n = 0; }
+  if (e.t === 21 && e.met === "") { e.met = "quag"; e.n = 0; }
+  if (e.met) { meetEntry(e, q, qs, mid); return; }
+  if (e.t === 6) e.t = 8; // (no waiting about between steps)
+  const t = ++e.t;
+  if (t === 26) e.cam.end(950);
+  if (t === e.land + 1) e.cam.words();
   if (qs) {
     q.x = e.qx; q.vx = 0; q.turn = true;
-    const hidden = (QUAGSIRE.wet + 30) * q.s, up = e.up;
+    const up = e.up;
     if (e.catch) {
-      if (t >= 27 && t <= 31) qs.sink = hidden + (up - hidden) * (1 - (1 - (t - 27) / 4) ** 2);
-      if (t > 41 && t <= 46) qs.sink = up * (1 - smooth((t - 41) / 5));
+            if (t > 41 && t <= 46) qs.sink = up * (1 - smooth((t - 41) / 5));
       qs.lean = t >= 35 && t < 41 ? -0.16 * Math.sin((Math.PI * (t - 35)) / 6) : 0;
-      if (t === 28) splash(mid, 5);
       if (t === 29) quagAct(q, "five", 18);
       if (t === 31) { q.byV = 2.4 * L.k; say("QUAGSIRE caught WOOPER!"); }
       if (t === 42) emote(q, "\u266a", 18);
     } else {
       // (on a phone: it comes up beside the landing and answers with a little splash)
-      if (t >= 32 && t <= 35) qs.sink = hidden * (1 - smooth((t - 32) / 3));
-      if (t === 33) splash(mid, 4);
       if (t === 35) { q.byV = -2.5 * L.k; quagAct(q, "wave", 16); }
       if (t === 39) {
         splash(e.qx + e.qw * 0.1, 3); q.byV = 2 * L.k; emote(q, "\u266a", 18);
@@ -1863,11 +1873,49 @@ function stepEntry() {
   if (t >= 53) { L.wooper.script = null; L.wooper.wait = 30; L.entry = null; }
 }
 
+// Each one's moment, with the timeline held: WOOPER hops and says hello, then the water boils up and
+// QUAGSIRE comes all the way out of it, and settles to where it'll make the catch
+function meetEntry(e, q, qs, mid) {
+  const n = e.n++, k = L.k;
+  if (e.met === "wooper") {
+    if (n === 0) { e.cam.hello("A wild WOOPER appeared!", "#5db5e8"); sfx("cry", "wooper"); emote(L.wooper, "\u266a", 14); }
+    if (n >= HELLO.wooper) e.met = "";
+    return;
+  }
+  const hidden = (QUAGSIRE.wet + 30) * q.s, rest = e.catch ? e.up : 0, OUT = 5;
+  q.x = e.qx; q.vx = 0; q.turn = true;
+  if (n === 0) { e.cam.go(e.near.quag, 620); sfx("bubble"); }
+  if (n < OUT) {
+    // (rings, and more and more bubbles, over the very spot)
+    if (n % 3 === 0) L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1, age: 0, life: 18, size: 0.8 + n * 0.12 });
+    for (let i = 0; i <= n / 2; i++) drop(mid + (Math.random() - 0.5) * e.qw * 0.5, L.waterY, (Math.random() - 0.5) * 1.2 * k, -(1 + n * 0.35) * k);
+    qs.sink = hidden;
+  } else if (n < OUT + 5) {
+    const u = (n - OUT + 1) / 5;
+    qs.sink = hidden * (1 - u) ** 2 - 0.1 * QUAGSIRE.wet * q.s * Math.sin(Math.PI * u);
+    if (n === OUT) { splash(mid, 16); sfx("cry", "quag"); L.wake = Math.round(mid / cw); q.byV = -2.6 * k; L.wooper.sqV = (L.wooper.sqV || 0) - 0.12; emote(L.wooper, "!", 12); }
+    if (n < OUT + 3) for (let i = 0; i < 12; i++) { const d = i % 2 ? 1 : -1, r = Math.random(); drop(mid + d * e.qw * (0.2 + 0.25 * r), L.waterY, d * (1 + 3.4 * r) * k, -(4 + 5.5 * Math.random()) * k); }
+    if (n === OUT + 2) e.cam.hello("A wild QUAGSIRE appeared!", "#4a93b8");
+  } else {
+    if (n === OUT + 5) { quagAct(q, "wave", 14); L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1, age: 0, life: 24, size: 1.8 }); }
+    const down = HELLO.quag - 5;
+    qs.sink = n < down ? 0 : rest * smooth(Math.min(1, (n - down) / 5));
+  }
+  if (n >= HELLO.quag) { e.met = null; e.t = Math.max(e.t, 22); }
+}
+
 // WOOPER's part, run once QUAGSIRE has moved this tick (it lands on QUAGSIRE's head)
 function entryWooper(w, ww) {
   const e = L.entry, t = e.t, sc = w.script, q = L.quag;
   Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false });
   w.vx = 0; w.target = null; w.act = null;
+  if (e.met) {
+    // (two quick hops hello, then it turns to see what's in the water)
+    w.x = e.stop; w.jy = 0; w.face = 1;
+    const n = e.n - 1, u = (n % 5) / 5;
+    if (e.met === "wooper" && n >= 1 && n < 10) { w.jy = -0.2 * SPRITES.wooper.h * w.s * Math.sin(Math.PI * u); sc.sy = u ? 1.05 : 0.9; sc.sx = u ? 0.97 : 1.07; if (!u && n > 1) dust(w.x + ww * 0.5, L.waterY - 2, 1); }
+    return;
+  }
   const wh = SPRITES.wooper.h * w.s, stride = (e.stop - e.from) / 3;
   // On the head: where its feet go
   const seat = () => {
@@ -3850,7 +3898,7 @@ export function frameTime() { const out = { ms: timed.n ? timed.ms / timed.n : 0
 // Who's out and free to carry WOOPER up; who's gone up, and isn't drawn till they're back; and a rest while
 // the pond's out of view
 const offUp = new Set();
-let resting = false;
+let resting = document.documentElement.dataset.still != null;
 document.addEventListener("riders", (e) => {
   if (!L) return;
   const d = e.detail, busy = L.entry || L.together || grip, w = L.wooper;

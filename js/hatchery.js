@@ -7,7 +7,7 @@
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast, roll } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
-import { EGG } from "./nest.js?v=1251";
+import { EGG } from "./nest.js?v=1252";
 
 const KINDS = { pichu: PICHU, togepi: TOGEPI, azurill: AZURILL, cleffa: CLEFFA };
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -275,6 +275,7 @@ function step(b) {
 
 function draw(b) {
   const { G, def } = b;
+  if (!G.W) return;
   G.clear();
   const k = G.H / 130;
   // A patch of ground (on the last whole rows), and the shell it hatched from (left behind when it's carried)

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Engineering Projects · Nathan Pham</title>
-  <meta name="description" content="Four projects you can play with: CALEB, an automatic braking prototype, the ThermistorDAQ circuit board, this ASCII pond and MICHILLION, a daily Michigan trivia game.">
+  <meta name="description" content="Four projects you can play with: MICHILLION, a daily U-M trivia game, CALEB, an automatic braking prototype, the ThermistorDAQ circuit board and this ASCII pond.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <!-- Link previews (LinkedIn, Discord, iMessage) need full addresses: these assume the site
        lives at nathanphamily.github.io; change them if it moves -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Engineering Projects · Nathan Pham">
-  <meta property="og:description" content="Four projects you can play with: CALEB, an automatic braking prototype, the ThermistorDAQ circuit board, this ASCII pond and MICHILLION, a daily Michigan trivia game.">
+  <meta property="og:description" content="Four projects you can play with: MICHILLION, a daily U-M trivia game, CALEB, an automatic braking prototype, the ThermistorDAQ circuit board and this ASCII pond.">
   <meta property="og:url" content="https://nathanphamily.github.io/projects.html">
   <meta property="og:image" content="https://nathanphamily.github.io/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -77,17 +77,17 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1251">
-  <link rel="stylesheet" href="css/dive.css?v=1251">
-  <link rel="stylesheet" href="css/details.css?v=1251">
-  <link rel="stylesheet" href="css/pokedex.css?v=1251">
-  <script src="js/scene.js?v=1251"></script>
-  <script src="js/scenes.js?v=1251"></script>
-  <script src="js/ways.js?v=1251"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1251">
-  <link rel="stylesheet" href="css/battle.css?v=1251">
-  <link rel="stylesheet" href="css/cave.css?v=1251">
-  <link rel="stylesheet" href="css/menu.css?v=1251">
+  <link rel="stylesheet" href="css/style.css?v=1252">
+  <link rel="stylesheet" href="css/dive.css?v=1252">
+  <link rel="stylesheet" href="css/details.css?v=1252">
+  <link rel="stylesheet" href="css/pokedex.css?v=1252">
+  <script src="js/scene.js?v=1252"></script>
+  <script src="js/scenes.js?v=1252"></script>
+  <script src="js/ways.js?v=1252"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1252">
+  <link rel="stylesheet" href="css/battle.css?v=1252">
+  <link rel="stylesheet" href="css/cave.css?v=1252">
+  <link rel="stylesheet" href="css/menu.css?v=1252">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -136,44 +136,133 @@
   </header>
 
   <main id="main" class="page">
-    <div class="loghead" id="projects">
- <h1>Projects</h1>
- <div class="pdf"><a target="_blank" rel="noopener" href="assets/nathan-pham-resume.pdf">Résumé ↗</a><a download href="assets/nathan-pham-resume.pdf" aria-label="Download résumé PDF">↓ PDF</a></div>
- </div>
- <p class="page__lede">Pick a project, then play with it. Each one has something you can try.</p>
+    <h1 class="sr-only" id="projects">Projects</h1>
 
     <!-- Adding a project: copy one <li class="project"> below, give it a new id, number and
-         baby (data-hatchling: pichu, togepi, azurill or cleffa). Each <section class="entry__page">
-         becomes a tab along the bottom of the Pokédex, named by its data-page. Linking to #its-id
-         opens it, and #its-id/its-tab opens it at that tab. -->
+         baby (data-hatchling: pichu, togepi, azurill or cleffa). Its .front fills the screen, and each
+         <section class="entry__page"> becomes a tab underneath, named by its data-page. Linking to
+         #its-id goes to its front, and #its-id/its-tab (or data-key) opens it at that tab. -->
     <ul class="projects">
-      <li class="project" id="caleb">
-        <div class="entry__head">
-          <span class="project__no">No.001</span>
-          <h2>CALEB <span class="project__org">Automatic braking prototype</span></h2>
-          <span class="project__meta"><span class="type type--electric">Arduino</span><span class="type type--steel">Digital Logic</span><span class="type type--psychic">Sensors</span></span>
+      <li class="project" id="michillion">
+        <span class="project__no">No.001</span>
+        <section class="front">
+          <div class="front__pic">
+            <img src="assets/michillion-home.webp" alt="MICHILLION&rsquo;s first screen: a neon theater on State Street at night, and a squirrel in a Michigan hat waiting by the ticket booth." width="1600" height="900" decoding="async">
+          </div>
+          <div class="front__text">
+            <div class="front__what">
+              <h2>MICHILLION <span class="project__org">Daily U-M trivia game</span></h2>
+              <p class="project__summary">Everyone gets the same seven questions about U-M and Ann Arbor each day. The rarer your answer, the farther your squirrel runs toward the Big House.</p>
+              <div class="entry__go"><a class="play" href="https://michillion.com" target="_blank" rel="noopener">Play today&rsquo;s game ↗</a><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <p class="front__note">Live now. An unofficial student project, not run by U-M.</p>
+            </div>
+            <div class="front__more">
+              <p class="entry__mine"><b>My part</b> The idea, the design and the game itself.</p>
+              <dl class="stats">
+                <div><dt>Questions a day</dt><dd>7</dd></div>
+                <div><dt>Points for the rarest answer</dt><dd>100</dd></div>
+                <div><dt>Points in a perfect run</dt><dd>700</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+        <div class="hatchling" data-hatchling="cleffa" aria-hidden="true">
+          <canvas></canvas>
+          <span class="hatchling__say">CLEFFA said Wolverine and got the 100!</span>
         </div>
+        <section class="entry__page" data-page="How I made it" data-key="made">
+          <ol class="made">
+            <li>
+              <div class="made__pic"><img src="assets/michillion-ask.webp" alt="A question on the theater sign: name a place to eat in Ann Arbor, open or long gone, with 22 seconds left." loading="lazy" width="1120" height="630"></div>
+              <h3>The problem</h3>
+              <p>A game where rare answers win took off at another school during finals. I wanted one that was all about Michigan.</p>
+            </li>
+            <li>
+              <div class="made__pic"><img src="assets/michillion-looks.webp" alt="Four early designs: a stadium at night, the library stacks, a snowy drive north and a scoreboard." loading="lazy" width="1120" height="630"></div>
+              <h3>What I tried</h3>
+              <p>It had five different looks, including these four. Early questions covered the whole state, and they felt random next to the campus ones.</p>
+            </li>
+            <li>
+              <div class="made__pic"><img src="assets/michillion-run.webp" alt="The squirrel running past Nickels Arcade, the Michigan Union, the Cube and Burton Tower." loading="lazy" width="1120" height="630"></div>
+              <h3>What worked</h3>
+              <p>Neon State Street won. Now every question is about U-M or Ann Arbor, and your squirrel runs past the real places.</p>
+            </li>
+            <li>
+              <div class="made__pic"><img src="assets/michillion-land.webp" alt="A crowd holding up signs that say 85 after a very rare answer." loading="lazy" width="1120" height="630"></div>
+              <h3>Where it is now</h3>
+              <p>It&rsquo;s live, with one run a day and a shared leaderboard that starts over at midnight.</p>
+            </li>
+          </ol>
+        </section>
+        <section class="entry__page" data-page="Try one">
+          <form class="trivia" data-trivia hidden>
+            <div class="trivia__scene">
+              <canvas role="img" aria-label="State Street at night. The theater sign asks for a wild animal that lives in Michigan, and a squirrel in a Michigan hat waits under it to run."></canvas>
+              <div class="trivia__said" role="status"></div>
+            </div>
+            <div class="trivia__bar">
+              <label for="trivia-answer">Name a wild animal that lives in Michigan</label>
+              <div class="trivia__ask"><input id="trivia-answer" name="answer" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your answer..."><button>Run</button></div>
+              <p class="trivia__tips">Stuck? Try <button type="button" data-try>Deer</button> <button type="button" data-try>Otter</button> <button type="button" data-try>Mink</button></p>
+              <p class="trivia__real">This one’s for practice. <a href="https://michillion.com" target="_blank" rel="noopener">Play today’s game&nbsp;↗</a></p>
+            </div>
+          </form>
+          <noscript><p class="entry__note">The sample question needs JavaScript.</p></noscript>
+        </section>
+      </li>
+      <li class="project" id="caleb">
+        <span class="project__no">No.002</span>
+        <section class="front">
+          <div class="front__pic">
+            <div class="front__fit" style="--w: 1600; --h: 1200">
+              <img src="assets/caleb-photo.webp" alt="The CALEB build: breadboards, an Arduino and ultrasonic sensors." width="1600" height="1200" decoding="async">
+              <div class="signal-path" aria-hidden="true"><span>Sensors<strong>Sense</strong></span><span>Arduino<strong>Decide</strong></span><span>Logic<strong>Vote</strong></span></div>
+            </div>
+          </div>
+          <div class="front__text">
+            <div class="front__what">
+              <h2>CALEB <span class="project__org">Automatic braking prototype</span></h2>
+              <p class="project__summary">CALEB spots something closing in too fast and signals the brakes before it hits. It&rsquo;s a tabletop prototype of a kit for older cars that never had automatic braking.</p>
+              <div class="entry__go"><button type="button" data-open="play">Roll the pencil</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <p class="front__note">Finished. ENGR 100, Fall 2026</p>
+            </div>
+            <div class="front__more">
+              <p class="entry__mine"><b>My part</b> I designed the two-of-three sensor vote, so one bad sensor can&rsquo;t slam the brakes. I also worked on the state machine, the Arduino code and the testing with my team of four.</p>
+              <dl class="stats">
+                <div><dt>Pencil rolls detected</dt><dd>39<small>of 40</small></dd></div>
+                <div><dt>Average braking distance, 0.5 s setting</dt><dd>31<small>cm</small></dd></div>
+                <div><dt>Input combinations tested on the logic</dt><dd>256</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
         <div class="hatchling" data-hatchling="togepi" aria-hidden="true">
           <canvas></canvas>
           <span class="hatchling__say">TOGEPI watched every pencil roll down the ramp!</span>
         </div>
-        <section class="entry__page entry__page--split" data-page="Info">
-          <div class="entry__pic">
-          <div class="dexstage dexstage--photo">
-            <img src="assets/caleb-photo.webp" alt="The CALEB build: breadboards, an Arduino and ultrasonic sensors." width="1200" height="914" decoding="async">
-            <div class="signal-path" aria-hidden="true"><span>Sensors<strong>Sense</strong></span><span>Arduino<strong>Decide</strong></span><span>Logic<strong>Vote</strong></span></div>
-          </div>
-          <dl class="stats">
-              <div><dt>Pencil rolls detected</dt><dd>39<small>of 40</small></dd></div>
-              <div><dt>Average braking distance, 0.5 s setting</dt><dd>31<small>cm</small></dd></div>
-              <div><dt>Input combinations tested on the logic</dt><dd>256</dd></div>
-            </dl>
-          </div>
-          <div class="entry__text">
-            <p class="project__summary">CALEB spots something closing in too fast and signals the brakes before it hits. It&rsquo;s a tabletop prototype of a kit for older cars that never had automatic braking.</p>
-            <p class="entry__mine"><b>My part</b> I designed the two-of-three sensor vote, so one bad sensor can&rsquo;t slam the brakes. I also worked on the state machine, the Arduino code and the testing with my team of four.</p>
-            <div class="entry__go"><button type="button" data-open="play">Roll the pencil</button><span>Finished · ENGR 100, Fall 2026</span></div>
-          </div>
+        <section class="entry__page" data-page="How I made it" data-key="made">
+          <ol class="made">
+            <li>
+              <div class="made__pic"><img src="assets/caleb-sensors.webp" alt="Three ultrasonic sensors wired along the edge of a breadboard, next to the Arduino." loading="lazy" width="800" height="450"></div>
+              <h3>The problem</h3>
+              <p>Older cars never had automatic braking. We wanted a kit that could watch for a crash, but one bad sensor reading shouldn&rsquo;t slam the brakes.</p>
+            </li>
+            <li>
+              <div class="made__pic made__pic--dark"><img src="assets/caleb-first.webp" alt="A sketch of the first circuit: three sensors feed an Arduino, then three comparisons, then a voting circuit." loading="lazy" width="915" height="391"></div>
+              <h3>First try: compare, then vote</h3>
+              <p>I designed a 9-bit distance comparison from nine 74HC85 chips. Reviewers wanted it to tell the driver more.</p>
+            </li>
+            <li>
+              <div class="made__pic made__pic--paper"><img src="assets/caleb-second.webp" alt="The second circuit diagram, with many more chips for states, buttons and counters." loading="lazy" width="785" height="530"></div>
+              <h3>Second try: add states and buttons</h3>
+              <p>It could now warn before braking. Doing all the distance math in chips would have taken 20 to 30 of them.</p>
+            </li>
+            <li>
+              <div class="made__pic made__pic--paper"><img src="assets/caleb-schematic.webp" alt="The final circuit diagram, with the Arduino at the top and the vote, states and counters around it." loading="lazy" width="1131" height="891"></div>
+              <h3>What worked: move the math to the Arduino</h3>
+              <p>The chips kept the vote, the states and the counters. This is the one we built. <a href="assets/caleb-schematic.webp" target="_blank" rel="noopener">Open our final schematic&nbsp;↗</a></p>
+            </li>
+          </ol>
         </section>
         <section class="entry__page" data-page="Play it">
           <div class="roll" data-roll hidden>
@@ -201,7 +290,7 @@
             <li><span class="flow__step">Vote</span><span class="flow__what">Two of the three sensors must agree</span><code>AB + BC + AC</code></li>
             <li><span class="flow__step">Brake</span><span class="flow__what">Two flip-flops hold the current state</span><code>B = M·S·V</code></li>
           </ol>
-          <div class="entry__pair">
+          <div class="entry__vote">
             <fieldset class="sensor-vote" data-sensor-vote hidden>
               <legend>The vote I designed</legend>
               <p>Sensor A is giving a false alarm. Switch on B or C and watch the state change.</p>
@@ -223,15 +312,6 @@
               <output aria-live="polite"></output>
               <button type="button">Reset to one false alarm</button>
             </fieldset>
-            <div class="tries">
-              <h3>Three designs to get there</h3>
-              <ol>
-                <li><b>Compare, then vote.</b> I designed a 9-bit distance comparison from nine 74HC85 chips. Reviewers wanted it to tell the driver more.</li>
-                <li><b>Add states and buttons.</b> It could now warn before braking. Doing all the distance math in chips would have taken 20 to 30 of them.</li>
-                <li><b>Move the math to the Arduino.</b> The chips kept the vote, the states and the counters. This is the one we built.</li>
-              </ol>
-              <a class="tries__pic" href="assets/caleb-schematic.webp" target="_blank" rel="noopener"><img src="assets/caleb-schematic.webp" alt="" loading="lazy" width="1131" height="891"><span>Open our final schematic&nbsp;↗</span></a>
-            </div>
           </div>
         </section>
         <section class="entry__page" data-page="Tests">
@@ -268,29 +348,48 @@
         </section>
       </li>
       <li class="project" id="thermistordaq">
-        <div class="entry__head">
-          <span class="project__no">No.002</span>
-          <h2>ThermistorDAQ <span class="project__org">Temperature sensor board</span></h2>
-          <span class="project__meta"><span class="type type--steel">Altium Designer</span><span class="type type--fire">PCB Design</span><span class="type type--electric">STM32</span></span>
-        </div>
+        <span class="project__no">No.003</span>
+        <section class="front">
+          <div class="front__pic">
+            <img class="is-whole" src="assets/thermistordaq-top.webp" alt="The ThermistorDAQ board&rsquo;s top copper, with the Michigan Supermileage logo and a drawing of the car." width="760" height="760" decoding="async">
+          </div>
+          <div class="front__text">
+            <div class="front__what">
+              <h2>ThermistorDAQ <span class="project__org">Temperature sensor board</span></h2>
+              <p class="project__summary">A small circuit board for Michigan Supermileage. It reads a temperature sensor and sends the reading out over the CAN bus.</p>
+              <div class="entry__go"><button type="button" data-open="explore">Explore the board</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <p class="front__note">Board layout done, firmware in progress. Michigan Supermileage, since September 2026</p>
+            </div>
+            <div class="front__more">
+              <p class="entry__mine"><b>My part</b> I laid out the two-layer board in Altium Designer, from placing the parts to routing the traces, and revised it after team feedback. I&rsquo;m working on its firmware now.</p>
+              <ol class="path" aria-label="How a reading travels"><li>Thermistor<small>feels the heat</small></li><li>STM32<small>reads it</small></li><li>CAN bus<small>sends it</small></li></ol>
+            </div>
+          </div>
+        </section>
         <div class="hatchling" data-hatchling="pichu" aria-hidden="true">
           <canvas></canvas>
           <span class="hatchling__say">PICHU likes the copper traces on this board!</span>
         </div>
-        <section class="entry__page entry__page--split" data-page="Info">
-          <div class="dexstage dexstage--board">
-            <img src="assets/thermistordaq-top.webp" alt="The ThermistorDAQ board&rsquo;s top copper, with the Michigan Supermileage logo and a drawing of the car." width="760" height="760" decoding="async">
-          </div>
-          <div class="entry__text">
-            <p class="project__summary">A small circuit board for Michigan Supermileage. It reads a temperature sensor and sends the reading out over the CAN bus.</p>
-            <p class="entry__mine"><b>My part</b> I laid out the two-layer board in Altium Designer, from placing the parts to routing the traces, and revised it after team feedback. I&rsquo;m working on its firmware now.</p>
-            <ol class="path" aria-label="How a reading travels"><li>Thermistor<small>feels the heat</small></li><li>STM32<small>reads it</small></li><li>CAN bus<small>sends it</small></li></ol>
-            <ul class="goals goals--short">
-              <li data-was="met"><b>Board layout</b><em>Done</em></li>
-              <li data-was="unsure"><b>Firmware</b><em>In progress</em></li>
-            </ul>
-            <div class="entry__go"><button type="button" data-open="explore">Explore the board</button><span>Michigan Supermileage, since September 2026</span></div>
-          </div>
+        <section class="entry__page" data-page="How I made it" data-key="made">
+          <ol class="made made--three">
+            <li>
+              <div class="made__pic made__pic--car"><img src="assets/thermistordaq-top.webp" alt="A drawing of the Supermileage car along the bottom of the board." loading="lazy" width="760" height="760"></div>
+              <h3>The problem</h3>
+              <p>The Supermileage team needed a small board that could read a temperature and send it out over the CAN bus.</p>
+            </li>
+            <li>
+              <div class="made__pic made__pic--board"><img src="assets/thermistordaq-top.webp" alt="The board&rsquo;s top copper layer, full of parts and traces." loading="lazy" width="760" height="760"></div>
+              <h3>What I tried</h3>
+              <p>I placed every part, routed the traces between them, and took the layout to the team for feedback.</p>
+            </li>
+            <li>
+              <div class="made__pic made__pic--board"><img src="assets/thermistordaq-bottom.webp" alt="The board&rsquo;s bottom copper layer, mostly one solid ground pour." loading="lazy" width="760" height="760"></div>
+              <h3>What worked</h3>
+              <p>I revised the ground pours, the thermal vias and the connector routing. Now I&rsquo;m working on its firmware.</p>
+            </li>
+          </ol>
+          <h3>Three choices I made</h3>
+          <div class="pcb-strip"></div>
         </section>
         <section class="entry__page" data-page="Explore">
           <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
@@ -318,53 +417,53 @@
           </section>
           <noscript><p class="entry__note">Exploring the board needs JavaScript.</p></noscript>
         </section>
-        <section class="entry__page" data-page="The layout">
-          <h3>Three choices I made</h3>
-          <div class="pcb-strip"></div>
-          <p class="entry__note">After feedback from the team, I revised the ground pours, the thermal vias and the connector routing.</p>
-        </section>
       </li>
       <li class="project" id="this-pond">
-        <div class="entry__head">
-          <span class="project__no">No.003</span>
-          <h2>This Pond <span class="project__org">The website you&rsquo;re on</span></h2>
-          <span class="project__meta"><span class="type type--water">HTML</span><span class="type type--grass">Canvas</span><span class="type type--electric">JavaScript</span></span>
-        </div>
-        <div class="hatchling" data-hatchling="azurill" aria-hidden="true">
-          <canvas></canvas>
-          <span class="hatchling__say">AZURILL wants to go back to the pond!</span>
-        </div>
-        <section class="entry__page entry__page--reel" data-page="Info">
-          <div class="reel" data-reel><img src="assets/pond/reel.webp" alt="Clips of this website: the mountains, the pond at sunset, a coral reef, Lugia, Altaria Mega Evolving and Primal Kyogre." width="960" height="354" decoding="async"></div>
-          <div class="entry__pair">
-            <div class="entry__text">
-              <p class="project__summary">A pond, a mountain valley and a dive to 5,000 m, all full of Pokémon made of typed characters and drawn live in your browser.</p>
-              <p class="entry__mine"><b>My part</b> The design and development, in plain HTML, CSS and JavaScript.</p>
+        <span class="project__no">No.004</span>
+        <section class="front">
+          <div class="front__pic">
+            <div class="shots" data-shots>
+              <img class="is-on" src="assets/pond/big-pond.webp" alt="The pond at sunset, with Wooper, Lapras, Quagsire and Burton Tower." width="1600" height="900" decoding="async">
+              <img src="assets/pond/big-vale.webp" alt="A snowy valley with a river, mountains and its own Pok&eacute;mon." width="1600" height="900" loading="lazy" decoding="async">
+              <img src="assets/pond/big-reef.webp" alt="A coral reef at the top of the dive." width="1600" height="900" loading="lazy" decoding="async">
+              <img src="assets/pond/big-cave.webp" alt="A cave with a fusion machine, a waterfall and three Wooper fusions." width="1600" height="900" loading="lazy" decoding="async">
             </div>
-            <div class="entry__text">
+          </div>
+          <div class="front__text">
+            <div class="front__what">
+              <h2>This Pond <span class="project__org">The website you&rsquo;re on</span></h2>
+              <p class="project__summary">A pond, a mountain valley and a dive to 5,000 m, all full of Pokémon made of typed characters and drawn live in your browser.</p>
+              <div class="entry__go"><button type="button" data-open="tour">Take the tour</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <p class="front__note"><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></p>
+            </div>
+            <div class="front__more">
+              <p class="entry__mine"><b>My part</b> The design and development, in plain HTML, CSS and JavaScript.</p>
               <dl class="stats">
                 <div><dt>Pokémon living here</dt><dd>41</dd></div>
                 <div><dt>Scenes where two of them meet</dt><dd>54</dd></div>
                 <div><dt>Stops on the way down</dt><dd>7</dd></div>
                 <div><dt>Frameworks</dt><dd>0</dd></div>
               </dl>
-              <div class="entry__go"><button type="button" data-open="tour">Take the tour</button><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></div>
             </div>
           </div>
         </section>
-        <section class="entry__page" data-page="Tour">
-          <ul class="tour" data-tour>
-            <li><a href="index.html" data-tide data-go="Go to the pond"><img src="assets/pond/campus.webp" alt="" loading="lazy" width="720" height="450"><b>The pond</b><span>Burton Tower, the hills and a pond where Pokémon meet, fish and play. It can follow the real time of day in Ann Arbor.</span></a></li>
-            <li><a href="index.html?rain" data-go="Make it rain"><img src="assets/pond/rain.webp" alt="" loading="lazy" width="720" height="450"><b>Real weather</b><span>When it&rsquo;s raining in Ann Arbor, it can rain here too. So can snow, fog and storms.</span></a></li>
-            <li><a href="index.html?mega" data-go="Watch it happen"><img src="assets/pond/mega.webp" alt="" loading="lazy" width="720" height="450"><b>Mega Evolution</b><span>Altaria gathers light and Mega Evolves right over the pond.</span></a></li>
-            <li><a href="index.html#mountains" data-go="Walk to the mountains"><img src="assets/pond/mountains.webp" alt="" loading="lazy" width="720" height="450"><b>The mountains</b><span>Walk right from the pond and you reach a valley with its own Pokémon. Suicune sometimes runs through.</span></a></li>
-            <li><a href="projects.html?dive=combined" data-tide data-go="Dive in"><img src="assets/pond/reef.webp" alt="" loading="lazy" width="720" height="450"><b>The dive</b><span>Under the pond there&rsquo;s a whole ocean, from a bright reef down to the seabed.</span></a></li>
-            <li><a href="projects.html?dive&amp;depth=0.6" data-go="Find the car"><img src="assets/pond/arch.webp" alt="" loading="lazy" width="720" height="450"><b>Sunken projects</b><span>My projects are sunk along the way. This car is CALEB, and clicking it swims you to its entry.</span></a></li>
-            <li><a href="projects.html?dive&amp;depth=0.512&amp;legend=lugia" data-go="Meet Lugia"><img src="assets/pond/lugia.webp" alt="" loading="lazy" width="720" height="450"><b>Lugia</b><span>Every so often, Lugia comes up out of the dark and uses Aeroblast.</span></a></li>
-            <li><a href="projects.html?dive&amp;depth=0.93&amp;legend=kyogre" data-go="Meet Kyogre"><img src="assets/pond/kyogre.webp" alt="" loading="lazy" width="720" height="450"><b>Primal Kyogre</b><span>Near the bottom, Kyogre passes by and goes through Primal Reversion.</span></a></li>
-          </ul>
-        </section>
-        <section class="entry__page" data-page="How it&rsquo;s made">
+        <div class="hatchling" data-hatchling="azurill" aria-hidden="true">
+          <canvas></canvas>
+          <span class="hatchling__say">AZURILL wants to go back to the pond!</span>
+        </div>
+        <section class="entry__page" data-page="How I made it" data-key="made">
+          <ol class="made">
+            <li>
+              <div class="made__pic"><img src="assets/pond/first.webp" alt="The first version of this website: a few Pok&eacute;mon in gray and blue letters on a black page." loading="lazy" width="1120" height="630"></div>
+              <h3>The problem</h3>
+              <p>A normal portfolio didn&rsquo;t feel like me. This is what I had on December 8: a few Pokémon typed out on a black page.</p>
+            </li>
+            <li>
+              <div class="made__pic"><img src="assets/pond/arch.webp" alt="A sunken car under a rock arch, deep in the pond." loading="lazy" width="720" height="450"></div>
+              <h3>What I tried</h3>
+              <p>My projects lived in a Pokémon daycare and hatched from eggs. It never quite fit, so now they&rsquo;re sunk in the pond, and you dive down to find them.</p>
+            </li>
+          </ol>
           <div class="entry__pair">
             <div class="dexstage dexstage--wipe" data-wipe hidden>
               <canvas aria-hidden="true"></canvas>
@@ -372,7 +471,7 @@
               <input type="range" min="0" max="100" value="50" aria-label="Slide between the painted Wooper and the typed one">
             </div>
             <div>
-              <h3>Turning paint into text</h3>
+              <h3>What worked: turning paint into text</h3>
               <ol class="tries make">
                 <li><b>Paint.</b> The artwork is cut into joints, so gills, tails and wings move on their own. It&rsquo;s painted very small.</li>
                 <li><b>Read.</b> Each little patch of paint picks the character that best fits its shape and shade.</li>
@@ -386,6 +485,18 @@
             <li><b>Real sky</b> The sun and moon are worked out for Ann Arbor, minute by minute.</li>
             <li><b>Sound</b> Splashes, sonar and button clicks are made by code as you play.</li>
             <li><b>Speed</b> The big scenes draw their characters on the graphics card.</li>
+          </ul>
+        </section>
+        <section class="entry__page" data-page="Tour">
+          <ul class="tour" data-tour>
+            <li><a href="index.html" data-tide data-go="Go to the pond"><img src="assets/pond/campus.webp" alt="" loading="lazy" width="720" height="450"><b>The pond</b><span>Burton Tower, the hills and a pond where Pokémon meet, fish and play. It can follow the real time of day in Ann Arbor.</span></a></li>
+            <li><a href="index.html?rain" data-go="Make it rain"><img src="assets/pond/rain.webp" alt="" loading="lazy" width="720" height="450"><b>Real weather</b><span>When it&rsquo;s raining in Ann Arbor, it can rain here too. So can snow, fog and storms.</span></a></li>
+            <li><a href="index.html?mega" data-go="Watch it happen"><img src="assets/pond/mega.webp" alt="" loading="lazy" width="720" height="450"><b>Mega Evolution</b><span>Altaria gathers light and Mega Evolves right over the pond.</span></a></li>
+            <li><a href="index.html#mountains" data-go="Walk to the mountains"><img src="assets/pond/mountains.webp" alt="" loading="lazy" width="720" height="450"><b>The mountains</b><span>Walk right from the pond and you reach a valley with its own Pokémon. Suicune sometimes runs through.</span></a></li>
+            <li><a href="projects.html?dive=combined" data-tide data-go="Dive in"><img src="assets/pond/reef.webp" alt="" loading="lazy" width="720" height="450"><b>The dive</b><span>Under the pond there&rsquo;s a whole ocean, from a bright reef down to the seabed.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.6" data-go="Find the car"><img src="assets/pond/arch.webp" alt="" loading="lazy" width="720" height="450"><b>Sunken projects</b><span>My projects are sunk along the way. This car is CALEB, and clicking it swims you to its entry.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.512&amp;legend=lugia" data-go="Meet Lugia"><img src="assets/pond/lugia.webp" alt="" loading="lazy" width="720" height="450"><b>Lugia</b><span>Every so often, Lugia comes up out of the dark and uses Aeroblast.</span></a></li>
+            <li><a href="projects.html?dive&amp;depth=0.93&amp;legend=kyogre" data-go="Meet Kyogre"><img src="assets/pond/kyogre.webp" alt="" loading="lazy" width="720" height="450"><b>Primal Kyogre</b><span>Near the bottom, Kyogre passes by and goes through Primal Reversion.</span></a></li>
           </ul>
         </section>
         <section class="entry__page" data-page="Ping">
@@ -404,56 +515,9 @@
           <noscript><p class="entry__note">Echo Pond needs JavaScript.</p></noscript>
         </section>
       </li>
-      <li class="project" id="michillion">
-        <div class="entry__head">
-          <span class="project__no">No.004</span>
-          <h2>MICHILLION <span class="project__org">Daily Michigan trivia game</span></h2>
-          <span class="project__meta"><span class="type type--electric">JavaScript</span><span class="type type--grass">Canvas</span><span class="type type--soon">Coming soon</span></span>
-        </div>
-        <div class="hatchling" data-hatchling="cleffa" aria-hidden="true">
-          <canvas></canvas>
-          <span class="hatchling__say">CLEFFA said Wolverine and got the 100!</span>
-        </div>
-        <section class="entry__page entry__page--split" data-page="Info">
-          <div class="entry__pic">
-          <div class="dexstage dexstage--wide">
-            <img src="assets/michillion-question.webp" alt="MICHILLION&rsquo;s first question on a theater sign on State Street at night, with a squirrel in a Michigan hat waiting to run." width="1120" height="630" decoding="async">
-          </div>
-          <dl class="stats">
-              <div><dt>Questions a day</dt><dd>7</dd></div>
-              <div><dt>Points for the rarest answer</dt><dd>100</dd></div>
-              <div><dt>Points in a perfect run</dt><dd>700</dd></div>
-            </dl>
-          </div>
-          <div class="entry__text">
-            <p class="project__summary">Everyone gets the same seven questions about U-M, Ann Arbor and Michigan each day. The rarer your answer, the farther your squirrel runs toward the Big House.</p>
-            <div class="entry__go"><button type="button" data-open="try">Try a question</button><span>Not public yet</span></div>
-            <p class="entry__note">An unofficial student project, not run by U-M.</p>
-          </div>
-        </section>
-        <section class="entry__page" data-page="Try one">
-          <form class="trivia" data-trivia hidden>
-            <div class="trivia__scene">
-              <canvas role="img" aria-label="State Street at night. The theater sign asks for a wild animal that lives in Michigan, and a squirrel in a Michigan hat waits under it to run."></canvas>
-              <div class="trivia__said" role="status"></div>
-            </div>
-            <div class="trivia__bar">
-              <label for="trivia-answer">Name a wild animal that lives in Michigan</label>
-              <div class="trivia__ask"><input id="trivia-answer" name="answer" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your answer..."><button>Run</button></div>
-              <p class="trivia__tips">Stuck? Try <button type="button" data-try>Deer</button> <button type="button" data-try>Otter</button> <button type="button" data-try>Mink</button></p>
-            </div>
-          </form>
-          <noscript><p class="entry__note">The sample question needs JavaScript.</p></noscript>
-        </section>
-        <section class="entry__page" data-page="Pictures">
-          <div class="entry__pair entry__pair--even">
-            <figure class="shot"><img src="assets/michillion-answer.webp" alt="A squirrel cheering outside the Michigan Union after answering Mink for 85 points, in front of a crowd." loading="lazy" width="1120" height="630"><figcaption>&ldquo;Mink&rdquo; scores 85, and the crowd goes wild.</figcaption></figure>
-            <figure class="shot"><img src="assets/michillion-results.webp" alt="The results screen: 545 points, reaching the 20-yard line, with a map of the run from State Street to the Big House." loading="lazy" width="1120" height="630"><figcaption>The end of a run that made it to the 20-yard line.</figcaption></figure>
-          </div>
-        </section>
-      </li>
     </ul>
 
+    <div class="pdf"><a target="_blank" rel="noopener" href="assets/nathan-pham-resume.pdf">Résumé ↗</a><a download href="assets/nathan-pham-resume.pdf" aria-label="Download résumé PDF">↓ PDF</a></div>
   </main>
 
   <a class="to-water" href="projects.html?dive=combined" data-tide data-under hidden>&uarr; Back to the water</a>
@@ -464,17 +528,17 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/deep.js?v=1251"></script>
-  <script type="module" src="js/pokedex.js?v=1251"></script>
-  <script type="module" src="js/hatchery.js?v=1251"></script>
-  <script type="module" src="js/sensor-vote.js?v=1251"></script>
-  <script type="module" src="js/pond-tour.js?v=1251"></script>
-  <script type="module" src="js/echo-replay.js?v=1251"></script>
-  <script type="module" src="js/board.js?v=1251"></script>
-  <script type="module" src="js/pencil-roll.js?v=1251"></script>
-  <script type="module" src="js/trivia.js?v=1251"></script>
+  <script type="module" src="js/deep.js?v=1252"></script>
+  <script type="module" src="js/pokedex.js?v=1252"></script>
+  <script type="module" src="js/hatchery.js?v=1252"></script>
+  <script type="module" src="js/sensor-vote.js?v=1252"></script>
+  <script type="module" src="js/pond-tour.js?v=1252"></script>
+  <script type="module" src="js/echo-replay.js?v=1252"></script>
+  <script type="module" src="js/board.js?v=1252"></script>
+  <script type="module" src="js/pencil-roll.js?v=1252"></script>
+  <script type="module" src="js/trivia.js?v=1252"></script>
   <script type="module" src="js/weather.js"></script>
   <script type="module" src="js/skyband.js"></script>
-<script type="module" src="js/refine.js?v=1251"></script>
-<script type="module" src="js/buttons.js?v=1251"></script></body>
+<script type="module" src="js/refine.js?v=1252"></script>
+<script type="module" src="js/buttons.js?v=1252"></script></body>
 </html>
