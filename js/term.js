@@ -56,6 +56,9 @@ function getProjects() {
 }
 getProjects();
 
+// (the championship: js/bowl.js, fetched only when it's asked for)
+const bowl = () => import("./bowl.js");
+if (onHome && new URLSearchParams(location.search).has("bowl")) bowl().then((m) => m.arrive());
 const go = (url) => setTimeout(() => { location.href = url; }, 250);
 const COMMANDS = {
   help: { about: "list the commands", run: () => Object.entries(COMMANDS).filter(([, c]) => c.about).map(([n, c]) => `${n.padEnd(8)} ${c.about}`) },
@@ -113,6 +116,7 @@ const COMMANDS = {
   history: { about: "earlier commands", run: () => hist.map((h, i) => `${String(i + 1).padStart(3)}  ${h}`) },
   clear: { about: "clear the screen", run: () => { out.textContent = ""; return ""; } },
   exit: { about: "close the terminal", run: () => { box.close(); return ""; } },
+  touchdown: { run: () => { if (!onHome) { go("index.html?bowl"); return "The game's at the pond. Heading over..."; } box.close(); bowl().then((m) => m.play()); return ""; } },
   echo: { run: (a) => a.join(" ") },
   sudo: { run: () => "nathan is not in the sudoers file. This incident will be reported to PROFESSOR OAK." },
   rm: { run: () => "rm: WOOPER is sitting on it. It won't budge." },
