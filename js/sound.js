@@ -206,10 +206,14 @@ const SOUNDS = {
 // (one plain note, as high as it's asked for)
 // (the tower's bell striking, js/evolve-town.js: a low one, with the uneven overtones a bell has; and TAUROS trotting)
 SOUNDS.bell = () => [[0.5, 0.5, 2.6], [1, 0.42, 2.2], [1.19, 0.26, 1.5], [1.5, 0.16, 1.1], [2, 0.24, 0.9], [2.74, 0.08, 0.5]].forEach(([k, vol, long]) => tone(165 * k, 0, long, { type: "sine", vol }));
+// (a firework: up off the roof, the bang a long way off, and the crackle after it)
+SOUNDS.lift = (low) => { tone(low ? 98 : 131, 0, 0.12, { type: "sine", vol: 0.42, to: 55 }); if (!low) hiss(0.04, 0.85, 700, 3000, 0.05, "bandpass"); };
+SOUNDS.burst = (big = 1) => { tone(92 / big, 0, 0.42, { type: "sine", vol: 0.62, to: 34 }); hiss(0, 0.09, 2600, 700, 0.3); hiss(0.05, 0.7 * big, 620, 90, 0.34); };
+SOUNDS.crackle = () => { for (let i = 0; i < 12; i++) hiss(i * 0.055 + (i % 3) * 0.013, 0.02, 6200 - i * 130, 3800, 0.1, "bandpass"); };
 SOUNDS.hoof = () => { hiss(0, 0.06, 900, 180, 0.35); hiss(0.1, 0.05, 700, 160, 0.25); };
 SOUNDS.note = (f = 523) => { tone(f, 0, 0.5, { type: "triangle", vol: 0.42 }); tone(f * 2, 0, 0.22, { type: "sine", vol: 0.14 }); };
 // (the same sound at most every `gap` milliseconds, so a downpour of splashes stays a patter)
-const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, cry: 250, pop: 80 };
+const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, lift: 90, burst: 70, crackle: 260, cry: 250, pop: 80 };
 
 // (nothing until a click or key press has started the sound; until then ac is null)
 export function sfx(name, arg, pan = 0) {

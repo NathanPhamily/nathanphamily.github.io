@@ -26,7 +26,7 @@ const thin = (hands, x, y, long) => hands.some(([sx, sy], i) => { for (let s = 0
 export const UT = { wide: 27 };
 const BIG = { half: 10, attic: 3, bells: 4, block: 12, stage: 17, deck: 22, shaft: 26, foot: 18, top: 4, neck: 5, wing: 8, clock: 4.4, col: 4, pane: 3 };
 const LITTLE = { half: 8, attic: 2, bells: 3, block: 9, stage: 13, deck: 17, shaft: 20, foot: 7, top: 3, neck: 4, wing: 6, clock: 3.5, col: 3, pane: 2.6 };
-const YEAR = ["111", "001", "111", "100", "111", "000", "111", "101", "111", "101", "111"];
+export const YEAR = ["111", "001", "111", "100", "111", "000", "111", "101", "111", "101", "111"];
 export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night = 0 } = {}) {
   if (r < 0 || r >= tall) return null;
   const T = tall < 70 ? LITTLE : BIG, pane = tall < 56 ? 2.2 : T.pane, a = Math.abs(dx), foot = tall - T.foot, up = glow > 0 && r > tall * (1 - glow) - 1;
@@ -67,6 +67,12 @@ export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night
   if (up) return { c: stone ? LIT[tone] : lamp ? mix(LAMP, LIT[3], 0.55) : c === GLASS ? DIM : c === BRASS ? LIT[0] : mix(c, ORANGE, 0.62), lamp: true };
   if (night) c = mix(c, [30, 32, 62], (stone ? 0.62 : 0.7) * night);
   return { c: lamp && night ? mix(c, LAMP, 0.9 * night) : c, lamp: lamp && night > 0.5 };
+}
+
+// Which of the shaft's lit-up windows a cell is in, counted three to a row down from the top (js/fireworks.js); -1 for none
+export function windowAt(dx, r, tall) {
+  const T = tall < 70 ? LITTLE : BIG, pane = tall < 56 ? 2.2 : T.pane, k = r - T.shaft - 2, row = Math.floor(k / pane), n = Math.round((dx + T.col) / T.col);
+  return k < 0 || r >= tall - T.foot || row >= YEAR.length || n < 0 || n > 2 || Math.abs(dx - (n - 1) * T.col) > 1 ? -1 : row * 3 + n;
 }
 
 // Burton Tower, by its photos: a flat crown in steps, the belfry's long openings with the clock in front of them, and

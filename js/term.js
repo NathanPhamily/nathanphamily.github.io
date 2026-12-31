@@ -119,6 +119,7 @@ const COMMANDS = {
   // (the secret, js/austin.js: no `about`, so help and Tab don't give it away)
   texas: { run: () => leaveFor("tx") },
   michigan: { run: () => leaveFor("mi") },
+  fireworks: { run: () => { if (town().id !== "tx") return "fireworks: command not found"; box.close(); document.dispatchEvent(new Event("tower-show")); return ""; } },
   listen: {
     run: async () => {
       const { listen } = await import("./austin.js");

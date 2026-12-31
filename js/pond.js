@@ -7,6 +7,7 @@ import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
 import { town, prank } from "./town.js";
 import { austinPond } from "./austin-pond.js";
+import { createShow } from "./fireworks.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
 import { burton } from "./burton.js";
 import { spireAt } from "./austin-route.js";
@@ -3894,6 +3895,7 @@ function update() {
   if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); lap.data.set(laid.subarray(lapY * 2 * cols * 4)); }
   else chars.fill(32);
   stepWeather();
+  if (showWait > 0 && showNight() && !--showWait) putOnShow();
   if (live()) { heatAndFrost(); windPass(); }
   else if (route && !covered()) {
     for (const cell of route.blades) {
@@ -4009,6 +4011,8 @@ function compose(a) {
 
 }
 function frame() { update(); compose(1); render(); }
+// (for the tests: the light show, from any moment of it)
+export function showAt(s) { if (!show?.on) putOnShow(); if (s != null) show?.seek(s); return show ? show.at : null; }
 // (for the tests: this tick's cells at each step, and the route's, as copies)
 export function peek() {
   if (!L) return null;
@@ -4078,6 +4082,7 @@ function loop(now) {
   while (acc >= TICK_MS) { tick++; acc -= TICK_MS; stepped = true; }
   if (stepped) { const t = performance.now(); update(); timed.up += performance.now() - t; timed.ms += performance.now() - t; }
   if (now - lastPaint < beat60()) return;
+  showTime(now);
   lastPaint = now;
   const t0 = performance.now();
   compose(acc / TICK_MS); render();
@@ -4190,11 +4195,35 @@ function tapGlint(x, y) {
   }
 }
 
+// The light show on the UT Tower (js/fireworks.js): by itself once on a clear night in Austin, and again for a click on the Tower
+let show = null, showWait = 60;
+const tap = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+const SHOW_LINES = { start: "The UT Tower went dark. Is something about to happen?", star: "WOOPER: Wooo... it's a star!", over: "WOOPER thinks that's the end of the show.", wrong: "WOOPER was wrong!", end: `What a show! ${tap} the Tower to see it again.` };
+const showNight = () => town().id === "tx" && !!route?.sky2 && !!route.tower && phase === "night" && !light && rain.amt < 0.3 && !fogOn && !reduceMotion.matches && !L.entry && !("evolving" in document.documentElement.dataset);
+function putOnShow() {
+  if (!wash || !showNight() || show?.on) return false;
+  show ||= createShow(wash, { sfx, on(what, size) {
+    const w = L.wooper;
+    if (what === "burst") { if (size >= 1.15 && !w.script && !w.sleep && !w.air) w.hop = 1; return; }
+    say(SHOW_LINES[what], true);
+    if (what === "start" || what === "wrong") { if (w.sleep) w.sleepT = 1; emote(w, "!", 20); emote(texan.tauros, "!", 20); } else if (what !== "over") emote(w, "♥", 30);
+  } });
+  show.start(); return true;
+}
+function showTime(now) {
+  if (!show?.on) return;
+  if (!showNight()) { show.stop(); return; }
+  const box = document.querySelector(".intro")?.getBoundingClientRect(), at = canvas.getBoundingClientRect(), nav = document.querySelector("header, nav")?.getBoundingClientRect();
+  show.paint(now, { route, cols, rows, waterRow: L.waterRow, narrow: L.narrow, time: townTime(), wet: isWater, left: box && !L.narrow ? (box.right - at.left) / cw + 2 : 1, top: Math.max(1, (((L.narrow && box ? box : nav)?.bottom || 60) - at.top + 6) / ch) });
+}
+document.addEventListener("townchange", () => { show?.stop(); showWait = 60; });
+document.addEventListener("tower-show", putOnShow); // (js/term.js)
+
 // Five quick taps on the tower: the way into the secret without a keyboard (js/austin.js)
 let knocks = [];
+const atTower = (p) => { const t = route?.tower, x = p.x / cw, y = p.y / ch, pad = 12 / cw; return !!t && x >= t.x - t.half - pad && x <= t.x + t.half + pad && y >= t.top - 1 && y <= t.foot + 1; };
 function knock(p) {
-  const t = route?.tower, x = p.x / cw, y = p.y / ch, pad = 12 / cw;
-  if (!t || x < t.x - t.half - pad || x > t.x + t.half + pad || y < t.top - 1 || y > t.foot + 1) { knocks = []; return false; }
+  if (!atTower(p)) { knocks = []; return false; }
   const now = performance.now(); knocks = [...knocks.filter((k) => now - k < 2500), now];
   if (knocks.length < 5) return false;
   knocks = []; document.dispatchEvent(new CustomEvent("town-go", { detail: town().id === "tx" ? "mi" : "tx" }));
@@ -4259,6 +4288,7 @@ function poke(e) {
     if (!running) frame();
     return;
   }
+  else if (atTower(p) && putOnShow()) { /* (the Tower's own answer) */ }
   else if (town().id === "tx" && texan.lucky(p)) say(pick(["You saw the white squirrel! That's good luck on your next exam.", "The white squirrel looked right at you. That's an A for sure.", "It's the lucky squirrel. WOOPER still has to study."]), true);
   else if (town().id === "tx" && texan.hit(p)) {
     texan.poke(); sfx("hoof");

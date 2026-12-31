@@ -1,6 +1,8 @@
 import { foldable } from "./fold.js?v=1254";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1254";
+import { waterAt, createScene, seabed } from "./reef.js?v=1254";
+import { town } from "./town.js";
+import { NAMES as SPRINGS, SHORT as SPRING } from "./spring.js?v=1254"; // (the same water in Austin)
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
@@ -414,9 +416,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const shaft = () => (sun.az < 0 ? 0.3 : -0.3);
   // Refraction shifts the focus of each shaft as the surface rolls.
   const focusAt = (b, t) => .83 + .17 * Math.sin(b.ph * 3 + t * .065);
+  // (they reach further down through a spring)
+  const reach = () => (town().id === "tx" ? 0.5 : 0.36);
   function drawBeams(row0, floor, t, sl) {
     if (sl.s < 0.04) return;
-    const end = floor * 0.36, slope = shaft();
+    const end = floor * reach(), slope = shaft();
     for (const b of beams) for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y;
       if (wy < 2 || wy > end) continue;
@@ -432,7 +436,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   // (and the shafts themselves, a soft glow behind the motes)
   function drawShafts(top, H, t, sl) {
-    const endRow = (H * 0.36) / G.ch, endY = endRow * G.ch - top;
+    const endRow = (H * reach()) / G.ch, endY = endRow * G.ch - top;
     if (sl.s < 0.04 || endY < 0) return;
     const slope = shaft(), day = isLight(), [r, g, b] = day ? [255, 251, 238] : sl.c.map(Math.round), y0 = G.ch - top;
     ctx.save();
@@ -440,7 +444,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const bm of beams) {
       const sway = Math.sin(t * 0.025 + bm.ph) * 2, x0 = (bm.x + slope) * G.cw, x1 = (bm.x + slope * endRow + sway) * G.cw, w0 = bm.w * G.cw * 0.6, w1 = bm.w * G.cw * 1.6;
       const gr = ctx.createLinearGradient(0, y0, 0, endY);
-      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? .14 : .05) * sl.s * focusAt(bm, t)).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? (town().id === "tx" ? .24 : .14) : .05) * sl.s * focusAt(bm, t)).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gr;
       for (const width of [.55, 1.15, 2]) {
         ctx.beginPath();
@@ -611,7 +615,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function drawKelp(row0, t, front) {
     if (!reef) return;
-    const day = isLight(), stem = day ? 0x2c705a : 0x267464, leaf = day ? 0x549e70 : 0x60b882;
+    const day = isLight(), tx = town().id === "tx", stem = tx ? (day ? 0x3f9a58 : 0x2f8058) : day ? 0x2c705a : 0x267464, leaf = tx ? (day ? 0xa8d468 : 0x86bc6c) : day ? 0x549e70 : 0x60b882;
     for (const kp of reef.kelps) {
       if (kp.front !== front) continue;
       const base = Math.round(kp.wy - row0);
@@ -624,6 +628,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       for (let j = 1, n = kp.h * 2; j <= n; j++) {
         const x = kp.x + Math.round((Math.sin(t * 0.07 + kp.ph + j * 0.15)*3 + drift) * (j/n)), Y = base * 2 - j;
         G.dot(x, Y, j > n - 5 ? leaf : stem);
+        if (tx) { if (j < n * 0.8) G.dot(x + 2, Y, j > n * 0.8 - 5 ? leaf : stem); continue; } // (wild rice: ribbons, two by two)
         // (a blade off to either side in turn, two cells and a tip)
         if (j % 8 === 4 && j < n - 4) { const s = j % 16 === 4 ? 1 : -1; G.dot(x + s, Y, leaf); G.dot(x + s * 2, Y, leaf); G.dot(x + s * 3, Y - 1, leaf); }
       }
@@ -916,18 +921,28 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   nav.className = "dive-nav";
   nav.setAttribute("aria-label", "Underwater route 28");
   // The way down, as a map: every stop on one line, a diamond for each project, and a marker where you are
-  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Fusion cave", 6: "Seabed" };
+  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Fusion cave", 6: "Seabed" }, REEFS = habitats.map((h) => h[1]);
+  const called = (i) => SUNK[i] ? wrecks.list.find((w) => w.id === SUNK[i]).name : (town().id === "tx" ? SPRING : short)[i];
+  const rename = () => habitats.forEach((h, i) => { h[1] = (town().id === "tx" ? SPRINGS : REEFS)[i]; });
+  rename();
   route.className = "route";
   route.append(...habitats.map(([, name], i) => {
     const li = document.createElement("li"), b = document.createElement("button"), id = SUNK[i], title = id && wrecks.list.find((w) => w.id === id).name;
     b.type = "button"; b.dataset.stop = i; if (id) b.dataset.to = id; if (i === 5) b.dataset.cave = "";
     b.setAttribute("aria-label", `Stop ${i + 1}, ${name}${title || i === 5 ? ": " + (title || short[5]) : ""}`);
-    b.innerHTML = `<span>${title || short[i]}</span>`; b.prepend(framed(id || (i === 5 ? "cave" : LOOKS[i])));
+    b.innerHTML = `<span>${called(i)}</span>`; b.prepend(framed(id || (i === 5 ? "cave" : LOOKS[i])));
     b.onclick = () => { if (id) wrecks.wake(id); swimTo(i); };
     li.append(b);
     return li;
   }));
   const stops = [...route.querySelectorAll("button")];
+  document.addEventListener("townchange", () => {
+    rename(); lastGauge = "";
+    stops.forEach((b, i) => {
+      b.firstElementChild.nextElementSibling.textContent = called(i); b.setAttribute("aria-label", `Stop ${i + 1}, ${habitats[i][1]}${SUNK[i] || i === 5 ? ": " + called(i) : ""}`);
+      if (!SUNK[i] && i !== 5) b.querySelector("canvas").replaceWith(framed(LOOKS[i]));
+    });
+  });
   const projects = document.createElement("a");
   projects.href = "projects.html";
   projects.textContent = "Projects →";
@@ -1030,7 +1045,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     while (n < 5 && top >= at[n + 1]) n++;
     route.style.setProperty("--at", ((n + Math.max(0, Math.min(1, (top - at[n]) / Math.max(1, at[n + 1] - at[n])))) / 6).toFixed(4));
     // (the water gets bluer the deeper it goes, then lets up by the seabed)
-    const colors=isLight()?WATER.light:WATER.dark;
+    const colors=waterAt(isLight());
     view.style.background="linear-gradient("+colors+") 0 "+(-top)+"px / 100% "+H+"px no-repeat";
   }
   function placeTicks(H) {
