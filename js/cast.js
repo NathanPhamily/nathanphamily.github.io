@@ -163,13 +163,13 @@ export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
     if (happy) { flap = sin(t * 1.5) * 0.26; tail = sin(t * 1.1) * 0.24; }
     if (sleep) { gill = 0; flap = -0.1 + sin(t * 0.08) * 0.03; tail = 0; }
     if (st.shake) { flap = sin(t * 2.6) * 0.3; tail = sin(t * 2.6) * 0.3; }
-    flap += st.lift || 0;
+    flap += st.lift || 0; tail += st.tail || 0;
     return {
       gillL: { r: gill + flap },
       gillR: { r: gill - flap },
       tail: { r: tail },
-      footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0 },
-      footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0 },
+      footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0, r: st.kick || 0 },
+      footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0, r: -(st.kick || 0) },
       hat: { dy: -(st.hat || 0) * 74, r: (st.hat || 0) * sin(t * 1.3) * 0.34 }, // (waved, in Austin)
       head: { r: (st.tilt || 0) + (sleep ? 0 : sin(t * 0.04) * 0.03), dy: (sleep ? 8 + sin(t * 0.08) * 2 : sin(t * 0.12) * 1.5) + (st.headDy || 0) },
     };
@@ -221,7 +221,8 @@ export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
 
 /* ---------- Tauros, only ever seen in Austin: three tails that never stop, and four legs that do the walking ---------- */
 // st: step (how far through a stride, 2π to one), go (0 standing to 1 at a run), paw (0 to 1, the ground getting it),
-// low (0 to 1, its head down to graze or to charge)
+// low (0 to 1, its head down to graze or to charge), gal (0 a trot, 1 a gallop: front legs together, then back),
+// whip (how hard its tails fly), nod (its head)
 const leg = (name, z, hip, top, knee, shin, patch) => [part(name, z, hip, top, patch ? { patch } : {}), part(name + "2", z, knee, shin.map(([x, y], i) => (i < 2 ? [x, y - 9] : [x, y])), { parent: name, cut: shin })];
 export const TAUROS = sprite("tauros.png", [22, 39, 453, 435], {
   pad: 90,
@@ -246,15 +247,15 @@ export const TAUROS = sprite("tauros.png", [22, 39, 453, 435], {
   ],
   pose(st) {
     const t = st.t, go = st.go || 0, ph = st.step || 0, paw = st.paw || 0, low = st.low || 0;
-    const stride = 0.2 + go * 0.26, on = Math.min(1, go * 3), hoof = (p) => [sin(p) * stride * on, -Math.max(0, Math.cos(p)) * (0.5 + go * 0.55) * on];
-    const [a, a2] = hoof(ph), [b, b2] = hoof(ph + Math.PI), late = 0.35 * go; // (across from each other, as a trot goes)
-    const [c, c2] = hoof(ph + late), [d, d2] = hoof(ph + Math.PI + late), scrape = paw && Math.max(0, sin(t * 0.9)) * paw;
-    const whip = (k, n) => sin(t * (0.1 + go * 0.16) + n) * (0.09 + go * 0.05) + Math.max(0, sin(t * 0.045 + n * 2.1) - 0.86) * k;
+    const gal = st.gal || 0, wild = st.whip || 0, stride = 0.2 + go * 0.26 + gal * 0.2, on = Math.min(1, go * 3), hoof = (p) => [sin(p) * stride * on, -Math.max(0, Math.cos(p)) * (0.5 + go * 0.55) * on];
+    const [a, a2] = hoof(ph), [b, b2] = hoof(ph + Math.PI + (0.5 - Math.PI) * gal), late = 0.35 * go + (Math.PI - 0.35 * go) * gal; // (across from each other, as a trot goes)
+    const [c, c2] = hoof(ph + late), [d, d2] = hoof(ph + Math.PI + late + (0.5 - Math.PI) * gal), scrape = paw && Math.max(0, sin(t * 0.9)) * paw;
+    const whip = (k, n) => sin(t * (0.1 + go * 0.16) + n) * (0.09 + go * 0.05) + sin(ph * 2 + n) * 0.2 * wild + Math.max(0, sin(t * 0.045 + n * 2.1) - 0.86) * k;
     return {
       nearF: { r: a + scrape * 0.42 }, nearF2: { r: a2 - scrape * 0.95 }, farB: { r: c }, farB2: { r: c2 * 0.8 },
       farF: { r: b }, farF2: { r: b2 }, nearB: { r: d }, nearB2: { r: d2 * 0.8 },
       tailA: { r: whip(2, 0) }, tipA: { r: whip(-3, -1.2) * 2 }, tailB: { r: whip(-2, 1.9) }, tipB: { r: whip(3, 0.7) * 2 }, tailC: { r: whip(1.6, 3.6) }, tipC: { r: whip(-3, 2.4) * 2 },
-      head: { r: -low * 0.34 + sin(t * 0.06) * 0.02 - Math.abs(sin(ph)) * 0.05 * on + scrape * 0.03, dy: low * 14 + sin(t * 0.09) * 1.5 },
+      head: { r: -low * 0.34 + sin(t * 0.06) * 0.02 - Math.abs(sin(ph)) * 0.05 * on + scrape * 0.03 + (st.nod || 0), dy: low * 14 + sin(t * 0.09) * 1.5 },
     };
   },
 });

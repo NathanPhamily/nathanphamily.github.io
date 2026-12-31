@@ -20,9 +20,9 @@
 //   draw(t)          the whole picture at t, from T.shut to T.land. From T.white to T.out it has to be one flat, still
 //                    white, for that's when the page behind is changed. No more than three swaps, or flashes, a second
 //   stopped(s, t)    the same, s seconds after B: the old tower popping back to normal
-import { at, css, tower, shrink, board } from "./evolve-art.js?v=1255";
-import { texas, michigan } from "./evolve-places.js?v=1255";
-import { glow } from "./evolve-reveal.js?v=1255";
+import { at, css, tower, shrink, board } from "./evolve-art.js?v=1256";
+import { texas, michigan } from "./evolve-places.js?v=1256";
+import { glow } from "./evolve-reveal.js?v=1256";
 import { hide, hooked } from "./coats.js";
 import { hat, horns } from "./hat.js";
 import * as sound from "./sound.js";
@@ -40,7 +40,7 @@ const SIDES = {
 const TOTAL = 11.9, OPEN = 0.5, READ = 1.35, TYPE = 58; // (all of it, the page irising open, how long a line stays once it's typed, letters a second)
 
 // Ready as soon as this file is: its look, whoever's coming to see, and the songs, if there are any
-const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1255") }));
+const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1256") }));
 const dressed = look.sheet ? Promise.resolve() : new Promise((r) => { look.addEventListener("load", r); look.addEventListener("error", r); });
 // (TAUROS in its burnt orange, as it is on the pond)
 const dye = (c, hide_ = hide) => { const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = hide_(p[i], p[i + 1], p[i + 2]); g.putImageData(d, 0, 0); };

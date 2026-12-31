@@ -9,12 +9,13 @@ export function createGreet(hero, names, stop) {
   over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"></p><i aria-hidden="true">${names.map(() => "<b></b>").join("")}</i><button type="button">Skip</button></div>`;
   hero.querySelector(".nav").before(over);
   const hello = over.firstChild, [line, pips] = hello.children;
-  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0, chase = null;
+  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0, chase = null, shown = null, live = true;
 
   function place() {
     const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view;
     const t = z < 1.001 ? "" : `${cl(W / 2 - x * z, W - W * z, 0).toFixed(2)}px ${cl(H * AIM - y * z, H - H * z, 0).toFixed(2)}px`;
     for (const el of scene) { el.style.transformOrigin = t && "0 0"; el.style.translate = t; el.style.scale = t && z.toFixed(4); }
+    shown?.();
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -45,11 +46,14 @@ export function createGreet(hero, names, stop) {
     end(d) {
       if (over_) return; over_ = true;
       hello.remove();
-      done = () => { cancelAnimationFrame(raf); view.z = 1; place(); };
+      done = () => { cancelAnimationFrame(raf); view.z = 1; place(); live = false; };
       go({ x: hero.clientWidth / 2, y: hero.clientHeight * AIM, z: 1 }, d);
     },
     // Straight back, all of it (the window's changed size, and the pond has to be measured as it is)
-    cut() { over_ = true; chase = done = null; cancelAnimationFrame(raf); view = { x: 0, y: 0, z: 1 }; place(); this.words(); },
+    cut() { over_ = true; chase = done = null; cancelAnimationFrame(raf); live = false; view = { x: 0, y: 0, z: 1 }; place(); this.words(); },
+    // For something painted over the scene: how far across, down and in it is, and a call whenever that changes
+    at() { const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view; return z < 1.001 ? [0, 0, 1] : [cl(W / 2 - x * z, W - W * z, 0), cl(H * AIM - y * z, H - H * z, 0), z]; },
+    drawn(f) { shown = f; }, live: () => live,
     words() { removeEventListener("keydown", key); over.remove(); delete root.dataset.greet; },
   };
 }

@@ -11,7 +11,7 @@ const spring = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const rnd = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /* ---------- The stage: a small painting in, characters out ---------- */
-const GLYPHS = " .:-+=*%#/\\|_";
+const GLYPHS = " .:-+=*%#/\\|_", FINE = 2; // (FINE: how much sharper the painting is than the characters over it)
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 uniform sampler2D art, set; uniform vec2 cell, grid, size; uniform float bold, flat_;
@@ -33,15 +33,15 @@ void main(){
   if (m.a < .03) { gl_FragColor = vec4(0.); return; }
   vec3 all = floor(m.rgb / m.a * 22. + .5) / 22.;
   float l = dot(all, vec3(.3,.59,.11)), gx = lum(b) + lum(e) - lum(a) - lum(d), gy = lum(d) + lum(e) - lum(a) - lum(b), g = length(vec2(gx, gy)), n;
-  if (g > .3) { float t = abs(gy) / (abs(gx) + .0001); n = t < .45 ? 11. : t > 2.2 ? (gy > 0. ? 12. : 3.) : gx * gy > 0. ? 9. : 10.; }
-  else { n = floor(l * 7.4 + hash(c) * 1.5 - .35); n = l < .07 ? 0. : clamp(n, 0., 8.); }
+  n = l < .07 ? 0. : clamp(floor(l * 7.4 + hash(c) * 1.5 - .35), 0., 8.);
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
-  // (the colour in half cells, so shapes stay sharp, and the character over it brighter than what it's made of)
-  vec4 q = texture2D(art, (floor(p / (cell.x * .5)) + .5) / (grid * vec2(2., 4.)));
+  // (the picture stays sharp and bright. The characters lie softly over it: none in the dark, and none on an outline)
+  vec4 q = texture2D(art, (floor(p / (cell.x * .5 / ${FINE}.)) + .5) / (grid * vec2(2., 4.) * ${FINE}.));
   if (q.a < .03) { gl_FragColor = vec4(0.); return; }
   vec3 ink = floor(q.rgb / q.a * 40. + .5) / 40.;
   float al = floor(q.a * 9. + .5) / 9.;
-  gl_FragColor = vec4(mix(ink * (1. - .26 * bold), min(ink * (1. + .22 * bold) + .05 * bold, 1.), on) * al, al);
+  float show = smoothstep(.2, .36, l) * (1. - smoothstep(.1, .3, g)) * .6 * bold;
+  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .82 : min(ink * 1.22 + .04, 1.), on * show) * al, al);
 }`;
 let stage = null;
 function make() {
@@ -60,7 +60,9 @@ function make() {
   });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.uniform1i(u("art"), 0); gl.uniform1i(u("set"), 1); gl.uniform1f(u("bold"), 1);
-  const small = document.createElement("canvas"), g = window.dye(small.getContext("2d", { willReadFrequently: true }), "gold");
+  const small = document.createElement("canvas"), g = window.dye(small.getContext("2d"), "gold");
+  // (it's painted in half cells, whatever it's made of)
+  const set = g.setTransform.bind(g); g.setTransform = (a, b, c, d, e, f) => set(a * FINE, b * FINE, c * FINE, d * FINE, e * FINE, f * FINE);
   const s = { canvas, g, w: 0, h: 0, fit(cell = 7, W = innerWidth, H = innerHeight) {
     const dpr = Math.min(2, devicePixelRatio || 1), key = [W, H, dpr, cell].join();
     if (s.key === key) return;
@@ -68,7 +70,7 @@ function make() {
     const cw = Math.round((W < 760 ? Math.min(5, cell) : cell) * dpr), ch = cw * 2;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     const cols = Math.ceil(canvas.width / cw), rows = Math.ceil(canvas.height / ch);
-    s.w = small.width = cols * 2; s.h = small.height = rows * 4;
+    s.w = cols * 2; s.h = rows * 4; small.width = s.w * FINE; small.height = s.h * FINE; g.setTransform(1, 0, 0, 1, 0, 0);
     const set = document.createElement("canvas"), t = set.getContext("2d");
     set.width = cw * GLYPHS.length; set.height = ch;
     t.font = `700 ${Math.round(cw * 1.66)}px "JetBrains Mono", ui-monospace, Consolas, monospace`; t.textAlign = "center"; t.textBaseline = "middle"; t.fillStyle = "#fff";
@@ -181,7 +183,7 @@ const place = (r, k) => (r ? { x: (r.left + r.width / 2) * k, y: (r.top + r.heig
 // `here`, if given, says when what it opens onto has been drawn: it goes slower until then. `mid` is
 // called at the cut, for one that stays on its page, and `at` is where on the screen it's about
 // (the first time one's seen it takes its time, and after that it's quick. `long` is how long all of it takes)
-const FULL = 2000, QUICK = 1000;
+const FULL = 2700, QUICK = 1350;
 let pace = QUICK;
 function timed(name, back) {
   const key = name + (back ? "-" : ""); let known = [];

@@ -55,7 +55,7 @@ export function austinPond({ actor, put, emote, dust }) {
   function tauros(L, W, t, still, G) {
     if (!load()) { T.box = null; return; }
     // (with WOOPER on its back it goes where js/pond.js's rodeo says: x and y are where its feet are)
-    if (T.led) { const q = T.led; T.box = actor(TAUROS, q.x - TAUROS.w * q.s / 2, q.y + 13 * q.s - TAUROS.h * q.s, q.s, { t, go: q.go, step: q.step, low: q.low || 0, paw: q.paw || 0, blink: false }, { flip: q.face > 0, rot: q.rot }); return; }
+    if (T.led) { const q = T.led; T.box = actor(TAUROS, q.x - TAUROS.w * q.s / 2, q.y + 13 * q.s - TAUROS.h * q.s, q.s, { ...q.st, t, blink: false }, { flip: q.face > 0, rot: q.rot, sx: q.sx ?? 1, sy: q.sy ?? 1 }); return; }
     if (!G || L.narrow) { T.box = null; return; } // (a phone has no room for it beside WOOPER)
     const s = (L.narrow ? 0.2 : 0.47) * L.k, half = TAUROS.w * s / 2, [x0, x1] = [G.walk[0] + half * 0.5, G.walk[1] - half * 0.5];
     if (key !== W + ":" + L.waterY) { key = W + ":" + L.waterY; T.x = T.goal = x0 + (x1 - x0) * 0.4; T.vx = 0; }

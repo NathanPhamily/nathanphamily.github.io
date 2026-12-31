@@ -1,7 +1,7 @@
 // The two places the evolution comes out in, alive: Austin at dusk with its tower lighting up and TAUROS trotting in,
 // Ann Arbor in the snow with WOOPER. Each one hands over its painting jobs and then draws itself for a moment r,
 // in seconds since the white cleared, m since the new move was learned, e since the last line (both below 0 until then)
-import { at, cl, hs, css, tower, halo, texasSky, texasLand, michiganSky, michiganLand, REACH } from "./evolve-art.js?v=1255";
+import { at, cl, hs, css, tower, halo, texasSky, texasLand, michiganSky, michiganLand, REACH } from "./evolve-art.js?v=1256";
 
 const { min, max, round, floor, sin, cos, abs, PI, hypot, sqrt } = Math;
 // (stepped shapes, straight onto the scene)

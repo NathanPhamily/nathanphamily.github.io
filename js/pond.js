@@ -1,3 +1,4 @@
+import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1256";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
@@ -19,7 +20,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1255";
+import { createGreet } from "./greet.js?v=1256";
 import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -1458,8 +1459,7 @@ function between(b, c, a) {
   return { def: c.def, x: mix(b.x, c.x), y: mix(b.y, c.y), s: mix(b.s, c.s), st, opt };
 }
 
-function paintActor(def, x, y, s, st, opt) {
-  const g = pg;
+function paintActor(def, x, y, s, st, opt, g = pg) {
   g.save();
   g.translate(x, y);
   if (opt.rot) {
@@ -1478,32 +1478,32 @@ function paintActor(def, x, y, s, st, opt) {
   }
   g.scale(opt.flip ? -s : s, s);
   if (opt.flip) g.translate(-def.w, 0);
-  def.draw(pg, st);
+  def.draw(g, st);
   if (opt.glow) {
-    pg.save();
-    pg.globalCompositeOperation = "source-atop";
-    pg.fillStyle = `rgba(255, 255, 250, ${opt.glow})`;
-    pg.fillRect(-(def.pad || 0), -(def.pad || 0), def.w + 2 * (def.pad || 0), def.h + 2 * (def.pad || 0));
-    pg.restore();
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = `rgba(255, 255, 250, ${opt.glow})`;
+    g.fillRect(-(def.pad || 0), -(def.pad || 0), def.w + 2 * (def.pad || 0), def.h + 2 * (def.pad || 0));
+    g.restore();
   }
-  pg.restore();
+  g.restore();
   // Fading and tinting the part below its waterline
   if (opt.wet != null) {
     // (no further than the art goes: these fills were most of what someone in the water cost)
     const top = y + opt.wet * s, wide = def.w * s + 80, tall = Math.min(H, y + (def.h + (def.pad || 0)) * s + 12) - top;
-    const fadeGrad = pg.createLinearGradient(0, top, 0, top + 34 * L.k);
+    const fadeGrad = g.createLinearGradient(0, top, 0, top + 34 * L.k);
     fadeGrad.addColorStop(0, "rgba(0,0,0,0.78)");
     fadeGrad.addColorStop(1, "rgba(0,0,0,1)");
-    pg.save();
-    pg.globalCompositeOperation = "destination-out";
-    pg.fillStyle = fadeGrad;
-    pg.fillRect(x - 40, top, wide, tall);
-    pg.restore();
-    pg.save();
-    pg.globalCompositeOperation = "source-atop";
-    pg.fillStyle = light ? "rgba(150, 196, 190, 0.8)" : "rgba(40, 110, 104, 0.8)";
-    pg.fillRect(x - 40, top, wide, tall);
-    pg.restore();
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = fadeGrad;
+    g.fillRect(x - 40, top, wide, tall);
+    g.restore();
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = light ? "rgba(150, 196, 190, 0.8)" : "rgba(40, 110, 104, 0.8)";
+    g.fillRect(x - 40, top, wide, tall);
+    g.restore();
   }
 }
 
@@ -1832,14 +1832,14 @@ function startEntry() {
 
 /* ---------- The entrance in Austin ---------- */
 // WOOPER rides in on TAUROS: flat out along the bank, one big leap over the water and up onto TAUROS's hill, where it
-// rears and WOOPER waves its hat. Then WOOPER somersaults home. It's the opening there, and how the change to Texas
+// rears and WOOPER waves its hat (the moves, and the painting of the two of them: js/rodeo.js). Then WOOPER somersaults home. It's the opening there, and how the change to Texas
 // ends. (On a phone there's no hill beside WOOPER, so they pull up on the bank and TAUROS trots off again)
 let greeting = null; // (the opening's camera, js/greet.js)
-const RIDE = { run: 21, leap: 9, rear: 15, home: 10 }, SEAT = 214; // (ticks; how far up TAUROS its back is, in the art)
+const rideSizes = (w) => ({ waterY: L.waterY, k: L.k, def: SPRITES.wooper, wooper: { w: SPRITES.wooper.w * w.s, h: SPRITES.wooper.h * w.s, s: w.s } });
 function startRodeo() {
   if (L.together) endTogether();
   settleEntry();
-  const w = L.wooper, e = L.entry = { rodeo: true, t: -1, held: 0, home: Math.max(10, L.bankEnd * cw * 0.45), size: 0.7 };
+  const w = L.wooper, e = L.entry = { rodeo: true, t: -1, held: 0, home: Math.max(10, L.bankEnd * cw * 0.45), size: 0.7, dust: [] };
   sizeRodeo(e);
   Object.assign(w, { x: -e.ww * 4, face: 1, vx: 0, vy: 0, jy: 0, air: false, hop: 0, trick: null, act: null, target: null, sleep: false, happy: 0, emote: null, script: {} });
   // (the birds keep out of the way till it's over, and on a phone QUAGSIRE's under the water)
@@ -1848,10 +1848,11 @@ function startRodeo() {
   gl.away = al.away = true; gl.box = al.box = null;
   Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1, x: W + 8, y: L.waterY - 160 * L.k });
   if (L.narrow) Object.assign(q, { vx: 0, dive: null, act: null, happy: 0, shake: 0, dest: null, goTo: null, emote: null, script: { sink: (QUAGSIRE.wet + 30) * q.s, lean: 0 } });
-  texan.tauros.led = { x: -W, y: L.waterY, s: e.s, go: 1, step: 0, rot: 0, face: 1 };
+  texan.tauros.led = { x: -W, y: L.waterY, s: e.s, face: 1, st: {}, rot: 0 };
   texan.load();
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
   e.cam = greeting = createGreet(canvas.closest(".hero"), ["ride"], settleEntry);
+  e.sheet = rideSheet(canvas.closest(".hero"), paintActor);
   e.cam.go({ x: 0, y: L.waterY - e.tall * 0.5, z: e.z }, 0);
 }
 // Back they come, from the right
@@ -1865,7 +1866,7 @@ function flockIn(e) {
 // (WOOPER's a little smaller once it has the hat on: measured again as they set off)
 function sizeRodeo(e) {
   const w = L.wooper, ww = SPRITES.wooper.w * w.s, s = (ww * (L.narrow ? 1.35 : 1.55)) / TAUROS.w, tall = TAUROS.h * s + SPRITES.wooper.h * w.s * 0.7;
-  Object.assign(e, { ww, s, tall, z: Math.max(1.15, Math.min(1.9, (0.62 * H) / tall, (0.8 * W) / (TAUROS.w * s))) });
+  Object.assign(e, { ww, s, tall, z: Math.max(1.25, Math.min(2.5, (0.72 * H) / tall, (0.92 * W) / (TAUROS.w * s))) });
 }
 function stepRodeo(e) {
   const T = texan.tauros.led, w = L.wooper, k = L.k;
@@ -1876,66 +1877,48 @@ function stepRodeo(e) {
     if (!G || !texan.load()) { if (++e.held > 40) settleEntry(); return; }
     sizeRodeo(e); T.s = e.s;
     e.up = !L.narrow; e.from = -TAUROS.w * e.s * 0.5;
-    e.brink = e.up ? L.bankEnd * cw - TAUROS.w * e.s * 0.3 : e.home + e.ww * 0.72;
+    e.brink = e.up ? L.bankEnd * cw - TAUROS.w * e.s * 0.3 : e.home + e.ww * 0.95;
     e.peak = e.up ? (G.walk[0] + G.walk[1]) / 2 : e.brink; e.ground = e.up ? G.top(e.peak) : L.waterY; e.far = e.up ? 0.47 * k : e.s;
-    e.a = RIDE.run; e.b = e.a + (e.up ? RIDE.leap : 3); e.c = e.b + RIDE.rear; e.d = e.c + RIDE.home; e.end = e.d + (e.up ? 4 : 12);
-    e.p0 = e.p1 = { x: e.from, y: L.waterY - e.tall * 0.5, z: e.z };
-    e.cam.follow(() => { const f = running ? Math.min(1, acc / TICK_MS) : 1, p = e.p0, q = e.p1; return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z + (q.z - p.z) * f }; });
+    plan(e);
+    // (it keeps a little ahead of them, and draws back as they go up)
+    e.now = () => e.t - 1 + (running ? Math.min(1, acc / TICK_MS) : 1);
+    const eye = (t) => { const { T } = ridePose(e, t, rideSizes(L.wooper)), up = e.up ? smooth(Math.max(0, Math.min(1, (t - e.a + 2) / 9))) * (1 - 0.6 * smooth(Math.max(0, Math.min(1, (t - e.b) / 6)))) : 0; return { x: T.x + 34 * k, y: T.y - e.tall * 0.5 * (T.s / e.s), z: e.z * (1 - 0.2 * up) * (e.up ? 1 + 0.32 * smooth(Math.max(0, Math.min(1, (t - e.b + 3) / 8))) : 1) }; };
+    e.cam.follow(() => eye(e.now()));
+    e.draw = () => { if (L.entry === e && e.t >= 0) e.sheet?.paint(e, e.now(), e.cam.at(), rideSizes(L.wooper)); };
+    e.cam.drawn(e.draw);
   }
-  const t = ++e.t, x0 = T.x < -W / 2 ? e.from : T.x, at = { up: 0, rot: 0, hat: 0 };
-  Object.assign(T, { paw: 0, low: 0 });
+  const t = ++e.t, before = e.pose, { T: P, R } = e.pose = ridePose(e, t, rideSizes(w)), feet = (at, dir, big, clods) => { kick(e, t, P.x + TAUROS.w * P.s * at, (P.ground ?? e.ground) - 2, dir, big, clods); };
+  Object.assign(T, { x: P.x, y: P.y, s: P.s, rot: P.rot, face: P.face, sx: P.sx, sy: P.sy, st: P.st });
   if (t <= e.a) {
-    // Flat out along the bank
-    const u = t / e.a; T.x = e.from + (e.brink - e.from) * (e.up ? u : 1 - (1 - u) ** 1.8);
-    T.step += Math.abs(T.x - x0) / (T.s * 34); T.go = 1; T.low = 0.45;
-    const lift = Math.abs(Math.sin(T.step));
-    T.y = L.waterY - lift * 10 * k; T.rot = Math.sin(T.step * 2) * 0.05; at.up = lift * 0.05; at.rot = -0.06 + Math.sin(T.step * 2 + 1) * 0.09;
-    if (t % 2) { dust(T.x - TAUROS.w * T.s * 0.3, L.waterY - 3, -1); dust(T.x - TAUROS.w * T.s * 0.1, L.waterY - 2, -1); }
-    if (t % 3 === 1) sfx("hoof");
+    // (every time it comes down)
+    const beat = (p) => Math.floor(p?.T.st.step / Math.PI);
+    if (before && beat(before) !== beat(e.pose)) { sfx("hoof"); if (beat(e.pose) % 2) { feet(-0.3, -1, 1.25, 4); feet(0.2, -1, 0.9, 2); } }
+    if (t % 3 === 0) feet(-0.34, -1, 0.8);
     if (t === 5) e.cam.hello("Yee-haw! It's WOOPER on TAUROS!", "#bf5700");
   } else if (t <= e.b) {
-    const u = (t - e.a) / (e.b - e.a);
-    if (e.up) {
-      // The leap, with WOOPER coming up out of the saddle at the top of it
-      const q = 4 * u * (1 - u);
-      T.x = e.brink + (e.peak - e.brink) * u; T.y = L.waterY + (e.ground - L.waterY) * u - q * TAUROS.h * e.s * 0.6; T.s = e.s + (e.far - e.s) * u;
-      T.step = Math.PI * 0.5; T.go = 1; T.rot = -0.3 + 0.52 * u; at.up = q * 0.2; at.rot = 0.12 * Math.sin(Math.PI * u) - 0.1; at.hat = 0.25 * q;
-      if (t === e.a + 1) { sfx("swoop"); emote(w, "!", 8); for (let i = 0; i < 5; i++) dust(e.brink - i * 14 * k, L.waterY - 3, -1); }
-      if (t === e.a + 4) L.ripples.push({ x: Math.round(T.x / cw), y: L.waterRow + 2, age: 0, life: 20, size: 1.2 });
-    } else { T.go = 0.2; T.y = L.waterY; T.rot = 0.09 * (1 - u); at.rot = 0.16 * (1 - u); dust(T.x + TAUROS.w * T.s * 0.35, L.waterY - 3, 1); }
-    if (t === e.b) { sfx("hoof"); for (let i = -3; i <= 3; i++) dust(T.x + i * 22 * k, e.ground - 3, Math.sign(i) || 1); }
+    if (t === e.a + 1) { if (e.up) { sfx("swoop"); for (let i = 0; i < 3; i++) feet(-0.3 + i * 0.16, -1, 1.5, 4); } else feet(0.35, 1, 1.3, 4); }
+    if (e.up && t === e.a + 5) L.ripples.push({ x: Math.round(P.x / cw), y: L.waterRow + 2, age: 0, life: 20, size: 1.2 });
+    if (!e.up && t < e.b) feet(0.35, 1, 1);
+    if (t === e.b) { sfx("hoof"); for (const s of [-1, 1]) for (let i = 1; i < 3; i++) kick(e, t, P.x + s * i * 30 * k, e.ground - 2, s, e.up ? 1.5 : 0.8, e.up ? 4 : 0); }
   } else if (t <= e.c) {
-    // Up on its back legs and held there, pawing at the air, with the hat off
-    const n = t - e.b, u = n / (e.c - e.b), r = smooth(Math.min(1, n / 3)) * (1 - smooth(Math.max(0, Math.min(1, (n - 9) / 3)))) * (1 + 0.08 * Math.sin(n * 1.6));
-    T.x = e.peak; T.s = e.far; T.go = 0.15 + r * 0.6; T.step = r > 0.1 ? T.step + 0.9 : 0; T.rot = -0.58 * r; T.y = e.ground - Math.sin(0.58 * r) * TAUROS.w * T.s * 0.24;
-    at.rot = 0.34 * r; at.hat = Math.min(1, Math.sin(Math.PI * Math.min(1, u * 1.05)) * 1.6);
-    if (t === e.b + 2) { sfx("cry", "wooper"); emote(w, "\u266a", 16); }
-    if (t === e.b + 12) { sfx("hoof"); dust(T.x + TAUROS.w * T.s * 0.3, e.ground - 3, 1); }
-    if (t === e.c - 1) e.cam.end(950);
-  } else {
-    T.go = 0; T.rot = 0; T.y = e.ground;
-    if (!e.up && t > e.c + 4) { T.face = -1; T.go = 0.6; T.x -= 15 * k; T.step += (15 * k) / (T.s * 34); T.y -= Math.abs(Math.sin(T.step)) * 6 * k; }
+    if (t === e.b + 5) sfx("cry", "wooper");
+    if (t === e.b + 18) { sfx("hoof"); feet(0.3, 1, 1.1, 3); feet(0.2, -1, 0.8); }
+    if (t === e.c - 1) e.cam.end(1000);
   }
-  // Where WOOPER sits: on its back, wherever that's got to
-  const h = SEAT * T.s, wh = SPRITES.wooper.h * w.s;
-  if (t <= e.c) { e.seat = { x: T.x + Math.sin(T.rot) * h - TAUROS.w * T.s * 0.02, y: T.y - Math.cos(T.rot) * h - at.up * wh, rot: T.rot + at.rot, size: (e.size * T.s) / e.s, hat: at.hat }; e.p0 = e.p1; e.p1 = { x: T.x + (e.up ? 40 * k : 0), y: T.y - e.tall * 0.5 * (T.s / e.s), z: e.z }; }
   // (the card may have grown a line since: WOOPER comes home the size that fits under it)
-  if (t === e.c) { const was = w.s; fitWooper(); e.seat.size *= was / w.s; e.ww = SPRITES.wooper.w * w.s; }
-  if (t === e.d) flockIn(e);
+  if (t === e.c) { const was = w.s; fitWooper(); e.size *= was / w.s; e.ww = SPRITES.wooper.w * w.s; }
+  if (t === e.d) { flockIn(e); for (const s of [-1, 1]) kick(e, t, R.x + s * e.ww * 0.25, L.waterY - 2, s, 0.8); }
   if (t === e.d + 1) { e.cam.words(); if (!prank()) say("WOOPER rode in on TAUROS! Howdy, y'all!"); }
   if (t >= e.end) settleEntry();
 }
 // WOOPER's part of it, once TAUROS has moved this tick
 function rideWooper(e, w, ww) {
-  const sc = w.script, s = e.seat;
+  const sc = w.script, R = e.pose?.R;
   Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false, size: 1, hat: 0, mid: false });
   w.vx = 0; w.target = null; w.act = null; w.face = 1;
-  if (!s) { w.x = -ww * 4; return; }
-  if (e.t <= e.c) { w.x = s.x - ww / 2; w.jy = s.y - L.waterY; Object.assign(sc, { rot: s.rot, size: s.size, hat: s.hat }); return; }
-  const u = Math.min(1, (e.t - e.c) / (e.d - e.c)), x1 = e.home + ww / 2;
-  w.x = s.x + (x1 - s.x) * u - ww / 2; w.jy = u < 1 ? (s.y - L.waterY) * (1 - u) - 4 * SPRITES.wooper.h * w.s * 0.62 * u * (1 - u) : 0;
-  Object.assign(sc, { size: s.size + (1 - s.size) * u, rot: u < 1 ? -Math.PI * 2 * smooth(u) * (e.up ? 1 : -1) : 0, mid: u < 1, hat: 0.2 * Math.sin(Math.PI * u) });
-  if (e.t === e.d) { w.sqV = (w.sqV || 0) + 0.14; dust(w.x + ww * 0.3, L.waterY - 2, -1); dust(w.x + ww * 0.7, L.waterY - 2, 1); emote(w, "\u266a", 16); }
+  if (!R) { w.x = -ww * 4; return; }
+  w.x = R.x - ww / 2; w.jy = Math.min(0, R.y - L.waterY); Object.assign(sc, { rot: R.rot, size: R.size, hat: R.st.hat || 0, mid: !!R.mid, sx: R.sx, sy: R.sy });
+  if (e.t === e.d) emote(w, "\u266a", 16);
 }
 
 // Where the intro's words end (their lines, not their boxes), on the canvas
@@ -1956,7 +1939,7 @@ function textEdge() {
 function settleEntry() {
   const e = L.entry;
   if (!e) return;
-  L.entry = null; e.cam?.end(320); e.cam?.words();
+  L.entry = null; e.sheet?.end(); e.cam?.end(320); e.cam?.words();
   if (e.rodeo) {
     for (const [o, at] of [[L.gull, e.keep.gull], [L.altaria, e.keep.altaria]]) if (o.away) Object.assign(o, { away: false, x: at[0], y: at[1] });
     if (L.swablu.reeds) Object.assign(L.swablu, { reeds: false, mode: "drift", wander: 0, x: e.keep.swablu[0], y: e.keep.swablu[1] });
@@ -3992,7 +3975,9 @@ function compose(a) {
   else { chars.set(baseChars); inks.set(baseInks); rgb.set(baseRgb); }
   people.clear();
   const before = new Map(drawnBefore.map((d) => [d.def, d]));
-  const now = drawn.map((c) => between(before.get(c.def), c, a));
+  // (close up on their way in, WOOPER and TAUROS have a sheet of their own, js/rodeo.js)
+  const near = L.entry?.sheet, now = drawn.filter((c) => !near || (c.def !== TAUROS && c.def !== SPRITES.wooper)).map((c) => between(before.get(c.def), c, a));
+  if (near && !L.entry.cam.live()) L.entry.draw?.();
   if (grip && L[grip.key].carry) {
     const d = now.find((d) => d.def === SPRITES[grip.key]);
     if (d) {
