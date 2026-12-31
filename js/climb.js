@@ -1,7 +1,7 @@
 // The way from the sky over the pond up to Starlight Summit, and back: out of the top of the clouds, through a
 // gold sunset and a purple dusk, past the northern lights, and on until the stars run into lines. One tall
 // strip of sky, painted once, that goes by; and over it whatever moves: the lights, the wind and the stars
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1250";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1251";
 import { sheet, cloud } from "./heights.js";
 
 const { sin, min, max, round, floor, ceil, hypot } = Math;

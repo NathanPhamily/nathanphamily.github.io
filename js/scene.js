@@ -14,11 +14,19 @@ const rnd = (i, k = 0) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.54
 const GLYPHS = " .:-+=*%#/\\|_";
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-uniform sampler2D art, set; uniform vec2 cell, grid, size; uniform float bold;
+uniform sampler2D art, set; uniform vec2 cell, grid, size; uniform float bold, flat_;
 float lum(vec4 c){ return dot(c.rgb, vec3(.3,.59,.11)) + c.a * .25; }
 float hash(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), c = floor(p / cell), f = p / cell - c;
+  if (flat_ > .5) {
+    // (two square cells to a character, each the one colour most like all that's in it)
+    vec2 q = floor(p / cell.x) * 2. + .5, all = grid * vec2(2., 4.);
+    vec4 s[4]; s[0] = texture2D(art, q / all); s[1] = texture2D(art, (q + vec2(1., 0.)) / all); s[2] = texture2D(art, (q + vec2(0., 1.)) / all); s[3] = texture2D(art, (q + 1.) / all);
+    vec4 mid = (s[0] + s[1] + s[2] + s[3]) * .25, o = s[0]; float near = 9.;
+    for (int i = 0; i < 4; i++) { float d = distance(s[i], mid); if (d < near - .004) { near = d; o = s[i]; } }
+    gl_FragColor = o.a < .5 ? vec4(0.) : vec4(floor(o.rgb / o.a * 28. + .5) / 28., 1.); return;
+  }
   vec4 a = texture2D(art, (c + vec2(.25, .25)) / grid), b = texture2D(art, (c + vec2(.75, .25)) / grid);
   vec4 d = texture2D(art, (c + vec2(.25, .75)) / grid), e = texture2D(art, (c + vec2(.75, .75)) / grid);
   vec4 m = (a + b + d + e) * .25;
@@ -71,7 +79,7 @@ function make() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, small);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   // (how strongly the characters stand out from the colour they're drawn in)
-  }, bold: (v) => gl.uniform1f(u("bold"), v), lost: () => gl.isContextLost() };
+  }, bold: (v) => gl.uniform1f(u("bold"), v), flat: () => gl.uniform1f(u("flat_"), 1), lost: () => gl.isContextLost() };
   canvas.className = "way way--scene"; canvas.setAttribute("aria-hidden", "true");
   s.fit();
   return s;

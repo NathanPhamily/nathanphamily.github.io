@@ -4,13 +4,16 @@ body { position: relative; min-height: 100svh; display: flex; flex-direction: co
 .nav { position: relative; z-index: 3; box-sizing: border-box; width: 100%; }
 .nav :is(a, button) { color: var(--text); }
 /* (an evening or night sky under a page that's otherwise light) */
-body:has([data-dock="evening"], [data-dock="night"]) .nav > :is(div:first-child, .nav__pages) > * { color: #fff8e7; }
+body:has([data-dock="evening"], [data-dock="night"], [data-under="dark"]) .nav > :is(div:first-child, .nav__pages) > * { color: #fff8e7; }
 .post { flex: 1; display: grid; align-items: start; }
 
 /* ---------- The landing ---------- */
 .dock { position: absolute; inset: 0; z-index: 0; overflow: clip; background: linear-gradient(#a9d6ea, #1f668c); }
 :root:not([data-theme="light"]) .dock { background: linear-gradient(#0f2648, #081f38); }
 .dock__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clouds { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.2s; mask-size: 100% 100%; mask-repeat: no-repeat; }
+.clouds.on { opacity: 1; }
+.clouds canvas { position: absolute; left: 0; will-change: transform; }
 .dock__box { position: absolute; z-index: 1; padding: 0; background: none; border: 0; border-radius: 12px; cursor: pointer; }
 .dock__box:focus-visible { outline: 3px solid #f9d26d; outline-offset: 4px; box-shadow: none; }
 .peli, .woop { position: absolute; cursor: pointer; }

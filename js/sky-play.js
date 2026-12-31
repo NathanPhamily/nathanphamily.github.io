@@ -4,7 +4,7 @@
 import { FUSIONS } from "./fusions.js";
 import { loadCast, luck } from "./cast.js";
 import { SHAPES, puffed } from "./puffs.js";
-import { mix, hs } from "./flora.js?v=1250";
+import { mix, hs } from "./flora.js?v=1251";
 import { sfx } from "./sound.js";
 
 const { sin, cos, abs, min, max, round, floor, ceil, hypot, random, PI } = Math, TAU = PI * 2;

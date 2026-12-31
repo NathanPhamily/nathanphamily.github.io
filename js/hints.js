@@ -1,4 +1,4 @@
-import {bindHints} from './previews.js?v=1250';
+import {bindHints} from './previews.js?v=1251';
 import {annArbor,michiganTime,WORDS} from './weather.js';
 const query=new URLSearchParams(location.search);
 const preview=['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));

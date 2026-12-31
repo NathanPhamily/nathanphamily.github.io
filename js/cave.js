@@ -14,6 +14,7 @@ import { FUSIONS, pageOf } from "./fusions.js";
 import { caveBack, MACHINE } from "./cave-art.js";
 import { places, still, live, spots, deck as planks, CAPS, RINGS, GOO } from "./cave-homes.js";
 import { extras } from "./cave-fun.js";
+import { meet } from "./cave-meet.js";
 import { MOVES } from "./cave-moves.js";
 import { PARTS, BARS, EIGHTH, GEAR, bar, sound } from "./cave-band.js";
 
@@ -44,19 +45,23 @@ function swap(from, to) {
   };
 }
 
+const HERE = matchMedia("(pointer: coarse)").matches ? "There's more both ways. Swipe to look around." : "There's more both ways. Drag, scroll or use the arrow keys.";
 let on = null;
 export const inCave = () => !!on;
 
 export async function enterCave({ from, back, fuse: first, now } = {}) {
   if (on) return;
+  // (the first time in, you're introduced: js/cave-meet.js. ?cave=tour always does it)
+  let hello = first === "tour"; if (hello) first = undefined; else if (!now && !first) try { hello = !sessionStorage.getItem("cave-met"); } catch { hello = true; } if (calm.matches) hello = false;
   const box = document.createElement("dialog"); box.className = "cave"; box.setAttribute("aria-labelledby", "cave-name");
   on = box;
   box.innerHTML = `<div class="cave__back" aria-hidden="true"><div class="cave__room"></div></div><div class="cave__stage"><canvas aria-hidden="true"></canvas><div class="cave__spots"></div></div>
-    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${matchMedia("(pointer: coarse)").matches ? "There's more to see both ways. Swipe to look around." : "There's more to see both ways. Drag, scroll or use the arrow keys."}</p></div><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label></header>
+    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${HERE}</p></div><button type="button" class="cave__again">Meet all six</button><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label></header>
     <div class="cave__dock"><div class="cave__modes" role="group" aria-label="What to do">${[["fuse", "Fuse"], ["feed", "Feed"], ["band", "Band"]].map(([k, n]) => `<button type="button" data-mode="${k}" aria-pressed="${k === "fuse"}">${n}</button>`).join("")}</div><div class="cave__picks" role="group"></div><button type="button" class="cave__pull" data-go="fuse">${GO.fuse}</button><aside class="cave__card" hidden></aside></div>`;
   document.body.append(box); document.dispatchEvent(new Event("cave")); const deep = waterDepth(0);
   const q = (s) => box.querySelector(s), canvas = q("canvas"), stage = q(".cave__stage"), room = q(".cave__room"), map = q(".cave__map input"), said = q("[role=status]"), card = q(".cave__card"), pull = q(".cave__pull"), chips = q(".cave__picks"), dock = q(".cave__dock"), layer = q(".cave__spots");
-  if (calm.matches) q("[data-mode=band]").remove();
+  if (calm.matches) { q("[data-mode=band]").remove(); q(".cave__again").remove(); }
+  if (hello) box.classList.add("is-meeting");
   if (from) { box.style.setProperty("--x", from[0] + "px"); box.style.setProperty("--y", from[1] + "px"); }
   const quiet = calm.matches || now;
   if (!quiet) box.classList.add("is-in");
@@ -64,7 +69,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   const A = createGrid(canvas, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 520 ? 4 : w < 900 ? 4.6 : w < 1600 ? 5.2 : 6), scene: () => "day" }), fx = createFx();
   const list = FUSIONS.map((f, i) => ({ ...f, i, tall: TALL[f.id], n: floor(random() * 90), x: 0, y: 0, px: 0, py: 0, vx: 0, home: null, dir: 1, pose: {}, was: {}, look: 0, happy: 0, act: null, box: null, held: null, busy: null, hit: 0, beat: 0 })), her = Object.fromEntries(list.map((m) => [m.id, m]));
   const S = { t: 0, can: null, fire: 0, saw: 0.16, arc: [0, 0], boat: null, pots: [], fall: 0, ring: 0, plates: 0, tuning: 0, channel: floor(random() * 5), inside: false, fridge: 0, turn: 0, gear: 0, arch: 0, caps: [0, 0, 0], goo: 0, bro: 0, brolly: 0, gems: [0, 0], show: 0, stage: 0, beams: [] };
-  let W = 0, H = 0, L, P, U, tick = 0, sub = 0, raf = 0, last = 0, acc = 0, picks = [], run = null, lever = 0, quake = 0, sized = "", M = null, open = null, openAt = 0, mode = "fuse", berry = null, food = [], show = null, muted = new Set(), rung = 0, mouse = null, crossing = null, nextAct = 40, nextShow = 12 * 150, sheet = null, pen = null, V = 0, cam = -1, goal = 0, pull0 = null, hush = false, fun = null, slid = 0;
+  let W = 0, H = 0, L, P, U, tick = 0, sub = 0, raf = 0, last = 0, acc = 0, picks = [], run = null, lever = 0, quake = 0, sized = "", M = null, open = null, openAt = 0, mode = "fuse", berry = null, food = [], show = null, muted = new Set(), rung = 0, mouse = null, crossing = null, nextAct = 40, nextShow = 12 * 150, sheet = null, pen = null, V = 0, cam = -1, goal = 0, pull0 = null, hush = false, fun = null, slid = 0, tour = null;
   const sfx = (...a) => { if (!hush) heard(...a); };
 
   function layout() {
@@ -85,7 +90,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   const look = (x) => { goal = cl(x - V / 2, 0, W - V); if (calm.matches) { cam = goal; aim(); draw(); } }, seen = (x, r = 0) => x + r > cam && x - r < cam + V;
   const find = (x, r = 0) => { if (x - r < goal || x + r > goal + V) look(x); };
   function slide_(dt) {
-    const m = list.find((m) => m.held); if (m) { const e = min(90, V * 0.16), d = m.held.x < e ? m.held.x - e : m.held.x > V - e ? m.held.x - V + e : 0; if (d) goal = cam = cl(cam + d / e * dt * 0.9, 0, W - V); }
+    const m = list.find((m) => m.held); if (m) { const e = min(90, V * 0.16), x = m.held.at, d = x < e ? x - e : x > V - e ? x - V + e : 0; if (d) goal = cam = cl(cam + d / e * dt * 0.9, 0, W - V); }
     const was = cam; if (abs(goal - cam) > 0.4) cam += (goal - cam) * (1 - Math.exp(-dt / 130)); else cam = goal; if (cam !== was || m) { slid = 3; aim(); } else slid = max(0, slid - 1);
   }
 
@@ -359,7 +364,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
     for (const s of [...scenes]) if (scenes.has(s)) { hush = !s.who.some((m) => seen(m.x, m.wide)); if (s.steps.next().done) end(s); hush = false; }
     fun.step();
     for (const m of list) {
-      m.n++; m.happy = max(0, m.happy - 1); if (m.act && ++m.act.n >= m.act.of) m.act = null; if (m.until && tick > m.until && !run) { own(m); burst(m.x, m.y - m.H / 2, WHITE, 18); sfx("pop"); say(`${m.name} is back to its own colors.`, true); if (open === m) display(m); }
+      m.n++; m.happy = max(0, m.happy - 1); if (m.born != null && ++m.born > 10) m.born = null; if (m.act && ++m.act.n >= m.act.of) m.act = null; if (m.until && tick > m.until && !run) { own(m); burst(m.x, m.y - m.H / 2, WHITE, 18); sfx("pop"); say(`${m.name} is back to its own colors.`, true); if (open === m) display(m); }
       if (m.toss) { const o = m.toss; if (++o.n >= o.of) { m.toss = null; [m.x, m.y] = [m.px, m.py] = o.to; land(m); m.away = tick + (o.stay || 0); } continue; }
       if (idle(m) && !atHome(m) && tick > (m.away || 0)) home(m);
       // (whoever's got nothing on leans to see what you're up to)
@@ -415,7 +420,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
     if (R) { const full = seg(n, ...T.fill) * (1 - 0.85 * seg(n, T.flow[0] + 3, T.mix[1] - 4)); F.a = F.b = n > T.out + 4 ? 0 : full; F.flow = n < R.over + 6 ? cl((n - T.flow[0]) / (T.flow[1] - T.flow[0])) : 0; F.mix = n < T.out ? seg(n, ...T.mix) : R.two && n < R.over ? 0.35 + 0.65 * seg(n, R.over - 10, R.over) : 1 - seg(n, R.over, R.over + 14); }
     const shake = quake ? [sin(t * 7) * quake, cos(t * 9) * quake * 0.6] : [0, 0];
     const layers = [{ y: (L.isle + 0.01) * H, go: () => { A.actor(MACHINE, M.x + shake[0], M.y + shake[1], M.s, F); } }], inside = (m) => R && R.who.includes(m) && !m.toss; layers.push(...fun.layers(g));
-    for (const m of list) { if (inside(m)) continue; if (m.pose.hide) { m.box = null; continue; } const Q = body(m, t); layers.push({ y: m.z ?? (FLOATS[m.id] ? (m.busy ? 1e5 : 0) : m.held ? 1e6 : Q.y), go: () => shown(m, Q) }); if (m.jet > 0.02) layers.push({ y: (m.z ?? Q.y) + 0.5, go: () => MOVES["WATER SPOUT"][2](fx, { x: Q.x, y: Q.y - Q.up - m.H / 2, h: m.H * m.jet * 0.88 + m.H * 0.12, W }, 0.5, t) }); }
+    for (const m of list) { if (inside(m)) continue; if (m.pose.hide) { m.box = null; continue; } const Q = body(m, t); layers.push({ y: m.z ?? (FLOATS[m.id] ? (m.busy ? 1e5 : 0) : m.held ? 1e6 : Q.y), go: () => (m.born == null ? shown(m, Q) : shown(m, Q, seg(m.born + sub, 0, 5) * (1 + 0.14 * sin(cl((m.born + sub) / 9) * PI)), 1 - seg(m.born + sub, 3, 9))) }); if (m.jet > 0.02) layers.push({ y: (m.z ?? Q.y) + 0.5, go: () => MOVES["WATER SPOUT"][2](fx, { x: Q.x, y: Q.y - Q.up - m.H / 2, h: m.H * m.jet * 0.88 + m.H * 0.12, W }, 0.5, t) }); }
     layers.sort((a, b) => a.y - b.y); for (const l of layers) l.go();
     for (const b of food) fx.prop("berry", b.x, b.y - 12 * max(0.7, P.u) + (b.rest && b.pool ? sin(t * 0.3) * 3 : 0), 27 * max(0.75, P.u), b.kind.c, { c2: "#57b07c", rot: b.rest ? 0 : b.n * 0.3 });
     for (const m of list) { m.bolt?.(); if (m.act && !inside(m)) { const Q = body(m, t); MOVES[moveOf(m)][2](fx, { x: Q.x, y: Q.y - Q.up - m.H / 2, h: m.H, W }, (m.act.n + sub) / m.act.of, t); } }
@@ -441,8 +446,8 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   const cave = {
     visitors: () => list, name: (m) => m.name, lv: (m) => m.lv, shiny,
     greet(m) { sfx("cry", m.id); if (show) { m.solo = tick + 48; say(`${m.name} takes a solo!`); return; } if (mode === "feed" && berry) return drop(berry, m.x, m.y); act(m); display(m); draw(); },
-    pickup(m) { if (run?.who.includes(m) || m.toss || show) return false; free(m); m.pose = {}; m.held = { x: m.x - cam, y: m.y }; m.vx = 0; m.act = null; m.happy = 30; sfx("pop"); return true; },
-    moveHeld(m, x, y, vx = 0) { m.held = { x: cl(x, m.wide * 0.3, V - m.wide * 0.3), y: cl(y, m.H, H) }; m.vx = vx; },
+    pickup(m) { if (run?.who.includes(m) || m.toss || show) return false; free(m); m.pose = {}; m.held = { x: m.x - cam, y: m.y, at: V / 2 }; m.vx = 0; m.act = null; m.happy = 30; sfx("pop"); return true; },
+    moveHeld(m, x, y, vx = 0) { m.held = { x: cl(x, m.wide * 0.3, V - m.wide * 0.3), y: cl(y, m.H, H), at: x }; m.vx = vx; },
     release(m, cancelled) {
       if (!m.held) return; const h = { x: m.held.x + cam, y: m.held.y }; m.held = null; m.x = m.px = h.x; m.y = m.py = h.y; if (calm.matches || cancelled) { [m.x, m.y] = [m.px, m.py] = m.home; return; }
       // (onto the TV, the goo or a mushroom: straight in)
@@ -467,7 +472,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   stage.addEventListener("click", (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
   stage.addEventListener("wheel", (e) => { if (people(e) && fun.playing()) return; e.preventDefault(); goal = cl(goal + (abs(e.deltaX) > abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1.3), 0, W - V); if (calm.matches) look(goal + V / 2); }, { passive: false });
   box.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || e.target === map || list.some((m) => m.held) || fun.playing()) return; e.preventDefault(); look(goal + V / 2 + d * V * 0.3); }, true);
-  map.addEventListener("input", () => { look(map.value / 1000 * (W - V) + V / 2); if (!calm.matches) { cam = goal; aim(); slid = 3; } });
+  map.addEventListener("input", () => { tour?.stop(); if (tour) return; look(map.value / 1000 * (W - V) + V / 2); if (!calm.matches) { cam = goal; aim(); slid = 3; } });
   stage.addEventListener("focusin", (e) => { if (!e.target.matches(":focus-visible")) return; const r = e.target.getBoundingClientRect(); find(r.left + r.width / 2 + cam, r.width / 2 + 20); });
   stage.addEventListener("pointermove", (e) => { mouse = e.pointerType === "mouse" ? at(e) : null; }); stage.addEventListener("pointerleave", () => { mouse = null; });
   canvas.addEventListener("pointermove", (e) => { const [x, y] = at(e); canvas.style.cursor = feeding() || onMachine(x, y) || inPool(x, y) || over(x, y) ? "pointer" : ""; });
@@ -488,25 +493,35 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     // (nearly everything in here is somebody, so it's only drawn as often as what's going on needs)
-    slide_(min(60, now - (sawn || now))); sawn = now;
+    const dt = min(60, now - (sawn || now)); sawn = now; if (tour) { slid = 3; if (!tour.step(dt)) tour = null; } else slide_(dt);
     if (now - last < (list.some((m) => m.held || m.toss) ? 14 : slid ? 24 : run || scenes.size || food.length || list.some((m) => m.act) ? 31 : 46)) return;
     acc += now - (last || now); if (acc > 400) acc = TICK; const due = now - last; last = now;
     while (acc >= TICK) { step(); acc -= TICK; }
     sub = acc / TICK; fx.advance(due / TICK); draw();
   }
-  const onSize = () => { layout(); draw(); }, onSight = () => { cancelAnimationFrame(raf); last = 0; if (!document.hidden && !calm.matches && on === box) raf = requestAnimationFrame(frame); };
+  // Meeting the six: each keeps out of sight until it's reached, then comes out in a flash and does its move
+  function introduce() {
+    if (tour || run || show || calm.matches) return; hide(); fun.quit(); for (const s of [...scenes]) end(s, true); picks = []; deck(); let cut = false, over = false;
+    for (const m of list) {
+      if (m.held || m.toss) { m.held = m.toss = null; } m.met = false; m.act = null; [m.x, m.y] = [m.px, m.py] = m.home;
+      start([m], function* () { m.pose = { hide: true }; while (!m.met && !cut) yield; m.pose = {}; m.born = 0; if (cut) return; m.dir = 1; sfx("cry", m.id, pan(m.x)); burst(m.x, m.y - m.H / 2, m.ink, 26); if (SWIMS[m.id]) splash(m.x, m.y, 40); yield* wait(6); m.act = { n: 0, of: MOVES[moveOf(m)][0] }; m.happy = 30; while (!over && !cut) yield; });
+    }
+    tour = meet({ box, stage, back: q(".cave__back"), list, say, shiny, to: (x) => { cam = goal = x; aim(); }, cut: () => { cut = true; }, done: () => { over = true; try { sessionStorage.setItem("cave-met", "1"); } catch { /* storage blocked */ } nextAct = tick + 30; nextShow = max(nextShow, tick + 12 * 120); say(HERE); }, get cam() { return cam; }, get V() { return V; }, get W() { return W; }, get H() { return H; } });
+  }
+  { const b = q(".cave__again"); if (b) b.onclick = introduce; }
+  const onSize = () => { tour?.stop(); layout(); draw(); }, onSight = () => { cancelAnimationFrame(raf); last = 0; if (!document.hidden && !calm.matches && on === box) raf = requestAnimationFrame(frame); };
   function shut() {
     if (on !== box || box.classList.contains("is-out")) return;
     const bye = () => { cancelAnimationFrame(raf); removeEventListener("resize", onSize); document.removeEventListener("visibilitychange", onSight); for (const m of list) own(m); box.close(); box.remove(); on = null; waterDepth(deep); document.dispatchEvent(new Event("cave")); back?.focus({ preventScroll: true }); fun.quit(); };
     sfx("back"); if (calm.matches) return bye(); box.classList.remove("is-in"); box.classList.add("is-out"); setTimeout(bye, 380);
   }
-  box.addEventListener("cancel", (e) => { e.preventDefault(); if (fun.playing()) fun.quit(); else if (open) hide(); else shut(); });
+  box.addEventListener("cancel", (e) => { e.preventDefault(); if (tour) tour.stop(); else if (fun.playing()) fun.quit(); else if (open) hide(); else shut(); });
   addEventListener("resize", onSize); document.addEventListener("visibilitychange", onSight);
   fun = extras({ S, her, list, fx, A, berries: BERRIES, box, canvas, calm, go, hop, wait, all, start, idle, sfx, say, burst, hearts, splash, ripple, note, pan, face, look, seen, zone, atHome, prop, draw: () => draw(), hide, drop: (...a) => drop(...a), hold: (m) => { crossing = m; }, feeding: () => feeding() && berry, busy: () => !!(run || show), get P() { return P; }, get U() { return U; }, get tick() { return tick; }, get W() { return W; }, get V() { return V; }, get H() { return H; }, get layer() { return layer; } });
   deck(); layout(); await loadCast(list.map((m) => m.def).filter((d) => !d.base)); if (on !== box) return;
   for (const m of list) { recoat(m.def); roll(m.def); }
   deck(); layout(); lights(); draw(); onSight(); box.dataset.ready = "";
-  if (first === "concert") perform(); else if (first) fuse(first);
+  if (hello) introduce(); else if (first === "concert") perform(); else if (first) fuse(first);
   // (for the address: ?cave=roper goes straight to its fusing. For trying things out: play("lift", …))
   return { shut, fuse, perform, poke, look, S, list, her, get cam() { return cam; }, get W() { return W; }, get P() { return P; }, fun, route, aheadOne: step, ahead: (n) => { while (n--) { step(); fx.advance(1); } sub = 0; draw(); }, still: (n) => { nextAct = nextShow = tick + n; }, play: (a, b) => { const f = fun.acts[a] ? null : b ? PAIRS.find((p) => p[0] === a && p[1] === b)?.[2] : SOLO[a]; if (fun.acts[a]) return !!fun.acts[a](...(b || "").split("+").filter(Boolean).map((k) => her[k])); return f && !!start(b ? [her[a], her[b]] : [her[a]], f); }, drop: (k, x, y) => drop(BERRIES.find((b) => b.id === k), x, y), mix: (a, b) => { picks = [her[a], her[b]]; fuse(); }, state: () => ({ tick, run: run?.n, show: !!show, scenes: scenes.size, food: food.length }) };
 }
