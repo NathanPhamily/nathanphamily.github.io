@@ -7,7 +7,7 @@
 
 import { turner } from "./shiny.js";
 import { town } from "./town.js";
-import { hat, TALL } from "./hat.js";
+import { hat, horns, TALL, SPAN } from "./hat.js";
 
 const sin = Math.sin;
 
@@ -686,15 +686,15 @@ export function recoat(d, turn) {
   d.coat = turn ? shinyCopy(d.base, turn) : null;
   for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
 }
-// In Austin, WOOPER's burnt orange: its blues turn, its stripes and eyes stay as dark as they are, and its gills go cream.
-// And it puts a hat on (js/hat.js)
-const HOOK = [[0, 18, 14, 14], [0.22, 92, 38, 4], [0.5, 191, 87, 0], [0.72, 226, 116, 26], [0.9, 250, 172, 98], [1, 255, 232, 208]];
+// In Austin, WOOPER's got up as Bevo, UT's longhorn: its blues turn cream white, its stripes and eyes stay as dark as they
+// are, its gills go burnt orange, and it has the horns and a hat (js/hat.js)
+const BEVO = [[0, 40, 30, 28], [0.25, 130, 116, 104], [0.5, 214, 202, 186], [0.72, 244, 236, 222], [1, 255, 252, 244]];
+const HOOK = [[0, 60, 24, 6], [0.22, 158, 68, 0], [0.45, 204, 94, 4], [0.72, 236, 124, 30], [0.9, 250, 172, 98], [1, 255, 232, 208]];
 function hooked(r, g, b) {
-  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (r * 0.3 + g * 0.59 + b * 0.11) / 255, S = r > g + 8 ? HOOK : BEVO; // (the gills, pink and purple)
   if (hi - lo < 24) return [r, g, b];
-  if (r > g + 8) { const k = Math.min(1, l * 1.45); return [240 * k, 226 * k, 200 * k]; } // (the gills, pink and purple)
-  let i = 1; while (i < HOOK.length - 1 && HOOK[i][0] < l) i++;
-  const [a, ...p] = HOOK[i - 1], [z, ...q] = HOOK[i], k = Math.max(0, Math.min(1, (l - a) / (z - a)));
+  let i = 1; while (i < S.length - 1 && S[i][0] < l) i++;
+  const [a, ...p] = S[i - 1], [z, ...q] = S[i], k = Math.max(0, Math.min(1, (l - a) / (z - a)));
   return p.map((v, j) => v + (q[j] - v) * k);
 }
 export async function coatWooper() {
@@ -702,10 +702,10 @@ export async function coatWooper() {
   if (tx === !!WOOPER.coat) return;
   if (tx && !WOOPER.base) await loadCast([WOOPER]);
   if (tx !== (town().id === "tx")) return;
-  WOOPER.parts = WOOPER.parts.filter((p) => p.name !== "hat");
+  WOOPER.parts = WOOPER.parts.filter((p) => !p.worn);
   recoat(WOOPER, tx ? hooked : undefined);
-  if (tx) WOOPER.parts.push(hat());
-  WOOPER.pad = tx ? TALL + 16 : 0; WOOPER.up = tx ? TALL : 0; // (up: how much taller it stands)
+  if (tx) WOOPER.parts.push(horns(), hat());
+  WOOPER.pad = tx ? TALL + 16 : 0; WOOPER.up = tx ? TALL : 0; WOOPER.side = tx ? SPAN : 0; // (up, side: how much taller it stands, and wider)
   WOOPER.coatSkin = tx ? WOOPER.skin.map((c) => `rgb(${hooked(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`) : null;
   document.dispatchEvent(new CustomEvent("coatchange"));
 }

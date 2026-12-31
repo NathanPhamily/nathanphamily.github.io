@@ -19,3 +19,15 @@ export function hat() {
   path("M225 6 L251 6 L251 24 L225 24 Z", GOLD, 4);
   return { name: "hat", z: "front", pivot: [238, 30], poly: [], parent: "head", canvas: c, coat: c, bx, by, copy: true, worn: true };
 }
+// And Bevo's horns, out from under it on both sides: long, cream, dark at the tips. They're on the head too, behind it
+export const SPAN = 28; // (how far they reach past the art's own side)
+export function horns() {
+  const bx = 8, by = -50, c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 460; c.height = 150; g.translate(-bx, -by); g.lineJoin = "round";
+  const path = (d, fill, line = 0) => { const p = new Path2D(d); g.fillStyle = fill; g.fill(p); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke(p); } };
+  for (const s of [1, -1]) {
+    g.save(); g.translate(238, 0); g.scale(s, 1);
+    path("M96 52 C150 60 196 40 214 -40 C222 -20 224 30 196 62 C168 92 124 92 92 82 Z", "#f4ead2", 5);
+    path("M196 0 C204 -12 210 -24 214 -40 C222 -20 222 0 216 20 Z", "#4a4048"); path("M100 74 C140 84 172 78 194 52 C182 82 140 92 96 82 Z", "#cdb98f"); g.restore();
+  }
+  return { name: "horns", z: "back", pivot: [238, 60], poly: [], parent: "head", canvas: c, coat: c, bx, by, copy: true, worn: true };
+}
