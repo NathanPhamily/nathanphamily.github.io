@@ -13,7 +13,7 @@
 .wood__shade { inset: 0; background: #050d10; opacity: 0; }
 
 /* The signposts: a board on a post, the name over the drawn wood */
-.side { position: absolute; z-index: 3; width: 122px; height: 92px; padding: 0; border: 0; background: none; color: #fff3dc; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.side { position: absolute; z-index: 3; width: 122px; height: 92px; padding: 0; border: 0; background: none; color: var(--paper-93b); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .side--go { right: 0; top: calc(var(--bank, 74%) - 91px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
 .side--back { left: 0.4rem; top: calc(61% - 91px); }
 .side__stand { position: absolute; inset: 0; transition: translate 0.12s; }
@@ -35,7 +35,7 @@
 .side--back:is(:hover, :focus-visible) .side__arrow { translate: -4px 0; }
 .side:active .side__stand { translate: 0 3px; }
 .side:focus-visible { outline: none; }
-.side:focus-visible::after { content: ""; position: absolute; inset: -3px -1px 40px; border: 2px solid #ffd98a; border-radius: 6px; box-shadow: 0 0 0 2px #10222c; }
+.side:focus-visible::after { content: ""; position: absolute; inset: -3px -1px 40px; border: 2px solid var(--maize-77-line); border-radius: 6px; box-shadow: 0 0 0 2px var(--navy-12b); }
 @keyframes side-swing { 0% { rotate: 0deg; } 22% { rotate: -4deg; } 48% { rotate: 2.6deg; } 72% { rotate: -1.3deg; } 100% { rotate: 0deg; } }
 :root[data-side="moving"] .side { pointer-events: none; }
 :root[data-side="vale"] .side--go { visibility: hidden; }
@@ -45,10 +45,10 @@
 :root:is([data-side="moving"], [data-side="vale"]) .hero :is(.intro, .textbox:not(.vale__say)), :root[data-side="moving"] .hero .hero__foot { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 :root[data-side="vale"] .hero :is([data-weather], [data-tag], .legend, .legend__card) { display: none; }
 .hero > .nav, .hero > .hero__foot { z-index: 5; }
-:root[data-side="vale"] .hero > .nav.nav, :root[data-side="moving"][data-walk="vale"] .hero > .nav.nav, :root[data-side="vale"] .hero > .hero__foot.hero__foot { --text: #0f1b23; --muted: #182833; --link: #182833; --bg: #ecdfcf; color: var(--text); }
-:root[data-side="moving"][data-walk="wood"] .hero > .nav.nav { --text: #fff6e6; --muted: #f6e8d2; --link: #fff6e6; --bg: #14262b; }
+:root[data-side="vale"] .hero > .nav.nav, :root[data-side="moving"][data-walk="vale"] .hero > .nav.nav, :root[data-side="vale"] .hero > .hero__foot.hero__foot { --text: var(--navy-10c); --muted: var(--navy-15f); --link: var(--navy-15f); --bg: #ecdfcf; color: var(--text); }
+:root[data-side="moving"][data-walk="wood"] .hero > .nav.nav { --text: var(--paper-95c); --muted: var(--paper-89c); --link: var(--paper-95c); --bg: var(--glow-12); }
 :root:is([data-side="moving"], [data-side="vale"]) .hero > .nav.nav::before { background: none; }
-:root[data-side="moving"][data-walk="wood"] .hero > .nav > * { text-shadow: 0 0 5px #0a1619, 0 0 2px #0a1619; }
+:root[data-side="moving"][data-walk="wood"] .hero > .nav > * { text-shadow: 0 0 5px var(--glow-7), 0 0 2px var(--glow-7); }
 :root[data-side="vale"] .hero__dive::before { display: none; }
 :root[data-side="vale"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.8rem -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: rgb(236 223 207 / 0.9); }
 
@@ -56,7 +56,7 @@
 .vale__cast { transition: filter 0.6s; }
 :root[data-vale="night"] .vale__cast { filter: brightness(0.94); }
 :root[data-vale="day"] .vale__cast { filter: brightness(1.06); }
-:root[data-valetone="dark"][data-side="vale"] .hero > .nav.nav, :root[data-valetone="dark"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: #f4f1e4; --muted: #d5deea; --link: #f4f1e4; --bg: #14223c; color: var(--text); }
+:root[data-valetone="dark"][data-side="vale"] .hero > .nav.nav, :root[data-valetone="dark"][data-side="moving"][data-walk="vale"] .hero > .nav.nav { --text: var(--paper-93c); --muted: var(--sky-88c); --link: var(--paper-93c); --bg: var(--navy-16b); color: var(--text); }
 
 .textbox.vale__say { z-index: 5; opacity: 0; visibility: hidden; translate: 0 0.5rem; }
 :root[data-side="vale"]:not([data-talk="off"]) .textbox.vale__say.on { opacity: 1; visibility: visible; translate: 0 0; }
@@ -69,7 +69,7 @@
 .vale__intro {
   display: none; box-sizing: border-box; position: absolute; z-index: 4; pointer-events: none;
   top: clamp(4.9rem, 10.4vh, 6.6rem); left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, 100% - 2rem);
-  padding: 0.7rem 1.1rem 0.8rem; --box: #f4ead6; --in: #2a6ea3; color: #12242f; background: var(--box);
+  padding: 0.7rem 1.1rem 0.8rem; --box: var(--paper-90); --in: var(--navy-40b); color: var(--navy-13f); background: var(--box);
   border: 3px solid currentColor; border-radius: 11px;
   box-shadow: inset 0 0 0 3px var(--box), inset 0 0 0 5px color-mix(in oklab, var(--in) 70%, transparent);
 }
@@ -82,7 +82,7 @@
 .vale__intro.is-folded { width: auto; padding: 0.35rem 1.7rem 0.45rem 0.9rem; }
 .vale__intro.is-folded h2 { font-size: 1.15rem; }
 .vale__intro.is-folded p { display: none; }
-:root[data-vale="night"] .vale__intro { --box: #0d1c30; --in: #4aa3dc; color: #fff6e6; }
+:root[data-vale="night"] .vale__intro { --box: var(--navy-12c); --in: var(--sky-58); color: var(--paper-95c); }
 @media (max-width: 600px) { .vale__intro { top: 4.9rem; left: 1rem; } .vale__intro:not(.is-folded) { padding: 0.55rem 0.95rem 0.65rem; } .vale__intro h2 { font-size: 1.45rem; } .vale__intro p { font-size: 0.92rem; line-height: 1.35; } }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-side="vale"] .vale__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
@@ -113,7 +113,7 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .heights__pad { position: absolute; inset: 0; }
 .heights__play { image-rendering: pixelated; transition: opacity 0.5s; transform-origin: 50% 80%; }
 .heights__key { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 12px; background: none; pointer-events: none; }
-.heights__key:focus-visible { outline: 3px solid #ffd45e; outline-offset: 4px; }
+.heights__key:focus-visible { outline: 3px solid var(--maize-68-ring); outline-offset: 4px; }
 :root[data-high="sky"] .hero { touch-action: pinch-zoom; }
 
 /* The small board on each post, for up and down */
@@ -144,17 +144,17 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 /* What steps aside while you're up there */
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is(.intro, .textbox:not(.vale__say)), :root[data-high="moving"] .hero .hero__foot { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is([data-weather], [data-tag], .legend, .legend__card, .hero__dive), :root:is([data-high="moving"], [data-high="sky"]) .hero .vale__intro:not(.sky__intro) { display: none; }
-:root[data-loft]:not([data-loft=""])[data-skytone="light"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: #0d1b26; --muted: #15293a; --link: #15293a; --bg: #dbe8f1; color: var(--text); }
-:root[data-loft]:not([data-loft=""])[data-skytone="dark"] .hero > .nav.nav { --text: #f7f3e6; --muted: #dde3ea; --link: #f7f3e6; --bg: #1a2230; color: var(--text); }
+:root[data-loft]:not([data-loft=""])[data-skytone="light"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: var(--navy-10d); --muted: var(--navy-15g); --link: var(--navy-15g); --bg: var(--sky-90); color: var(--text); }
+:root[data-loft]:not([data-loft=""])[data-skytone="dark"] .hero > .nav.nav { --text: var(--paper-94); --muted: var(--sky-89); --link: var(--paper-94); --bg: var(--navy-15h); color: var(--text); }
 /* (on plates like the Menu key, so they read over stars, snow and bright cloud alike) */
 :root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child) { position: relative; isolation: isolate; width: fit-content; }
 :root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child)::before {
-  content: ""; position: absolute; inset: -1px -0.9rem; z-index: -1; border-radius: 5px; corner-shape: notch; background: color-mix(in srgb, var(--ink-water) 12%, var(--bg)); border: 1px solid var(--rule);
+  content: ""; position: absolute; inset: -1px -0.9rem; z-index: -1; border-radius: 5px; corner-shape: notch; background: color-mix(in srgb, var(--ui-water-mix) 12%, var(--bg)); border: 1px solid var(--rule);
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent);
 }
 :root[data-loft]:not([data-loft=""]) .hero > .nav.nav > div:first-child::before { inset: -1px -0.3rem -1px -0.65rem; }
 :root:is([data-loft="day"], [data-loft="night"], [data-high="moving"]) .hero > .nav.nav::before { background: none; }
-:root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: rgb(219 232 241 / 0.9); }
+:root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: var(--sky-90-90a); }
 :root[data-high="sky"] .hero > .nav { pointer-events: none; }
 :root[data-high="sky"] .hero > .nav > * { pointer-events: auto; }
 :root[data-high="sky"]:not([data-talk="off"]) .textbox.vale__say.on { opacity: 1; visibility: visible; translate: 0 0; }
@@ -162,10 +162,10 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .by-hand { display: none; }
 @media (hover: none) and (pointer: coarse) { .by-hand { display: inline; } .by-key { display: none; } }
 :root[data-high="sky"][data-loft="day"] .sky__intro.sky__intro--day, :root[data-high="sky"][data-loft="night"] .sky__intro.sky__intro--night { display: block; pointer-events: none; }
-.sky__intro--day .fold, :root[data-vale="night"] .sky__intro--day .fold { --fold: #12242f; --fold-on: #1d5f93; }
-.sky__intro--night .fold { --fold: #fff6e6; --fold-on: #f0cf6a; }
-.sky__intro--day, :root[data-vale="night"] .sky__intro--day { --box: #f7fafc; --in: #4d8fc4; color: #12242f; }
-.sky__intro--night, :root[data-vale="night"] .sky__intro--night { --box: #131926; --in: #a8a27e; color: #fff6e6; }
+.sky__intro--day .fold, :root[data-vale="night"] .sky__intro--day .fold { --fold: var(--navy-13f); --fold-on: var(--navy-35); }
+.sky__intro--night .fold { --fold: var(--paper-95c); --fold-on: var(--maize-68b-fill); }
+.sky__intro--day, :root[data-vale="night"] .sky__intro--day { --box: var(--sky-98b); --in: var(--sky-54); color: var(--navy-13f); }
+.sky__intro--night, :root[data-vale="night"] .sky__intro--night { --box: var(--navy-11c); --in: #a8a27e; color: var(--paper-95c); }
 @media (prefers-reduced-motion: no-preference) { :root[data-high="sky"] .sky__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; } }
 .heights__dusk { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 /* (clouds behind the hills and trees, js/clouds.js) */

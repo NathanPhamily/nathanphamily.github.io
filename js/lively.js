@@ -236,7 +236,7 @@ function words2(S) {
   return [...new Set(inks)].map(read);
 }
 function tones(S, inks) {
-  const c = hex(S.def[0]), a = hex(S.def[1]), dark = S.icon ? light(read(getComputedStyle(S.el).color)) > 0.3 : inks.length ? light(inks[0]) > 0.3 : true;
+  const c = hex(window.dyed(S.def[0], "gold")), a = hex(window.dyed(S.def[1], "gold")), dark = S.icon ? light(read(getComputedStyle(S.el).color)) > 0.3 : inks.length ? light(inks[0]) > 0.3 : true;
   const far = dark ? DEEP : WHITE;
   S.tone = [under(mix(c, far, dark ? 0.7 : 0.74), inks || [], dark), under(mix(c, far, dark ? 0.56 : 0.56), inks || [], dark), dark ? c : mix(c, DEEP, 0.12), dark ? a : light(a) > 0.75 ? mix(c, DEEP, 0.5) : mix(a, DEEP, 0.3), dark ? [255, 250, 236] : S.icon ? DEEP : [255, 252, 244]];
 }
@@ -244,7 +244,7 @@ function paint(S, now) {
   const { w, h, g } = S, t = calm.matches ? 1.1 : (now - S.t0) / 1000; S.t = floor(t * FPS) / FPS;
   const px = S.img.data, set = (i, c) => { px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2]; px[i * 4 + 3] = 255; };
   for (let i = 0; i < w * h; i++) set(i, S.tone[0]);
-  S.put = (x, y, k) => { x = round(x); y = round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; set(i, S.mask[i] && k !== 0 ? S.tone[1] : typeof k === "number" ? S.tone[k] : typeof k === "string" ? (S.own[k] ||= hex(k)) : k); };
+  S.put = (x, y, k) => { x = round(x); y = round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; set(i, S.mask[i] && k !== 0 ? S.tone[1] : typeof k === "number" ? S.tone[k] : typeof k === "string" ? (S.own[k] ||= hex(window.dyed(k, "gold"))) : k); };
   S.box = (x, y, bw, bh, k) => { for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) S.put(x + i, y + j, k); };
   S.def[3](S);
   if (S.p < 1) { const on = WIPE[S.def[2]]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y, S, S.p)) px[(y * w + x) * 4 + 3] = 0; }

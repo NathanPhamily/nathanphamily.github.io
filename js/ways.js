@@ -154,6 +154,7 @@ window.nextPage = { ahead, due: needs };
 // (one page at a time, and none that was opened before something was changed on this one)
 document.addEventListener("click", (e) => { if (!going && e.target.closest?.("button")) drop(); });
 document.addEventListener("keydown", (e) => { if (!going && e.key.length === 1) drop(); });
+document.addEventListener("townchange", drop);
 // (and the page a scene opens onto, with its styles and scripts, once this one has settled: it arrives mid-scene)
 addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || setTimeout)(async () => {
   if (reduceMotion.matches || navigator.connection?.saveData) return;

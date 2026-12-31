@@ -1,0 +1,26 @@
+/* The evolution scene between the two towns (js/evolve-town.js). data-side is the town it's showing, so the box and
+   the keys change colours when the tower does */
+.evolve { --paper: #fff6e6; --box: #0b1a33; --rim: #fff6e6; --key: #1b3150; --key-lit: #2a5a8c; --mark: #ffd45e; color: var(--paper); cursor: pointer; }
+.evolve[data-side="tx"] { --paper: #fff; --box: #333f48; --rim: #fff; --key: #333f48; --key-lit: #9a4400; --mark: #f8971f; }
+.evolve::backdrop { background: none; }
+.evolve [hidden] { display: none !important; }
+.evolve canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.evolve__box {
+  position: absolute; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(46rem, calc(100% - 1.6rem)); min-height: 5.6rem; padding: 0.9rem 2.6rem 0.9rem 1.3rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; background: var(--box); border: 3px solid var(--rim); border-radius: 9px; corner-shape: notch;
+}
+.evolve__box p { flex: 1 1 12rem; margin: 0; font: 400 clamp(1.08rem, 0.95rem + 0.75vw, 1.5rem)/1.35 var(--serif-display); color: var(--paper); text-shadow: none; text-wrap: balance; }
+.evolve__box i { visibility: hidden; font-style: normal; }
+.evolve__more { position: absolute; right: 1.1rem; bottom: 0.7rem; font: 400 0.8rem/1 var(--mono); color: var(--mark); animation: evolve-more 0.8s steps(2, jump-none) infinite; }
+.evolve__link { min-height: 44px; box-sizing: border-box; padding: 0.65rem 1rem; border-radius: 6px; corner-shape: notch; font: 700 0.86rem/1.4 var(--mono); color: #11233a; background: var(--mark); text-decoration: none; }
+.evolve__said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.evolve__keys { position: absolute; right: max(0.8rem, env(safe-area-inset-right)); top: max(0.8rem, env(safe-area-inset-top)); display: flex; gap: 0.5rem; }
+.evolve__keys button { display: grid; grid-auto-flow: column; align-items: center; min-width: 44px; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.82rem var(--mono); color: var(--paper); background: var(--key); cursor: pointer; }
+.evolve__keys button:hover { background: var(--key-lit); }
+.evolve :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; } .evolve:focus-visible { outline: none; }
+.evolve__keys kbd { margin-left: 0.4rem; font: inherit; opacity: 0.8; }
+.evolve__keys svg { width: 20px; height: 20px; }
+.evolve.is-calm { animation: evolve-in 0.3s; transition: opacity 0.3s; } .evolve.is-calm.is-over { opacity: 0; }
+@keyframes evolve-in { from { opacity: 0; } }
+@keyframes evolve-more { to { translate: 0 3px; } }
+@media (prefers-reduced-motion: reduce) { .evolve__more { animation: none; } }

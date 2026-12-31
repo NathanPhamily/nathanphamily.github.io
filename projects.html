@@ -22,7 +22,8 @@
     // by the same rule as timeOfDay in js/sky.js: night once the sun is 6° down there, then the
     // sunrise and sunset kept this visit, or the sun's height alone (low and rising is morning)
     try {
-      const tx = sessionStorage.getItem("town") === "tx"; if (tx) document.documentElement.dataset.town = "tx";
+      const ut = new URLSearchParams(location.search).has("ut"), tx = ut || sessionStorage.getItem("town") === "tx";
+      if (tx) { document.documentElement.dataset.town = "tx"; if (ut || sessionStorage.getItem("prank")) document.documentElement.dataset.prank = ""; }
       const ask = new URLSearchParams(location.search), saved = ask.get("theme") || localStorage.getItem("theme");
       const picked = saved === "light" || saved === "dark", now = Date.now(), H = 36e5, root = document.documentElement;
       let time = { dawn: "morning", morning: "morning", day: "day", dusk: "evening", evening: "evening", night: "night" }[ask.get("time")];
@@ -78,11 +79,14 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
+  <link rel="stylesheet" href="css/colors.css?v=1253">
   <link rel="stylesheet" href="css/style.css?v=1253">
   <link rel="stylesheet" href="css/dive.css?v=1253">
   <link rel="stylesheet" href="css/details.css?v=1253">
   <link rel="stylesheet" href="css/pokedex.css?v=1253">
   <link rel="stylesheet" href="css/austin.css?v=1253">
+  <link rel="stylesheet" href="css/evolve.css?v=1253">
+  <script src="js/dye.js?v=1253"></script>
   <script src="js/scene.js?v=1253"></script>
   <script src="js/scenes.js?v=1253"></script>
   <script src="js/ways.js?v=1253"></script>

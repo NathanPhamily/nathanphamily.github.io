@@ -48,7 +48,7 @@ export function bindHints(tip,details){
  const art=document.createElement('canvas');
  art.width=96;art.height=80;art.setAttribute('aria-hidden','true');
  tip.prepend(art);
- const ctx=art.getContext('2d');
+ const ctx=window.dye(art.getContext('2d'),'gold');
  let active=null,raf,delay,timer,film,original,owner;
  const canPopover=typeof tip.showPopover==='function';
  let keyboard=false;

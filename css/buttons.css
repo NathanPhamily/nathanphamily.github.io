@@ -6,13 +6,13 @@
 
 /* ---------- The plates: Next, Flip it over, Open email draft. Gold is the main one ---------- */
 .key {
-  --face: #14405a; --lit: #4d83a9; --low: #06192a; --edge: 4px;
+  --face: var(--navy-22); --lit: var(--sky-48); --low: var(--navy-9); --edge: 4px;
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; box-sizing: border-box; min-height: 46px; padding: 0 1.1rem 2px;
-  font: 700 0.95rem/1 var(--mono); white-space: nowrap; text-decoration: none; color: #fff8e7; cursor: pointer;
+  font: 700 0.95rem/1 var(--mono); white-space: nowrap; text-decoration: none; color: var(--paper-95); cursor: pointer;
   background: var(--face); border: 0; border-radius: 5px; corner-shape: notch;
   box-shadow: inset 0 2px 0 var(--lit), inset 0 calc(0px - var(--edge)) 0 var(--low);
 }
-.key--gold { --face: #f9d26d; --lit: #fff3c9; --low: #c08d2c; color: #0a2c41; }
+.key--gold { --face: var(--maize-70-fill); --lit: var(--paper-89); --low: var(--maize-46-line); color: var(--navy-15-on); }
 .key[hidden] { display: none; }
 
 /* (a glint of characters going by: they're all there, and only a slanted band of them shows) */
@@ -29,8 +29,8 @@
   corner-shape: notch;
 }
 .menuKey, .delivery { border-radius: 5px; box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent); }
-.delivery { box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent), 0 5px 22px #00151e40; }
-.entry__go :is(button, .play) { border-radius: 5px; box-shadow: inset 0 2px 0 #fff1c9, inset 0 -4px 0 #d9a544; }
+.delivery { box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent), 0 5px 22px var(--navy-6-25a); }
+.entry__go :is(button, .play) { border-radius: 5px; box-shadow: inset 0 2px 0 var(--paper-89b), inset 0 -4px 0 var(--maize-56-line); }
 .card__foot button, .board__layers button { border-radius: 4px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 13%, transparent); }
 .board__layers button[aria-pressed="true"] { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 20%, transparent); }
 .daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
@@ -57,16 +57,16 @@
 :is(.workline, .lost) a, .vcf, .echo button, .sensor-vote button { text-decoration-thickness: 1px; }
 
 @media (hover: hover) {
-  .key:hover { --face: #1d587a; }
-  .key--gold:hover { --face: #ffe08c; }
+  .key:hover { --face: var(--navy-30); }
+  .key--gold:hover { --face: var(--maize-77-fill); }
   .nav #links :is(a, .cue-toggle):hover::before, .dexlist__tab:hover::before { opacity: 1; translate: 0 0; }
   .hero__dive:hover { background-size: 100% 1.5px; }
   :is(.workline, .lost) a:hover, .vcf:hover, .echo button:hover, .sensor-vote button:hover { text-decoration-thickness: 2px; }
-  .daydoor:hover { background: #14405a; }
-  .card__foot button:hover, .board__layers button:hover { border-color: var(--text); background: color-mix(in srgb, var(--ink-water) 18%, transparent); }
+  .daydoor:hover { background: var(--navy-22); }
+  .card__foot button:hover, .board__layers button:hover { border-color: var(--text); background: var(--tide-18-fill); }
 }
-.daydoor:focus-visible { background: #14405a; }
-.to-water { isolation: isolate; --lit: #7fd9d3; }
+.daydoor:focus-visible { background: var(--navy-22); }
+.to-water { isolation: isolate; --lit: var(--water-lit); }
 .icon-btn { border-radius: 6px; }
 .icon-btn:is(:hover, :focus-visible) { border-radius: 6px; }
 
@@ -81,7 +81,7 @@
   :is(#links a, #links button, .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .hero__dive, .plate__resume):active { translate: 0 2px; scale: 1; transition-duration: 40ms; }
   .key:active { --edge: 1px; }
   .menuKey:active, .card__foot button:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
-  .entry__go :is(button, .play):active { box-shadow: inset 0 2px 0 #d9a544; }
+  .entry__go :is(button, .play):active { box-shadow: inset 0 2px 0 var(--maize-56-line); }
 
   .key span { transition: translate 160ms var(--press); }
   .to-water:focus-visible::after { animation: glint 620ms linear both; }
@@ -114,7 +114,7 @@
 @media (max-width: 520px) { .nav:not(:has(.menuKey)) .nav__pages { grid-column: 1 / -1; justify-self: start; gap: 1.25rem; } }
 /* (a link that's a button keeps its own ink, not the link blue) */
 a.key:hover { color: var(--cream); }
-a.key--gold:hover { color: #0a2c41; }
+a.key--gold:hover { color: var(--navy-15-on); }
 
 /* The tab that folds a box away, on its corner (js/fold.js) */
 .fold {

@@ -2,62 +2,71 @@
 // Each is asked for the cell dx across from its middle and r down from its top, and answers with a
 // colour (null where it isn't). js/route.js stands the UT Tower on the pond's ridge, and
 // js/evolve-town.js turns one into the other. Pure: no DOM
-import { mix } from "./flora.js?v=1253";
+import { mix, hs } from "./flora.js?v=1253";
 
-const STONE = [[176, 158, 132], [214, 199, 170], [236, 224, 198], [250, 242, 222]]; // (shade to lit: Texas limestone)
-const GLASS = [74, 72, 84], GOLD = [222, 172, 74], FACE = [248, 240, 218], HAND = [40, 36, 40], TILE = [178, 92, 62];
+const STONE = [[164, 153, 136], [203, 194, 176], [231, 223, 205], [249, 244, 230]]; // (shade to lit: Texas limestone)
+const GLASS = [72, 84, 104], GOLD = [226, 176, 72], BRASS = [196, 158, 92], FACE = [244, 243, 236], HAND = [40, 36, 40], TILE = [166, 84, 58], BRICK = [196, 128, 92];
 export const ORANGE = [191, 87, 0]; // (burnt orange, #bf5700)
-const BLAZE = [255, 150, 54], LAMP = [255, 236, 178];
+const LAMP = [255, 236, 178];
+// (all lit up: the shaded edge, the stone, the lit edge, what's dark in it, the light in its windows)
+const LIT = [[150, 64, 4], [206, 94, 6], [222, 106, 14], [250, 146, 52]], DIM = [104, 44, 8], WHITE = [255, 247, 222];
 
 // The hands for a time of day, as directions
 export const handsAt = ([hour, minute]) => [(hour + minute / 60) / 12, minute / 60].map((t) => [Math.sin(t * 2 * Math.PI), -Math.cos(t * 2 * Math.PI)]);
 const onHand = (hands, x, y, long) => hands.some(([sx, sy], i) => { const along = x * sx + y * sy, across = x * sy - y * sx; return along >= -0.3 && along <= long * (i ? 1 : 0.66) && Math.abs(across) < 0.62; });
+// (one cell thick, for the smaller clock)
+const thin = (hands, x, y, long) => hands.some(([sx, sy], i) => { for (let s = 0; s <= long * (i ? 1 : 0.6); s += 0.5) if (Math.round(sx * s) === x && Math.round(sy * s) === y) return true; return false; });
 
-// Main Building, measured off photographs with its shaft 16 cells wide. From the top: a flat cap, the belfry
-// where the carillon hangs behind four columns, the clocks, the observation deck, then a plain limestone
-// shaft with three columns of windows up its middle, and the wide old building with its low tiled roof.
-// `tall` is how many cells there are in all; the shaft takes up the slack.
+// Main Building, measured off the university's own photographs with its shaft 21 cells wide (or 17, where there's
+// less room). From the top: a small flat attic, the open belfry behind its four columns, a plain block, the
+// stage the clocks stand on, the observation deck, then the limestone shaft with its three columns of windows and
+// the gold panels between them, and the wide old building with its low tiled roof. The shaft takes up any slack.
 // glow: how far its orange lights have climbed, from 0 (off) to 1. All orange with the class year in the
 // windows is how the university lit it for the Class of 2028, in August 2024
-export const UT = { cap: 2, cornice: 4, bells: 6, plinth: 13, clock: 19, deck: 24, shaft: 27, foot: 16, half: 8, wide: 27 };
+export const UT = { wide: 27 };
+const BIG = { half: 10, attic: 3, bells: 4, block: 12, stage: 17, deck: 22, shaft: 26, foot: 18, top: 4, neck: 5, wing: 8, clock: 4.4, col: 4, pane: 3 };
+const LITTLE = { half: 8, attic: 2, bells: 3, block: 9, stage: 13, deck: 17, shaft: 20, foot: 7, top: 3, neck: 4, wing: 6, clock: 3.5, col: 3, pane: 2.6 };
 const YEAR = ["111", "001", "111", "100", "111", "000", "111", "101", "111", "101", "111"];
 export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night = 0 } = {}) {
   if (r < 0 || r >= tall) return null;
-  // (an even number of cells across, so its middle falls between two)
-  const X = dx + 0.5, a = Math.abs(X), left = X < 0, foot = tall - Math.min(UT.foot, Math.max(6, tall - UT.shaft - 24));
-  const lights = glow > 0 && r > tall * (1 - glow) - 1;
-  let tone = left ? 1 : 2, c = null, lamp = false, year = false;
-  const edge = (w) => { if (a > w - 1) tone = left ? 0 : 3; };
-  if (r < UT.cap) { if (X !== 0.5 || r < 0) return null; c = [150, 150, 158]; }
-  else if (r < UT.cornice) { if (a > 4) return null; tone = r === UT.cap ? 3 : tone; edge(4); }
-  else if (r < UT.bells) { if (a > 5) return null; tone = r === UT.cornice ? 3 : 0; }
-  else if (r < UT.plinth) {
-    if (a > 5) return null;
-    if (a > 4) tone = 0; else if (a < 1 || a === 2.5) { c = GLASS; lamp = true; } else tone = left ? 1 : 3;
-  } else if (r < UT.deck) {
-    const y = r - 19, d = Math.hypot(X, y), stage = r >= UT.clock + 1;
-    if (a > (stage ? 7 : 5) && !(a === 6.5 && r > UT.clock - 2)) return null;
-    if (d < 4.3) { c = d > 3.3 ? GOLD : onHand(hands, X, y, 3) ? HAND : FACE; if (c === HAND) return { c, lamp: false }; lamp = c === FACE; }
-    else if (r === UT.plinth || r === UT.clock + 1) tone = 3; else edge(stage ? 7 : 5);
-  } else if (r < UT.shaft) {
-    if (a > 9) return null;
-    tone = r === UT.deck ? 3 : r === UT.shaft - 1 ? 0 : tone;
-  } else if (r < foot + 1 || (a < UT.half && r < foot + 5)) {
-    if (a > UT.half) return null;
-    const pitch = foot - UT.shaft >= 34 ? 3 : 2, k = r - UT.shaft - 1, row = Math.floor(k / pitch), col = X > -4 && X < -2 ? 0 : a < 1 || X === -0.5 ? 1 : X > 2 && X < 4 ? 2 : -1;
-    if (col >= 0 && k >= 0 && k % pitch < pitch - 1 && r < foot - 1) { c = GLASS; year = true; lamp = YEAR[row]?.[col] === "1"; }
-    else edge(UT.half);
+  const T = tall < 70 ? LITTLE : BIG, a = Math.abs(dx), foot = tall - T.foot, up = glow > 0 && r > tall * (1 - glow) - 1;
+  // tone: how lit the stone is. c: anything that isn't stone. lamp: lit from inside. white: a light of its own
+  let tone = 2, c = null, lamp = false, white = false;
+  const face = (w) => { if (a > w) return true; tone = dx === -w ? 0 : dx < 1 - w * 0.6 ? 1 : dx === w ? 3 : 2; };
+  const y = r - T.stage, d = Math.hypot(dx, y);
+  if (d < T.clock) {
+    // (the clock: a gold ring round a pale face, and big enough to read)
+    if (d < T.clock - 1 && thin(hands, dx, y, T.clock - 1.4)) return { c: HAND, lamp: false };
+    c = d < T.clock - 1 ? FACE : GOLD; lamp = white = d < T.clock - 1;
+    if (up) return { c: white ? [255, 243, 206] : [255, 205, 88], lamp: true };
+  } else if (r < T.attic) { if (face(T.top)) return null; if (!r) tone = 3; }
+  else if (r < T.bells) { if (a > T.neck + 1) return null; tone = 3; }
+  else if (r < T.block) {
+    if (face(T.neck)) return null;
+    const open = T === BIG ? a < 2 || a === 3 || a === 4 : a < 2 || a === 3;
+    if (r === T.bells) tone = 0; else if (r === T.block - 1) tone = 3; else if (open) { c = GLASS; lamp = true; }
+  } else if (r < T.stage) { if (r === T.stage - 1 && a === T.wing) tone = dx < 0 ? 1 : 3; else if (face(T.neck)) return null; }
+  else if (r < T.deck) { if (face(T.wing)) return null; if (r === T.stage) tone = 3; }
+  else if (r < T.shaft) {
+    if (face(T.half)) return null;
+    if (r === T.deck) tone = 3; else if (r === T.shaft - 1) tone = 0; else if (r === T.shaft - 2 && (!a || a === T.col + 2)) tone = 0;
+  } else if (r < foot) {
+    if (face(T.half)) return null;
+    const k = r - T.shaft - 2, row = Math.floor(k / T.pane), n = Math.round((dx + T.col) / T.col), off = Math.abs(dx - (n - 1) * T.col), on = k >= 0 && n >= 0 && n < 3 && row < YEAR.length;
+    if (up && on && off < 2 && YEAR[row][n] === "1") return { c: WHITE, lamp: true };
+    if (!off && a <= T.col && k >= 0 && r < foot - 2) { if (k % 3 < 2) { c = GLASS; lamp = !up && hs(row, n + 3) > 0.55; } else c = BRASS; }
   } else {
-    // (the hipped roof, its eaves, the loggia, then the tall windows)
-    const d = r - foot; if (a > Math.min(UT.wide, 14 + d * 4)) return null;
-    if (d < 4) c = mix(TILE, [0, 0, 0], left ? 0.12 : d === 1 ? -0 : 0.04);
-    else if (d === 4) tone = 3; else if (d === 5) tone = 0;
-    else if (a % 4 === 1.5 && d % 6 < 4) { c = GLASS; lamp = !year && (Math.floor(a) + r) % 3 === 0; }
+    // (the hipped roof, its eaves, the frieze of terracotta, then the tall windows)
+    const n = r - foot, reach = Math.min(UT.wide, T.half + 5 + n * 4); if (a > reach) return null;
+    if (n < 4) c = mix(TILE, n ? [255, 214, 170] : [0, 0, 0], n === 1 ? 0.1 : dx > 0 ? 0.04 : 0.1 * !n);
+    else if (n === 4) tone = 3; else if (n === 5) tone = 0;
+    else if (n < 8) { if (a % 6 > 1 && a % 6 < 5) c = BRICK; else tone = 2; }
+    else if (a % 6 > 1 && a % 6 < 5 && n < 16) { c = GLASS; lamp = hs(Math.floor(a / 6), dx < 0 ? 5 : 9) > 0.4; }
   }
   const stone = !c; c = c || STONE[tone];
+  if (up) return { c: stone ? LIT[tone] : lamp ? mix(LAMP, LIT[3], 0.55) : c === GLASS ? DIM : c === BRASS ? LIT[0] : mix(c, ORANGE, 0.62), lamp: true };
   if (night) c = mix(c, [30, 32, 62], (stone ? 0.62 : 0.7) * night);
-  if (lights) return { c: lamp ? LAMP : year ? [96, 40, 12] : stone ? mix(mix(BLAZE, ORANGE, 0.72 - tone * 0.2), STONE[tone], 0.08) : mix(c, ORANGE, 0.5), lamp: true };
-  return { c: lamp && night && !year ? mix(c, LAMP, 0.9 * night) : c, lamp: lamp && night > 0.5 && !year };
+  return { c: lamp && night ? mix(c, LAMP, 0.9 * night) : c, lamp: lamp && night > 0.5 };
 }
 
 // Burton Tower, as js/route.js has it: a peaked roof, open belfry, the clock, and tall slits below

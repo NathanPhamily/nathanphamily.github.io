@@ -1,8 +1,8 @@
 /* The pond tour (js/ride.js): a strip along the bottom, as in the cave's opening, with WOOPER walking the trail in it */
 .ride {
-  --ink: #ffd45e; position: fixed; z-index: 70; inset: auto 0 0; box-sizing: border-box; min-height: calc(6.9rem + env(safe-area-inset-bottom));
+  --ink: var(--maize-68); position: fixed; z-index: 70; inset: auto 0 0; box-sizing: border-box; min-height: calc(6.9rem + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: minmax(0, 29rem) minmax(10rem, 1fr) auto; align-items: center; column-gap: clamp(1.4rem, 3vw, 3rem);
-  padding: 0.8rem max(1.6rem, (100vw - 86rem) / 2) calc(0.8rem + env(safe-area-inset-bottom)); color: #fff6e6; background: #050a18;
+  padding: 0.8rem max(1.6rem, (100vw - 86rem) / 2) calc(0.8rem + env(safe-area-inset-bottom)); color: var(--paper-95c); background: var(--navy-6);
 }
 .ride p { margin: 0; max-width: none; text-shadow: none; }
 .ride__words { align-self: start; }
@@ -10,22 +10,22 @@
 .ride__line { min-height: 2.9em; margin-top: 0.1rem !important; font: 400 1.02rem/1.45 var(--serif); text-wrap: pretty; }
 .ride__line s { text-decoration: none; visibility: hidden; }
 .ride__trail { position: relative; align-self: center; height: 66px; margin-inline: 1rem; }
-.ride__trail::before, .ride__done { content: ""; position: absolute; left: 0; right: 0; top: 43px; height: 3px; background: repeating-linear-gradient(90deg, #55708f 0 6px, transparent 6px 12px); }
-.ride__done { background: repeating-linear-gradient(90deg, #ffd45e 0 6px, transparent 6px 12px); clip-path: inset(0 calc(100% - var(--far, 0) * 100%) 0 0); }
+.ride__trail::before, .ride__done { content: ""; position: absolute; left: 0; right: 0; top: 43px; height: 3px; background: repeating-linear-gradient(90deg, var(--navy-45) 0 6px, transparent 6px 12px); }
+.ride__done { background: repeating-linear-gradient(90deg, var(--maize-68-fill) 0 6px, transparent 6px 12px); clip-path: inset(0 calc(100% - var(--far, 0) * 100%) 0 0); }
 .ride__trail canvas { position: absolute; left: 0; top: 2px; will-change: transform; }
 .ride__trail ol { list-style: none; margin: 0; padding: 0; }
-.ride__trail li { position: absolute; left: var(--at); top: 52px; translate: -50% 0; color: #55708f; transition: color 0.2s; }
+.ride__trail li { position: absolute; left: var(--at); top: 52px; translate: -50% 0; color: var(--navy-45); transition: color 0.2s; }
 .ride__trail li.is-on { color: var(--ink); }
-.ride__trail svg { display: block; width: 21px; height: 12px; fill: currentColor; shape-rendering: crispEdges; } .ride__trail .o { fill: #050a18; }
+.ride__trail svg { display: block; width: 21px; height: 12px; fill: currentColor; shape-rendering: crispEdges; } .ride__trail .o { fill: var(--navy-6); }
 .ride__trail li:nth-child(2) .o { fill: currentColor; opacity: 0.55; }
 .ride__keys { display: flex; align-items: center; gap: 0.35rem; }
-.ride__keys button { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono); color: #cfe6f2; background: #1b3150; cursor: pointer; overflow: clip; isolation: isolate; transition: translate 0.1s; }
+.ride__keys button { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono); color: var(--sky-88); background: var(--navy-21); cursor: pointer; overflow: clip; isolation: isolate; transition: translate 0.1s; }
 .ride__keys button[hidden] { display: none; }
 .ride__keys .ride__end { padding: 0 0.9rem; margin-left: 0.35rem; }
 .ride__keys svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges; }
-.ride__keys button:hover { color: #fff; background: #2a5a8c; } .ride__keys button:active { translate: 0 2px; }
-.ride__keys button:disabled { color: #6d86a0; background: #12243b; cursor: default; }
-.ride__keys :focus-visible { outline: 2px solid #ffd45e; outline-offset: 2px; box-shadow: none; }
+.ride__keys button:hover { color: var(--white-100); background: var(--navy-36); } .ride__keys button:active { translate: 0 2px; }
+.ride__keys button:disabled { color: var(--sky-53); background: var(--navy-15e); cursor: default; }
+.ride__keys :focus-visible { outline: 2px solid var(--maize-68-ring); outline-offset: 2px; box-shadow: none; }
 .ride__bye { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .ride__bye .key { font-size: 0.95rem; }
 .ride.is-over .ride__keys { display: none; } .ride.is-over .ride__name { white-space: nowrap; }

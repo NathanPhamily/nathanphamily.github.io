@@ -58,7 +58,7 @@ function make() {
   });
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.uniform1i(u("art"), 0); gl.uniform1i(u("set"), 1); gl.uniform1f(u("bold"), 1);
-  const small = document.createElement("canvas"), g = small.getContext("2d", { willReadFrequently: true });
+  const small = document.createElement("canvas"), g = window.dye(small.getContext("2d", { willReadFrequently: true }), "gold");
   const s = { canvas, g, w: 0, h: 0, fit(cell = 6, W = innerWidth, H = innerHeight) {
     const dpr = Math.min(2, devicePixelRatio || 1), key = [W, H, dpr, cell].join();
     if (s.key === key) return;

@@ -1,5 +1,5 @@
 /* The fusion cave (js/cave.js): the view, a sign, and one row at the foot with everything you can do */
-.cave { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0d112a; color: #eefaff; font-family: var(--mono); --x: 50%; --y: 50%; }
+.cave { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--navy-11b); color: var(--sky-97); font-family: var(--mono); --x: 50%; --y: 50%; }
 .cave::backdrop { background: transparent; }
 :where(.cave button, .cave a) { font: inherit; }
 .cave__back, .cave__stage { position: absolute; inset: 0; overflow: clip; transform-origin: 50% 58%; }
@@ -12,11 +12,11 @@
 .cave__back .cave__live { position: absolute; left: 0; top: 0; }
 /* Things in the room that do something: nothing over them but a name, when pointed at */
 .cave__spots { position: absolute; inset: 0; pointer-events: none; }
-.cave__spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: #eefaff; pointer-events: auto; cursor: pointer; touch-action: none; }
-.cave__spot::after { content: attr(aria-label); position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0.25rem 0.55rem; font-size: 0.76rem; font-weight: 700; white-space: nowrap; background: #0b1b2fee; border-radius: 5px; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.cave__spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--sky-97); pointer-events: auto; cursor: pointer; touch-action: none; }
+.cave__spot::after { content: attr(aria-label); position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0.25rem 0.55rem; font-size: 0.76rem; font-weight: 700; white-space: nowrap; background: var(--navy-11-93a); border-radius: 5px; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 .cave__spot:focus-visible::after { opacity: 1; }
 @media (hover: hover) { .cave__spot:hover::after { opacity: 1; transition: opacity 0.15s 0.12s; } .is-feeding .cave__spot:hover::after { opacity: 0; } }
-.cave__stage .vale__visitors button:focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
+.cave__stage .vale__visitors button:focus-visible { outline: 3px solid var(--maize-68-ring); outline-offset: 2px; }
 .cave.is-in { animation: cave-open 0.62s cubic-bezier(0.3, 0, 0.2, 1) both; }
 .cave.is-in :is(.cave__back, .cave__stage) { animation: cave-fly 0.95s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .cave.is-in :is(.cave__top, .cave__dock) { animation: cave-ui 0.3s 0.6s both; }
@@ -26,52 +26,52 @@
 @keyframes cave-ui { from { opacity: 0; } to { opacity: 1; } }
 
 /* One strip along the top: the way out, what's going on, and the map */
-.cave__top { position: absolute; inset: 0 0 auto; box-sizing: border-box; min-height: calc(4.3rem + env(safe-area-inset-top)); padding: calc(0.3rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.3rem max(1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 0.6rem 1.2rem; background: #0b1b2f; pointer-events: none; transition: background 0.3s; }
+.cave__top { position: absolute; inset: 0 0 auto; box-sizing: border-box; min-height: calc(4.3rem + env(safe-area-inset-top)); padding: calc(0.3rem + env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.3rem max(1rem, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 0.6rem 1.2rem; background: var(--navy-11); pointer-events: none; transition: background 0.3s; }
 .cave__top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 15px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 3' width='400' height='15' shape-rendering='crispEdges'%3E%3Cpath fill='%230b1b2f' d='M2 0h1v1h-1zM3 0h1v2h-1zM4 0h1v2h-1zM5 0h1v2h-1zM6 0h1v2h-1zM7 0h1v1h-1zM9 0h1v1h-1zM10 0h1v2h-1zM11 0h1v2h-1zM12 0h1v2h-1zM13 0h1v2h-1zM14 0h1v2h-1zM15 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM27 0h1v1h-1zM28 0h1v2h-1zM29 0h1v2h-1zM30 0h1v2h-1zM31 0h1v2h-1zM32 0h1v2h-1zM33 0h1v1h-1zM42 0h1v1h-1zM43 0h1v2h-1zM44 0h1v2h-1zM45 0h1v1h-1zM47 0h1v1h-1zM48 0h1v2h-1zM49 0h1v3h-1zM50 0h1v2h-1zM51 0h1v1h-1zM57 0h1v1h-1zM58 0h1v2h-1zM59 0h1v3h-1zM60 0h1v2h-1zM61 0h1v1h-1zM65 0h1v1h-1zM66 0h1v2h-1zM67 0h1v2h-1zM68 0h1v1h-1z'/%3E%3C/svg%3E") repeat-x; transition: opacity 0.3s; }
 .cave.is-meeting .cave__top { background: none; transition: none; } .cave.is-meeting .cave__top::after { opacity: 0; transition: none; } .cave__top .cave__out { justify-self: start; }
 .cave__tools { display: flex; align-items: center; justify-content: flex-end; gap: 0.9rem; }
 .cave__sign { text-align: center; }
-.cave h2 { margin: 0; font: 400 1.4rem/1.1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; color: #fff; }
-.cave__sign p { margin: 0; font-size: 0.82rem; line-height: 1.3; color: #cfeef0; text-wrap: pretty; }
+.cave h2 { margin: 0; font: 400 1.4rem/1.1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; color: var(--white-100); }
+.cave__sign p { margin: 0; font-size: 0.82rem; line-height: 1.3; color: var(--glow-88); text-wrap: pretty; }
 /* A small picture of the whole room: the frame on it is what you're looking at */
-.cave__map { position: relative; flex: none; height: 44px; width: calc(44px * var(--wide, 4)); pointer-events: auto; overflow: clip; outline: 2px solid #2a4a6e; background: #0b1b2f; }
+.cave__map { position: relative; flex: none; height: 44px; width: calc(44px * var(--wide, 4)); pointer-events: auto; overflow: clip; outline: 2px solid var(--navy-30b); background: var(--navy-11); }
 .cave__map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; }
 .cave__map span canvas { position: absolute; top: 50%; translate: -50% -50%; image-rendering: pixelated; }
 .cave__map input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; cursor: ew-resize; }
-.cave__map input::-webkit-slider-thumb { appearance: none; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid #ffd45e; border-radius: 0; background: #74cef42e; }
-.cave__map input::-moz-range-thumb { box-sizing: border-box; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid #ffd45e; border-radius: 0; background: #ffffff1f; }
-.cave__map:focus-within:has(:focus-visible) { outline-color: #ffd45e; } .cave .cave__map input:focus { outline: none; }
+.cave__map input::-webkit-slider-thumb { appearance: none; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid var(--maize-68-line); border-radius: 0; background: var(--sky-71-18a); }
+.cave__map input::-moz-range-thumb { box-sizing: border-box; width: calc(44px * var(--wide, 4) * var(--share, 0.4)); height: 44px; border: 3px solid var(--maize-68-line); border-radius: 0; background: #ffffff1f; }
+.cave__map:focus-within:has(:focus-visible) { outline-color: var(--maize-68-ring); } .cave .cave__map input:focus { outline: none; }
 
 /* An arrow on each edge, with who's along there. The name slides out beside it */
-.cave__side { --in: max(0.8rem, env(safe-area-inset-left)); position: absolute; top: calc(47dvh - 0.7rem); translate: 0 -50%; display: grid; place-items: center; align-content: center; gap: 0.4rem; width: 58px; height: 100px; padding: 0; border: 0; color: #fff; background: #0b1b2f; cursor: pointer; pointer-events: auto; corner-shape: notch; transition: background 0.12s; }
+.cave__side { --in: max(0.8rem, env(safe-area-inset-left)); position: absolute; top: calc(47dvh - 0.7rem); translate: 0 -50%; display: grid; place-items: center; align-content: center; gap: 0.4rem; width: 58px; height: 100px; padding: 0; border: 0; color: var(--white-100); background: var(--navy-11); cursor: pointer; pointer-events: auto; corner-shape: notch; transition: background 0.12s; }
 .cave__side[hidden] { display: none; }
 .cave__side[data-side="left"] { left: calc(-1 * var(--in)); border-radius: 0 10px 10px 0; } .cave__side[data-side="right"] { --in: max(0.8rem, env(safe-area-inset-right)); right: calc(-1 * var(--in)); border-radius: 10px 0 0 10px; }
 .cave__side canvas { max-width: 50px; height: 38px; object-fit: contain; image-rendering: pixelated; }
-.cave__side svg { width: 21px; height: 27px; shape-rendering: crispEdges; fill: #ffd45e; animation: cave-nudge 2.6s steps(1) infinite; }
+.cave__side svg { width: 21px; height: 27px; shape-rendering: crispEdges; fill: var(--maize-68); animation: cave-nudge 2.6s steps(1) infinite; }
 .cave__side[data-side="left"] svg { scale: -1 1; animation-name: cave-nudge-left; }
 @keyframes cave-nudge { 0%, 24%, 100% { translate: 0; } 8% { translate: 3px 0; } 14% { translate: 6px 0; } 19% { translate: 3px 0; } }
 @keyframes cave-nudge-left { 0%, 24%, 100% { translate: 0; } 8% { translate: -3px 0; } 14% { translate: -6px 0; } 19% { translate: -3px 0; } }
-.cave__side span { position: absolute; top: 50%; padding: 0.55rem 0.8rem; font-size: 0.86rem; font-weight: 700; white-space: nowrap; color: #0b1b2f; background: #ffd45e; pointer-events: none; opacity: 0; visibility: hidden; translate: -0.6rem -50%; transition: opacity 0.12s, translate 0.12s, visibility 0.12s; }
+.cave__side span { position: absolute; top: 50%; padding: 0.55rem 0.8rem; font-size: 0.86rem; font-weight: 700; white-space: nowrap; color: var(--navy-11-on); background: var(--maize-68-fill); pointer-events: none; opacity: 0; visibility: hidden; translate: -0.6rem -50%; transition: opacity 0.12s, translate 0.12s, visibility 0.12s; }
 .cave__side[data-side="left"] span { left: calc(100% + 6px); } .cave__side[data-side="right"] span { right: calc(100% + 6px); translate: 0.6rem -50%; }
 .cave__side:is(:hover, :focus-visible).cave__side span { opacity: 1; visibility: visible; translate: 0 -50%; transition-duration: 0.18s; }
-.cave__side:hover { background: #1f4a75; } .cave__side:active { background: #2a5a8c; }
+.cave__side:hover { background: var(--navy-29); } .cave__side:active { background: var(--navy-36); }
 @media (max-width: 640px) { .cave__side { width: 46px; height: 84px; } .cave__side canvas { max-width: 40px; height: 32px; } }
 .cave.is-meeting .cave__side, .cave:has(.cave__game) .cave__side { visibility: hidden; }
 
 /* Meeting the six, on the way in (js/cave-meet.js) */
-.cave__again { flex: none; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 6px; corner-shape: notch; font-size: 0.82rem; font-weight: 700; color: #cfeef0; background: #1b3a5c; cursor: pointer; pointer-events: auto; display: flex; align-items: center; gap: 0.55rem; white-space: nowrap; box-shadow: inset 0 2px 0 #44658c, inset 0 -3px 0 #0e1d33; transition: color 0.12s, background 0.12s; } .cave__again svg { flex: none; width: 10.5px; height: 13.5px; fill: #ffd45e; shape-rendering: crispEdges; }
-.cave__again:hover { color: #fff; background: #2a5a8c; } .cave__again:active { translate: 0 3px; }
+.cave__again { flex: none; min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 6px; corner-shape: notch; font-size: 0.82rem; font-weight: 700; color: var(--glow-88); background: var(--navy-23); cursor: pointer; pointer-events: auto; display: flex; align-items: center; gap: 0.55rem; white-space: nowrap; box-shadow: inset 0 2px 0 var(--navy-41), inset 0 -3px 0 var(--navy-13b); transition: color 0.12s, background 0.12s; } .cave__again svg { flex: none; width: 10.5px; height: 13.5px; fill: var(--maize-68); shape-rendering: crispEdges; }
+.cave__again:hover { color: var(--white-100); background: var(--navy-36); } .cave__again:active { translate: 0 3px; }
 .cave :is(.cave__sign, .cave__again, .cave__dock) { transition: opacity 0.3s, visibility 0.3s, color 0.12s, background 0.12s; }
 .cave.is-meeting .cave__sign { opacity: 0; } .cave.is-meeting :is(.cave__again, .cave__dock) { animation: none; opacity: 0; visibility: hidden; transition-duration: 0.12s; }
 .cave__meet { position: absolute; inset: 0; cursor: pointer; touch-action: none; }
-.cave__meet { overflow: clip; --ink: #8fe8ff; }
+.cave__meet { overflow: clip; --ink: var(--glow-78); }
 .cave.is-meeting .cave__map { visibility: hidden; }
 .cave__dark { position: absolute; image-rendering: pixelated; will-change: transform, opacity; transition: opacity 0.1s; }
 .cave__orb { position: absolute; left: -31px; top: -31px; width: 63px; height: 63px; shape-rendering: crispEdges; color: var(--ink); visibility: hidden; will-change: transform; }
 .cave__spark { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; scale: var(--s); background: var(--ink); visibility: hidden; will-change: transform; }
-.cave__spark:nth-child(3n) { background: #fff; }
-.cave__bar { position: absolute; inset: 0 0 auto; height: calc(4.3rem + env(safe-area-inset-top)); background: #050a18; animation: cave-shut 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
-.cave__title { --off: 100%; position: absolute; inset: auto 0 0; box-sizing: border-box; height: calc(11.2rem + env(safe-area-inset-bottom)); padding: 1.3rem 1.4rem 0; text-align: center; color: #d9f1f3; background: #050a18; animation: cave-shut 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.cave__spark:nth-child(3n) { background: var(--white-100); }
+.cave__bar { position: absolute; inset: 0 0 auto; height: calc(4.3rem + env(safe-area-inset-top)); background: var(--navy-6); animation: cave-shut 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.cave__title { --off: 100%; position: absolute; inset: auto 0 0; box-sizing: border-box; height: calc(11.2rem + env(safe-area-inset-bottom)); padding: 1.3rem 1.4rem 0; text-align: center; color: var(--glow-90); background: var(--navy-6); animation: cave-shut 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 @keyframes cave-shut { from { translate: 0 var(--off, -100%); } }
 .cave__title small { display: block; height: 1.4rem; font-size: 1rem; font-weight: 700; line-height: 1.4rem; letter-spacing: 0.04em; }
 .cave__title p { display: grid; grid-auto-flow: column; place-content: center; align-items: center; height: 1.15em; margin: 0; font: 400 clamp(3rem, 9vw, 5.2rem)/1.15 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; }
@@ -85,42 +85,42 @@
 .cave__meet ol { position: absolute; top: calc(0.9rem + env(safe-area-inset-top)); right: calc(6.4rem + env(safe-area-inset-right)); display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .cave__meet li { display: grid; place-items: center; width: 40px; height: 40px; } .cave__meet li canvas { max-width: 40px; max-height: 34px; object-fit: contain; image-rendering: pixelated; filter: brightness(0) invert(0.24); transition: filter 0.2s; }
 .cave__meet li.on canvas { filter: none; }
-.cave__meet button { position: absolute; top: calc(0.75rem + env(safe-area-inset-top)); right: calc(1rem + env(safe-area-inset-right)); min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font-size: 0.9rem; font-weight: 700; color: #cfe6f2; background: #1b3150; cursor: pointer; }
-.cave__meet button:hover { color: #fff; background: #2a5a8c; }
+.cave__meet button { position: absolute; top: calc(0.75rem + env(safe-area-inset-top)); right: calc(1rem + env(safe-area-inset-right)); min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font-size: 0.9rem; font-weight: 700; color: var(--sky-88); background: var(--navy-21); cursor: pointer; }
+.cave__meet button:hover { color: var(--white-100); background: var(--navy-36); }
 .cave__meet.is-out { pointer-events: none; } .cave__meet.is-out .cave__title { translate: 0 100%; } .cave__meet.is-out .cave__bar { translate: 0 -100%; } .cave__meet :is(.cave__title, .cave__bar) { transition: translate 0.26s cubic-bezier(0.7, 0, 0.84, 0); } .cave__meet.is-out :is(.cave__orb, .cave__spark, ol, button) { display: none; }
 @media (max-width: 640px) { .cave__title { height: calc(14rem + env(safe-area-inset-bottom)); padding-top: 1rem; } .cave__meet ol { inset: auto 0 calc(0.6rem + env(safe-area-inset-bottom)); justify-content: center; gap: 0.3rem; } }
 @media (max-height: 500px) { .cave__title { height: 7.6rem; padding-top: 0.5rem; } .cave__title p, .cave__title p:has(i, span) { height: 3.2rem; font-size: 2.7rem; } }
 
 /* A machine from the arcade, to play */
-.cave__game { position: absolute; left: max(0.8rem, calc(50% - 27rem)); bottom: max(0.8rem, env(safe-area-inset-bottom)); width: min(31rem, 100vw - 1.6rem, (100dvh - 11.5rem) * 1.6); box-sizing: border-box; padding: 0.7rem; background: #0b1b2f; border-radius: 10px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink, #f59ac4); animation: cave-game 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.cave__game { position: absolute; left: max(0.8rem, calc(50% - 27rem)); bottom: max(0.8rem, env(safe-area-inset-bottom)); width: min(31rem, 100vw - 1.6rem, (100dvh - 11.5rem) * 1.6); box-sizing: border-box; padding: 0.7rem; background: var(--navy-11); border-radius: 10px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink, var(--game-lit)); animation: cave-game 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes cave-game { from { opacity: 0; scale: 0.94; } }
-.cave__game[data-game="1"] { --ink: #7fb0ff; }
+.cave__game[data-game="1"] { --ink: var(--game-lit-2); }
 .cave:has(.cave__game) .cave__dock { visibility: hidden; } .cave:has(.cave__game) .cave__spot::after { display: none; }
-.cave__game header { display: flex; align-items: center; gap: 0.8rem; padding: 0 3rem 0.4rem 0.3rem; } .cave__game h3 { flex: 1; margin: 0; font: 400 1.25rem/1.2 var(--serif-display); color: #fff; }
-.cave__game p { margin: 0; } .cave__game header p { font-size: 1.15rem; font-weight: 800; color: #ffd45e; } .cave__game small { margin-left: 0.5rem; font-size: 0.76rem; font-weight: 700; color: #cfe6f2; }
+.cave__game header { display: flex; align-items: center; gap: 0.8rem; padding: 0 3rem 0.4rem 0.3rem; } .cave__game h3 { flex: 1; margin: 0; font: 400 1.25rem/1.2 var(--serif-display); color: var(--white-100); }
+.cave__game p { margin: 0; } .cave__game header p { font-size: 1.15rem; font-weight: 800; color: var(--maize-68); } .cave__game small { margin-left: 0.5rem; font-size: 0.76rem; font-weight: 700; color: var(--sky-88); }
 .cave__game .cave__x { top: 0.3rem; right: 0.3rem; translate: none; }
-.cave__screen { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: clip; background: #0c2038; cursor: pointer; touch-action: none; } .cave__screen canvas { display: block; width: 100%; image-rendering: pixelated; }
-.cave__who-plays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-top: 0.5rem; } .cave__who-plays button { min-height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px; corner-shape: notch; background: #1b3150; cursor: pointer; } .cave__who-plays button[aria-pressed="true"] { background: #eefaff; } .cave__who-plays canvas { image-rendering: pixelated; }
-.cave__how { padding-top: 0.45rem; font-size: 0.78rem; text-align: center; color: #cfe6f2; }
+.cave__screen { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: clip; background: var(--navy-13c); cursor: pointer; touch-action: none; } .cave__screen canvas { display: block; width: 100%; image-rendering: pixelated; }
+.cave__who-plays { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-top: 0.5rem; } .cave__who-plays button { min-height: 44px; display: grid; place-items: center; border: 0; border-radius: 6px; corner-shape: notch; background: var(--navy-21); cursor: pointer; } .cave__who-plays button[aria-pressed="true"] { background: var(--sky-97); } .cave__who-plays canvas { image-rendering: pixelated; }
+.cave__how { padding-top: 0.45rem; font-size: 0.78rem; text-align: center; color: var(--sky-88); }
 
 .cave__out, .cave__pick, .cave__pull, .cave__modes button { position: relative; min-height: 44px; border: 0; border-radius: 6px; corner-shape: notch; cursor: pointer; pointer-events: auto; overflow: clip; isolation: isolate; transition: translate 0.12s; }
-.cave__out { flex: none; padding: 0 1rem; color: #eafcff; background: #0b4a72; font-weight: 700; font-size: 0.86rem; box-shadow: inset 0 2px 0 #7fdcec, inset 0 -4px 0 #06304f; }
+.cave__out { flex: none; padding: 0 1rem; color: var(--glow-96); background: var(--navy-25); font-weight: 700; font-size: 0.86rem; box-shadow: inset 0 2px 0 var(--glow-71), inset 0 -4px 0 var(--navy-17); }
 .cave :is(.cave__out, .cave__pick, .cave__pull, .cave__modes button):active { translate: 0 3px; transition-duration: 40ms; }
-.cave :is(button, a):focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
+.cave :is(button, a):focus-visible { outline: 3px solid var(--maize-68-ring); outline-offset: 2px; }
 
-.cave__dock { position: absolute; left: 50%; bottom: max(0.7rem, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 0.7rem; box-sizing: border-box; width: min(78rem, 100vw - 1.6rem); padding: 0.75rem; background: #0b1b2ff2; border-radius: 9px; corner-shape: notch; }
-.cave__modes { flex: none; display: flex; gap: 0.25rem; padding-right: 0.7rem; border-right: 2px solid #2c4a6e; }
-.cave__modes button { padding: 0 0.9rem; font-size: 0.86rem; font-weight: 700; color: #cfe6f2; background: #13263f; }
-.cave__modes button[aria-pressed="true"] { color: #fff; background: #2a5a8c; box-shadow: inset 0 -4px 0 #74cef4; }
+.cave__dock { position: absolute; left: 50%; bottom: max(0.7rem, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 0.7rem; box-sizing: border-box; width: min(78rem, 100vw - 1.6rem); padding: 0.75rem; background: var(--navy-11-95a); border-radius: 9px; corner-shape: notch; }
+.cave__modes { flex: none; display: flex; gap: 0.25rem; padding-right: 0.7rem; border-right: 2px solid var(--navy-30c); }
+.cave__modes button { padding: 0 0.9rem; font-size: 0.86rem; font-weight: 700; color: var(--sky-88); background: var(--navy-16); }
+.cave__modes button[aria-pressed="true"] { color: var(--white-100); background: var(--navy-36); box-shadow: inset 0 -4px 0 var(--sky-71b); }
 .cave__picks { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
-.cave__pick { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 0.4rem; font-size: 0.78rem; font-weight: 700; color: #eefaff; background: #1b3150; box-shadow: inset 0 2px 0 #44658c, inset 0 -3px 0 #0e1d33; }
+.cave__pick { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 0.4rem; font-size: 0.78rem; font-weight: 700; color: var(--sky-97); background: var(--navy-21); box-shadow: inset 0 2px 0 var(--navy-41), inset 0 -3px 0 var(--navy-13b); }
 .cave__pick > canvas { flex: none; image-rendering: pixelated; }
-.cave__pick[aria-pressed="true"] { color: #12203a; background: #eefaff; box-shadow: inset 0 2px 0 #fff, inset 0 -5px 0 var(--ink); }
-.cave__pull { flex: none; width: 10.4rem; padding: 0 0.6rem; font-size: 0.9rem; font-weight: 800; white-space: nowrap; color: #2b1c00; background: #ffd45e; box-shadow: inset 0 2px 0 #fff1c0, inset 0 -4px 0 #d49b2e; }
-.cave__pull[aria-disabled="true"] { background: #b9a878; box-shadow: inset 0 2px 0 #d8cba4, inset 0 -4px 0 #8a7a50; cursor: progress; }
+.cave__pick[aria-pressed="true"] { color: var(--navy-15); background: var(--sky-97); box-shadow: inset 0 2px 0 var(--white-100), inset 0 -5px 0 var(--ink); }
+.cave__pull { flex: none; width: 10.4rem; padding: 0 0.6rem; font-size: 0.9rem; font-weight: 800; white-space: nowrap; color: var(--soil-8-on); background: var(--maize-68-fill); box-shadow: inset 0 2px 0 var(--paper-88), inset 0 -4px 0 var(--maize-51-line); }
+.cave__pull[aria-disabled="true"] { background: var(--maize-60-fill); box-shadow: inset 0 2px 0 var(--maize-75-line), inset 0 -4px 0 #8a7a50; cursor: progress; }
 
 /* Whoever you've picked, in the dock's own place, so nobody's ever covered */
-.cave__card { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; gap: 1.6rem; padding: 0.3rem 3.6rem 0.3rem 1.1rem; font-size: 0.8rem; line-height: 1.3; background: #0b1b2f; border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
+.cave__card { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; gap: 1.6rem; padding: 0.3rem 3.6rem 0.3rem 1.1rem; font-size: 0.8rem; line-height: 1.3; background: var(--navy-11); border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
 .cave__card[hidden] { display: none; }
 .has-card > :not(.cave__card) { visibility: hidden; }
 /* (it says all the little name tag does) */
@@ -128,19 +128,19 @@
 .cave__card p { margin: 0; text-wrap: pretty; }
 .cave__who { flex: none; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 0.8rem; }
 .cave__who small { grid-column: 1 / -1; font-size: 0.74rem; font-weight: 700; color: var(--ink); }
-.cave__who small span { margin-left: 0.5rem; color: #eefaff; }
+.cave__who small span { margin-left: 0.5rem; color: var(--sky-97); }
 .cave__name { display: flex; align-items: baseline; gap: 0.35rem; }
 .cave__name b { font: 400 1.5rem/1.1 var(--serif-display); letter-spacing: -0.02em; }
-.cave__name em { font-style: normal; font-size: 0.9rem; color: #ffe27a; }
+.cave__name em { font-style: normal; font-size: 0.9rem; color: var(--maize-74); }
 .cave__about { flex: 1; min-width: 0; }
 .cave__mix { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
 .cave__mix i { flex: none; width: 0.8rem; height: 0.8rem; background: var(--ink); border-radius: 50%; }
 .cave__mix u { text-decoration: none; opacity: 0.8; }
 .cave__card dl { flex: none; margin: 0; display: flex; gap: 1.2rem; }
-.cave__card dt { color: #a9c9dc; font-size: 0.74rem; }
+.cave__card dt { color: var(--sky-76); font-size: 0.74rem; }
 .cave__card dd { margin: 0; font-weight: 700; white-space: nowrap; }
-.cave__card a { flex: none; max-width: 11rem; color: #9fe4f6; text-underline-offset: 0.2em; }
-.cave__x { position: absolute; right: 0.3rem; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; background: none; color: #eefaff; cursor: pointer; border-radius: 6px; overflow: clip; }
+.cave__card a { flex: none; max-width: 11rem; color: var(--glow-79); text-underline-offset: 0.2em; }
+.cave__x { position: absolute; right: 0.3rem; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; background: none; color: var(--sky-97); cursor: pointer; border-radius: 6px; overflow: clip; }
 .cave__card.is-on { animation: cave-card 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes cave-card { from { opacity: 0; translate: 0 0.6rem; } to { opacity: 1; translate: 0 0; } }
 

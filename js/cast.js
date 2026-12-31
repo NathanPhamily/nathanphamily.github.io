@@ -6,6 +6,7 @@
 // way overworld models in the games idle, walk and wave.
 
 import { turner } from "./shiny.js";
+import { town } from "./town.js";
 
 const sin = Math.sin;
 
@@ -117,7 +118,7 @@ function drawBlinks(def, c, partName, st) {
   if (!st.blink || !def.skin.length) return;
   def.eyes.forEach(([x, y, r, part], k) => {
     if ((part || null) !== partName) return;
-    c.fillStyle = (def.shiny && def.shinySkin ? def.shinySkin : def.skin)[k];
+    c.fillStyle = (def.coatSkin || (def.shiny && def.shinySkin ? def.shinySkin : def.skin))[k];
     c.beginPath();
     c.ellipse(x, y, r * 1.15, r * 1.25, 0, 0, Math.PI * 2);
     c.fill();
@@ -642,6 +643,25 @@ export function makeShiny(d) {
 export function recoat(d, turn) {
   d.coat = turn ? shinyCopy(d.base, turn) : null;
   for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
+}
+// In Austin, WOOPER's burnt orange: its blues turn, its stripes and eyes stay as dark as they are, and its gills go cream
+const HOOK = [[0, 18, 14, 14], [0.22, 92, 38, 4], [0.5, 191, 87, 0], [0.72, 226, 116, 26], [0.9, 250, 172, 98], [1, 255, 232, 208]];
+function hooked(r, g, b) {
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+  if (hi - lo < 24) return [r, g, b];
+  if (r > g + 8) { const k = Math.min(1, l * 1.45); return [240 * k, 226 * k, 200 * k]; } // (the gills, pink and purple)
+  let i = 1; while (i < HOOK.length - 1 && HOOK[i][0] < l) i++;
+  const [a, ...p] = HOOK[i - 1], [z, ...q] = HOOK[i], k = Math.max(0, Math.min(1, (l - a) / (z - a)));
+  return p.map((v, j) => v + (q[j] - v) * k);
+}
+export async function coatWooper() {
+  const tx = town().id === "tx";
+  if (tx === !!WOOPER.coat) return;
+  if (tx && !WOOPER.base) await loadCast([WOOPER]);
+  if (tx !== (town().id === "tx")) return;
+  recoat(WOOPER, tx ? hooked : undefined);
+  WOOPER.coatSkin = tx ? WOOPER.skin.map((c) => `rgb(${hooked(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`) : null;
+  document.dispatchEvent(new CustomEvent("coatchange"));
 }
 // Whether this one's shiny, decided as it arrives. The pond's own six are decided there (`tamed`), and
 // the secret code or the terminal makes it everybody (`luck.all`)

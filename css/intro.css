@@ -1,12 +1,12 @@
 /* Home: the name in a battle status box, and the menu under it (js/menu.js) */
 .hero .intro { box-sizing: border-box; width: min(36rem, 100%); max-width: none; padding-inline: clamp(1rem, 5vw, 4.5rem) 0; pointer-events: none; }
-.hero .intro { --gold: var(--ink-gold); }
-:root[data-theme="light"] .hero .intro { --gold: #7a5200; }
+.hero .intro { --gold: var(--ui-gold); }
+:root[data-theme="light"] .hero .intro { --gold: var(--maize-24); }
 .plate, .cmd {
   position: relative; pointer-events: auto; max-width: 28.5rem; box-sizing: border-box; color: var(--text);
   background: color-mix(in oklab, var(--bg) 93%, transparent);
   border: 3px solid var(--text); border-radius: 11px;
-  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 5px color-mix(in oklab, var(--ink-wooper) 70%, transparent);
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 5px var(--trim-70);
 }
 .plate { padding: 0.75rem 1.2rem 0.85rem; }
 .plate__top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
@@ -28,7 +28,7 @@
 .hero .cmd .cmd__ask {
   display: flex; align-items: center; margin: 0 0.4rem; padding: 0.2rem 0.35rem 0.4rem; max-width: none; min-height: 1.3rem;
   font: 500 0.82rem/1.3 var(--mono); color: var(--text); text-shadow: none; text-wrap: balance;
-  border-bottom: 2px solid color-mix(in oklab, var(--ink-wooper) 45%, transparent);
+  border-bottom: 2px solid var(--trim-45);
 }
 .cmd__list { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 0.15rem; }
 .cmd__list li { display: grid; }
@@ -43,7 +43,7 @@
 /* The cursor: on whatever is pointed at, or resting on the first */
 .cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child :is(a, button), .cmd__list :is(a, button):is(:hover, :focus-visible) { color: var(--gold); }
 .cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child :is(a, button)::before, .cmd__list :is(a, button):is(:hover, :focus-visible)::before { opacity: 1; }
-.cmd__list :is(a, button):hover { background: color-mix(in srgb, var(--ink-wooper) 16%, transparent); }
+.cmd__list :is(a, button):hover { background: var(--trim-16-fill); }
 .cmd__list :is(a, button):active { background: color-mix(in srgb, var(--gold) 30%, transparent); translate: 0 2px; }
 .cmd__list :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; box-shadow: none; }
 
@@ -51,8 +51,8 @@
 .plate.is-folded { width: fit-content; padding: 0.4rem 1.7rem 0.5rem 1rem; }
 .hero .plate.is-folded h1 { font-size: 1.35rem; letter-spacing: -0.015em; }
 .plate.is-folded :is(.plate__resume, .affiliation, .workline), .plate.is-folded + .cmd { display: none; }
-.vale__intro .fold { --fold: #12242f; --fold-on: #1d5f93; }
-:root[data-vale="night"] .vale__intro .fold { --fold: #fff6e6; --fold-on: #f0cf6a; }
+.vale__intro .fold { --fold: var(--navy-13f); --fold-on: var(--navy-35); }
+:root[data-vale="night"] .vale__intro .fold { --fold: var(--paper-95c); --fold-on: var(--maize-68b-fill); }
 
 @media (min-width: 761px) { .hero .intro { margin-top: clamp(0.4rem, 4vh, 3.6rem); } }
 @media (max-height: 720px) { .hero .intro { margin-top: 0.2rem; } .hero .plate { padding-block: 0.7rem; }  }
@@ -85,11 +85,11 @@
 
 /* ---------- Meeting WOOPER and QUAGSIRE, the first time in (js/greet.js) ---------- */
 .greet { position: absolute; inset: 0; z-index: 4; cursor: pointer; touch-action: none; }
-.greet__hello { position: absolute; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(35rem, 100% - 1.6rem); padding: 1.1rem 6.2rem 1.1rem 1.3rem; background: #0b1b2ff2; border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
-.greet__hello p { margin: 0; font: 400 1.55rem/1.2 var(--serif-display); letter-spacing: -0.02em; color: #fff; }
-.greet__hello i { display: flex; gap: 0.35rem; margin-top: 0.7rem; } .greet__hello b { width: 1.5rem; height: 5px; background: #2c4a6e; } .greet__hello b.on { background: #ffd45e; }
-.greet__hello button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono, "JetBrains Mono", ui-monospace, monospace); color: #cfe6f2; background: #1b3150; cursor: pointer; }
-.greet__hello button:hover { color: #fff; background: #2a5a8c; }
+.greet__hello { position: absolute; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(35rem, 100% - 1.6rem); padding: 1.1rem 6.2rem 1.1rem 1.3rem; background: var(--navy-11-95a); border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
+.greet__hello p { margin: 0; font: 400 1.55rem/1.2 var(--serif-display); letter-spacing: -0.02em; color: var(--white-100); }
+.greet__hello i { display: flex; gap: 0.35rem; margin-top: 0.7rem; } .greet__hello b { width: 1.5rem; height: 5px; background: var(--navy-30c); } .greet__hello b.on { background: var(--maize-68-fill); }
+.greet__hello button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono, "JetBrains Mono", ui-monospace, monospace); color: var(--sky-88); background: var(--navy-21); cursor: pointer; }
+.greet__hello button:hover { color: var(--white-100); background: var(--navy-36); }
 .greet__hello.is-new p { animation: greet-hello 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes greet-hello { from { opacity: 0; translate: 0.9rem 0; } to { opacity: 1; translate: 0 0; } }
 .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar) { transition: opacity 0.4s, visibility 0s; }

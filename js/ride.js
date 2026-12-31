@@ -57,10 +57,10 @@ function face() {
   const h = 42, d = min(3, max(2, devicePixelRatio || 1)), k = h / WOOPER.h, w = round(WOOPER.w * k); walker.width = w * d; walker.height = h * d; walker.style.width = w + "px"; walker.style.height = h + "px";
   const g = walker.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(k * d, k * d); WOOPER.draw(g, { t: 0, blink: false });
 }
-document.addEventListener("shinychange", face);
+document.addEventListener("shinychange", face); document.addEventListener("coatchange", face);
 
 function tell(s) {
-  clearInterval(typing); name.textContent = s.name; box.style.setProperty("--ink", s.ink); said.textContent = `${s.name}. ${s.line}`;
+  clearInterval(typing); name.textContent = s.name; box.style.setProperty("--ink", town().id === "tx" ? "#f8971f" : s.ink); said.textContent = `${s.name}. ${s.line}`;
   let k = calm.matches ? s.line.length : 0; const put = () => { typed.textContent = s.line.slice(0, k); rest.textContent = s.line.slice(k); }; put();
   words.classList.remove("is-new"); void words.offsetWidth; words.classList.add("is-new");
   if (k < s.line.length) typing = setInterval(() => { k += 2; put(); if (k % 4 === 0) sfx("text"); if (k >= s.line.length) clearInterval(typing); }, 30);

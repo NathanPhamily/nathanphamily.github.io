@@ -19,9 +19,10 @@ function turned(g, face, x, y, w, h, angle, n = 26) {
   }
 }
 const faces = {};
+document.addEventListener("townchange", () => { for (const k in faces) delete faces[k]; });
 function face(name, w, h, k, draw) {
   if (faces[name]) return faces[name];
-  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = w * k; c.height = h * k; g.scale(k, k); draw(g, w, h);
+  const c = document.createElement("canvas"), g = window.dye(c.getContext("2d")); c.width = w * k; c.height = h * k; g.scale(k, k); draw(g, w, h);
   return (faces[name] = c);
 }
 
