@@ -25,7 +25,7 @@
 
 /* ---------- Smaller plates: stepped corners where the browser can, a lit top and a dark lower edge ---------- */
 .menuKey, .pdf, .entry__go :is(button, .play), .delivery, .card__foot button, .board__layers button,
-.prize, .daydoor, .dexlist__tab, .entry__tab, .roll button, .trivia button, .nav #links :is(a, button), .icon-btn {
+.daydoor, .dexlist__tab, .entry__tab, .roll button, .trivia button, .nav #links :is(a, button), .icon-btn {
   corner-shape: notch;
 }
 .menuKey, .delivery { border-radius: 5px; box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent); }
@@ -33,7 +33,7 @@
 .entry__go :is(button, .play) { border-radius: 5px; box-shadow: inset 0 2px 0 #fff1c9, inset 0 -4px 0 #d9a544; }
 .card__foot button, .board__layers button { border-radius: 4px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--text) 13%, transparent); }
 .board__layers button[aria-pressed="true"] { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 20%, transparent); }
-.prize, .daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
+.daydoor { border-radius: 5px; box-shadow: inset 0 -3px 0 color-mix(in srgb, currentColor 30%, transparent); }
 
 .nav #links :is(a, button), .dexlist__tab { border-radius: 4px; }
 .pdf { border-radius: 5px; }
@@ -62,25 +62,25 @@
   .nav #links :is(a, .cue-toggle):hover::before, .dexlist__tab:hover::before { opacity: 1; translate: 0 0; }
   .hero__dive:hover { background-size: 100% 1.5px; }
   :is(.workline, .lost) a:hover, .vcf:hover, .echo button:hover, .sensor-vote button:hover { text-decoration-thickness: 2px; }
-  :is(.prize, .daydoor):hover { background: #14405a; }
+  .daydoor:hover { background: #14405a; }
   .card__foot button:hover, .board__layers button:hover { border-color: var(--text); background: color-mix(in srgb, var(--ink-water) 18%, transparent); }
 }
-:is(.prize, .daydoor):focus-visible { background: #14405a; }
+.daydoor:focus-visible { background: #14405a; }
 .to-water { isolation: isolate; --lit: #7fd9d3; }
 .icon-btn { border-radius: 6px; }
 .icon-btn:is(:hover, :focus-visible) { border-radius: 6px; }
 
 /* ---------- Movement ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .key, .menuKey, .entry__go :is(button, .play), .delivery, .card__foot button, .board__layers button, .prize, .daydoor, .to-water, #links :is(a, button), .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .cmd__list :is(a, button), .plate__resume {
+  .key, .menuKey, .entry__go :is(button, .play), .delivery, .card__foot button, .board__layers button, .daydoor, .to-water, #links :is(a, button), .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .cmd__list :is(a, button), .plate__resume {
     transition: translate 120ms var(--press), color 150ms, background-color 150ms, border-color 150ms, box-shadow 150ms, text-decoration-color 150ms, background-size 200ms var(--press);
   }
   #links :is(a, button)::before, .dexlist__tab::before { transition: translate 160ms var(--press), opacity 120ms; }
   /* (pressed: down a step, and the lower edge goes with it) */
-  :is(.key, .menuKey, .entry__go :is(button, .play), .delivery, .card__foot button, .board__layers button, .prize, .daydoor, .to-water):active { translate: 0 3px; scale: 1; opacity: 1; transition-duration: 40ms; }
+  :is(.key, .menuKey, .entry__go :is(button, .play), .delivery, .card__foot button, .board__layers button, .daydoor, .to-water):active { translate: 0 3px; scale: 1; opacity: 1; transition-duration: 40ms; }
   :is(#links a, #links button, .dexlist__tab, .dive-nav a, .icon-btn, .nav__pages a, .hero__dive, .plate__resume):active { translate: 0 2px; scale: 1; transition-duration: 40ms; }
   .key:active { --edge: 1px; }
-  .menuKey:active, .card__foot button:active, .prize:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
+  .menuKey:active, .card__foot button:active, .daydoor:active { box-shadow: inset 0 2px 0 color-mix(in srgb, currentColor 18%, transparent); }
   .entry__go :is(button, .play):active { box-shadow: inset 0 2px 0 #d9a544; }
 
   .key span { transition: translate 160ms var(--press); }
@@ -138,7 +138,7 @@ a.key--gold:hover { color: #0a2c41; }
 .lively canvas { display: block; max-width: none; image-rendering: pixelated; }
 .key > .lively, .entry__go :is(button, .play) > .lively { inset: 2px 0 4px; border-radius: 0; }
 .menuKey > .lively { inset: 1px 0 3px; border-radius: 3px; }
-:is(.prize, .daydoor) > .lively { inset: 0 0 3px; }
+.daydoor > .lively { inset: 0 0 3px; }
 :is(.card__foot, .board__layers) button > .lively { inset: 0 0 2px; }
 .lively-icon > svg { opacity: 0; }
 .icon-btn.lively-icon { border-radius: 6px; corner-shape: notch; }

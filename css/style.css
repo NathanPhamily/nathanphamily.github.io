@@ -616,15 +616,9 @@ dialog.by-scene, dialog.by-scene[open], dialog.by-scene::backdrop { transition: 
 .deep__hint{pointer-events:none}
 .treasure,.prize,.daydoor{position:absolute;z-index:3;transform:translate(-50%,-100%);font:600 12px var(--mono);color:#ffeba4}
 .treasure,.prize{z-index:2}
-.treasure{width:72px;height:52px;cursor:pointer;background:transparent;border:none;filter:drop-shadow(0 0 9px #ffbb4277)}
-.treasure::before,.treasure::after{content:"";position:absolute;left:7px;width:54px;border:2px solid #ffd475;background:linear-gradient(90deg,#884331 9%,#f1ad46 9% 17%,#923a21 17% 83%,#f1ad46 83% 91%,#713120 91%);box-shadow:inset 0 -5px #401f2a88}
-.treasure::before{height:17px;bottom:23px;border-radius:10px 10px 0 0;transform-origin:bottom;transition:transform .28s}
-.treasure::after{content:"◆";color:#ffe78c;bottom:0;height:20px;line-height:15px;text-shadow:0 2px #421f11}
-.treasure[aria-expanded=true]::before{transform:translateY(-10px) rotate(-8deg);box-shadow:0 9px 9px #ffe671}
-.treasure:hover,.treasure:focus-visible{filter:drop-shadow(0 0 14px #ffc744)}
-.prize,.daydoor{background:#09192eeb;padding:7px 10px;border:1px solid currentColor;white-space:nowrap;text-decoration:none;border-radius:4px}
+.treasure{padding:0;cursor:pointer;background:none;border:0}
+.daydoor{background:#09192eeb;padding:7px 10px;border:1px solid currentColor;white-space:nowrap;text-decoration:none;border-radius:4px}
 .daydoor{left:36%;color:#a3ffe6}
-@media(prefers-reduced-motion:reduce){.treasure::before{transition:none}}
 
 .menuKey,.pdf,.delivery{color:var(--text);font: .83rem var(--mono);background:color-mix(in srgb,var(--ink-water) 12%,var(--bg));border:1px solid var(--rule);border-radius:9px;cursor:pointer}
 .menuKey,.delivery{min-height:44px;padding:.8rem 1rem}

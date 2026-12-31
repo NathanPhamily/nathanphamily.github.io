@@ -99,7 +99,6 @@ Object.assign(films,{
  dive(){wave(8);for(let i=0;i<3;i++)ring(13+i*11,33-(u*21+i*6)%23,2+i,blue);line(gold,18,22+u*7,24,28+u*7,30,22+u*7)},
  surface(){wave(13);sun(24,27-15*u,4);line(mint,18,26,24,20,30,26)},
  sonar(){for(let i=0;i<3;i++)ring(24,20,2+((t+i/3)%1)*16,[blue,mint,white][i]);dot(24,20)},
- treasure(){box(8,19,32,14);line(gold,8,18,8,12-7*u,40,12-7*u,40,18);box(21,19,6,8,gold,true);spark(26,15-7*u,4*u)},
  cove(){house();box(20,22,8,12,mint);spark(24,16,3+2*b);spark(38,8,4*u);spark(9,9,3*u)},
  moonlight(){dot(20,19,12,white);dot(26,14,10,ink);spark(35,11,3+2*b);spark(34,23,2+u);wave(34)},
  top(){board();line(gold,8,9,13+19*u,9,13+19*u,17);dot(8,9)},

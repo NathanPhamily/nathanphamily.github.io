@@ -57,7 +57,7 @@ function press(el, plain) {
   el.animate([{ scale: big ? "0.988" : "0.94" }, { scale: big ? "1.004" : "1.03", offset: 0.6 }, { scale: "1" }], { duration: 240, easing: "ease-out" });
   if (!plain) return;
   const { left, top, width, height } = el.getBoundingClientRect(), s = document.createElement("span"), css = getComputedStyle(el);
-  if (width < 24 || el.matches(".icon-btn, .dock__box, .letter__shut")) return;
+  if (width < 24 || el.matches(".icon-btn, .dock__box, .letter__shut, .treasure")) return;
   s.className = "gleam"; s.setAttribute("aria-hidden", "true");
   Object.assign(s.style, { left: left + "px", top: top + "px", width: width + "px", height: height + "px", color: css.color, borderRadius: css.borderRadius });
   s.textContent = "/·:/·'/·:/·./·:/·'".repeat(Math.ceil((width * height) / 900) + 1);

@@ -11,6 +11,7 @@ import { onBody, frontmost } from "./grab.js";
 import { createCove } from "./cove.js?v=1253";
 import { createWrecks } from "./wrecks.js?v=1253";
 import { createNest } from "./nest.js?v=1253";
+import { createChest } from "./chest.js";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
 import { createSecrets } from "./secrets.js?v=1253";
@@ -244,8 +245,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const treasure=document.createElement("button"),prize=document.createElement("a"),door=document.createElement("a");
   treasure.className="treasure";
   treasure.setAttribute("aria-label","Open treasure chest");
+  treasure.innerHTML='<span class="loot" aria-hidden="true"><small>Treasure chest</small><b>What’s inside?</b><em>Open</em></span>';
+  const lid=createChest(treasure,()=>reduceMotion.matches);
   treasure.setAttribute("aria-expanded","false");
-  prize.className="prize";prize.textContent="Résumé ↗";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
+  prize.className="prize loot";prize.innerHTML="<small>You found</small><b>My résumé</b><em>Read it</em>";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
   const cove=createCove(section);
   // The projects that sank down here (js/wrecks.js). Swimming into one leaves the water for its entry
   const wrecks = createWrecks(view, G, { calm: () => reduceMotion.matches, light: () => isLight(), leave });
@@ -273,7 +276,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     prize.hidden = !chest.open;
     treasure.setAttribute("aria-expanded",String(chest.open));
     treasure.setAttribute("aria-label",chest.open?"Close treasure chest":"Open treasure chest");
-    if(chest.open){sfx("caught");say("You found my résumé!",2600)}
+    lid.set(chest.open);if(chest.open)sfx("caught");
     redraw();
   };
   function drawChest(row0,H){
@@ -287,8 +290,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     chest.box=null;
     if(cy< -10||cy>G.rows+12)return;
     treasure.style.left=prize.style.left=x+"px";
-    treasure.style.top=y+"px";prize.style.top=(y-62)+"px";
-    chest.box=[x-38,y-50,76,50];
+    lid.size(G.cw,G.ch);
+    // (its lid and the paper come up out of it, and the plate goes over them, inside the edge of the view)
+    treasure.style.top=y+"px";prize.style.top=(y-G.ch*12.5-20)+"px";
+    const plate=chest.open?prize:treasure.firstElementChild.nextElementSibling,over=x+plate.offsetWidth/2+10-G.W;
+    plate.style.setProperty("--in",Math.min(0,-over)+"px");
+    chest.box=[x-11*G.cw,y-8*G.ch,22*G.cw,8*G.ch];
     for(let i=-12;i<=13;i++){
       G.putRgb(cx+i,cy+Math.floor(Math.abs(i)*.14),"=",0x84cdc4);
     }

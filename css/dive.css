@@ -145,3 +145,22 @@
 @media(min-width:1021px){.to-water{left:max(1rem,calc(50% - 34rem));transform:none;bottom:1.5rem}}
 /* (in the dive, tabbing to it doesn't scroll back up to the surface) */
 .deep-in .skip{position:fixed}
+/* The chest, in light that steps out like the coral's, and its plate: the same make as the projects' */
+.treasure{isolation:isolate}
+.treasure canvas{position:absolute;left:0;bottom:0;image-rendering:pixelated;pointer-events:none}
+.treasure::before{content:"";position:absolute;z-index:-1;left:50%;bottom:-34%;width:230%;aspect-ratio:1;translate:-50% 26%;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,#ffbe4a3d 0 44%,#ffbe4a24 0 70%,#ffbe4a12 0 99%,#0000 0);opacity:.75;transition:opacity .2s}
+.treasure:is(:hover,:focus-visible,[aria-expanded=true])::before{opacity:1}
+.treasure:focus-visible{outline:3px solid #ffd45e;outline-offset:4px;border-radius:4px}
+.loot{--rim:#ffd45e;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:1.1rem;box-sizing:border-box;padding:.6rem .7rem .65rem 1rem;white-space:nowrap;text-align:left;text-decoration:none;color:#fff;background:#0b2036;border:3px solid var(--rim);border-radius:9px;corner-shape:notch;box-shadow:inset 0 0 0 3px #0b2036,inset 0 0 0 5px #7d6230;font:500 .82rem/1.3 var(--mono)}
+.loot small{color:#ffe6a6;font-size:.76rem}
+.loot b{grid-row:2;font:400 1.3rem/1.1 var(--serif-display);letter-spacing:-.02em;color:#fff}
+.loot em{grid-area:1/2/3/3;display:flex;align-items:center;min-height:38px;padding:0 .75rem;font-style:normal;font-weight:800;color:#2b1c00;background:#ffd45e;border-radius:4px;corner-shape:notch;box-shadow:inset 0 2px 0 #fff1c0,inset 0 -3px 0 #d49b2e}
+.treasure .loot{position:absolute;left:50%;bottom:calc(100% + 14px);translate:calc(-50% + var(--in,0px)) 4px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s,translate .14s,visibility 0s .14s}
+.treasure:not([aria-expanded=true]):is(:hover,:focus-visible) .loot{opacity:1;visibility:visible;translate:calc(-50% + var(--in,0px)) 0;transition-delay:0s}
+.prize[hidden]{display:none}
+.deep .prize{translate:var(--in,0px) 0}
+.prize:is(:hover,:focus-visible){--rim:#fff}.prize:is(:hover,:focus-visible) em{background:#ffe9a8}
+.prize:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.prize:active em{translate:0 2px;box-shadow:inset 0 2px 0 #d49b2e}
+@media(prefers-reduced-motion:no-preference){.prize:not([hidden]){animation:loot-up .26s .14s cubic-bezier(.2,.8,.3,1) backwards}@keyframes loot-up{from{opacity:0;transform:translate(-50%,calc(-100% + 26px))}}}
+@media(max-width:760px){.loot{font-size:.74rem;column-gap:.8rem;padding:.45rem .55rem .5rem .8rem}.loot b{font-size:1.1rem}}

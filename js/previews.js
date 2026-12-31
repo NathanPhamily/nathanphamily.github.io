@@ -5,7 +5,7 @@ const rules=[
  ['.nest','cove'],['select[data-sky]','weather'],
  ['[data-term-open]','terminal'],['[data-card-open]','profile'],['.menuKey','menu'],
  ['[data-weather]','weather'],['[data-pelipper]','delivery'],['.mail,.delivery','openMail'],
- ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.treasure','treasure'],['.daydoor','projects'],['.to-water','dive'],
+ ['[data-sonar]','sonar'],['[data-dive]','dive'],['.back-pond','surface'],['.daydoor','projects'],['.to-water','dive'],
  ['[data-copy]','copy'],['#compose [type=submit]','draft'],['.vcf','vcard'],['[download]','download'],
  ['[data-close],.tour__x,.card button[type=submit],.tcard button[type=submit]','close'],['[href*="github.com"]','github'],['[href*="linkedin.com"]','linkedin'],
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
@@ -37,7 +37,7 @@ const labels={
  contact:'Get in touch',profile:'View trainer card',draft:'Prepare email draft',vcard:'Save contact card',github:'View GitHub',linkedin:'View LinkedIn',
  openMail:'Open résumé',sonar:'Send a sonar pulse',vote:'Test two-of-three logic',reset:'Reset sensor vote',layers:'Inspect copper layers',top:'Show top copper',bottom:'Show bottom copper',power:'Trace board power',u2:'Find U2 capacitors',vias:'Follow the reset trace',
  alarm:'CALEB · sensor logic',projectBoard:'ThermistorDAQ · PCB',pixel:'How the pond works',
- route:'Choose a stop',treasure:'Open treasure chest',cove:'Say hi to the babies',dive:'Dive into Route 28',surface:'Return to the surface',
+ route:'Choose a stop',cove:'Say hi to the babies',dive:'Dive into Route 28',surface:'Return to the surface',
  switchOn:'Enable sensor',switchOff:'Disable sensor',
  play:'Resume playback',pause:'Pause playback',close:'Close',egg:'Inspect this egg'
 };
@@ -70,7 +70,7 @@ export function bindHints(tip,details){
   if(active.matches('select[data-sky]'))desc.push('Change the sky',active.selectedOptions[0]?.textContent);
   if(active.matches('.sensor-vote__inputs label'))desc.push(title,key==='switchOff'?'Turn this input off':'Turn this input on');
   if(active.matches('[data-night]'))desc.push(active.textContent);
-  if(!desc.length)desc.push(active.matches('.treasure')?title:(labels[key]||title));
+  if(!desc.length)desc.push(labels[key]||title);
   if(active.matches('[data-sound]'))desc[1]=labels[key];
   if(active.matches('.cue-toggle'))desc[1]=document.querySelector('[data-sound]')?.getAttribute('aria-pressed')==='true'?'Clicks and discovery chimes':'Speaker is muted';
   for(let i=0;i<3;i++){
