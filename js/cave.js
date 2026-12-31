@@ -51,12 +51,12 @@ export const inCave = () => !!on;
 
 export async function enterCave({ from, back, fuse: first, now } = {}) {
   if (on) return;
-  // (coming in, you're introduced: js/cave-meet.js. ?cave=tour does it from the address)
-  let hello = first === "tour"; if (hello) first = undefined; else if (!now && !first) hello = true; if (calm.matches) hello = false;
+  // (coming in, you're introduced: js/cave-meet.js, every time)
+  const hello = !calm.matches && (first === "tour" || !now && !first); if (first === "tour") first = undefined;
   const box = document.createElement("dialog"); box.className = "cave"; box.setAttribute("aria-labelledby", "cave-name");
   on = box;
   box.innerHTML = `<div class="cave__back" aria-hidden="true"><div class="cave__room"></div></div><div class="cave__stage"><canvas aria-hidden="true"></canvas><div class="cave__spots"></div></div>
-    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${HERE}</p></div><button type="button" class="cave__again">Meet all six</button><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label>${["left", "right"].map((d) => `<button type="button" class="cave__side" data-side="${d}" hidden><canvas aria-hidden="true"></canvas><svg viewBox="0 0 7 9" aria-hidden="true"><path d="M0 0h3v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z"/></svg><span></span></button>`).join("")}</header>
+    <header class="cave__top"><button type="button" class="cave__out" data-cave-out>Back to the water</button><div class="cave__sign"><h2 id="cave-name">Fusion cave</h2><p role="status">${HERE}</p></div><div class="cave__tools"><button type="button" class="cave__again"><svg viewBox="0 0 7 9" aria-hidden="true"><path d="M0 0h2v1h2v1h2v1h1v3h-1v1h-2v1h-2v1h-2z"/></svg>Meet all six</button><label class="cave__map" title="Look around"><canvas aria-hidden="true"></canvas><span aria-hidden="true"></span><input type="range" min="0" max="1000" step="10" aria-label="Look around the cave"></label></div>${["left", "right"].map((d) => `<button type="button" class="cave__side" data-side="${d}" hidden><canvas aria-hidden="true"></canvas><svg viewBox="0 0 7 9" aria-hidden="true"><path d="M0 0h3v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z"/></svg><span></span></button>`).join("")}</header>
     <div class="cave__dock"><div class="cave__modes" role="group" aria-label="What to do">${[["fuse", "Fuse"], ["feed", "Feed"], ["band", "Band"]].map(([k, n]) => `<button type="button" data-mode="${k}" aria-pressed="${k === "fuse"}">${n}</button>`).join("")}</div><div class="cave__picks" role="group"></div><button type="button" class="cave__pull" data-go="fuse">${GO.fuse}</button><aside class="cave__card" hidden></aside></div>`;
   document.body.append(box); document.dispatchEvent(new Event("cave")); const deep = waterDepth(0);
   const q = (s) => box.querySelector(s), canvas = q("canvas"), stage = q(".cave__stage"), room = q(".cave__room"), map = q(".cave__map input"), said = q("[role=status]"), card = q(".cave__card"), pull = q(".cave__pull"), chips = q(".cave__picks"), dock = q(".cave__dock"), layer = q(".cave__spots");
@@ -89,7 +89,17 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   function aim() { room.style.transform = layer.style.transform = `translate3d(${-cam}px,0,0)`; canvas.style.transform = `translate3d(${A.pan - cam}px,0,0)`; const v = String(round(cam / max(1, W - V) * 100) * 10); if (map.value !== v) map.value = v; sides(); }
   // An arrow on each edge, with whoever's next along that way on it: there's always somewhere left to look
   const ways = [...box.querySelectorAll(".cave__side")].map((el) => ({ el, d: el.dataset.side === "left" ? -1 : 1, who: null, shown: "" }));
+  // (and on the map, a little face for each of the six, wherever they've got to)
+  const pins = list.map(() => ({ el: null, key: "", at: -1 }));
+  function mark() {
+    list.forEach((m, i) => {
+      const p = pins[i], key = m.def.base ? "on" + shiny(m) : ""; if (!key) return;
+      if (key !== p.key) { const el = face(m, 21); p.el ? p.el.replaceWith(el) : q(".cave__map span").append(el); p.el = el; p.key = key; p.at = -1; }
+      const at = round(cl((m.held ? m.px : m.x) / W, 0.05, 0.95) * 500); if (at !== p.at) { p.at = at; p.el.style.left = at / 5 + "%"; }
+    });
+  }
   function sides() {
+    mark();
     for (const w of ways) {
       const left = w.d < 0 ? cam : W - V - cam, off = list.filter((m) => !m.held && !m.pose.hide && !run?.who.includes(m) && (w.d < 0 ? m.x < cam + m.wide * 0.1 : m.x > cam + V - m.wide * 0.1));
       const near = off.sort((a, b) => (a.x - b.x) * w.d)[0] || null; if (!off.includes(w.who) || abs(near.x - w.who.x) > 60) w.who = near;
@@ -114,7 +124,7 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
 
   /* ---------- What's said, the card, and what's in the dock ---------- */
   // (what they get up to by themselves is only written up, not read out)
-  const say = (s, aside) => { said.setAttribute("aria-live", aside ? "off" : "polite"); said.textContent = s; };
+  const say = (s, aside) => { said.setAttribute("aria-live", aside ? "off" : "polite"); said.replaceChildren(...String(s).split(/\b([A-Z]+)\b/).map((w) => { const m = list.find((m) => m.name === w); if (!m) return w; const b = document.createElement("b"); b.textContent = w; b.style.color = m.ink; return b; })); };
   const moveOf = (m) => m.lent || m.move, shiny = (m) => !!m.def.shiny && !m.def.coat;
   function display(m) {
     open = m; openAt = performance.now(); card.hidden = false; dock.classList.add("has-card"); card.style.setProperty("--ink", m.ink);

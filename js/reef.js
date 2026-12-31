@@ -124,7 +124,7 @@ export function seats(C,N,small,cw){
     "this-pond":{x:round(C*(small?.47:.42)),y:round(N*(small?.236:.232)),rock:round((small?86:128)/cw),tall:small?40:58},
     michillion:{x:round(C*(small?.5:.56)),y:round(N*(small?.405:.4)),rock:round((small?122:184)/cw),tall:small?40:56},
     caleb:{x:round(C*GATES[0][0]),y:round(N*GATES[0][2])+round(rx*.57)+15},
-    thermistordaq:{x:round(C*(small?.62:.5)),y:round(N*(small?.664:.694)),rock:round((small?100:152)/cw),tall:small?40:56},
+    thermistordaq:{x:round(C*(small?.62:.53)),y:round(N*(small?.655:.652)),rock:round((small?100:152)/cw),tall:small?40:56},
     // (and the old temple front, js/door.js)
     door:{x:round(C*(small?.42:.19)),y:round(N*(small?.735:.724)),rock:round((small?122:180)/cw),tall:small?40:56},
   };

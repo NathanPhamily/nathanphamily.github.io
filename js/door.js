@@ -72,7 +72,7 @@ export function createDoor(view, G, { calm, light, gate, say }) {
   const canvas = document.createElement("canvas"), link = document.createElement("button"); canvas.style.top = "0";
   view.querySelector(".wrecks").append(canvas);
   link.type = "button"; link.className = "wreck wreck--door"; link.dataset.door = ""; link.hidden = true; link.setAttribute("aria-label", "Fusion cave: swim through the sunken door");
-  link.innerHTML = `<span class="wreck__tag" data-door-tag><small>Ruins</small><b>Fusion cave</b><em>Enter</em></span>`; view.append(link);
+  link.innerHTML = `<span class="wreck__tag" data-door-tag><small>Six Woopers inside</small><b>Fusion cave</b><em>Enter</em></span>`; view.append(link);
   const g = createGrid(canvas, ["line"], { letters: true, flat: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), ctx = canvas.getContext("2d");
   const door = { box: null, near: false, over: false }; let z = 1, row = 0, x0 = 0, cells = [], painted = -1e9, at = 0, going = false, p = 0, cave = null;
   const def = { w: W, h: H, parts: [1], pad: 40, draw(q, st) { temple(q, st); const a = (light() ? 0.16 : 0.24) * (1 - st.p); q.globalCompositeOperation = "source-atop"; q.fillStyle = light() ? `rgba(28, 84, 128, ${a})` : `rgba(12, 40, 80, ${a})`; q.fillRect(-40, -40, W + 80, H + 80); q.globalCompositeOperation = "source-over"; } };
@@ -96,9 +96,9 @@ export function createDoor(view, G, { calm, light, gate, say }) {
     const now = performance.now(), y = (row - round(top / G.ch)) * G.ch - H * z, seen = door.seen = y < G.H + 20 && y + H * z > -20;
     door.box = [x0, y, W * z, H * z]; gate.box = seen ? [x0 + WAY[0] * z, y + WAY[1] * z, WAY[2] * z, WAY[3] * z] : null; gate.faces = FACES.map(([x]) => [x0 + (x - 40) * z, y + 60 * z, 80 * z, 44 * z]);
     const near = seen && y > -H * z * 0.4 && y + H * z * 0.6 < G.H; if (door.near !== near) { door.near = near; link.tabIndex = near ? 0 : -1; if (near) fetchCave(); }
-    const named = seen && y < G.H - 104 && y + H * z > 70; if (link.hidden === named) link.hidden = !named;
+    const named = seen && y < G.H - 104 && y + H * z > (G.H < 500 ? 184 : G.W <= 1000 ? 124 : 74); if (link.hidden === named) link.hidden = !named;
     if (named) Object.assign(link.style, { width: W * z + "px", height: H * z + "px", transform: `translate(${round(x0)}px, ${round(y)}px)` });
-    link.classList.toggle("is-low", y < (G.W <= 1000 ? 190 : 140)); canvas.style.visibility = seen ? "" : "hidden"; if (!seen) return;
+    link.classList.toggle("is-low", y < (G.W <= 1000 ? 226 : 172)); canvas.style.visibility = seen ? "" : "hidden"; if (!seen) return;
     canvas.style.transform = `translateY(${round(y - PAD)}px)`;
     if (calm() ? painted < 0 || going : now - painted > (going || p > 0 || door.over ? 50 : 170)) { painted = now; paint(calm() ? 20 : now / 83); }
   }
@@ -109,10 +109,10 @@ export function createDoor(view, G, { calm, light, gate, say }) {
     const m = await coming; if (!m) { going = false; p = 0; say("The door is stuck. Try it again in a moment.", 3500); return; }
     await m.enterCave({ from, back: link }); p = 0; going = false; painted = -1e9;
   }
-  // (?cave goes straight in, and ?cave=roper to that one's fusing)
-  const asked = new URLSearchParams(location.search).get("cave"); if (asked !== null) fetchCave().then((m) => m?.enterCave({ back: link, now: true, fuse: /^[a-z]+$/.test(asked) ? asked : undefined }));
+  // (?cave goes straight in to meet them, and ?cave=roper to that one's fusing)
+  const asked = new URLSearchParams(location.search).get("cave"); if (asked !== null) fetchCave().then((m) => m?.enterCave({ back: link, now: true, fuse: /^[a-z]+$/.test(asked) ? asked : "tour" }));
   link.addEventListener("click", enter); for (const e of ["pointerenter", "focus"]) link.addEventListener(e, () => { painted = -1e9; fetchCave(); });
-  return { door, layout, draw, enter, body: () => [x0 + 40 * z, 0, (W - 80) * z, H * z],
+  return { door, layout, draw, enter, stop: (deep) => (row ? (row * G.ch - H * z * (G.H < 500 ? 0.4 : 0.6)) / deep : null), body: () => [x0 + 40 * z, 0, (W - 80) * z, H * z],
     clear(top) { const base = round(top / G.ch); if (door.seen) for (const [x, y] of cells) G.put(x, row + y - base, " ", 0); },
     lights: () => (door.seen && door.box ? [{ x: door.box[0] + W * z / 2, y: door.box[1] + H * z * 0.62, r: W * z * (0.78 + p * 0.3), p: 0.9 }] : []),
     // Bubbles and motes drift out from under it

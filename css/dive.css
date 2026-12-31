@@ -13,10 +13,11 @@
 .route button{position:relative;z-index:1;display:grid;justify-items:center;align-content:start;gap:4px;width:100%;min-height:44px;padding:5px 2px 2px;font:600 .76rem/1.2 var(--mono);color:var(--text);background:none;border:0;border-radius:5px;corner-shape:notch;cursor:pointer;white-space:nowrap}
 .route i{box-sizing:border-box;width:12px;height:12px;margin:3px;background:var(--bg);border:3px solid var(--text);border-radius:50%;transition:scale .15s}
 .route [data-to] i{width:16px;height:16px;margin:1px;background:#ffd45e;border-radius:3px;rotate:45deg}
-.route [data-to]{font-weight:700}
+.route [data-cave] i{width:16px;height:16px;margin:1px;border:0;border-radius:0;background:var(--ink-wooper);clip-path:polygon(0 25%,25% 25%,25% 0,75% 0,75% 25%,100% 25%,100% 100%,62% 100%,62% 50%,38% 50%,38% 100%,0 100%)}
+.route [data-to],.route [data-cave]{font-weight:700}
 .route button:hover i{scale:1.25}
 .route button:hover{background:color-mix(in srgb,var(--ink-wooper) 22%,transparent)}
-.route [aria-current] i{background:var(--ink-wooper);outline:3px solid color-mix(in oklab,var(--ink-wooper) 45%,transparent);outline-offset:1px}
+.route [aria-current]:not([data-cave]) i{background:var(--ink-wooper);outline:3px solid color-mix(in oklab,var(--ink-wooper) 45%,transparent);outline-offset:1px}
 .route [data-to][aria-current] i{background:#ffd45e}
 .route [aria-current] span{padding:1px 6px;margin-top:-1px;color:var(--bg);background:var(--text);border-radius:3px;corner-shape:notch}
 .deep .deep__hint{bottom:max(env(safe-area-inset-bottom),1.1rem);z-index:3;width:min(38rem,100% - 2rem);max-width:none;min-height:4rem;padding:.95rem 2.6rem .95rem 1.25rem;font-size:.95rem;line-height:1.5;text-align:left;text-wrap:pretty;opacity:0;translate:0 1rem;transition:opacity .25s,translate .25s}
@@ -47,6 +48,7 @@
 .deep .deep__track{overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,transparent);border:2px solid var(--text);border-radius:7px;box-shadow:0 0 0 2px color-mix(in srgb,var(--bg) 80%,transparent)}
 .deep .deep__track::after{position:absolute;content:"";inset:0;background:var(--ink-wooper);transform:scaleY(var(--p));transform-origin:50% 0}
 .deep .deep__track span{z-index:1;right:0;width:5px;height:2px;background:var(--text)}
+.deep .deep__track :is(.is-project,.is-cave){width:100%;height:5px;translate:0 -50%;background:#ffd45e;box-shadow:0 0 0 1px var(--bg)}.deep .deep__track .is-cave{background:#9df6ff}
 .deep .deep__mark{right:18px;gap:0}
 .deep .deep__mark::before{position:static;translate:none;width:0;height:0;margin:0;border:6px solid transparent;border-left:8px solid var(--text);border-right:0;border-radius:0;background:none}
 .deep .deep__mark b{margin:0;padding:.3rem .5rem;font:700 .8rem/1.2 var(--mono);color:var(--text);background:var(--bg);border:2px solid var(--text);border-radius:5px;corner-shape:notch}
@@ -95,13 +97,18 @@
 .wreck{position:absolute;left:0;top:0;z-index:3;border-radius:14px;pointer-events:none}
 .wreck:focus{outline:none}
 .wreck--door{padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
-.wreck__tag{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;display:flex;align-items:center;gap:.6rem;min-height:44px;box-sizing:border-box;padding:0 .5rem 0 .85rem;white-space:nowrap;pointer-events:auto;background:#052a44f5;color:#fff;border:3px solid #9df6ff;border-radius:6px;corner-shape:notch;font:500 .82rem/1.3 var(--mono)}
-.wreck__tag::after{content:"";position:absolute;left:50%;top:calc(100% + 3px);translate:-50% 0;border:7px solid transparent;border-top:9px solid #9df6ff;border-bottom:0}
-.wreck.is-low .wreck__tag{bottom:auto;top:calc(100% + 14px)}
+.wreck__tag{--rim:#9df6ff;position:absolute;left:50%;bottom:calc(100% + 22px);translate:-50% 0;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:1.1rem;box-sizing:border-box;padding:.6rem .7rem .65rem 1rem;white-space:nowrap;pointer-events:auto;background:#062b46;color:#fff;border:3px solid var(--rim);border-radius:9px;corner-shape:notch;box-shadow:inset 0 0 0 3px #062b46,inset 0 0 0 5px #2f7f9c;font:500 .82rem/1.3 var(--mono);transition:background .12s}
+/* (a string of bubbles down to what it's the name of) */
+.wreck__tag::after{content:"";position:absolute;left:50%;top:calc(100% + 3px);width:6px;height:18px;translate:-50% 0;background:linear-gradient(var(--rim) 0 6px,#0000 0 9px,var(--rim) 0 13px,#0000 0 16px,var(--rim) 0)}
+.wreck.is-low .wreck__tag{bottom:auto;top:calc(100% + 22px)}
 .wreck.is-low .wreck__tag::after{top:auto;bottom:calc(100% + 3px);rotate:180deg}
-.wreck__tag small{color:#8fdcf0;font-size:.74rem}
-.wreck__tag em{padding:.3rem .55rem;font-style:normal;font-weight:800;color:#2b1c00;background:#ffd45e;border-radius:3px;corner-shape:notch}
-.wreck__tag:hover{background:#0e4564;border-color:#fff}
+/* (on a phone held sideways there's no room over or under it, so it's on its foot, and only the name) */
+@media(max-height:500px){.wreck__tag{padding:.2rem .3rem .2rem .7rem}.wreck__tag small,.wreck.is-low .wreck__tag::after{display:none}.wreck__tag b{grid-row:1;font-size:1.05rem}.wreck.is-low .wreck__tag{top:auto;bottom:0}}
+.wreck__tag small{color:#9fe4f6;font-size:.76rem}
+.wreck__tag b{grid-row:2;font:400 1.3rem/1.1 var(--serif-display);letter-spacing:-.02em}
+.wreck__tag em{grid-area:1/2/3/3;display:flex;align-items:center;gap:.5rem;min-height:38px;padding:0 .75rem;font-style:normal;font-weight:800;color:#2b1c00;background:#ffd45e;border-radius:4px;corner-shape:notch;box-shadow:inset 0 2px 0 #fff1c0,inset 0 -3px 0 #d49b2e}
+.wreck__tag em::after{content:"";border:5px solid transparent;border-left:7px solid;border-right:0}
+.wreck__tag:hover{--rim:#fff}.wreck__tag:hover em{background:#ffe28f}
 .wreck.is-lit .wreck__tag{visibility:hidden}
 .wreck:focus-visible{outline:3px solid var(--dive-maize);outline-offset:4px}
 .deep .deep__view>.holo-beam{position:absolute;left:0;top:0;z-index:2;pointer-events:none;mix-blend-mode:screen;filter:none}
@@ -124,7 +131,7 @@
 .holo-swim{position:fixed;inset:0;z-index:90;width:100%;height:100%;pointer-events:auto}
 @media(max-width:760px){.holo{font-size:.76rem}.holo b{font-size:1.25rem}.holo__text{gap:.35rem;padding:.5rem .7rem .65rem}}
 /* (where the bar's too narrow, the projects get a row of their own) */
-@media(max-width:760px){.wreck__tag{font-size:.74rem}}
+@media(max-width:760px){.wreck__tag{font-size:.74rem;column-gap:.8rem;padding:.45rem .55rem .5rem .8rem}.wreck__tag b{font-size:1.1rem}}
 @media(prefers-reduced-motion:reduce){.holo.is-on,.holo em::after{animation:none}}
 /* The way back to the water, on the page */
 .to-water{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;min-height:48px;padding:0 1.35rem;border-radius:6px;corner-shape:notch;background:#0b4a72;color:#eafcff;font:700 .92rem var(--mono);text-decoration:none;white-space:nowrap;box-shadow:inset 0 2px 0 #7fdcec,inset 0 -4px 0 #06304f,0 6px 22px #0008;overflow:clip}

@@ -226,10 +226,10 @@ export function createWrecks(view, G, { calm, light, leave }) {
       const near = w.seen && y > -w.h * 0.4 && y + w.h * 0.6 < G.H;
       if (w.near !== near) { w.near = near; w.link.tabIndex = near ? 0 : -1; }
       // (and its name tag from as soon as there's room for it over the text box)
-      const named = w.seen && y + w.art.body[1] * w.z < G.H - 104 && y + w.h > 70;
+      const named = w.seen && y + w.art.body[1] * w.z < G.H - 104 && y + w.h > (G.H < 500 ? 184 : G.W <= 1000 ? 124 : 74);
       if (w.link.hidden === named) w.link.hidden = !named;
       if (named) { const [x, v, a, b] = w.art.body.map((n) => n * w.z); Object.assign(w.link.style, { width: a + "px", height: b + "px", transform: `translate(${Math.round(w.x + x)}px, ${Math.round(y + v)}px)` }); }
-      w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 190 : 140)); // (its tag hangs under it rather than behind the bar)
+      w.link.classList.toggle("is-low", y < (G.W <= 1000 ? 226 : 172)); // (its tag hangs under it rather than behind the bar)
       w.canvas.style.visibility = w.seen ? "" : "hidden";
       if (!near && w.on) off(w);
       if (!w.seen) continue;

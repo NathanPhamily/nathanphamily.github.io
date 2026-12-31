@@ -896,19 +896,19 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     [.30, "Kelp Forest", .40, "MICHILLION: seven questions a day about U-M and Ann Arbor. Rare answers score more."],
     [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
     [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
-    [.72, "Quiet Abyss", .83, PRESS + " the glowing door up here: there's a cave behind it."],
+    [.69, "Quiet Abyss", .83, PRESS + " the glowing door. There's a cave behind it."],
     [.92, "Seabed", .95, "Open the golden chest, then say hi in the dome."]
   ];
   const nav = document.createElement("nav");
   nav.className = "dive-nav";
   nav.setAttribute("aria-label", "Underwater route 28");
   // The way down, as a map: every stop on one line, a diamond for each project, and a marker where you are
-  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Abyss", 6: "Seabed" };
+  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Fusion cave", 6: "Seabed" };
   route.className = "route";
   route.append(...habitats.map(([, name], i) => {
     const li = document.createElement("li"), b = document.createElement("button"), id = SUNK[i], title = id && wrecks.list.find((w) => w.id === id).name;
-    b.type = "button"; b.dataset.stop = i; if (id) b.dataset.to = id;
-    b.setAttribute("aria-label", `Stop ${i + 1}, ${name}${title ? ": " + title : ""}`);
+    b.type = "button"; b.dataset.stop = i; if (id) b.dataset.to = id; if (i === 5) b.dataset.cave = "";
+    b.setAttribute("aria-label", `Stop ${i + 1}, ${name}${title || i === 5 ? ": " + (title || short[5]) : ""}`);
     b.innerHTML = `<i></i><span>${title || short[i]}</span>`;
     b.onclick = () => { if (id) wrecks.wake(id); swimTo(i); };
     li.append(b);
@@ -933,7 +933,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   if (hint) foldable(hint, "message box", "fold-says", { tab: "Messages" });
   if (gauge) foldable(gauge, "depth meter", "fold-depth", { tab: "Depth" });
   // How far down the middle of the view is at each stop
-  const stopAt = (stop, H, height) => Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
+  const stopAt = (stop, H, height) => Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((stop===5?ruin.stop(H):SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
   function swimTo(stop) {
     const {H} = depthAt(), height = G.H || view.clientHeight;
     window.scrollTo({top: section.offsetTop + (stop === habitats.length - 1 ? H - height : stopAt(stop, H, height)), behavior: reduceMotion.matches ? "instant" : "smooth"});
@@ -1005,7 +1005,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function placeTicks(H) {
     if (!gauge) return;
     const f0 = G.H / 2 / H, track = gauge.querySelector(".deep__track");
-    track.replaceChildren(...ZONES.slice(1).map(([, at]) => { const s = document.createElement("span"); s.style.top = `${(((at - f0) / (1 - 2 * f0)) * 100).toFixed(1)}%`; return s; }));
+    track.replaceChildren(...ZONES.slice(1).map(([, at]) => { const s = document.createElement("span"); s.style.top = `${(((at - f0) / (1 - 2 * f0)) * 100).toFixed(1)}%`; return s; }),
+      // (gold where a project is, blue at the cave)
+      ...[1, 2, 3, 4, 5].map((i) => { const s = document.createElement("span"); s.className = i === 5 ? "is-cave" : "is-project"; s.style.top = `${((stopAt(i, H, G.H) / Math.max(1, H - G.H)) * 100).toFixed(1)}%`; return s; }));
   }
 
   const depthAt = () => {

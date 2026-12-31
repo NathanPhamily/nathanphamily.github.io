@@ -395,6 +395,8 @@ let tall = 0;
 new ResizeObserver(([e]) => { const h = e.contentRect.height; if (tall && Math.abs(h - tall) > 0.6) dispatchEvent(new Event("resize")); tall = h; }).observe(hero);
 W = hero.clientWidth; H = hero.clientHeight;
 stand(); state("pond"); place(0); settle();
+// (a refresh starts over from the pond, where WOOPER and QUAGSIRE come in)
+if (here() && !calm.matches && performance.getEntriesByType("navigation")[0]?.type === "reload") history.replaceState(null, "", bare());
 if (here()) {
   // (straight there; the ground under a sky is set out quietly first)
   [goal.x, goal.y] = here();

@@ -1740,8 +1740,8 @@ function highFive(w, q, ev) {
 }
 
 /* ---------- The entrance ---------- */
-// Once a visit you're introduced: close up, WOOPER waddles in and says hello, something stirs the water, and
-// QUAGSIRE bursts out of it. Then the view draws back as it catches WOOPER's hop and sets it down, and the
+// Opening or refreshing the pond, you're introduced: close up, WOOPER waddles in and says hello, something stirs
+// the water, and QUAGSIRE bursts out of it. Then the view draws back as it catches WOOPER's hop and sets it down, and the
 // others arrive on the wake. (HELLO is how long, in ticks, each has the view to itself)
 const smooth = (u) => u * u * (3 - 2 * u);
 const STEPS = [[0, 3], [3, 6], [9, 15]]; // two quick steps, a pause, one slow step
@@ -4168,8 +4168,10 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   mailState("ready");
   if (new URLSearchParams(location.search).has("evolve")) startEvolving(true);
   if (new URLSearchParams(location.search).has("mega")) setTimeout(megaEvolve, 1500);
-  let arrived = false;
-  try { arrived = !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
+  // (every time it's opened or refreshed. Coming from another page here has its own way in)
+  const how = performance.getEntriesByType("navigation")[0]?.type;
+  let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
+  try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }
