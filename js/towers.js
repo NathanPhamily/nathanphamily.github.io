@@ -29,7 +29,7 @@ const LITTLE = { half: 8, attic: 2, bells: 3, block: 9, stage: 13, deck: 17, sha
 const YEAR = ["111", "001", "111", "100", "111", "000", "111", "101", "111", "101", "111"];
 export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night = 0 } = {}) {
   if (r < 0 || r >= tall) return null;
-  const T = tall < 70 ? LITTLE : BIG, a = Math.abs(dx), foot = tall - T.foot, up = glow > 0 && r > tall * (1 - glow) - 1;
+  const T = tall < 70 ? LITTLE : BIG, pane = tall < 56 ? 2.2 : T.pane, a = Math.abs(dx), foot = tall - T.foot, up = glow > 0 && r > tall * (1 - glow) - 1;
   // tone: how lit the stone is. c: anything that isn't stone. lamp: lit from inside. white: a light of its own
   let tone = 2, c = null, lamp = false, white = false;
   const face = (w) => { if (a > w) return true; tone = dx === -w ? 0 : dx < 1 - w * 0.6 ? 1 : dx === w ? 3 : 2; };
@@ -52,7 +52,7 @@ export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night
     if (r === T.deck) tone = 3; else if (r === T.shaft - 1) tone = 0; else if (r === T.shaft - 2 && (!a || a === T.col + 2)) tone = 0;
   } else if (r < foot) {
     if (face(T.half)) return null;
-    const k = r - T.shaft - 2, row = Math.floor(k / T.pane), n = Math.round((dx + T.col) / T.col), off = Math.abs(dx - (n - 1) * T.col), on = k >= 0 && n >= 0 && n < 3 && row < YEAR.length;
+    const k = r - T.shaft - 2, row = Math.floor(k / pane), n = Math.round((dx + T.col) / T.col), off = Math.abs(dx - (n - 1) * T.col), on = k >= 0 && n >= 0 && n < 3 && row < YEAR.length;
     if (up && on && off < 2 && YEAR[row][n] === "1") return { c: WHITE, lamp: true };
     if (!off && a <= T.col && k >= 0 && r < foot - 2) { if (k % 3 < 2) { c = GLASS; lamp = !up && hs(row, n + 3) > 0.55; } else c = BRASS; }
   } else {

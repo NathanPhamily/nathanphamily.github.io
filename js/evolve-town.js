@@ -33,7 +33,7 @@ const url = (to) => new URL(to, import.meta.url).href;
 // Each town's own: its colours, and how it's lit when it's the one about to go
 const SIDES = {
   mi: { id: "mi", name: "MICHIGAN", place: michigan, ink: [255, 203, 5], ink2: [120, 164, 236], dark: [7, 12, 30], how: { night: 0.2 }, guest: "wooper", move: "BLIZZARD", song: "victors", flip: true },
-  tx: { id: "tx", name: "TEXAS", place: texas, ink: [226, 106, 10], ink2: [255, 255, 255], dark: [26, 32, 38], how: { night: 0.75, glow: 1 }, guest: "tauros", move: "HEAT WAVE", song: "eyes", flip: true },
+  tx: { id: "tx", name: "TEXAS", place: texas, ink: [226, 106, 10], ink2: [255, 255, 255], dark: [26, 32, 38], how: { night: 0.75, glow: 1 }, guest: "tauros", move: "HEAT\u00a0WAVE", song: "eyes", flip: true },
 };
 const TOTAL = 11.9, OPEN = 0.5, READ = 1.35, TYPE = 58; // (all of it, the page irising open, how long a line stays once it's typed, letters a second)
 

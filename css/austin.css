@@ -65,3 +65,8 @@ p.campus.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 v
 /* (the line about both cities is a long one, so the message box sits above it for longer) */
 @media (max-width: 1640px) { :root[data-town="tx"] .hero .textbox { bottom: 3.6rem; } }
 :root[data-town="tx"][data-theme="light"] .term__prompt { color: #a34a00; }
+/* (on a phone: one line each, and room for the tower's clock under the boxes) */
+@media (max-width: 700px) {
+  .plate .townhome { font-size: 0.68rem; white-space: nowrap; }
+  .plate:has(.townhome) .campus { display: none; }
+}

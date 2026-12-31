@@ -21,7 +21,7 @@ export function austinPond({ actor, put, emote, dust }) {
 
   // Where TAUROS can walk: the far shore between the message boxes and the tower, or up on the grass on a phone
   function ground(L, W) {
-    const s = (L.narrow ? 0.15 : 0.27) * L.k, w = TAUROS.w * s, x0 = W * (L.narrow ? 0.45 : 0.4), x1 = W * (L.narrow ? 0.76 : 0.63);
+    const s = (L.narrow ? 0.15 : 0.27) * L.k, w = TAUROS.w * s, x0 = W * (L.narrow ? 0.02 : 0.48), x1 = W * (L.narrow ? 0.21 : 0.63);
     return { s, w, x0, x1: max(x0 + 1, x1 - w), feet: L.narrow ? L.waterY - 72 * L.k : L.waterY + 3 };
   }
   function tauros(L, W, t, still) {
