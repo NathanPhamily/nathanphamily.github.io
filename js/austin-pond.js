@@ -51,8 +51,11 @@ export function austinPond({ actor, put, emote, dust }) {
     return { x0: K.x0 * cw, x1: K.x1 * cw, walk: K.walk.map((v) => v * cw), top };
   }
   // TAUROS: grazes, looks about, walks its hill, and when it's poked paws at the ground and charges to the other end
+  const load = () => { if (!asked) { asked = true; loadCast([TAUROS]).then(() => { longhorn(); ready = true; }); } return ready; };
   function tauros(L, W, t, still, G) {
-    if (!ready) { if (!asked) { asked = true; loadCast([TAUROS]).then(() => { longhorn(); ready = true; }); } T.box = null; return; }
+    if (!load()) { T.box = null; return; }
+    // (with WOOPER on its back it goes where js/pond.js's rodeo says: x and y are where its feet are)
+    if (T.led) { const q = T.led; T.box = actor(TAUROS, q.x - TAUROS.w * q.s / 2, q.y + 13 * q.s - TAUROS.h * q.s, q.s, { t, go: q.go, step: q.step, low: q.low || 0, paw: q.paw || 0, blink: false }, { flip: q.face > 0, rot: q.rot }); return; }
     if (!G || L.narrow) { T.box = null; return; } // (a phone has no room for it beside WOOPER)
     const s = (L.narrow ? 0.2 : 0.47) * L.k, half = TAUROS.w * s / 2, [x0, x1] = [G.walk[0] + half * 0.5, G.walk[1] - half * 0.5];
     if (key !== W + ":" + L.waterY) { key = W + ":" + L.waterY; T.x = T.goal = x0 + (x1 - x0) * 0.4; T.vx = 0; }
@@ -139,6 +142,9 @@ export function austinPond({ actor, put, emote, dust }) {
         put(x + sin(i * 7 + tick * 0.1) * k * 3, y, (tick + i * 3) % 6 < 3 ? "v" : "^", ink);
       }
     },
+    load, hill: hillOf,
+    // Off the lead: it stays where it is and has a look about
+    free(x) { T.led = null; if (x == null) return; Object.assign(T, { x, goal: x, vx: 0, face: 1, rest: 70, graze: false, run: 0, mad: 0, low: 0, paw: 0, tilt: 0 }); },
     hit: (p) => { const b = T.box; return !!b && p.x > b[0] && p.x < b[0] + b[2] && p.y > b[1] + b[3] * 0.25 && p.y < b[1] + b[3]; },
     lucky(p) { const b = lucky.box; if (!b || p.x < b[0] - 6 || p.x > b[0] + b[2] + 6 || p.y < b[1] - 6 || p.y > b[1] + b[3] + 6) return false; lucky.rest = 0; lucky.go = lucky.k > 0.5 ? 0 : 1; return true; },
     poke() { if (T.run) return; T.mad = 26; T.rest = 0; emote(T, "!", 18); },

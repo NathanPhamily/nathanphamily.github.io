@@ -23,7 +23,8 @@
 import { at, css, tower, shrink, board } from "./evolve-art.js?v=1254";
 import { texas, michigan } from "./evolve-places.js?v=1254";
 import { glow } from "./evolve-reveal.js?v=1254";
-import { hide } from "./coats.js";
+import { hide, hooked } from "./coats.js";
+import { hat, horns } from "./hat.js";
 import * as sound from "./sound.js";
 
 const { min, max, round, floor, ceil, hypot, sqrt } = Math;
@@ -42,8 +43,17 @@ const TOTAL = 11.9, OPEN = 0.5, READ = 1.35, TYPE = 58; // (all of it, the page 
 const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1254") }));
 const dressed = look.sheet ? Promise.resolve() : new Promise((r) => { look.addEventListener("load", r); look.addEventListener("error", r); });
 // (TAUROS in its burnt orange, as it is on the pond)
-const dye = (c) => { const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = hide(p[i], p[i + 1], p[i + 2]); g.putImageData(d, 0, 0); };
+const dye = (c, hide_ = hide) => { const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = hide_(p[i], p[i + 1], p[i + 2]); g.putImageData(d, 0, 0); };
 const guests = Object.fromEntries(Object.values(SIDES).map((s) => { const img = Object.assign(new Image(), { src: url(`../assets/pokemon/${s.guest}.png`) }); img.decode?.().catch(() => {}); return [s.guest, img]; }));
+// (and WOOPER on its back, dressed for Austin: the horns behind, the hat in front)
+const rider = guests.wooper;
+function mounted(wide) {
+  const c = board(475, 475), g = c.getContext("2d"), body = board(475, 475), b = body.getContext("2d");
+  b.drawImage(rider, 0, 0); dye(body, hooked);
+  g.translate(18, 60); g.scale(0.92, 0.92);
+  for (const p of [horns(), null, hat()]) if (p) g.drawImage(p.canvas, p.bx + 22, p.by + 47); else g.drawImage(body, 0, 0);
+  return shrink(c, wide, false);
+}
 let songs = null;
 import("./songs.js").then((m) => (songs = m), () => {});
 // (whatever they do, or can't, the scene goes on)
@@ -61,7 +71,7 @@ function stage(A0, B0, T, when, reveal) {
   const base = round(min(H * 0.8, H - 124 / px)), high = min(H > W * 1.3 ? 112 : 84, base - 8), S = { g, W, H, px, base, high, mid: floor(W / 2), T, when, A: { ...A0 }, B: { ...B0 }, guestWide: round(min(46, W * 0.28)) * (B0.guest === "wooper" ? 0.84 : 1) | 0 };
   const place = B0.place(S), jobs = [() => { S.A.tower = tower(A0.id, high, A0.how); }, () => { S.A.white = tower(A0.id, high, { white: true }); }, () => { S.B.white = tower(B0.id, high, { white: true }); }, () => { S.B.tower = tower(B0.id, high, B0.how); }];
   let guest = null;
-  const who = () => { const img = guests[B0.guest]; if (!guest && img.complete && img.naturalWidth) try { guest = shrink(img, S.guestWide, B0.flip); if (B0.guest === "tauros") dye(guest); } catch { /* it couldn't be read: nobody comes, then */ } return guest; };
+  const who = () => { const img = guests[B0.guest]; if (!guest && img.complete && img.naturalWidth) try { guest = shrink(img, S.guestWide, B0.flip); if (B0.guest === "tauros") { dye(guest); if (rider.complete && rider.naturalWidth) guest.rider = mounted(round(S.guestWide * 0.62)); } } catch { /* it couldn't be read: nobody comes, then */ } return guest; };
   S.town = (r) => { const t = r + T.out; place.draw(r, t - when.learn, t - when.last, who()); };
   const show = reveal(S);
   jobs.push(...(show.jobs || []), ...place.jobs, who);

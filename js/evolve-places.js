@@ -56,11 +56,12 @@ export function texas(S) {
         const x = floor(hs(n, 6) * W + sin(go * 2.6 + n) * 4), turn = sin(go * 8 + n) > 0;
         g.fillStyle = ["#e8731a", "#ffffff", "#ffa246"][n % 3]; g.fillRect(x, y, turn ? 3 : 1, turn ? 1 : 2);
       }
-      // TAUROS trots in, pulls up short, and jumps at the heat
+      // TAUROS trots in with WOOPER on its back, pulls up short, and jumps at the heat
       if (guest) {
         const k = cl((r - 1.35) / 1.5), x = round(-guest.width + (1 - (1 - k) ** 1.6) * (stand + guest.width)), foot = base + 7;
         const hop = k > 0 && k < 1 ? abs(sin(r * 12)) * 3 : m > 0.1 && m < 0.55 ? sin(((m - 0.1) / 0.45) * PI) * 7 : e > 0.1 && e < 0.5 ? sin(((e - 0.1) / 0.4) * PI) * 5 : 0;
-        if (k > 0) { shade(g, x, foot - 1, round(guest.width * 0.72), "rgba(40, 46, 44, .5)"); g.drawImage(guest, x - round(guest.width / 2), round(foot - guest.height + 1 - hop)); }
+        if (k > 0) { shade(g, x, foot - 1, round(guest.width * 0.72), "rgba(40, 46, 44, .5)"); g.drawImage(guest, x - round(guest.width / 2), round(foot - guest.height + 1 - hop));
+          const up = guest.rider; if (up) g.drawImage(up, x - round(up.width * 0.54), round(foot - guest.height * 0.6 - up.height - hop - (hop ? abs(sin(r * 12 - 0.6)) * 1.6 : 0))); }
         for (let n = 0; n < 4; n++) puff(g, stand + guest.width * 0.3 + n * 4 + (r - 2.6) * 7, foot - 2 - n % 2 * 2, (r - 2.55 - n * 0.07) / 0.6, "#dcb58c");
         // The last flake of BLIZZARD comes down on its nose, and doesn't make it
         const nose = x + round(guest.width * 0.3), fall = (r - S.when.move + 0.05) / max(0.4, S.when.learn - S.when.move), fy = foot - guest.height * 0.98, melt = m - 0.02;

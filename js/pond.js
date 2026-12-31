@@ -5,7 +5,7 @@ import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
-import { town } from "./town.js";
+import { town, prank } from "./town.js";
 import { austinPond } from "./austin-pond.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
 import { burton } from "./burton.js";
@@ -19,7 +19,7 @@ import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
 import { createGreet } from "./greet.js?v=1254";
-import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
+import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
 const LABEL = canvas.getAttribute("aria-label");
@@ -1794,6 +1794,7 @@ const STEPS = [[0, 3], [3, 6], [9, 15]]; // two quick steps, a pause, one slow s
 const HELLO = { wooper: 8, quag: 20 };
 const RISE = 0.6; // how much of QUAGSIRE comes up for the catch
 function startEntry() {
+  if (town().id === "tx") return startRodeo();
   if (L.together) endTogether();
   settleEntry();
   const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, gl = L.gull, al = L.altaria;
@@ -1824,8 +1825,114 @@ function startEntry() {
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
   const e = L.entry, close = (x, h, w) => ({ x, y: L.waterY - h * 0.5, z: Math.max(1.25, Math.min(2.3, (0.4 * H) / h, (0.66 * W) / w)) });
   e.near = { wooper: close(e.stop + ww / 2, wh, ww), quag: close(e.qx + e.qw / 2, QUAGSIRE.wet * q.s, e.qw) };
-  e.cam = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
+  e.cam = greeting = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
   e.cam.go(e.near.wooper, 0);
+}
+
+/* ---------- The entrance in Austin ---------- */
+// WOOPER rides in on TAUROS: flat out along the bank, one big leap over the water and up onto TAUROS's hill, where it
+// rears and WOOPER waves its hat. Then WOOPER somersaults home. It's the opening there, and how the change to Texas
+// ends. (On a phone there's no hill beside WOOPER, so they pull up on the bank and TAUROS trots off again)
+let greeting = null; // (the opening's camera, js/greet.js)
+const RIDE = { run: 21, leap: 9, rear: 15, home: 10 }, SEAT = 214; // (ticks; how far up TAUROS its back is, in the art)
+function startRodeo() {
+  if (L.together) endTogether();
+  settleEntry();
+  const w = L.wooper, e = L.entry = { rodeo: true, t: -1, held: 0, home: Math.max(10, L.bankEnd * cw * 0.45), size: 0.7 };
+  sizeRodeo(e);
+  Object.assign(w, { x: -e.ww * 4, face: 1, vx: 0, vy: 0, jy: 0, air: false, hop: 0, trick: null, act: null, target: null, sleep: false, happy: 0, emote: null, script: {} });
+  // (the birds keep out of the way till it's over, and on a phone QUAGSIRE's under the water)
+  const gl = L.gull, al = L.altaria, sb = L.swablu, q = L.quag;
+  e.keep = { gull: [gl.x, gl.y], altaria: [al.x, al.y], swablu: [sb.x, sb.y] };
+  gl.away = al.away = true; gl.box = al.box = null;
+  Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1, x: W + 8, y: L.waterY - 160 * L.k });
+  if (L.narrow) Object.assign(q, { vx: 0, dive: null, act: null, happy: 0, shake: 0, dest: null, goTo: null, emote: null, script: { sink: (QUAGSIRE.wet + 30) * q.s, lean: 0 } });
+  texan.tauros.led = { x: -W, y: L.waterY, s: e.s, go: 1, step: 0, rot: 0, face: 1 };
+  texan.load();
+  try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
+  e.cam = greeting = createGreet(canvas.closest(".hero"), ["ride"], settleEntry);
+  e.cam.go({ x: 0, y: L.waterY - e.tall * 0.5, z: e.z }, 0);
+}
+// Back they come, from the right
+function flockIn(e) {
+  const gl = L.gull, al = L.altaria, sb = L.swablu, q = L.quag, own = L.lanes, k = L.k;
+  if (al.away) Object.assign(al, { away: false, inbound: true, x: W + 10, y: own.altaria[1] + 10 * k, vx: -2.4 * k, vy: 0, face: -1, trick: null, tx: (own.altaria[0] + W - ALTARIA.w * al.s) / 2, ty: own.altaria[1] + 10 * k, wander: 150 });
+  if (gl.away) Object.assign(gl, { away: false, dir: -1, x: W + 20, y: e.keep.gull[1], vx: -5 * k, vy: 0, skim: 0, flee: 0, flap: 0, trick: null, swipe: 0 });
+  if (sb.reeds) Object.assign(sb, { reeds: false, mode: "drift", vy: 0, tx: (own.swablu[0] + own.swablu[2] - SWABLU.w * sb.s) / 2, ty: own.swablu[1] + 30 * k, wander: 140 });
+  if (q.script) Object.assign(q, { script: null, dive: 0 });
+}
+// (WOOPER's a little smaller once it has the hat on: measured again as they set off)
+function sizeRodeo(e) {
+  const w = L.wooper, ww = SPRITES.wooper.w * w.s, s = (ww * (L.narrow ? 1.35 : 1.55)) / TAUROS.w, tall = TAUROS.h * s + SPRITES.wooper.h * w.s * 0.7;
+  Object.assign(e, { ww, s, tall, z: Math.max(1.15, Math.min(1.9, (0.62 * H) / tall, (0.8 * W) / (TAUROS.w * s))) });
+}
+function stepRodeo(e) {
+  const T = texan.tauros.led, w = L.wooper, k = L.k;
+  if (e.t < 0) {
+    // (waiting for the change of town to clear, and for TAUROS)
+    if ("evolving" in document.documentElement.dataset) return;
+    const G = route && texan.hill(route, cw, ch);
+    if (!G || !texan.load()) { if (++e.held > 40) settleEntry(); return; }
+    sizeRodeo(e); T.s = e.s;
+    e.up = !L.narrow; e.from = -TAUROS.w * e.s * 0.5;
+    e.brink = e.up ? L.bankEnd * cw - TAUROS.w * e.s * 0.3 : e.home + e.ww * 0.72;
+    e.peak = e.up ? (G.walk[0] + G.walk[1]) / 2 : e.brink; e.ground = e.up ? G.top(e.peak) : L.waterY; e.far = e.up ? 0.47 * k : e.s;
+    e.a = RIDE.run; e.b = e.a + (e.up ? RIDE.leap : 3); e.c = e.b + RIDE.rear; e.d = e.c + RIDE.home; e.end = e.d + (e.up ? 4 : 12);
+    e.p0 = e.p1 = { x: e.from, y: L.waterY - e.tall * 0.5, z: e.z };
+    e.cam.follow(() => { const f = running ? Math.min(1, acc / TICK_MS) : 1, p = e.p0, q = e.p1; return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z + (q.z - p.z) * f }; });
+  }
+  const t = ++e.t, x0 = T.x < -W / 2 ? e.from : T.x, at = { up: 0, rot: 0, hat: 0 };
+  Object.assign(T, { paw: 0, low: 0 });
+  if (t <= e.a) {
+    // Flat out along the bank
+    const u = t / e.a; T.x = e.from + (e.brink - e.from) * (e.up ? u : 1 - (1 - u) ** 1.8);
+    T.step += Math.abs(T.x - x0) / (T.s * 34); T.go = 1; T.low = 0.45;
+    const lift = Math.abs(Math.sin(T.step));
+    T.y = L.waterY - lift * 10 * k; T.rot = Math.sin(T.step * 2) * 0.05; at.up = lift * 0.05; at.rot = -0.06 + Math.sin(T.step * 2 + 1) * 0.09;
+    if (t % 2) { dust(T.x - TAUROS.w * T.s * 0.3, L.waterY - 3, -1); dust(T.x - TAUROS.w * T.s * 0.1, L.waterY - 2, -1); }
+    if (t % 3 === 1) sfx("hoof");
+    if (t === 5) e.cam.hello("Yee-haw! It's WOOPER on TAUROS!", "#bf5700");
+  } else if (t <= e.b) {
+    const u = (t - e.a) / (e.b - e.a);
+    if (e.up) {
+      // The leap, with WOOPER coming up out of the saddle at the top of it
+      const q = 4 * u * (1 - u);
+      T.x = e.brink + (e.peak - e.brink) * u; T.y = L.waterY + (e.ground - L.waterY) * u - q * TAUROS.h * e.s * 0.6; T.s = e.s + (e.far - e.s) * u;
+      T.step = Math.PI * 0.5; T.go = 1; T.rot = -0.3 + 0.52 * u; at.up = q * 0.2; at.rot = 0.12 * Math.sin(Math.PI * u) - 0.1; at.hat = 0.25 * q;
+      if (t === e.a + 1) { sfx("swoop"); emote(w, "!", 8); for (let i = 0; i < 5; i++) dust(e.brink - i * 14 * k, L.waterY - 3, -1); }
+      if (t === e.a + 4) L.ripples.push({ x: Math.round(T.x / cw), y: L.waterRow + 2, age: 0, life: 20, size: 1.2 });
+    } else { T.go = 0.2; T.y = L.waterY; T.rot = 0.09 * (1 - u); at.rot = 0.16 * (1 - u); dust(T.x + TAUROS.w * T.s * 0.35, L.waterY - 3, 1); }
+    if (t === e.b) { sfx("hoof"); for (let i = -3; i <= 3; i++) dust(T.x + i * 22 * k, e.ground - 3, Math.sign(i) || 1); }
+  } else if (t <= e.c) {
+    // Up on its back legs and held there, pawing at the air, with the hat off
+    const n = t - e.b, u = n / (e.c - e.b), r = smooth(Math.min(1, n / 3)) * (1 - smooth(Math.max(0, Math.min(1, (n - 9) / 3)))) * (1 + 0.08 * Math.sin(n * 1.6));
+    T.x = e.peak; T.s = e.far; T.go = 0.15 + r * 0.6; T.step = r > 0.1 ? T.step + 0.9 : 0; T.rot = -0.58 * r; T.y = e.ground - Math.sin(0.58 * r) * TAUROS.w * T.s * 0.24;
+    at.rot = 0.34 * r; at.hat = Math.min(1, Math.sin(Math.PI * Math.min(1, u * 1.05)) * 1.6);
+    if (t === e.b + 2) { sfx("cry", "wooper"); emote(w, "\u266a", 16); }
+    if (t === e.b + 12) { sfx("hoof"); dust(T.x + TAUROS.w * T.s * 0.3, e.ground - 3, 1); }
+    if (t === e.c - 1) e.cam.end(950);
+  } else {
+    T.go = 0; T.rot = 0; T.y = e.ground;
+    if (!e.up && t > e.c + 4) { T.face = -1; T.go = 0.6; T.x -= 15 * k; T.step += (15 * k) / (T.s * 34); T.y -= Math.abs(Math.sin(T.step)) * 6 * k; }
+  }
+  // Where WOOPER sits: on its back, wherever that's got to
+  const h = SEAT * T.s, wh = SPRITES.wooper.h * w.s;
+  if (t <= e.c) { e.seat = { x: T.x + Math.sin(T.rot) * h - TAUROS.w * T.s * 0.02, y: T.y - Math.cos(T.rot) * h - at.up * wh, rot: T.rot + at.rot, size: (e.size * T.s) / e.s, hat: at.hat }; e.p0 = e.p1; e.p1 = { x: T.x + (e.up ? 40 * k : 0), y: T.y - e.tall * 0.5 * (T.s / e.s), z: e.z }; }
+  if (t === e.d) flockIn(e);
+  if (t === e.d + 1) { e.cam.words(); if (!prank()) say("WOOPER rode in on TAUROS! Howdy, y'all!"); }
+  if (t >= e.end) settleEntry();
+}
+// WOOPER's part of it, once TAUROS has moved this tick
+function rideWooper(e, w, ww) {
+  const sc = w.script, s = e.seat;
+  Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false, size: 1, hat: 0, mid: false });
+  w.vx = 0; w.target = null; w.act = null; w.face = 1;
+  if (!s) { w.x = -ww * 4; return; }
+  if (e.t <= e.c) { w.x = s.x - ww / 2; w.jy = s.y - L.waterY; Object.assign(sc, { rot: s.rot, size: s.size, hat: s.hat }); return; }
+  const u = Math.min(1, (e.t - e.c) / (e.d - e.c)), x1 = e.home + ww / 2;
+  w.x = s.x + (x1 - s.x) * u - ww / 2; w.jy = u < 1 ? (s.y - L.waterY) * (1 - u) - 4 * SPRITES.wooper.h * w.s * 0.62 * u * (1 - u) : 0;
+  Object.assign(sc, { size: s.size + (1 - s.size) * u, rot: u < 1 ? -Math.PI * 2 * smooth(u) * (e.up ? 1 : -1) : 0, mid: u < 1, hat: 0.2 * Math.sin(Math.PI * u) });
+  if (e.t === e.d) { w.sqV = (w.sqV || 0) + 0.14; dust(w.x + ww * 0.3, L.waterY - 2, -1); dust(w.x + ww * 0.7, L.waterY - 2, 1); emote(w, "\u266a", 16); }
 }
 
 // Where the intro's words end (their lines, not their boxes), on the canvas
@@ -1847,6 +1954,11 @@ function settleEntry() {
   const e = L.entry;
   if (!e) return;
   L.entry = null; e.cam?.end(320); e.cam?.words();
+  if (e.rodeo) {
+    for (const [o, at] of [[L.gull, e.keep.gull], [L.altaria, e.keep.altaria]]) if (o.away) Object.assign(o, { away: false, x: at[0], y: at[1] });
+    if (L.swablu.reeds) Object.assign(L.swablu, { reeds: false, mode: "drift", wander: 0, x: e.keep.swablu[0], y: e.keep.swablu[1] });
+    if (L.quag.script) L.quag.script = null;
+    texan.free(e.up ? e.peak : null); Object.assign(L.wooper, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 30 }); return; }
   const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, al = L.altaria;
   if (w.script) Object.assign(w, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 20 });
   if (q.script) Object.assign(q, { script: null, turn: false, act: null, x: e.keep.quag, tx: e.keep.quag, vx: 0 });
@@ -1862,6 +1974,7 @@ function settleEntry() {
 function stepEntry() {
   const e = L.entry;
   if (!e || !(e.step = running)) return;
+  if (e.rodeo) return stepRodeo(e);
   const q = L.quag, qs = q.script, mid = e.qx + e.qw / 2;
   if (e.t === 17 && e.met === undefined) { e.met = "wooper"; e.n = 0; }
   if (e.t === 21 && e.met === "") { e.met = "quag"; e.n = 0; }
@@ -1954,6 +2067,7 @@ function meetEntry(e, q, qs, mid) {
 // WOOPER's part, run once QUAGSIRE has moved this tick (it lands on QUAGSIRE's head)
 function entryWooper(w, ww) {
   const e = L.entry, t = e.t, sc = w.script, q = L.quag;
+  if (e.rodeo) return rideWooper(e, w, ww);
   Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false });
   w.vx = 0; w.target = null; w.act = null;
   if (e.met) {
@@ -3142,15 +3256,15 @@ function paintActors() {
     if (sc && sc.walk != null) w.ph = sc.walk;
     const sq = Math.max(-0.1, Math.min(0.12, spring(w, "sq", w.air ? -Math.min(0.06, (Math.abs(w.vy) / L.k) * 0.008) : 0, 0.32, 0.7)));
     const breath = moving ? 0 : Math.sin(t * (w.sleep ? 0.07 : 0.12)) * (w.sleep ? 0.025 : 0.015);
-    const ws = w.s * pulse;
+    const ws = w.s * pulse * (sc?.size || 1);
     const stepping = (moving && !w.air) || (sc != null && sc.walk != null);
     const swing = stepping && !(sc && sc.still);
     const bounce = swing ? Math.abs(Math.sin(w.ph)) * (running ? 8 : 5) * L.k : 0;
     const wy = L.waterY - (SPRITES.wooper.h - 2) * ws + w.jy - bounce;
     const mood = w.happy > 0 ? "happy" : w.sleep ? "sleep" : "";
     w.box = actor(SPRITES.wooper, w.x - (SPRITES.wooper.w * (ws - w.s)) / 2, wy, ws,
-      { t, blink: (w.blink > 0 || w.sleep || (a && a.name === "yawn" && a.t > 4 && a.t < a.dur - 4)) && !glow, mood, walk: stepping ? w.ph : null, ...pose, ...(evolved && w.happy > 0 ? { up: 1, wave: 1 } : {}) },
-      { rot: (swing ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
+      { t, blink: (w.blink > 0 || w.sleep || (a && a.name === "yawn" && a.t > 4 && a.t < a.dur - 4)) && !glow, mood, walk: stepping ? w.ph : null, hat: sc?.hat || 0, ...pose, ...(evolved && w.happy > 0 ? { up: 1, wave: 1 } : {}) },
+      { rot: (swing ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot || !!sc?.mid, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
   }
 
   // The sky: where the birds may fly
@@ -4235,7 +4349,8 @@ reduceMotion.addEventListener("change", e => {
 });
 document.addEventListener("visibilitychange", () => { heapsRun(); if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return; // (out of sight, over in the mountains: it fits itself when it's back)
-  resize(); sonar.aim = null; placeAim(); frame(); });
+  const again = L.entry?.rodeo && L.entry.t < 0; greeting?.cut(); greeting = null; if (L.entry) settleEntry();
+  resize(); sonar.aim = null; placeAim(); if (again) startRodeo(); frame(); });
 // (its room can change with the window the same size: a scrollbar going, the page growing. Not measured
 // again, the characters would stretch away from their colours)
 new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.contentRect.width - W) + Math.abs(e.contentRect.height - H) > 0.6) window.dispatchEvent(new Event("resize")); }).observe(canvas);
@@ -4244,10 +4359,13 @@ document.addEventListener("themechange", () => { if (!L) return; readPalette(); 
 // or ground comes along, and that town's own weather is laid over it when it answers
 document.addEventListener("townchange", () => {
   if (!L) return;
+  if (L.entry) settleEntry();
   real = null; early = true; driftInches = 0; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
   season = seasonNow(); phase = phaseNow(); talk.queue = [];
   L.lapras.y = L.lapras.in + (town().id === "tx" ? L.lapras.out : 0);
-  readPalette(); syncRoute(); lookUp(); frame();
+  readPalette(); syncRoute(); lookUp();
+  if (town().id === "tx" && running && !reduceMotion.matches && !evolved && !L.wooper.evolve && !legend.on && "evolving" in document.documentElement.dataset && canvas.getBoundingClientRect().bottom > innerHeight * 0.5) startRodeo();
+  frame();
 });
 
 document.addEventListener("coatchange", () => {

@@ -9,7 +9,7 @@ export function createGreet(hero, names, stop) {
   over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"></p><i aria-hidden="true">${names.map(() => "<b></b>").join("")}</i><button type="button">Skip</button></div>`;
   hero.querySelector(".nav").before(over);
   const hello = over.firstChild, [line, pips] = hello.children;
-  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0;
+  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0, chase = null;
 
   function place() {
     const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view;
@@ -20,13 +20,14 @@ export function createGreet(hero, names, stop) {
     raf = requestAnimationFrame(frame);
     const dt = last ? min(40, now - last) : 0; last = now;
     if (root.dataset.still != null) return; // (the page is still opening)
+    if (chase) { const v = chase(), k = 1 - Math.exp(-dt / 130); view = { x: lerp(view.x, v.x, k), y: lerp(view.y, v.y, k), z: lerp(view.z, v.z, k) }; place(); return; }
     n += dt; const k = cl(n / (ms || 1)), e = ease(k);
     // (it never quite stops: once it's there it keeps easing in a little)
     view = { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e), z: lerp(from.z, to.z, e) * (1 + 0.05 * cl((n - ms) / 1800) * (to.z > 1)) };
     place();
     if (k >= 1 && done) { const f = done; done = null; f(); }
   }
-  const go = (t, d) => { from = view; to = t; ms = d; n = 0; if (!d) view = t; place(); };
+  const go = (t, d) => { chase = null; from = view; to = t; ms = d; n = 0; if (!d) view = t; place(); };
   const key = (e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key) && !(["Enter", " "].includes(e.key) && e.target.closest?.("a, button"))) stop(); };
   const wheel = (e) => { e.preventDefault(); stop(); };
   over.addEventListener("click", stop); over.addEventListener("wheel", wheel, { passive: false }); addEventListener("keydown", key);
@@ -34,6 +35,8 @@ export function createGreet(hero, names, stop) {
 
   return {
     go,
+    // Staying with whoever's on the move: at() says where they are, asked every frame
+    follow(at) { chase = at; },
     hello(text, ink) {
       line.textContent = text; pips.children[met++]?.classList.add("on"); hello.style.setProperty("--ink", ink);
       hello.hidden = false; hello.classList.remove("is-new"); void hello.offsetWidth; hello.classList.add("is-new");
@@ -45,6 +48,8 @@ export function createGreet(hero, names, stop) {
       done = () => { cancelAnimationFrame(raf); view.z = 1; place(); };
       go({ x: hero.clientWidth / 2, y: hero.clientHeight * AIM, z: 1 }, d);
     },
+    // Straight back, all of it (the window's changed size, and the pond has to be measured as it is)
+    cut() { over_ = true; chase = done = null; cancelAnimationFrame(raf); view = { x: 0, y: 0, z: 1 }; place(); this.words(); },
     words() { removeEventListener("keydown", key); over.remove(); delete root.dataset.greet; },
   };
 }

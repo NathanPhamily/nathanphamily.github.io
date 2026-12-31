@@ -170,6 +170,7 @@ export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
       tail: { r: tail },
       footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0 },
       footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0 },
+      hat: { dy: -(st.hat || 0) * 74, r: (st.hat || 0) * sin(t * 1.3) * 0.34 }, // (waved, in Austin)
       head: { r: (st.tilt || 0) + (sleep ? 0 : sin(t * 0.04) * 0.03), dy: (sleep ? 8 + sin(t * 0.08) * 2 : sin(t * 0.12) * 1.5) + (st.headDy || 0) },
     };
   },
