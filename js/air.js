@@ -1,4 +1,4 @@
-// What the air over Ann Arbor is doing right now, for the mountains and the two skies: the real weather
+// What the air over Ann Arbor is doing right now, for the river and the two skies: the real weather
 // (js/weather.js) and the site's time of day as a few plain numbers, and whatever's falling through it
 import { annArbor } from "./weather.js";
 import { sfx } from "./sound.js";

@@ -1,10 +1,13 @@
-// The two skies: a snowy peak over a sea of cloud, above the pond ("day"), and the Milky Way over a dark
-// ridge, above the mountains ("night"). Each is a stack of sheets drawn once, a flat colour and a mark a
+// The two skies: a snowy peak over a sea of cloud, above the pond ("day"), and the Milky Way over Observatory
+// Hill, above the river ("night"). Each is a stack of sheets drawn once, a flat colour and a mark a
 // cell, that drift and bob; only the sheet of light (trails, twinkling, shooting stars) is drawn as it goes
 import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1254";
 import { airNow, dulled, createFalling } from "./air.js";
 import { moonAt } from "./sky.js";
 import { skyline, balloons, observatory, DAVIS, DRY } from "./austin-places.js";
+import { sky as skyOver, behind, tops, CLOUDS } from "./cloudtop.js";
+import { hands } from "./burton.js";
+import { summit } from "./summit.js";
 
 const { sin, cos, abs, min, max, round, floor, ceil, hypot, PI, random, sqrt } = Math, TAU = PI * 2;
 const st = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -23,6 +26,9 @@ const HOURS = {
   night: { sky: [[12, 20, 46], [24, 38, 74], [54, 74, 114]], high: [[24, 29, 36], [40, 46, 50], [88, 86, 70]], warm: [62, 82, 122], cloud: [[40, 52, 84], [58, 74, 110], [84, 104, 144], [128, 150, 188]], ink: [18, 28, 56], mul: [0.36, 0.45, 0.66], haze: [48, 66, 104], peak: [186, 204, 232], beam: 0 },
 };
 const DUSK = [[24, 29, 42], [34, 41, 57], [48, 57, 76], [70, 81, 102]], RIDGE = [14, 20, 34];
+// The night up there by season: the blue from the top down, and how bright the galaxy is in it (its heart is up in
+// summer; in winter you look the other way, out of it)
+const ABOVE = { spring: [[[18, 20, 48], [34, 38, 82], [92, 76, 122]], 0.85], summer: [[[12, 20, 46], [24, 40, 82], [66, 82, 128]], 1], fall: [[[20, 20, 46], [42, 38, 78], [116, 78, 104]], 0.9], winter: [[[10, 22, 48], [22, 46, 88], [70, 104, 150]], 0.66] };
 const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return r * 0.2126 + g * 0.7152 + b * 0.0722; };
 
 // A sheet of cells, two to a character's height: a colour for each, and marks over them
@@ -72,25 +78,23 @@ export function cloud(S, cx, by, rx, ry, seed, pal, ink, flat = 0.2) {
     for (const [px, py, r] of puffs) if (((x - px) / asp) ** 2 + (y - py) ** 2 < r * r) return true;
     return false;
   };
-  const y0 = floor(by - ry * 1.4), y1 = by + ry * 0.5, x0 = floor(cx - rx * 1.25), x1 = cx + rx * 1.25;
-  for (let y = y0; y < y1; y++) {
-    let left = false, here = inside(x0, y);
-    for (let x = x0; x < x1; x++) {
-      const right = inside(x + 1, y), was = left; left = here; const on = here; here = right;
-      if (!on) continue;
-      let own = puffs[0], od = -1; for (const p of puffs) if (((x - p[0]) / asp) ** 2 + (y - p[1]) ** 2 < p[2] * p[2] && p[1] + p[2] * 0.2 > od) { od = p[1] + p[2] * 0.2; own = p; }
-      const lx = (x - own[0]) / asp / own[2], ly = (y - own[1]) / own[2], low = (y - by) / ry;
-      const k = max(0, min(3, round(4.05 - hypot(lx * 0.95 + 0.34, ly + 0.5) * 1.75 - max(0, low + 0.2) * 3.4)));
-      S.set(x, y, pal[k], !was ? "(" : !right ? ")" : !inside(x, y - 1) ? "~" : !inside(x, y + 1) ? "_" : hs(x, y) > 0.985 ? "'" : " ", mix(pal[k], ink, 0.45));
-    }
+  // (four flat tones: each round top light above and shaded below, the whole heap darker toward its foot)
+  const x0 = floor(cx - rx * 1.25), x1 = ceil(cx + rx * 1.25), y0 = floor(by - ry * 1.4), y1 = ceil(by + ry * 0.5), w = x1 - x0, h = y1 - y0, map = new Uint8Array(w * h).fill(255);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    if (!inside(x, y)) continue;
+    let own = puffs[0], od = -1; for (const p of puffs) if (((x - p[0]) / asp) ** 2 + (y - p[1]) ** 2 < p[2] * p[2] && p[1] + p[2] * 0.2 > od) { od = p[1] + p[2] * 0.2; own = p; }
+    const lx = (x - own[0]) / asp / own[2], ly = (y - own[1]) / own[2], low = (y - by) / ry, l = -ly * 0.62 - lx * 0.24 - low * 0.75 + (vn(x * 0.13 + seed, y * 0.16) - 0.5) * 0.4;
+    map[(y - y0) * w + x - x0] = l > 0.72 ? 3 : l > 0.22 ? 2 : l > -0.3 ? 1 : 0;
   }
+  tidy(map, w, h, 2, 2);
+  for (let i = 0; i < map.length; i++) if (map[i] !== 255) S.set(x0 + i % w, y0 + floor(i / w), pal[map[i]], " ");
 }
 
 // kind: "day" or "night". rest: waits for a quiet moment between the parts
 export async function createHeights(kind, rest = () => {}) {
   const box = el("heights__scene"), night = kind === "night";
   box.dataset.sky = kind;
-  let H, V, cw, ch, cols, rows, f, islands = [], fresh = [], laid = [], drifts = [], stars = [], crest = null, light, lit, lg, L, on = false, hung = null, air = airNow(), hour = HOURS[air.hour], pal = hour.cloud, ink = hour.ink;
+  let H, V, cw, ch, cols, rows, f, islands = [], fresh = [], laid = [], drifts = [], stars = [], crest = null, builds = [], light, lit, lg, L, on = false, hung = null, air = airNow(), hour = HOURS[air.hour], pal = hour.cloud, ink = hour.ink;
   const fall = createFalling(), dull = (c, k) => dulled(air, c, k);
   // (for what happens up there now and then, js/sky-events.js: the light going, and the cloud drawing back)
   const dusk = el("heights__dusk"), gloom = el("heights__dusk"); let over = []; const kept = [];
@@ -113,7 +117,7 @@ export async function createHeights(kind, rest = () => {}) {
     const size = w < 520 ? 5 : w < 900 ? 5.5 : w < 1600 ? 6.5 : 7;
     cw = size * 0.6; ch = round(size * 1.2); cols = ceil(w / cw); rows = ceil(h / ch) * 2; f = max(0.42, min(1, w / h / R));
     const gone = drifts, before = [...box.children], same = before.length && w + "x" + h === box.dataset.size; box.dataset.size = w + "x" + h;
-    air = airNow(); hour = HOURS[air.hour]; pal = (night && air.hour === "night" ? DUSK : hour.cloud).map((c) => dull(c)); ink = night && air.hour === "night" ? RIDGE : dull(hour.ink);
+    air = airNow(); hour = HOURS[air.hour]; pal = (night && air.hour === "night" ? DUSK : hour.cloud).map((c, i) => dull(night || air.hour === "night" ? c : mix(c, CLOUDS[air.season][0], CLOUDS[air.season][1][i] * (air.hour === "day" ? 1 : 0.8)))); ink = night && air.hour === "night" ? RIDGE : dull(hour.ink);
     drifts = []; fresh = []; laid = []; stars = []; L = []; over = [];
     if (night) await drawNight(); else await drawDay();
     if (air.cover > 0.2) { deck(); await rest(); await flotilla(); } if (air.fog) { mist(); await rest(); }
@@ -129,7 +133,7 @@ export async function createHeights(kind, rest = () => {}) {
   }
   const U = (x) => 0.5 + (x / cols - 0.5) * f;
   // (whether what's behind the words up there is dark)
-  const top = () => air.cover > 0.8 && !night ? mix(pal[1], pal[2], 0.4) : dull(night && air.hour === "night" ? [30, 35, 42] : (night ? hour.high : hour.sky)[0]), dark = () => lum(top()) < 0.19;
+  const top = () => air.cover > 0.8 && !night ? mix(pal[1], pal[2], 0.4) : dull(night && air.hour === "night" ? [18, 24, 52] : (night ? hour.high : hour.sky)[0]), dark = () => lum(top()) < 0.19;
   const overhead = () => 1 - st(0.35, 0.95, air.cover);
   // The cloud the weather brings over: a few heaps up top, or a roof of it right across
   function deck() {
@@ -173,77 +177,32 @@ export async function createHeights(kind, rest = () => {}) {
 
   async function drawDay() {
     const S = sheet(cols, rows, cw, ch), { W, T, set } = S;
-    // the sky, pale and a little warmer to the right
-    const sky = new Uint8Array(cols * rows);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const u = U(x), v = y / rows; sky[y * cols + x] = round(cl(v * 1.15 + u * 0.18 + (fbm(u * R * 1.4 + 3, v * 3.2) - 0.5) * 0.42) * 9); }
-    tidy(sky, cols, rows, 3, 3);
+    skyOver(S, { hour: air.hour, air, U, dull }); const dim = air.hour === "night", on = { hour: air.hour, air, X, U, f, dull, rest };
     await rest();
-    const [s0, s1, s2] = hour.sky, dim = air.hour === "night", at = (k, u) => dull(mix(k < 0.55 ? mix(s0, s1, k / 0.55) : mix(s1, s2, (k - 0.55) / 0.45), hour.warm, 0.42 * step(st(0.55, 1, u) * (1 - k * 0.5), 6)));
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) set(x, y, at(sky[y * cols + x] / 9, U(x)), hs(x, y) > 0.994 && !dim ? "-" : " ", dull([240, 247, 250]));
     // (at night, the stars; toward either end of it, the last of them)
     const many = { night: 0.03, evening: 0.007, morning: 0.003 }[air.hour] * overhead();
     if (many > 0.0005) for (let y = 0; y < rows * 0.72; y++) for (let x = 0; x < cols; x++) { const h = hs(x * 1.7, y * 3.3), i = y * cols + x; if (h > many * (1.2 - y / rows)) continue; const q = h / many, c = hs(x, 3) > 0.7 ? [190, 214, 255] : [255, 250, 232]; if (q < 0.16) { W[i] = mix(W[i], c, 0.8); if (stars.length < 110) stars.push([i, random() * 60, 0.4 + random() * 0.6]); } else if (!(y & 1)) set(x, y, null, q < 0.28 ? "+" : q < 0.5 ? "*" : ".", mix(W[i], c, q < 0.5 ? 0.9 : 0.55)); }
     if (air.cover < 0.85) { if (dim) orb(S, f < 0.7 ? 0.62 : 0.79, lower(0.2), 0.052, [246, 242, 222], [150, 176, 214], 3.6, moonAt()); else if (air.hour !== "day") orb(S, f < 0.7 ? 0.64 : 0.83, 0.5, 0.072, air.hour === "morning" ? [255, 246, 214] : [255, 226, 158], hour.warm, 4); }
     await rest();
-    // the mountain, with as much snow on it as there is down in town
     if (air.tx) skyline(S, { X, cols, rows, hour, look: air.hour, dull, fog: air.fog, stars });
-    else {
-    const snowy = air.lying ? 0.55 + air.lying * 0.75 : air.cold ? 0.3 : 0;
-    const pu = 0.49, top = 0.3, line = (u) => { const d = abs(u - pu), rim = 0.062; if (d < rim) return top + 0.007 * sin((u - pu) * 90 + 1) + (u > 0.488 && u < 0.51 ? 0.008 : 0); const e = d - rim; return top + 0.012 + e * 0.93 - e * e * 0.42 + (vn(u * 70, 2) - 0.5) * 0.012; };
-    const map = new Uint8Array(cols * rows).fill(255);
-    for (let x = 0; x < cols; x++) { const u = U(x), c = line(u); for (let y = max(0, ceil(c * rows)); y < rows; y++) {
-      const v = y / rows, down = v - top + 0.1, ray = (u - pu) / down, fold = vn(ray * 13 + 40, down * 3), fine = vn(ray * 34 + 9, down * 7);
-      const deep = snowy * (0.045 + 0.24 * Math.pow(vn(ray * 15 + 7, 4), 2.1) + 0.05 * fine) * (1 - min(0.75, abs(ray) * 0.42));
-      map[y * cols + x] = snowy && v - top < deep + 0.03 && v - c < deep ? (fold > 0.56 ? 5 : fold > 0.38 ? 6 : 7) : max(0, min(4, round(1.7 + (fold - 0.5) * 3.4 + (fine - 0.5) * 1.4 - (u - pu) * 1.2)));
-    } }
-    tidy(map, cols, rows, 2);
-    await rest();
-    const ROCK = [[26, 62, 104], [34, 76, 120], [44, 91, 136], [58, 106, 150], [80, 126, 166], [150, 184, 212], [204, 222, 236], [250, 247, 246]];
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const i = y * cols + x, k = map[i]; if (k === 255) continue; const v = y / rows, u = U(x);
-      let w = ROCK[k]; if (k === 7) w = mix(hour.peak.map((q, j) => min(255, q / max(0.6, hour.mul[j]))), w, step(st(0.32, 0.46, v), 4)); w = w.map((q, j) => min(255, q * hour.mul[j])); w = dull(mix(w, hour.haze, min(0.9, step(st(0.42, 0.78, v), 6) * 0.72 + air.fog * 0.3)));
-      const l = x ? map[i - 1] : k, edge = y < 1 || map[i - cols] === 255;
-      set(x, y, w, edge ? (abs(u - pu) < 0.062 ? "-" : u < pu ? "/" : "\\") : (k > 4 && l < 5) || (k < 5 && l !== 255 && l !== k && hs(x, y) > 0.72) ? (u < pu ? "/" : "\\") : " ", edge ? mix(w, [255, 255, 255], 0.5) : mix(w, [14, 40, 80], 0.3));
-    }
-    }
-    await rest();
-    // light bent into colours, as through a window, and faint beams
-    const sun = hour.beam * overhead();
-    const PRISM = [[214, 240, 255], [255, 255, 250], [255, 244, 196], [255, 214, 178], [214, 190, 232], [150, 190, 246]], pm = f < 0.7 ? 0.29 : 0.19;
-    for (let y = 0; y < rows * 0.86; y++) { const v = y / rows, mid = pm + 0.1 * Math.pow(v, 1.15), wide = (0.012 + 0.024 * v) * max(0.6, f), a = st(0.05, 0.3, v) * (1 - st(0.5, 0.84, v)); for (let x = max(0, floor(X(mid - wide) * cols)); x < min(cols, X(mid + wide) * cols); x++) { const k = (U(x) - mid + wide) / (2 * wide), i = y * cols + x; W[i] = mix(W[i], PRISM[max(0, min(5, floor(k * 6)))], step(sin(cl(k) * PI) * a, 5) * 0.74 * sun); } }
-    if (sun) for (const [u0, s, wd, a] of [[0.4, 0.05, 0.035, 0.2], [0.86, 0.12, 0.028, 0.28], [0.05, 0.08, 0.05, 0.16]]) for (let y = 0; y < rows * 0.8; y++) { const v = y / rows, m = u0 + v * s; for (let x = max(0, floor(X(m - wd) * cols)); x < min(cols, X(m + wd) * cols); x++) { const i = y * cols + x; W[i] = mix(W[i], mix([240, 250, 255], hour.warm, air.hour === "day" ? 0 : 0.5), step(1 - abs((U(x) - m) / wd), 4) * a * (1 - v) * sun); } }
-    // broken bright trails somebody left on the way over
-    const bright = dull(mix(pal[3], [255, 255, 255], air.hour === "day" ? 1 : 0.2));
-    const trail = (pts, r, seed) => {
-      const soft = new Map();
-      for (let s = 0; s < 1; s += 0.0012) {
-        const q = s * (pts.length - 1), i = min(pts.length - 2, floor(q)), k = q - i, [a, b] = [pts[i], pts[i + 1]], thick = vn(s * 13, seed); if (thick < 0.34) continue;
-        for (const side of [-1, 1]) {
-          const u = X(a[0] + (b[0] - a[0]) * k + side * 0.0035 * sin(s * 34 + seed) + (vn(s * 40, seed + side) - 0.5) * 0.006), v = a[1] + (b[1] - a[1]) * k, rr = r * rows * (0.3 + (thick - 0.34) * 1.3) * (0.35 + vn(s * 70, seed + 4 + side));
-          for (let y = -rr * 1.9; y <= rr * 1.9; y++) for (let x = -rr * 1.9 * S.asp; x <= rr * 1.9 * S.asp; x++) { const d = hypot(x / S.asp, y) / rr, xx = round(u * cols + x), yy = round(v * rows + y), j = yy * cols + xx; if (d < 1.9 && xx >= 0 && xx < cols && yy >= 0 && yy < rows) soft.set(j, max(soft.get(j) || 0, d < 0.8 ? 1 : d < 1.3 ? 0.6 : 0.28)); }
-        }
-      }
-      for (const [i, k] of soft) { W[i] = mix(W[i], bright, k * (dim ? 0.55 : 0.92)); T[i] = k > 0.5 && hs(i, 2) > 0.94 ? ["*", mix(bright, ink, 0.4)] : null; if (k === 1 && hs(i, 9) > 0.95) stars.push([i, random() * 60, 1]); }
-    };
-    if (air.cover < 0.6) { trail([[0.94, 0.06], [0.895, 0.15], [0.84, 0.24], [0.76, 0.34], [0.7, 0.42]], 0.0095, 3);
-    trail([[0.66, 0.05], [0.632, 0.16], [0.63, 0.27], [0.66, 0.37]], 0.0075, 8); }
+    else await behind(S, { ...on, cloud, pal, ink, span: rows * S.asp * R });
     L.push(layer(S.paint(), 0)); hung = layer(el("heights__none"), 0);
     await rest();
-    // far cloud going by, the wood's tops through the mist, and the sea of cloud
+    // far cloud going by, whoever's tall enough to come up through it, and the sea of cloud
     const P = round(cols * 1.35 + 60), FAR = pal.map((c) => mix(c, mix(pal[1], dull(hour.haze), 0.5), 0.45)), span = rows * S.asp * R, off = round(rows * 0.62 / 2) * 2;
     const far = sheet(P, round(rows * 0.23 / 2) * 2, cw, ch, 1), n = max(6, round(P / (span * 0.125)));
     for (let i = 0; i < n; i++) cloud(far, ((i + 0.3 * hs(i, 6)) / n) * P, (0.745 + hs(i, 3) * 0.02) * rows - off, (0.09 + hs(i, 4) * 0.05) * span, (0.06 + hs(i, 5) * 0.04) * rows, i + 50, FAR, ink, 1);
     drift(far, 0.12, (off / 2) * ch, 420);
     if (air.tx && !dim && !air.fall && !air.fog) drift(balloons(sheet, { cols, rows, span, cw, ch, light: (c, size) => dull(mix(c.map((q, j) => min(255, q * hour.mul[j])), hour.sky[1], size < 0.036 ? 0.3 : 0.06)) }), 0.16, round(rows * 0.07) * ch, 520);
     await rest();
-    const wood = sheet(cols, rows, cw, ch), lay = (c) => dull(c.map((q, j) => min(255, q * hour.mul[j]))), col = lay([34, 66, 76]), side = lay([58, 98, 106]), white = lay([236, 243, 250]), shade = lay([176, 200, 222]), veil = pal[2], under = mix(pal[1], pal[2], 0.3);
-    for (let i = 0; i < 74; i++) {
-      const g = vn(i * 0.17, 7); if (g < 0.36 || air.tx) continue;
-      const x0 = X(i / 72 + (hs(i, 1) - 0.5) * 0.02) * cols, y1 = (0.85 + hs(i, 2) * 0.03) * rows, h = rows * (0.05 + 0.085 * hs(i, 5) + g * 0.05);
-      for (let y = round(y1 - h); y < y1; y++) { const k = (y - y1 + h) / h, q = k * 4, half = h * 0.2 * S.asp * (0.08 + 0.92 * k) * (0.5 + 0.5 * (q % 1)); for (let x = ceil(x0 - half); x <= x0 + half; x++) wood.set(x, y, air.lying && q % 1 > 1 - air.lying * 0.52 - (x < x0 ? 0.12 : 0) ? (x < x0 + half * 0.2 ? white : shade) : x < x0 - half * 0.3 ? side : col, x - 1 < x0 - half ? "/" : x + 1 > x0 + half ? "\\" : " ", mix(col, [6, 14, 20], 0.4)); }
+    if (air.tx) {
+      const veil = pal[2], under = mix(pal[1], pal[2], 0.3), low = sheet(cols, rows, cw, ch);
+      for (let y = floor(rows * 0.9); y < rows; y++) for (let x = 0; x < cols; x++) low.W[y * cols + x] = mix(under, veil, step(st(0.78, 0.9, y / rows + (fbm(U(x) * 7.9, y * 0.1) - 0.5) * 0.09), 5));
+      layer(low.paint(), 0.2);
+    } else {
+      const wood = sheet(cols, rows, cw, ch), face = await tops(wood, on), under = layer(wood.paint(), 0.2);
+      clock(under, face);
     }
-    for (let y = floor(rows * 0.8); y < rows; y++) for (let x = 0; x < cols; x++) { const a = step(st(0.78, 0.9, y / rows + (fbm(U(x) * 7.9, y * 0.1) - 0.5) * 0.09), 5), i = y * cols + x, w = wood.W[i]; if (w) { wood.W[i] = mix(w, veil, a); if (a > 0.5) wood.T[i] = null; } else if (a >= 0.8 || y > rows * 0.9) wood.W[i] = mix(under, veil, a); }
-    layer(wood.paint(), 0.2);
     await rest();
     const sea = sheet(P, round(rows * 0.26 / 2) * 2, cw, ch, 1), down = round(rows * 0.8 / 2) * 2, SEA = pal.map((c) => mix(c, pal[2], 0.2)), m = max(5, round(P / (span * 0.14)));
     for (let y = round(rows * 0.95) - down; y < sea.rows; y++) for (let x = 0; x < P; x++) sea.set(x, y, SEA[2]);
@@ -253,6 +212,15 @@ export async function createHeights(kind, rest = () => {}) {
     // the clouds somebody can stand on
     const slim = f < 0.7;
     island(slim ? 0.21 : X(0.13), slim ? 0.735 : 0.74, slim ? 0.075 : 0.115, slim ? 0.095 : 0.15, 11, span); island(slim ? 0.77 : X(0.845), slim ? 0.79 : 0.8, slim ? 0.085 : 0.13, slim ? 0.105 : 0.17, 17, span); island(slim ? 0.42 : X(0.47), slim ? 0.93 : 0.955, slim ? 0.1 : 0.16, slim ? 0.095 : 0.15, 21, span);
+  }
+  // Burton Tower's clock, with the time in Ann Arbor on it
+  let dial = null;
+  function clock(under, face) {
+    dial = Object.assign(document.createElement("canvas"), { width: cols, height: rows }); dial.className = "heights__dial"; dial.style.cssText = `position:absolute;left:0;top:0;width:${cols * cw}px;height:${(rows / 2) * ch}px;image-rendering:pixelated`; under.append(dial); dial.face = face; tell();
+  }
+  function tell() {
+    const now = new Date().toLocaleTimeString("en-US", { timeZone: "America/Detroit", hour12: false, hour: "2-digit", minute: "2-digit" }); if (!dial || (dial.told === now)) return;
+    dial.told = now; const g = dial.getContext("2d"), under = hands(dial.face.at, now.split(":").map(Number)); g.clearRect(0, 0, cols, rows); g.fillStyle = "#282e42"; for (const [x, y] of dial.face) if (under(x, y)) g.fillRect(x, y, 1, 1);
   }
   function island(u, v, wide, tall, seed, span) {
     const rx = wide * span, ry = tall * rows, S = sheet(ceil(rx * 2.5), ceil(ry * 1.9 / 2) * 2, cw, ch), cx = S.cols / 2, by = round(ry * 1.4);
@@ -272,7 +240,7 @@ export async function createHeights(kind, rest = () => {}) {
 
   async function drawNight() {
     const S = sheet(cols, rows, cw, ch), { T, set } = S;
-    // the band of the galaxy, up from behind the summit: bright cloud with dark lanes through it
+    // the band of the galaxy, up from behind the campus: bright cloud with dark lanes through it
     const map = new Uint8Array(cols * rows), glow = new Float32Array(cols * rows), dust = new Float32Array(cols * rows);
     for (let y = 0; y < rows; y++) {
       if (y && y % 40 === 0) await rest();
@@ -289,11 +257,11 @@ export async function createHeights(kind, rest = () => {}) {
     }
     await rest(); tidy(map, cols, rows, 2); await rest();
     // (it's so high up that they show by day as well, and most of the weather's below)
-    const seen = { night: 1, evening: 0.72, morning: 0.64, day: 0.58 }[air.hour], clear = 0.7 + 0.3 * overhead(), [h0, h1, h2] = hour.high, blue = seen < 1;
+    const seen = { night: 1, evening: 0.72, morning: 0.64, day: 0.58 }[air.hour], clear = 0.7 + 0.3 * overhead(), [deep, band] = ABOVE[air.season], [h0, h1, h2] = hour.high, blue = seen < 1;
     for (let y = 0; y < rows; y++) { if (y && y % 60 === 0) await rest(); for (let x = 0; x < cols; x++) {
-      const i = y * cols + x, u = U(x), v = y / rows, k = map[i] / 14, base = mix(mix([24, 29, 36], [40, 46, 50], step(v * 1.5, 12)), [88, 86, 70], step(st(0.25, 0.72, v) * (1 - abs(u - 0.5) * 1.1), 12) * 0.62);
-      const ink = k < 0.45 ? mix(base, [122, 118, 98], (k / 0.45) * 0.8) : k < 0.75 ? mix([112, 108, 90], [176, 164, 132], (k - 0.45) / 0.3) : mix([176, 164, 132], [236, 226, 196], (k - 0.75) / 0.25);
-      let w = dust[i] > 0.5 && glow[i] + dust[i] * 0.3 > 0.3 ? mix(ink, [32, 38, 56], min(0.8, step(dust[i], 5) * 0.75)) : ink; w = mix(base, w, clear);
+      const i = y * cols + x, u = U(x), v = y / rows, k = map[i] / 14, base = mix(mix(deep[0], deep[1], step(v * 1.5, 14)), deep[2], step(st(0.25, 0.75, v), 12) * 0.8);
+      const ink = k < 0.45 ? mix(base, [104, 110, 140], (k / 0.45) * 0.8) : k < 0.75 ? mix([96, 102, 132], [186, 172, 164], (k - 0.45) / 0.3) : mix([186, 172, 164], [248, 234, 206], (k - 0.75) / 0.25);
+      let w = dust[i] > 0.5 && glow[i] + dust[i] * 0.3 > 0.3 ? mix(ink, [22, 28, 58], min(0.8, step(dust[i], 5) * 0.75)) : ink; w = mix(base, w, clear * band);
       if (blue) { const z = step(cl(v * 1.3 + (fbm(u * R * 1.4, v * 3) - 0.5) * 0.16), 11); w = mix(z < 0.6 ? mix(h0, h1, z / 0.6) : mix(h1, h2, (z - 0.6) / 0.4), w, seen * clear * step(glow[i], 6) * 0.8); }
       w = dull(w);
       const h = hs(x * 1.7, y * 3.3), many = (0.034 + glow[i] * 0.1 + (vn(u * R * 9, v * 9) > 0.6 ? 0.02 : 0)) * (blue ? seen * 0.95 * cl(1.15 - v * 1.5) : 1) * clear * clear;
@@ -309,29 +277,36 @@ export async function createHeights(kind, rest = () => {}) {
     await rest();
     L.push(layer(S.paint(), 0)); hung = layer(el("heights__none"), 0);
     await rest();
-    // the ridges, each with its rock running down to the left and the starlight along the edges of it
-    const BARE = air.tx ? (blue ? DRY.day.map((c) => c.map((q, j) => q * hour.mul[j] * (air.hour === "day" ? 1 : 0.72))) : DRY.night) : blue ? [[44, 54, 78], [60, 72, 98], [80, 92, 118], [104, 116, 138], [132, 142, 158], [162, 170, 178], [196, 200, 202]].map((c) => c.map((q, j) => q * hour.mul[j] * (air.hour === "day" ? 1 : 0.72))) : [[13, 14, 22], [21, 22, 33], [32, 33, 48], [47, 49, 68], [70, 74, 94], [106, 112, 130], [150, 156, 166]];
-    // (and the snow on them: what's in the light goes white first, and in deep snow most of the rest)
-    const snowed = blue ? [[132, 160, 196], [172, 196, 222], [238, 244, 250]].map((c) => c.map((q, j) => q * hour.mul[j])) : [[62, 76, 108], [104, 122, 156], [184, 198, 220]], cut = air.lying ? 5.4 - air.lying * 3.6 : air.cold ? 6 : 9;
-    const ROCK = BARE.map((c, k) => dull(k >= cut + 1.6 ? snowed[2] : k >= cut + 0.7 ? snowed[1] : k >= cut ? snowed[0] : c)), hazy = dull(blue ? mix(hour.high[2], hour.haze, 0.5) : [58, 60, 62]);
-    const ridge = async (pts, seed, lift, dim, depth, more) => {
-      const Z = sheet(cols, rows, cw, ch), over = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++; const [a, b] = [pts[i], pts[i + 1]], k = cl((u - a[0]) / (b[0] - a[0])); if (air.tx) return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k) + (vn(u * 30, seed) - 0.5) * 0.012 + (hs(floor(u * 150), seed) > 0.8 ? -0.005 : 0); return a[1] + (b[1] - a[1]) * k + (0.5 - abs(((u * 21 + vn(u * 9, seed) * 1.6) % 1) - 0.5) * 2 + 0.2) * 0.018 + (vn(u * 60, seed) - 0.5) * 0.016 + (hs(floor(u * 190), seed) - 0.5) * 0.006; };
-      const m = new Uint8Array(cols * rows).fill(255), tops = Float32Array.from({ length: cols }, (_, x) => over(U(x)));
-      for (let x = 0; x < cols; x++) for (let y = max(0, ceil(tops[x] * rows)); y < rows; y++) { const u = U(x), v = y / rows, d = v - tops[x], run = u * R + v * 0.95, g1 = vn(run * 13 + vn(u * 14, v * 9) * 0.9 + seed, (v - u * 0.5) * 3), g = vn(run * 44 + vn(u * 20, v * 20) * 1.2 + seed, (v - u * 0.5) * 9); m[y * cols + x] = max(0, min(6, round(1.1 + lift + (g1 - 0.46) * (air.tx ? 2.6 : 4.6) + (g - 0.5) * (air.tx ? 1.5 : 4.2) - d * 3.2 + (d < 0.02 ? 0.8 : 0) + (d < 0.1 && g > 0.7 ? 1.6 : 0)))); }
-      await rest(); tidy(m, cols, rows, 1);
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = y * cols + x, k = m[i]; if (k === 255) continue; const edge = !y || m[i - cols] === 255, l = x ? m[i - 1] : k, w = mix(ROCK[k], hazy, min(0.85, dim + air.fog * 0.35)), rise = tops[min(cols - 1, x + 1)] < tops[max(0, x - 1)]; Z.set(x, y, w, edge ? (rise ? "/" : "\\") : l !== 255 && l !== k && hs(x, y) > 0.55 ? "/" : " ", edge ? mix(w, [190, 196, 200], 0.55) : mix(w, k > 2 ? [8, 9, 16] : [96, 100, 122], 0.35)); }
-      more?.(Z, tops); await rest(); layer(Z.paint(), depth);
-      return tops;
-    };
-    const seat = (which) => air.tx && ((Z, tops) => observatory(Z, which, { X, tops, cols, rows, blue, mul: (c) => dull(c.map((q, j) => min(255, q * hour.mul[j])))}));
-    await ridge(air.tx ? DAVIS[0] : [[-0.02, 0.8], [0.1, 0.735], [0.2, 0.7], [0.3, 0.74], [0.5, 0.8], [1.02, 0.86]], 5, 0.4, 0.3, 0.1); await rest();
-    const tops = await ridge(air.tx ? DAVIS[1] : [[-0.02, 0.98], [0.14, 0.9], [0.27, 0.8], [0.4, 0.68], [0.47, 0.615], [0.52, 0.6], [0.58, 0.635], [0.66, 0.7], [0.78, 0.78], [1.02, 0.9]], 21, 0.9, 0.08, 0.2, seat(1)); await rest();
-    const near = await ridge(air.tx ? DAVIS[2] : [[0.3, 1.1], [0.5, 0.95], [0.66, 0.8], [0.75, 0.705], [0.8, 0.68], [0.86, 0.72], [0.93, 0.68], [1.02, 0.63]], 33, 0.5, 0, 0.32, seat(2)); await rest();
-    crest = (px) => { const i = max(0, min(cols - 1, floor(px / cw))); return (min(tops[i], near[i]) * rows / 2) * ch; };
-    // cloud lying in the valleys between, going by
-    const P = round(cols * 1.6 + 60), span = rows * S.asp * R, off = round(rows * 0.84 / 2) * 2, low = sheet(P, rows - off, cw, ch, 1), n = max(4, round(P / (span * 0.2)));
-    for (let i = 0; i < n; i++) if (hs(i, 40) > 0.2) cloud(low, ((i + 0.5 * hs(i, 41)) / n) * P, (0.965 + hs(i, 42) * 0.05) * rows - off, (0.11 + hs(i, 43) * 0.05) * span, (0.07 + hs(i, 44) * 0.045) * rows, i + 3, pal, ink, 1);
-    drift(low, 0.45, (off / 2) * ch, 330);
+    if (air.tx) {
+      // the ridges, each with its rock running down to the left and the starlight along the edges of it
+      const BARE = (blue ? DRY.day.map((c) => c.map((q, j) => q * hour.mul[j] * (air.hour === "day" ? 1 : 0.72))) : DRY.night);
+      // (and the snow on them: what's in the light goes white first, and in deep snow most of the rest)
+      const snowed = blue ? [[132, 160, 196], [172, 196, 222], [238, 244, 250]].map((c) => c.map((q, j) => q * hour.mul[j])) : [[62, 76, 108], [104, 122, 156], [184, 198, 220]], cut = air.lying ? 5.4 - air.lying * 3.6 : air.cold ? 6 : 9;
+      const ROCK = BARE.map((c, k) => dull(k >= cut + 1.6 ? snowed[2] : k >= cut + 0.7 ? snowed[1] : k >= cut ? snowed[0] : c)), hazy = dull(blue ? mix(hour.high[2], hour.haze, 0.5) : [58, 60, 62]);
+      const ridge = async (pts, seed, lift, dim, depth, more) => {
+        const Z = sheet(cols, rows, cw, ch), over = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++; const [a, b] = [pts[i], pts[i + 1]], k = cl((u - a[0]) / (b[0] - a[0])); return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k) + (vn(u * 30, seed) - 0.5) * 0.012 + (hs(floor(u * 150), seed) > 0.8 ? -0.005 : 0); };
+        const m = new Uint8Array(cols * rows).fill(255), tops = Float32Array.from({ length: cols }, (_, x) => over(U(x)));
+        for (let x = 0; x < cols; x++) for (let y = max(0, ceil(tops[x] * rows)); y < rows; y++) { const u = U(x), v = y / rows, d = v - tops[x], run = u * R + v * 0.95, g1 = vn(run * 13 + vn(u * 14, v * 9) * 0.9 + seed, (v - u * 0.5) * 3), g = vn(run * 44 + vn(u * 20, v * 20) * 1.2 + seed, (v - u * 0.5) * 9); m[y * cols + x] = max(0, min(6, round(1.1 + lift + (g1 - 0.46) * 2.6 + (g - 0.5) * 1.5 - d * 3.2 + (d < 0.02 ? 0.8 : 0) + (d < 0.1 && g > 0.7 ? 1.6 : 0)))); }
+        await rest(); tidy(m, cols, rows, 1);
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = y * cols + x, k = m[i]; if (k === 255) continue; const edge = !y || m[i - cols] === 255, l = x ? m[i - 1] : k, w = mix(ROCK[k], hazy, min(0.85, dim + air.fog * 0.35)), rise = tops[min(cols - 1, x + 1)] < tops[max(0, x - 1)]; Z.set(x, y, w, edge ? (rise ? "/" : "\\") : l !== 255 && l !== k && hs(x, y) > 0.55 ? "/" : " ", edge ? mix(w, [190, 196, 200], 0.55) : mix(w, k > 2 ? [8, 9, 16] : [96, 100, 122], 0.35)); }
+        more?.(Z, tops); await rest(); layer(Z.paint(), depth);
+        return tops;
+      };
+      const seat = (which) => ((Z, tops) => observatory(Z, which, { X, tops, cols, rows, blue, mul: (c) => dull(c.map((q, j) => min(255, q * hour.mul[j])))}));
+      await ridge(DAVIS[0], 5, 0.4, 0.3, 0.1); await rest();
+      const tops = await ridge(DAVIS[1], 21, 0.9, 0.08, 0.2, seat(1)); await rest();
+      const near = await ridge(DAVIS[2], 33, 0.5, 0, 0.32, seat(2)); await rest();
+      crest = (px) => { const i = max(0, min(cols - 1, floor(px / cw))); return (min(tops[i], near[i]) * rows / 2) * ch; };
+      // cloud lying in the valleys between, going by
+      const P = round(cols * 1.6 + 60), span = rows * S.asp * R, off = round(rows * 0.84 / 2) * 2, low = sheet(P, rows - off, cw, ch, 1), n = max(4, round(P / (span * 0.2)));
+      for (let i = 0; i < n; i++) if (hs(i, 40) > 0.2) cloud(low, ((i + 0.5 * hs(i, 41)) / n) * P, (0.965 + hs(i, 42) * 0.05) * rows - off, (0.11 + hs(i, 43) * 0.05) * span, (0.07 + hs(i, 44) * 0.045) * rows, i + 3, pal, ink, 1);
+      drift(low, 0.45, (off / 2) * ch, 330);
+    } else {
+      // what stands along the foot of it
+      let under; const [top, face, tall] = await summit({ hour: air.hour, air, X, U, f, dull, rest, sheet: () => sheet(cols, rows, cw, ch), lay: (Z, depth) => { const d = layer(Z.paint(), depth); under ||= d; } }); clock(under, face);
+      builds = tall.map(([x, y, w, h]) => [x * cw, y * ch / 2, w * cw, h * ch / 2]);
+      crest = (px) => (top[max(0, min(cols - 1, floor(px / cw)))] / 2) * ch;
+    }
   }
 
   /* ---------- The sheet of light ---------- */
@@ -354,7 +329,7 @@ export async function createHeights(kind, rest = () => {}) {
     shots.push({ big, x: x - d * cos(q) * far, y: y - sin(q) * far, vx: d * cos(q) * far / 7, vy: sin(q) * far / 7, n: 0 });
   }
   function shine(dt) {
-    n++;
+    n++; if (n % 200 === 0) tell();
     const D = lit.data; D.fill(0);
     const put = (i, a, r, g, b) => { const j = i * 4, was = D[j + 3] / 255; if (a <= was) return; D[j] = r; D[j + 1] = g; D[j + 2] = b; D[j + 3] = a * 255; };
     // curtains of light, when ARTICUNO brings them
@@ -377,7 +352,7 @@ export async function createHeights(kind, rest = () => {}) {
   let rate = 1;
   return {
     box, kind, night, build,
-    get islands() { return islands; }, crest: (px) => crest?.(px) ?? H, X: (u) => X(u) * V, get slim() { return f < 0.7; },
+    get islands() { return islands; }, get builds() { return builds; }, crest: (px) => crest?.(px) ?? H, X: (u) => X(u) * V, get slim() { return f < 0.7; },
     streak, shoot, bead, veil(ticks, all = 0) { veilFor = ticks; if (ticks) grand = all; },
     // something painted on the sheet of light, a cell at a time: fn(put, about the sheet), put(cell, how much, r, g, b)
     set scene(fn) { scene = fn; },

@@ -21,7 +21,7 @@ function sceneTo(a, u) {
     return [TO[u.hash.split("/")[0]] || "dex", 0, 1];
   }
   // (back out the way it came. Scrolling up off the page is still the water)
-  if (page === "index" && !u.hash && a.closest(".nav")) return at === "contact" ? ["mail", 1, 0] : at === "projects" && dry ? ["dex", 1, 0] : null;
+  if (page === "index" && a.closest(".nav")) return at === "contact" ? ["mail", 1, 0] : at === "projects" && dry ? ["dex", 1, 0] : null;
   return null;
 }
 window.sceneOf = (a) => (a.matches("a[href]") && !a.target && !reduceMotion.matches ? sceneTo(a, new URL(a.href)) : null);
@@ -84,6 +84,14 @@ function travel(a, u, [name, from, to]) {
   // (a page that's stopped animating, in a busy or hidden tab, still goes where it was told)
   setTimeout(go, window.scenes.ms(name) + 300);
 }
+
+// Home goes back to whichever of the four scenes you left (js/side.js), as it was
+function homeward() {
+  if (file(location) === "index") return;
+  let scene = ""; try { scene = sessionStorage.getItem("scene") || ""; } catch { /* storage blocked */ }
+  if (/^#(mountains|sky|stars)$/.test(scene)) for (const a of document.querySelectorAll('.nav__pages a[href="index.html"]')) a.href = "index.html" + scene;
+}
+addEventListener("DOMContentLoaded", homeward); document.addEventListener("prerenderingchange", homeward);
 
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("a[href]");

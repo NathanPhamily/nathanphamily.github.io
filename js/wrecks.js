@@ -2,6 +2,7 @@
 // Arch, a theater front in the Kelp Forest and a circuit board by the Glow Vents (drawn in js/wreck-art.js). Each has its name on a tag, and
 // swimming up to one (or pointing, tabbing or tapping) powers it up to shine a hologram of the project;
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
+import { framed } from "./signs.js";
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
 import { seats } from "./reef.js?v=1254";
@@ -30,7 +31,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
     deck.append(canvas);
     link.className = "wreck"; link.href = `projects.html#${id}`; link.hidden = true; link.dataset.wreck = id;
     link.setAttribute("aria-label", `${name}: ${INFO[id].line}. Open this project`);
-    link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open</em></span>`;
+    link.innerHTML = `<span class="wreck__tag"><small>${no}</small><b>${name}</b><em>Open</em></span>`; link.firstChild.prepend(framed(id));
     view.append(link);
     const w = { id, art, canvas, ctx: canvas.getContext("2d"), link, name, no, ...INFO[id], g: createGrid(canvas, ["line"], { letters: true, flat: true, fontSize: () => (G.W < 760 ? 3.4 : 4) }), box: null, on: false, at: -1e9, p: 0, painted: -1e9, shown: -1 };
     w.def = { w: art.w, h: art.h, parts: [1], pad: 30, draw(g, st) { art.draw(g, st); if (st.p < 1) { const a = (light() ? 0.26 : 0.36) * (1 - st.p); g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(${light() ? "28, 84, 128" : "12, 40, 80"}, ${a})`; g.fillRect(-60, -60, art.w + 120, art.h + 120); } } };
@@ -192,7 +193,7 @@ export function createWrecks(view, G, { calm, light, leave }) {
   function place(w) {
     const small = G.W < 760, W = Math.min(G.W - 28, small ? 264 : clamp(G.W * 0.25, 310, 410)), ph = Math.round(W * (G.H < 700 ? 0.5 : 0.62));
     if (holo.offsetWidth !== Math.round(W) || pic.clientHeight !== ph) { holo.style.width = Math.round(W) + "px"; pic.style.height = ph + "px"; pic.width = Math.round(W * 1.5); pic.height = Math.round(ph * 1.5); }
-    const h = holo.offsetHeight, fx = w.box[0] + w.art.from[0] * w.z, fy = w.box[1] + w.art.from[1] * w.z, right = G.W - (small ? 14 : 90);
+    const h = holo.offsetHeight, fx = w.box[0] + w.art.from[0] * w.z, fy = w.box[1] + w.art.from[1] * w.z, right = G.W - (small ? 40 : 90);
     let x = clamp(fx - W / 2, 14, right - W), y = fy - 46 - h, roof = G.W <= 1000 ? 134 : 92;
     // (no room above it: beside it, or as high as it goes)
     if (y < roof) { const r = w.box[0] + w.w + 26, l = w.box[0] - W - 26; if (r + W < right) { x = r; y = clamp(fy - h * 0.62, 92, G.H - h - 70); } else if (l > 14) { x = l; y = clamp(fy - h * 0.62, 92, G.H - h - 70); } else y = roof; }

@@ -21,7 +21,7 @@ const DAY = {
   rain: ["rainbow", "shafts", "migration"], snow: ["halo", "migration", "shape"], storm: ["chain", "gust"],
 };
 const NIGHT = {
-  clear: ["meteors", "comet", "constellation", "aurora", "migration", "eclipse"], cloudy: ["corona", "aurora", "meteors", "migration", "constellation"], fog: ["spill", "corona", "migration"],
+  clear: ["aurora", "meteors", "comet", "constellation", "aurora", "migration", "eclipse"], cloudy: ["corona", "aurora", "aurora", "meteors", "migration", "constellation"], fog: ["spill", "corona", "migration"],
   rain: ["moonbow", "corona", "migration"], snow: ["pillars", "aurora", "migration", "spindrift"], storm: ["sprites", "spindrift"],
 };
 const asked = new URLSearchParams(location.search).get("skyevent");
@@ -232,7 +232,25 @@ export function createSkyEvents(sky, flock, A, fx, say) {
         front() { if (S.on) { const k = S.h / M.h; A.actor(M, S.x - M.w * k / 2, S.y - S.h / 2, k, { t, ph: t * 0.4, amp: 0.5, open: S.open, phase: t * 0.16, visible: 1, mood: "idle" }, { rot: S.rot, mid: 1, glow: 0.2 }); } },
       };
     },
-    aurora: () => { sky.veil(210, 1); sfx("sonar"); return { long: 250, line: "The northern lights!", open: 0.85, off() { sky.veil(0); }, go(p) { if (random() < 0.12) sky.bead(A.W * random(), A.H * random() * 0.3, 2, [220, 255, 240], 0.9, 0.9); void p; } }; },
+// The northern lights: two curtains that come across from one side, fold and drift, in the season's colours.
+    // Clicked, they flare up from there both ways
+    aurora: () => {
+      const C = { spring: [[128, 246, 186], [244, 142, 214]], summer: [[104, 240, 180], [112, 176, 250]], fall: [[160, 240, 134], [248, 118, 112]], winter: [[118, 236, 232], [164, 130, 250]] }[sky.air.season] || [[104, 240, 180], [112, 176, 250]], way = random() < 0.5 ? 1 : -1, ripples = []; let told = 0;
+      return {
+        long: 420, line: "The northern lights are out over Ann Arbor!", open: 0.85, dim: () => 0,
+        go(p, dt) { if (!told && p > 0.03) { told = 1; sfx("sonar"); stir("*"); } for (const w of ripples) w.n += dt; if (ripples[0]?.n > 34) ripples.shift(); if (random() < 0.12) sky.bead(A.W * random(), A.H * random() * 0.34, 2, [226, 255, 242], 0.9, 0.9); },
+        poke(x, y) { if (y > A.H * 0.58) return false; ripples.push({ x: x / A.W, n: 0 }); if (ripples.length > 4) ripples.shift(); sfx("shiny"); return true; },
+        light(put, e, p) {
+          const a = 1 - ease(seg(p, 0.84, 1)), n = e.n, span = e.f < 0.7 ? 0.7 : 1;
+          for (const [o, tall, base, k0, late] of [[4.1, 0.3, 0.33, 0.62, 0.07], [0, 0.4, 0.5, 1, 0]]) for (let x = 0; x < e.cols; x++) {
+            const s = x / e.cols, u = e.U(x), come = ease((seg(p, late, late + 0.2) * 1.4 - (way > 0 ? s : 1 - s)) / 0.4); if (!come) continue;
+            let up = 0; for (const w of ripples) up = max(up, (1 - w.n / 34) * cl(1 - abs(abs(s - w.x) - w.n * 0.022) / 0.05));
+            const foot = base + span * (0.055 * sin(u * 7 + o + n * 0.017) + 0.022 * sin(u * 17 + o * 2 - n * 0.026)) - up * 0.02, fold = 0.5 + 0.5 * sin(u * 62 + sin(u * 13 + o + n * 0.02) * 4 + n * 0.035 * way), h = tall * (0.7 + 0.2 * sin(u * 9 + o * 3 + n * 0.022) + 0.1 * fold + up * 0.3), ray = (0.5 + 0.5 * round(fold * 3) / 3) * (0.86 + 0.14 * sin(n * 0.05 + o)) + up * 0.6, y1 = foot * e.rows;
+            for (let y = max(0, floor((foot - h) * e.rows)); y < y1; y++) { const t = (y1 - y) / e.rows / h, k = cl((1 - t) * ray * cl(0.35 + t * 14)); if (k > 0.05) put(y * e.cols + x, a * come * k0 * steps(k, 7) * 0.8, ...mix(C[0], C[1], steps(t * 1.25, 6))); }
+          }
+        },
+      };
+    },
     comet: () => {
       const at = (p) => [1.02 - 0.72 * p, 0.05 + 0.34 * p + 0.05 * p * p]; let told = 0;
       return {
@@ -278,7 +296,7 @@ export function createSkyEvents(sky, flock, A, fx, say) {
     pillars: () => {
       const C = [[255, 206, 140], [150, 220, 255], [255, 156, 186], [170, 246, 206], [206, 176, 255], [255, 240, 180]], L = Array.from({ length: 13 }, (_, i) => ({ u: (i + 0.5) / 13 + (random() - 0.5) * 0.04, w: 0.0045 + random() * 0.006, tall: 0.28 + random() * 0.36, c: C[i % 6], ph: random() * 6 }));
       return {
-        long: 230, line: "Pillars of light are standing on the mountains!", open: 0.85, go(p) { if (p > 0.1 && p < 0.12) sfx("sonar"); if (random() < 0.3) fx.add({ x: A.W * random(), y: A.H * (0.1 + random() * 0.5), vy: 0.35, sway: random() * 6, ch: "+", c: "#e8f4ff", size: 9 + random() * 5, life: 18 }); },
+        long: 230, line: "Pillars of light are standing over campus!", open: 0.85, go(p) { if (p > 0.1 && p < 0.12) sfx("sonar"); if (random() < 0.3) fx.add({ x: A.W * random(), y: A.H * (0.1 + random() * 0.5), vy: 0.35, sway: random() * 6, ch: "+", c: "#e8f4ff", size: 9 + random() * 5, life: 18 }); },
         light(put, e, p) { const a = stay(p, 0.2, 0.84); for (const l of L) { const up = l.tall * ease(seg(p, 0.02, 0.28)) * (0.9 + 0.1 * sin(e.n * 0.06 + l.ph)), foot = min(e.rows, sky.crest(e.X(l.u) * A.W) / (e.ch / 2) + 4), on = a * (0.82 + 0.18 * sin(e.n * 0.11 + l.ph * 2)); cells(e, (e.X(l.u) - l.w) * e.cols, foot - up * e.rows, (e.X(l.u) + l.w) * e.cols + 1, foot, (x, y, i) => { const h = (foot - y) / (up * e.rows), s = abs(x / e.cols - e.X(l.u)) / l.w; if (s > 1.25 - h * 1.2) return; put(i, on * steps((1 - h) * (1.1 - s * 0.55), 6) * 0.95, ...mix([255, 255, 255], l.c, 0.35 + 0.65 * cl(h * 1.4 + s * 0.6))); }); } },
       };
     },
@@ -287,7 +305,7 @@ export function createSkyEvents(sky, flock, A, fx, say) {
       const [cw, ch] = sky.cell, h = A.H, pal = sky.pal.map((c) => mix(c, sky.dark ? [150, 164, 200] : [255, 255, 255], 0.34)), a = sky.slim ? 0.86 : 0.47, b = sky.slim ? 0.3 : 0.17, heaps = [0, 1, 2].map((i) => { const S = sheet(ceil(h * 0.4 / cw), 2 * ceil(h * 0.17 / ch), cw, ch); cloud(S, S.cols / 2, S.rows * 0.66, S.cols * 0.36, S.rows * 0.5, 31 + i * 7, pal, sky.ink, 0.9); return S.paint(); }), out = [];
       let n = 0;
       return {
-        long: 230, line: "The fog is pouring over the ridge!", open: 0.25, off() { for (const d of out) d.remove(); },
+        long: 230, line: "The fog is rolling over the hill!", open: 0.25, off() { for (const d of out) d.remove(); },
         go(p) {
           if (p < 0.76 && p * 26 > n) {
             // (up from behind, over, and down along the slope, spreading as it goes)
@@ -310,11 +328,11 @@ export function createSkyEvents(sky, flock, A, fx, say) {
         },
       };
     },
-    spindrift: () => blow("The wind is taking the snow off the peaks!"),
+    spindrift: () => blow("The wind is taking the snow off the rooftops!"),
   };
-  // The wind gets up: clouds race, whoever's flying is blown along, and things go by. Off the summits, it's snow
+  // The wind gets up: clouds race, whoever's flying is blown along, and things go by. Off the rooftops, it's snow
   function blow(line) {
-    const d = sky.air.push < 0 ? -1 : 1, peaks = night ? [0.52, 0.2, 0.8] : [];
+    const d = sky.air.push < 0 ? -1 : 1, peaks = night ? [0.26, 0.71] : [];
     return {
       long: 120, line, off() { sky.haste(1); },
       go(p, dt) {
@@ -361,7 +379,8 @@ export function createSkyEvents(sky, flock, A, fx, say) {
     },
     step() {
       if (on || flock.lively || --wait > 0) return; const list = asked && E[asked] ? [asked] : (ALL[sky.air.kind] || ALL.clear).filter((n) => n !== last);
-      begin(list[floor(random() * list.length)]);
+      // (the first night out, it's the northern lights, if the weather lets them through)
+      begin(night && !last && list.includes("aurora") ? "aurora" : list[floor(random() * list.length)]);
     },
     back() { on?.e.back?.(on.n / on.e.long); }, front() { on?.e.front?.(on.n / on.e.long); },
     poke: (x, y) => !!on?.e.poke?.(x, y),

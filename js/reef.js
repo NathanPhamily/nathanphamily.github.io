@@ -1,14 +1,15 @@
 // The dive's scenery, on the same world rows and character cells as the swimmers.
-export const STREAMS=[[.26,.19],[.38,.83],[.58,.27],[.69,.7],[.91,.14],[.97,.59]];
-export {FANS,BEDS,VENTS};
-const FANS=[[.18,.19,1,18],[.219,.83,-1,16],[.273,.17,1,13]];
-const BEDS=[[.327,1],[.366,0],[.405,1],[.459,0]];
-const VENTS=[[.647,.2],[.685,.77],[.715,.17]];
-const GATES=[[.28,.136,.56],[.74,.094,.604]];
+export const STREAMS=[[.236,.19],[.34,.83],[.52,.27],[.6,.72],[.7,.7],[.905,.14],[.975,.59]];
+export {FANS,BEDS,VENTS,TOWER};
+const TOWER=.462; // (the drowned clock tower)
+const FANS=[[.166,.19,1,18],[.2,.83,-1,16],[.247,.17,1,13]];
+const BEDS=[[.295,1],[.328,0],[.361,1],[.406,0]];
+const VENTS=[[.6,.18],[.632,.8],[.672,.17],[.712,.78]];
+const GATES=[[.28,.136,.485],[.74,.094,.547]];
 const HOUSE=['      /\\      ','    /====\\    ','  /========\\  ',' | [] __ [] | ',' |    ||    | ',' |____||____| '];
 // The shelves out of the walls: how deep, how long, and how their lips dip
-const shelfDepth=(j,side)=>.087+j*.093+side*.039;
-const shelfLength=(C,j,side,d)=>Math.round(C*(.14+.095*(1+Math.cos(j*7+side*4))*.5)*(d>.72?.49:1));
+const shelfDepth=(j,side)=>.075+j*.0803+side*.034;
+const shelfLength=(C,j,side,d)=>Math.round(C*(.14+.095*(1+Math.cos(j*7+side*4))*.5)*(d>.745?.49:1));
 const shelfLip=(i,j,len)=>Math.round(2*Math.sin(i*.16+j)+3*(i/len)**5);
 
 /* ---------- The backdrop: flat stepped tones, two cells to a character's height as up in the skies. Three
@@ -23,18 +24,18 @@ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const pack=(c)=>(round(c[0])<<16)|(round(c[1])<<8)|round(c[2]);
 const hex=(s)=>[1,3,5].map((i)=>parseInt(s.slice(i,i+2),16));
 // The water's own colour on the way down, by day and by night: far things fade towards it
-export const WATER={light:"#cbfff0,#70c5ce 22%,#367799 49%,#102e50 68%,#081937 86%,#205560",dark:"#12616b,#093747 21%,#142d52 48%,#091938 67%,#040f24 86%,#103442"};
+export const WATER={light:"#cbfff0,#70c5ce 20%,#367799 44%,#102e50 70%,#081937 86%,#205560",dark:"#12616b,#093747 19%,#142d52 43%,#091938 69%,#040f24 86%,#103442"};
 const stops=(s)=>s.split(",").map((p,i,all)=>{const [c,at]=p.split(" ");return [at?parseFloat(at)/100:i?1:0,hex(c)]});
 const along=(list,d)=>{for(let i=1;i<list.length;i++)if(d<=list[i][0])return [list[i-1],list[i],cl((d-list[i-1][0])/(list[i][0]-list[i-1][0]))];const l=list.at(-1);return [l,l,0]};
 const at=(list,d)=>{const [a,b,t]=along(list,d);return mix(a[1],b[1],t)};
 // The rock of each stop, in shadow and in light, by day and by night
 const ROCKS=[
   [0,[62,146,156],[206,240,214],[10,66,82],[104,184,166]],
-  [.2,[62,112,146],[206,186,190],[28,44,82],[138,116,146]],
-  [.39,[36,92,110],[132,184,146],[8,42,58],[62,132,112]],
-  [.55,[36,68,108],[158,184,198],[20,34,76],[112,134,178]],
-  [.68,[22,36,72],[134,98,112],[16,18,46],[116,74,92]],
-  [.82,[8,26,60],[56,98,146],[6,12,38],[48,78,130]],
+  [.182,[62,112,146],[206,186,190],[28,44,82],[138,116,146]],
+  [.348,[36,92,110],[132,184,146],[8,42,58],[62,132,112]],
+  [.499,[36,68,108],[158,184,198],[20,34,76],[112,134,178]],
+  [.69,[22,36,72],[134,98,112],[16,18,46],[116,74,92]],
+  [.825,[8,26,60],[56,98,146],[6,12,38],[48,78,130]],
   [1,[14,50,70],[142,150,128],[10,34,50],[112,126,112]],
 ];
 const CORAL=[[[172,62,84],[238,112,108],[255,172,146]],[[190,92,52],[242,150,84],[255,206,138]],[[120,72,150],[176,116,196],[224,172,226]],[[176,72,120],[228,120,160],[255,186,200]]];
@@ -63,12 +64,12 @@ export function seabed(G,top,H,t,day){
   }
   for(let y=0;y<R;y++){
     const r=base+y,d=r/N;
-    if(d<.55||d>.95||r%14)continue;
+    if(d<.5||d>.955||r%14)continue;
     const x=round(C*(.12+.12*sin(r*17)))+3,glow=sin(r+t*.038);
     if(glow>0)dot(r%28?x:C-1-x,y*2,glow>.8?0x68e7cd:0x36849c);
   }
   // Weed swaying on the shelves through the middle of the dive
-  for(let side=0;side<2;side++)for(let j=2;j<6;j++){
+  for(let side=0;side<2;side++)for(let j=2;j<7;j++){
     const d=shelfDepth(j,side),y=row(d);
     if(y<-12||y>R+26)continue;
     const len=shelfLength(C,j,side,d),x0=side?C-1:0,dir=side?-1:1;
@@ -83,7 +84,7 @@ export function seabed(G,top,H,t,day){
     }
   }
   // Bubbles off the drowned clock tower
-  const towerY=row(.54);
+  const towerY=row(TOWER);
   if(near(towerY,44,10))for(let i=0;i<4;i++)put(round(C*.74)+4+sin(i+t*.045),towerY-40-(i*2+t*.04)%7,'o',0x63b6bc);
   // Drifting vapour over the vents
   for(const [f,frac] of VENTS){
@@ -121,22 +122,23 @@ export function seabed(G,top,H,t,day){
 export function seats(C,N,small,cw){
   const rx=round(C*GATES[0][1]);
   return {
-    "this-pond":{x:round(C*(small?.47:.42)),y:round(N*(small?.236:.232)),rock:round((small?86:128)/cw),tall:small?40:58},
-    michillion:{x:round(C*(small?.5:.56)),y:round(N*(small?.405:.4)),rock:round((small?122:184)/cw),tall:small?40:56},
+    "this-pond":{x:round(C*(small?.47:.42)),y:round(N*.222),rock:round((small?86:128)/cw),tall:small?40:58},
+    michillion:{x:round(C*(small?.5:.56)),y:round(N*.375),rock:round((small?122:184)/cw),tall:small?40:56},
     caleb:{x:round(C*GATES[0][0]),y:round(N*GATES[0][2])+round(rx*.57)+15},
-    thermistordaq:{x:round(C*(small?.62:.53)),y:round(N*(small?.655:.652)),rock:round((small?100:152)/cw),tall:small?40:56},
+    thermistordaq:{x:round(C*(small?.62:.53)),y:round(N*.677),rock:round((small?100:152)/cw),tall:small?40:56},
     // (and the old temple front, js/door.js)
-    door:{x:round(C*(small?.42:.19)),y:round(N*(small?.735:.724)),rock:round((small?122:180)/cw),tall:small?40:56},
+    door:{x:round(C*(small?.42:.19)),y:round(N*(small?.828:.82)),rock:round((small?122:180)/cw),tall:small?40:56},
   };
 }
 
 // Reef towers standing in the open middle of the trench: how deep the top is, where across, how
 // wide, how tall, what grows on it
 const TOWERS=[
-  [.05,.52,.055,34,'fan'],[.085,.7,.08,44,'fan'],[.125,.4,.07,40,'fan'],[.165,.62,.095,50,'fan'],[.215,.45,.075,42,'fan'],[.255,.66,.07,44,'fan'],
-  [.3,.42,.085,48,'kelp'],[.35,.6,.075,46,'kelp'],[.4,.38,.07,44,'kelp'],[.445,.64,.09,50,'kelp'],[.5,.46,.07,44,'stone'],
-  [.56,.5,.07,46,'stone'],[.62,.44,.085,50,'stone'],[.675,.52,.075,46,'glow'],[.73,.42,.08,48,'glow'],[.785,.6,.075,46,'glow'],[.84,.45,.08,46,'glow'],
-  [.71,.8,.07,40,'garden'],[.752,.74,.09,46,'garden'],[.77,.26,.085,44,'garden'],[.812,.8,.08,46,'garden'],[.825,.24,.09,44,'garden'],[.872,.7,.09,44,'garden'],[.89,.3,.08,42,'garden'],[.925,.56,.09,40,'garden'],[.945,.2,.07,34,'garden'],
+  [.046,.52,.055,34,'fan'],[.078,.7,.08,44,'fan'],[.115,.4,.07,40,'fan'],[.151,.62,.095,50,'fan'],[.196,.45,.075,42,'fan'],[.232,.66,.07,44,'fan'],
+  [.272,.42,.085,48,'kelp'],[.314,.6,.075,46,'kelp'],[.356,.38,.07,44,'kelp'],[.394,.64,.09,50,'kelp'],[.446,.46,.07,44,'stone'],
+  [.511,.5,.07,46,'stone'],[.576,.44,.085,50,'stone'],[.695,.52,.075,46,'glow'],[.758,.42,.08,48,'glow'],[.799,.6,.075,46,'glow'],[.84,.45,.08,46,'glow'],
+  [.743,.8,.07,40,'garden'],[.774,.74,.09,46,'garden'],[.788,.26,.085,44,'garden'],[.819,.8,.08,46,'garden'],[.829,.24,.09,44,'garden'],[.864,.7,.09,44,'garden'],[.878,.3,.08,42,'garden'],[.906,.56,.09,40,'garden'],[.931,.2,.07,34,'garden'],[.915,.8,.08,42,'garden'],[.93,.38,.075,38,'garden'],
+  [.606,.62,.08,48,'glow'],[.64,.36,.085,50,'glow'],[.545,.26,.08,48,'stone'],[.6,.42,.07,44,'stone'],[.722,.38,.085,48,'glow'],
 ];
 
 function paintScene(G,H,day,{reef,chest}){
@@ -234,7 +236,7 @@ function paintScene(G,H,day,{reef,chest}){
   const GLOW=[[92,240,228],[178,136,255],[255,122,190],[255,206,116],[120,255,176]];
   const shine=(l,x,y,r,c)=>{halo(l,round(x),round(y),round(r),c,day?.16:.18,3);glows.push({p:l.p,x,y,r,ph:hs(x,y)*6.3})};
   // (each stretch of the abyss keeps to two colours)
-  const hue=(l,y,seed)=>{const d=y/l.L;return GLOW[(d<.75?[3,2]:d<.83?[0,1]:d<.9?[1,2]:[4,0])[hs(seed,21)<.6?0:1]]};
+  const hue=(l,y,seed)=>{const d=y/l.L;return GLOW[(d<.773?[3,2]:d<.833?[0,1]:d<.885?[1,2]:[4,0])[hs(seed,21)<.6?0:1]]};
   // Crystals: a clump of shards, each with a lit face, a dark one and a bright edge between
   const crystal=(l,x,y,size,seed=0)=>{
     const c=hue(l,y,seed),n=small?4:6;
@@ -289,13 +291,13 @@ function paintScene(G,H,day,{reef,chest}){
   };
   const grow=(l,x,y,d,seed,more=0,big=1)=>{
     const r=hs(seed,x);
-    if(d>.655&&d<.965&&r<(d<.73?.4:.62))return lit(l,round(x),round(y),d,seed,big);
-    if(d<.11)r<.6?grass(l,x-4,y,round(3+r*7),seed,more):dome(l,x,y,round((3+r*4)*big),seed,more);
-    else if(d<.31)r<.4?fan(l,x,y,round((4+r*10)*big),seed,more):r<.66?table(l,x,y,round((3+r*6)*big),seed,more):r<.85?tubes(l,x,y,seed,more):dome(l,x,y,round((3+r*3)*big),seed,more);
-    else if(d<.49)grass(l,x-5,y,round(4+r*6),seed,more);
-    else if(d<.63)r<.5&&grass(l,x-3,y,3,seed,more+.15);
-    else if(d<.73)tubes(l,x,y,seed,more+.1,l.dye(y,[255,164,92],more));
-    else if(d<.93)r<.45&&bud(l,x,y,round(3+r*7),seed,more);
+    if(d>.652&&d<.97&&r<(d<.758?.4:.62))return lit(l,round(x),round(y),d,seed,big);
+    if(d<.101)r<.6?grass(l,x-4,y,round(3+r*7),seed,more):dome(l,x,y,round((3+r*4)*big),seed,more);
+    else if(d<.281)r<.4?fan(l,x,y,round((4+r*10)*big),seed,more):r<.66?table(l,x,y,round((3+r*6)*big),seed,more):r<.85?tubes(l,x,y,seed,more):dome(l,x,y,round((3+r*3)*big),seed,more);
+    else if(d<.435)grass(l,x-5,y,round(4+r*6),seed,more);
+    else if(d<.576)r<.5&&grass(l,x-3,y,3,seed,more+.15);
+    else if(d<.758)tubes(l,x,y,seed,more+.1,l.dye(y,[255,164,92],more));
+    else if(d<.912)r<.45&&bud(l,x,y,round(3+r*7),seed,more);
     else r<.5?grass(l,x-3,y,4,seed,more+.1):fan(l,x,y,4,seed,more+.15);
   };
   // One stem of kelp: blades to either side, each drooping to a point
@@ -356,15 +358,15 @@ function paintScene(G,H,day,{reef,chest}){
     const q=sqrt(((x-C*.6)/(C*.62))**2+(y/(R*.7))**2)+(vn(x*.06,y*.1)-.5)*.1;
     if(q<1)far.half(x,y,day?[250,255,236]:[96,206,190],steps(1-q,6)*(day?.6:.4));
   }
-  range(.045,"dunes",20,1,.12);range(.1,"dunes",24,4);
-  range(.165,"pins",30,3);range(.235,"pins",34,8);
+  range(.041,"dunes",20,1,.12);range(.092,"dunes",24,4);
+  range(.151,"pins",30,3);range(.214,"pins",34,8);
   // the forest going back and back
-  {const y0=far.at(.27),y1=far.at(.5),n=small?6:12;for(let i=0;i<n;i++)stem(far,round(C*(i+.2+hs(i,31)*.6)/n),y0+floor(hs(i,32)*26),y1+floor(hs(i,33)*12),small?8:12,i,.06)}
-  range(.47,"dunes",22,11,.1);
-  for(const [f,a,b,t] of [[.505,.04,.44,26],[.565,.4,.97,30],[.61,.02,.5,24]]){const y=far.at(f);arcade(far,C*a,C*b,y,t,small?15:24,f*100,(Y)=>steps((Y-y-t*.3)/(t*.75),5)*.95)}
-  range(.655,"cones",30,5);range(.72,"cones",28,9,.15);
-  range(.775,"cliffs",46,2);range(.85,"cliffs",44,5,.1);
-  range(.93,"pins",22,14);range(.985,"dunes",16,6);
+  {const y0=far.at(.245),y1=far.at(.445),n=small?6:12;for(let i=0;i<n;i++)stem(far,round(C*(i+.2+hs(i,31)*.6)/n),y0+floor(hs(i,32)*26),y1+floor(hs(i,33)*12),small?8:12,i,.06)}
+  range(.415,"dunes",22,11,.1);
+  for(const [f,a,b,t] of [[.451,.04,.44,26],[.516,.4,.97,30],[.566,.02,.5,24]]){const y=far.at(f);arcade(far,C*a,C*b,y,t,small?15:24,f*100,(Y)=>steps((Y-y-t*.3)/(t*.75),5)*.95)}
+  range(.602,"cones",28,12);range(.655,"cones",30,5);range(.715,"cones",28,9,.15);
+  range(.785,"cliffs",46,2);range(.848,"cliffs",44,5,.1);
+  range(.915,"pins",22,14);range(.985,"dunes",16,6);
 
   /* Middle: the reef towers, standing in the open water */
   const mid=layer(.72,.36);
@@ -378,21 +380,21 @@ function paintScene(G,H,day,{reef,chest}){
       for(let j=0;j<h;j++){const T=mid.tones(max(0,y0-j-1));for(let q=0;q<3;q++)mid.set(x+q,y0-j,T.k[q===0?4:q===1?2:0])}
       const T=mid.tones(max(0,y0-h));if(hs(i,n+9)>.35)for(let q=-1;q<4;q++)mid.set(x+q,y0-h,T.k[4]);
     }
-    if(kind==="glow"&&f<.72){
+    if(kind==="glow"&&f<.745){
       halo(mid,cx,y0,16,[240,126,76],day?.2:.24);
       for(let j=0;j<tall*.6;j++){const x=cx+round(4*sin(j*.25+n)+2*sin(j*.6));{mid.set(x,y0+j,mix([255,170,92],mid.tones(y0+j).w,fade(y0+j)*.9+.05));mid.set(x+1,y0+j,mix([196,84,70],mid.tones(y0+j).w,fade(y0+j)*.9+.05))}}
     }else for(let i=round(-half(1,0)*.8),q=0;i<half(1,1)*.8;i+=5+floor(hs(i,n)*5),q++)if(kind!=="stone"||q%3===0)grow(mid,cx+i,y0+1,f,n*31+q,.05,.8);
     // (and on its steps)
     for(let j=9;j<tall*.55;j+=9)for(const s of [0,1]){const X=cx+(s?1:-1)*round(half(j+3,s)-3);if(kind!=="stone"&&half(j+3,s)>half(j-6,s)+2)grow(mid,X,y0+j,f,n*7+j+s,.08+fade(y0+j)*.6,.7)}
   }
-  {const y0=mid.at(.3),y1=mid.at(.485),n=small?4:7;for(let i=0;i<n;i++){const u=(i+.25+hs(i,41)*.5)/n;stem(mid,round(C*u),y0+floor(hs(i,42)*34),y1+floor(hs(i,43)*14),small?10:16,i+50,abs(u-.5)<.2?.12:0)}}
+  {const y0=mid.at(.272),y1=mid.at(.43),n=small?4:7;for(let i=0;i<n;i++){const u=(i+.25+hs(i,41)*.5)/n;stem(mid,round(C*u),y0+floor(hs(i,42)*34),y1+floor(hs(i,43)*14),small?10:16,i+50,abs(u-.5)<.2?.12:0)}}
 
   /* Near: the walls either side, their shelves, and the floor */
   const near=layer(1,.1),row=(f)=>round(f*N);
   const wall=(side,r)=>{
     const i=reef?r-reef.r0:-1,own=reef&&i>=0&&i<reef.w[side].length?reef.w[side][i]:-1;
     const q=floor(r/11+hs(floor(r/11),side)*.4)*11,u=q+side*93,d=q/N;
-    const w=C*(.087+.045*sin(u*.073)+.028*cos(u*.17)+.06*sin(u*.034))*(.7+d)*(d<.69?1:1-.58*min(1,(d-.69)*14))*cl((r-14)/40)+1.2*sin(r*.9+side);
+    const w=C*(.087+.045*sin(u*.073)+.028*cos(u*.17)+.06*sin(u*.034))*(.7+d)*(d<.72?1:1-.58*min(1,(d-.72)*14))*cl((r-14)/40)+1.2*sin(r*.9+side);
     if(own<0)return w;
     const join=min(1,i/14,(reef.w[side].length-1-i)/14);
     return w*(1-join)+own*join;
@@ -407,10 +409,10 @@ function paintScene(G,H,day,{reef,chest}){
     const i=left?x:C-1-x;if(i<0||i>=len)return false;
     const t=lip(i),u=1-i/len;return Y>=t&&Y<=t+1+thick*floor(u*5+.5+.4*sin(i*.6))/5+1.6*sin(i*.35+seed)*u;
   },{seed,lift});
-  for(let side=0;side<2;side++)for(let j=0;j<10;j++){
+  for(let side=0;side<2;side++)for(let j=0;j<12;j++){
     const d=shelfDepth(j,side),y=row(d),len=shelfLength(C,j,side,d),lip=(i)=>y+shelfLip(i,j,len);
     shelf(!side,y,len,lip,12,j*2+side+40,.05);
-    for(let i=4+(j%3)*3,q=0;i<len-3;i+=9+floor(hs(i,j)*9),q++)if(d<.31||d>.6)grow(near,side?C-1-i:i,lip(i),d,i*3+j+side*50,0,1.15);
+    for(let i=4+(j%3)*3,q=0;i<len-3;i+=9+floor(hs(i,j)*9),q++)if(d<.281||d>.554)grow(near,side?C-1-i:i,lip(i),d,i*3+j+side*50,0,1.15);
   }
   const outcrop=(left,y,len,lift=0)=>shelf(left,y,len,()=>y,12,y,lift);
   for(const [f,x,sign,n] of FANS){
@@ -433,7 +435,7 @@ function paintScene(G,H,day,{reef,chest}){
   }
   // the drowned clock tower
   {
-    const y=row(.54),x=round(C*.74),brass=[[128,92,72],[206,156,92],[255,218,140]].map((c)=>near.dye(y,c,.04));
+    const y=row(TOWER),x=round(C*.74),brass=[[128,92,72],[206,156,92],[255,218,140]].map((c)=>near.dye(y,c,.04));
     outcrop(false,y+7,C-x+19,.1);
     const stone=(X,Y,k)=>near.set(X,Y,near.tones(max(0,Y)).k[k]);
     for(let j=-34;j<0;j++)for(let i=-7;i<=7;i++){const band=(j+34)%9===0;stone(x+i,y+j,band?4:i<-4?3:i<2?2:i<5?1:0)}

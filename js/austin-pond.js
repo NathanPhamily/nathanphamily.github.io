@@ -1,7 +1,7 @@
 // Who lives at the pond while the site's in Austin (js/austin.js): TAUROS on its hill, grackles all year, the
 // turtle pond's turtles, the lucky white squirrel, and from spring to fall the bats that pour out at dusk. js/pond.js calls these a tick at a time, and never in Ann Arbor
-import { TAUROS, loadCast } from "./cast.js";
-import { austinFolk } from "./austin-folk.js";
+import { TAUROS, loadCast, longhorn } from "./cast.js";
+import { austinSky } from "./austin-sky.js";
 
 const { sin, abs, min, max, round, floor, random } = Math;
 
@@ -41,7 +41,7 @@ const SHAPES = {
 export function austinPond({ actor, put, emote, dust }) {
   const T = { x: 0, vx: 0, face: 1, rest: 60, goal: 0, blink: 0, mad: 0, run: 0, graze: false, low: 0, paw: 0, step: 0, tilt: 0, box: null }, flock = Array.from({ length: 4 }, (_, i) => ({ def: grackle(), at: i, x: -1, y: 0, hop: 0, peck: 0, wait: 20 + i * 17, face: 1, off: 0, box: null }));
   const sun = [[0.43, 0], [0.62, 0], [0.633, 1]].map(([u, i]) => ({ def: turtle(), u, i, off: 0, neck: 0, box: null })), lucky = { def: squirrel(), k: 0.2, go: 0, rest: 40, face: 1, box: null };
-  const folk = austinFolk({ actor, put, emote });
+  const over = austinSky({ actor, put });
   let ready = false, asked = false, key = "";
 
   // The hill it has to itself (js/austin-land.js), in pixels
@@ -52,9 +52,9 @@ export function austinPond({ actor, put, emote, dust }) {
   }
   // TAUROS: grazes, looks about, walks its hill, and when it's poked paws at the ground and charges to the other end
   function tauros(L, W, t, still, G) {
-    if (!ready) { if (!asked) { asked = true; loadCast([TAUROS]).then(() => (ready = true)); } T.box = null; return; }
-    if (!G) { T.box = null; return; }
-    const s = (L.narrow ? 0.2 : 0.43) * L.k, half = TAUROS.w * s / 2, [x0, x1] = [G.walk[0] + half * 0.35, G.walk[1] - half * 0.35];
+    if (!ready) { if (!asked) { asked = true; loadCast([TAUROS]).then(() => { longhorn(); ready = true; }); } T.box = null; return; }
+    if (!G || L.narrow) { T.box = null; return; } // (a phone has no room for it beside WOOPER)
+    const s = (L.narrow ? 0.2 : 0.47) * L.k, half = TAUROS.w * s / 2, [x0, x1] = [G.walk[0] + half * 0.5, G.walk[1] - half * 0.5];
     if (key !== W + ":" + L.waterY) { key = W + ":" + L.waterY; T.x = T.goal = x0 + (x1 - x0) * 0.4; T.vx = 0; }
     if (T.mad > 0) { T.mad--; T.vx *= 0.5; T.low += (0.75 - T.low) * 0.25; T.paw += (1 - T.paw) * 0.4; if (T.mad % 7 === 3) dust?.(T.x + T.face * half * 0.2, G.top(T.x) - 2); if (!T.mad) { T.run = 1; T.goal = T.x > (x0 + x1) / 2 ? x0 : x1; } }
     else {
@@ -71,7 +71,7 @@ export function austinPond({ actor, put, emote, dust }) {
     // (its feet go as far as it does; it leans with the slope, and a run lifts it off the ground)
     T.step += abs(T.vx) / (s * 30); const go = min(1, abs(T.vx) / (9 * L.k)), hop = abs(sin(T.step)) * go * 9 * L.k, lean = (G.top(T.x + half * 0.4) - G.top(T.x - half * 0.4)) / (half * 0.8);
     T.tilt += (max(-0.16, min(0.16, lean * 0.7)) - T.tilt) * 0.3;
-    T.box = actor(TAUROS, T.x - half, G.top(T.x) + 5 * s - TAUROS.h * s - hop, s, { t, go: abs(T.vx) < 0.15 ? 0 : max(0.12, go), step: T.step, low: T.low, paw: T.paw, blink: T.blink > 0 }, { flip: T.face > 0, rot: T.tilt + sin(T.step * 2) * 0.03 * go });
+    T.box = actor(TAUROS, T.x - half, max(G.top(T.x - half * 0.55), G.top(T.x), G.top(T.x + half * 0.45)) + 13 * s - TAUROS.h * s - hop, s, { t, go: abs(T.vx) < 0.15 ? 0 : max(0.12, go), step: T.step, low: T.low, paw: T.paw, blink: T.blink > 0 }, { flip: T.face > 0, rot: T.tilt + sin(T.step * 2) * 0.03 * go });
   }
   function grackles(L, W, H, t, pointer) {
     const s = (L.narrow ? 1.15 : 1.5) * L.k;
@@ -119,9 +119,9 @@ export function austinPond({ actor, put, emote, dust }) {
     // The ones that are painted
     herd(L, o) {
       const { W, H, cw, ch, t, pointer, still, route } = o, G = hillOf(route, cw, ch);
-      folk.draw(L, { ...o, G, M: route?.mall }); turtles(L, W, cw, t, pointer); squirrels(L, W, still); tauros(L, W, t, still, G); grackles(L, W, H, t, pointer);
+      over.draw(L, o); turtles(L, W, cw, t, pointer); squirrels(L, W, still); tauros(L, W, t, still, G); grackles(L, W, H, t, pointer);
     },
-    passing: folk.passing,
+    passing: over.passing,
     // A bigger night than Ann Arbor's: more stars, and the season's own constellation where the sky's emptiest
     night(L, { cols, tick, season, ink, dim }) {
       const rows = L.waterRow;
@@ -129,7 +129,7 @@ export function austinPond({ actor, put, emote, dust }) {
       const [pts, lines] = SHAPES[season] || SHAPES.winter, w = L.narrow ? cols * 0.34 : cols * 0.15, x0 = cols * (L.narrow ? 0.5 : 0.47), y0 = rows * (L.narrow ? 0.12 : 0.19), at = ([u, v]) => [x0 + (u - 0.5) * w, y0 + v * w * 0.5];
       for (const [p, q] of lines) { const [a, b] = [at(pts[p]), at(pts[q])], n = max(abs(a[0] - b[0]), abs(a[1] - b[1]) * 2) / 2.4; for (let k = 1; k < n; k++) put(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, ".", dim); }
       for (const [i, p] of pts.entries()) { const [x, y] = at(p); put(x, y, "*", ink); if (p[2]) { const on = sin(tick * 0.06 + i) > -0.3; put(x - 1, y, on ? "-" : " ", ink); put(x + 1, y, on ? "-" : " ", ink); } }
-    }, friend: folk.at,
+    },
     // The bats: one long ribbon out from behind the trees, over the tower and away
     bats(L, { cols, tick, ink }) {
       const y0 = L.waterRow * 0.62, high = L.waterRow * (L.narrow ? 0.5 : 0.24);

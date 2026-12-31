@@ -35,7 +35,7 @@
 /* (said three times to win over the page's own colour for each season and time of day) */
 :root[data-town="tx"][data-town][data-town]:not([data-theme="light"]) {
   --bg: #1a2025; --text: #ffffff; --muted: #d6d2c4; --rule: #4a5862; --link: #f8971f; --focus: #f8971f; --gold: #f8971f; --ui-gold: #f8971f; --ui-wooper: #f8971f; --ui-wooper-mix: #f8971f;
-  --ui-firefly: #f8971f; --ui-orange: #f8971f; --ui-foam: #9cadb7; --ui-sky-foam: #9cadb7; --ui-cream: #d6d2c4; --ui-water-mix: #9cadb7; --ui-mud: #9cadb7; --ui-select: #bf5700;
+  --ui-firefly: #f8971f; --ui-orange: #f8971f; --ui-foam: #9cadb7; --ui-sky-foam: #9cadb7; --ui-cream: #d6d2c4; --ui-water-mix: #bf5700; --ui-mud: #9cadb7; --ui-select: #bf5700;
   --ui-red: #f8971f; --tide-18-fill: color-mix(in srgb, #9cadb7 18%, transparent); --tide-22-fill: color-mix(in srgb, #9cadb7 22%, transparent);
   --tide-32-fill: color-mix(in srgb, #9cadb7 32%, transparent); --tide-45: color-mix(in srgb, #9cadb7 45%, transparent); --trim-16-fill: color-mix(in srgb, #f8971f 16%, transparent);
   --trim-22-fill: color-mix(in srgb,#f8971f 22%,transparent); --trim-26-fill: color-mix(in srgb,#f8971f 26%,transparent); --trim-45: color-mix(in oklab, #f8971f 45%, transparent);
@@ -43,7 +43,7 @@
 }
 :root[data-town="tx"][data-town][data-town][data-theme="light"] {
   --bg: #f6f4ee; --text: #242d34; --muted: #4a5862; --rule: #c9c4b3; --link: #a34a00; --focus: #bf5700; --gold: #a34a00; --ui-gold: #bf5700; --ui-wooper: #bf5700; --ui-wooper-mix: #bf5700;
-  --ui-firefly: #bf5700; --ui-orange: #bf5700; --ui-foam: #333f48; --ui-sky-foam: #333f48; --ui-cream: #5b564a; --ui-water-mix: #333f48; --ui-mud: #333f48; --ui-select: #bf5700;
+  --ui-firefly: #bf5700; --ui-orange: #bf5700; --ui-foam: #333f48; --ui-sky-foam: #333f48; --ui-cream: #5b564a; --ui-water-mix: #d9803a; --ui-mud: #333f48; --ui-select: #bf5700;
   --ui-red: #bf5700; --tide-18-fill: color-mix(in srgb, #8a8574 18%, transparent); --tide-22-fill: color-mix(in srgb, #8a8574 22%, transparent);
   --tide-32-fill: color-mix(in srgb, #8a8574 32%, transparent); --tide-45: color-mix(in srgb, #8a8574 45%, transparent); --trim-16-fill: color-mix(in srgb, #bf5700 16%, transparent);
   --trim-22-fill: color-mix(in srgb,#bf5700 22%,transparent); --trim-26-fill: color-mix(in srgb,#bf5700 26%,transparent); --trim-45: color-mix(in oklab, #bf5700 45%, transparent);
@@ -53,6 +53,15 @@
 :root[data-town="tx"] :is(.hero .intro, #links, .post__who, .tour, .tcard) { --gold: var(--maize-68); }
 :root[data-town="tx"][data-theme="light"] :is(.hero .intro, #links, .post__who) { --gold: #a34a00; } /* (small orange words on white: a shade darker, to read) */
 :root[data-town="tx"] [fill="#f2c14e"] { fill: #f8971f; }
+/* Painted wood in burnt orange, lettered in white: the place names, and everything in the water (css/dive.css) */
+:root[data-town="tx"] { --sign: #ffffff; --sign-hi: #ffe9d6; --sign-top: #ffffff; --sign-low: #d6b79c; --sign-ink: #7a3600; --sign-soft: #ffe9d6; }
+:root[data-town="tx"] :is(.place, .hero .plate .place, .place.place--peaks, .deep__view, .deep__banner, [data-look]) { --paint: #b04f00; --dark: #803900; --lite: #cf6a14; }
+:root[data-town="tx"] .place.place--cloud, :root[data-town="tx"] .place.place--star, :root[data-town="tx"] [data-look="abyss"], :root[data-town="tx"] [data-look="arch"] { --paint: #333f48; --dark: #232b31; --lite: #4a5862; }
+/* The buttons that matter most, solid: the page you're on, and the résumé */
+:root[data-town="tx"] .nav .nav__pages a[aria-current="page"] { color: #fff; }
+:root[data-town="tx"] .nav .nav__pages a[aria-current="page"]::before { background: #b04f00; box-shadow: inset 0 2px 0 #803900; }
+:root[data-town="tx"] .plate__resume { color: #fff; background: #b04f00; box-shadow: inset 0 0 0 1px #803900, inset 0 2px 0 #d97a2c, inset 0 -4px 0 #803900; }
+:root[data-town="tx"] .plate__resume:is(:hover, :focus-visible) { background-color: #c55f0a; }
 /* The way home, and what's on at UT today */
 .townhome { display: block; width: fit-content; min-height: 28px; margin: 0.1rem 0 0.2rem; padding: 0.25rem 0; border: 0; background: none; color: var(--gold, inherit); font: 500 0.74rem/1.4 var(--mono); text-align: left; cursor: pointer; }
 .townhome u { text-underline-offset: 3px; } .townhome:hover u { text-decoration-thickness: 2px; }

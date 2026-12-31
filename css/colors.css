@@ -8,6 +8,7 @@
   --glow-88: #cfeef0; --glow-90: #d9f1f3; --glow-95: #e6fdff; --glow-96: #eafcff;
   --lit-caleb: #ffb85c; --lit-michillion: #ffd34d; --lit-pond: #7fd6f5; --lit-thermistordaq: #ffb3a6;
   --mail-blue: #2b5f97; --mail-red: #c8453b;
+  --sign: #ffd45e; --sign-hi: #ffe28f; --sign-top: #fff1c0; --sign-low: #d49b2e; --sign-ink: #2b1c00; --sign-soft: #ffe6a6; /* (gold on painted wood: css/dive.css) */
   --maize-24: #7a5200; --maize-34-line: #7d6230; --maize-46-line: #c08d2c; --maize-47-line: #a08c50; --maize-51-line: #d49b2e; --maize-56-line: #d9a544;
   --maize-60-fill: #b9a878; --maize-65: #ffc94f; --maize-65-14a-fill: #ffbe4a24; --maize-65-24a-fill: #ffbe4a3d; --maize-65-7a-fill: #ffbe4a12; --maize-65-ring: #ffd34d;
   --maize-65b: #ffda4a; --maize-65c: #ffd34d; --maize-67-fill: #d0bc84; --maize-67-line: #d3bb84; --maize-68: #ffd45e; --maize-68-fill: #ffd45e; --maize-68-line: #ffd45e;

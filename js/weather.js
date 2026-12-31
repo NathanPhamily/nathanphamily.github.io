@@ -50,6 +50,7 @@ function conv(v, unit, table, assume) {
 }
 const FT = { ft: 1, m: 3.28084, km: 3280.84 }, METRES = { m: 1, ft: 0.3048, cm: 0.01 };
 const INCH = { inch: 1, in: 1, mm: 1 / 25.4, cm: 1 / 2.54 }, MPH = { mph: 1, "km/h": 0.621371, "m/s": 2.23694, kn: 1.15078 };
+const THICK = 2900; // (feet)
 const NEUTRAL = { cloud: 20, rain: 0, snow: 0, wind: 4, dir: 270, gust: 0, vis: 50000, code: 0, temp: 50, depth: 0, sun: 0, day: false, fdd: 0 };
 
 // Open-Meteo's answer as the numbers the pond routes by (inches, mph, feet, degrees F); null without
@@ -112,7 +113,7 @@ export function settle(now, kind) {
 function skyFor(now, kind) {
   if (["rain", "snow", "storm", "fog"].includes(kind)) now.cloud = 90;
   else if (kind === "cloudy") now.cloud = 75;
-  if (kind === "fog") now.vis = 1320;
+  if (kind === "fog") now.vis = THICK;
   return now;
 }
 
@@ -175,9 +176,14 @@ export function annArbor(fresh = false) {
           if(kind==='clear')wx.now.cloud=Math.min(20,wx.now.cloud);
           if(kind==='cloudy')wx.now.cloud=Math.max(65,wx.now.cloud);
           if(kind!=='storm')wx.now.code=Math.min(94,wx.now.code);
+          // (how far it can see goes with what it sees: the forecast's fog doesn't hang in the station's clear air)
+          const far=p.visibility && num(p.visibility.value);
+          if(far!=null)wx.now.vis=far*FT.m;
+          else if(kind==='clear'||kind==='cloudy')wx.now.vis=NEUTRAL.vis;
         }
       }
-      if (wx && wx.now) settle(wx.now, wx.kind);
+      // (the thickest fog still leaves the tower and the woods as shapes)
+      if (wx && wx.now) settle(wx.now, wx.kind).vis = Math.max(THICK, wx.now.vis);
       if (wx) try { sessionStorage.setItem(T.keep, JSON.stringify(wx)); } catch { /* storage blocked */ }
       return faked(wx);
     })
@@ -197,7 +203,7 @@ export function sunTimes(wx, now = Date.now()) {
 export const WORDS = { clear: "clear", cloudy: "cloudy", fog: "fog", rain: "rain", snow: "snow", storm: "storms" };
 
 // "ann arbor, michigan · 34°F, snow" wherever the page has a [data-weather] spot
-export const michiganTime=(at=Date.now())=>new Date(at).toLocaleTimeString('en-US',{timeZone:town().zone,hour:'numeric',minute:'2-digit'});
+export const michiganTime=(at=Date.now())=>new Date(at).toLocaleTimeString('en-US',{timeZone:town().zone,hour:'numeric',minute:'2-digit',...(town().id==='tx'&&{timeZoneName:'short'})}); // (Austin's an hour behind, so it says whose time it is)
 let lastCheck=0;
 function show(wx) {
   lastCheck=Date.now();

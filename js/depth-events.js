@@ -1,5 +1,5 @@
 // Scenery and hit tests share the reef's world coordinates, in glyphs.
-import { FANS, BEDS, VENTS, STREAMS } from "./reef.js?v=1254";
+import { FANS, BEDS, VENTS, STREAMS, TOWER } from "./reef.js?v=1254";
 
 export function createTides(G, sound) {
   const { sin, cos, round, abs, min, max } = Math;
@@ -17,7 +17,7 @@ export function createTides(G, sound) {
     }
     for (const u of [.09,.235]) if (abs(x-C*u)<6 && y<27) return start("wood", C*u, y, "rustle");
     if (x>C*.62 && y<13) return start("lily", x, y, "drip");
-    const tower = .54*N, axis = .74*C;
+    const tower = TOWER*N, axis = .74*C;
     if (abs(x-axis)<9) {
       if (abs(y-tower+10)<5) {
         wound=t;
@@ -71,7 +71,7 @@ export function createTides(G, sound) {
       }
     }
     // Lamplight picks out an ammonite impression in the trench wall.
-    const fy=.797*N-row, fx=.16*C;
+    const fy=.757*N-row, fx=.16*C;
     if(fy>-6 && fy<R+6) {
       const light=lit(fx*cw,fy*ch,1.25);
       for(let i=0;i<51;i++){
@@ -84,7 +84,7 @@ export function createTides(G, sound) {
     }
     if(still) return;
     if(t-wound<96) {
-      const y=N*.54-row;
+      const y=N*TOWER-row;
       text(C*.74-3,y-10,["( | )","( / )","( - )","( \\ )"][Math.floor(t/2)%4],ice);
       put(C*.74,y-11-(t-wound)%11,"+",gold);
     }

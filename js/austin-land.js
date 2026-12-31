@@ -234,7 +234,7 @@ export function austinPlant(S, shoreX) {
   const blade = [mix(C.tall, INK, 0.45), mix(C.near, C.tall, 0.35)];
   const tuft = (x0, base, n) => { for (let a = -n; a <= n; a++) for (let j = 0, h = 2 * (n + 1.4) * (1 - (abs(a) / (n + 1)) ** 1.6) * (0.65 + 0.5 * hs(a + x0, base)); j < h; j++) { const x = round(x0 + a * (0.85 + 0.35 * (j / n / 2) ** 2)), y = base - j; if (!water(x, y)) set(x, y, { mat: "tall", bg: mix(blade[0], blade[1], (round(clamp01(j / h + (a & 1) * 0.2) * 3) / 3) * 0.85), g: " ", col: null, dist: 0.02, lit: 0 }); } };
   const reeds = (x0, base, n, tall, seed) => { for (let i = 0; i < n; i++) { const h = round(tall * 2 * (0.55 + 0.45 * hs(seed, i))), lean = (hs(i, seed) - 0.5) * 0.5, x1 = x0 + (i - n / 2) * 1.5; for (let j = 0; j < h; j++) { const f = j / h; set(round(x1 + lean * f * f * h * 0.25), base - j, { mat: "tall", bg: mix(blade[0], blade[1], round(f * 3) / 3), g: " ", col: null, dist: 0.02, lit: 0 }); } } };
-  knoll(S, set, ...(S.narrow ? [0.235, 0.21, 11] : [0.53, 0.108, round(19 * size)]), slab);
+  knoll(S, set, ...(S.narrow ? [0.235, 0.21, 11] : [0.525, 0.128, round(19 * size)]), slab);
   for (const u of S.narrow ? [0.54] : [0.43, 0.5, 0.625]) slab(u * cols, W, (3 + 3 * hs(u, 1)) * size);
   if (!S.narrow) { for (const [u, r, n] of [[0.388, 7.5, 9]]) { foot(cols * u, W - 1, 6); T.cypress(cols * u, W, r * size, 0, n); } }
   // The old live oak on the right, for the Battle Oaks: three hundred years of limbs

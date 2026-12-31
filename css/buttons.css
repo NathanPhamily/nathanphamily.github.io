@@ -143,3 +143,16 @@ a.key--gold:hover { color: var(--navy-15-on); }
 .lively-icon > svg { opacity: 0; }
 .icon-btn.lively-icon { border-radius: 6px; corner-shape: notch; }
 .hero__dive, .plate__resume, .mailrow__to, .back-pond { border-radius: 5px; corner-shape: notch; }
+
+/* ---------- The bars: every group along the top, and the strip at the bottom, on a plate like the Menu key's ---------- */
+.nav > :is(.nav__pages, div:first-child:not(.nav__social)) { position: relative; isolation: isolate; width: fit-content; }
+.nav > :is(.nav__pages, div:first-child:not(.nav__social))::before, .hero__foot::before {
+  content: ""; position: absolute; inset: -1px -0.9rem; z-index: -1; pointer-events: none; border-radius: 5px; corner-shape: notch; background: color-mix(in srgb, var(--ui-water-mix) 12%, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--rule), inset 0 2px 0 color-mix(in srgb, white 32%, transparent), inset 0 -4px 0 color-mix(in srgb, var(--text) 16%, transparent);
+}
+.nav > div:first-child:not(.nav__social)::before { inset: -1px -0.3rem -1px -0.65rem; }
+.hero__foot::before { inset: 0 -0.9rem 0 -0.4rem; }
+.hero .nav.nav::before { background: none; }
+/* (the page you're on is the one pressed in) */
+.nav .nav__pages a[aria-current="page"] { isolation: isolate; font-weight: 700; text-decoration-color: transparent; }
+.nav .nav__pages a[aria-current="page"]::before { content: ""; position: absolute; inset: 6px 0 9px; z-index: -1; border-radius: 4px; corner-shape: notch; background: color-mix(in srgb, var(--ui-wooper) 34%, var(--bg)); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--text) 26%, transparent); }

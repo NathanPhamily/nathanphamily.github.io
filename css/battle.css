@@ -71,6 +71,3 @@
   .hero:has(> .legend__card.is-on) > .hero__foot { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .legend__card { transition: none; } .hp em, .xp em, .legend__card .hp em { transition: none; } }
-/* (the page's own small type, light while the sky's dark) */
-:root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .nav > :is(div:first-child, .nav__pages), :root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .hero__foot { --text: #ffffff; --muted: #eaf4fb; --link: #ffffff; color: #ffffff; }
-:root:not([data-mode="auto"]) .hero:has(> .legend.is-dark) > .hero__foot { text-shadow: 0 1px 3px #0a2238; }

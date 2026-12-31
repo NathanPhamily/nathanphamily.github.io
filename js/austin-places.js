@@ -2,8 +2,7 @@
 // Enchanted Rock over a cypress river (js/vale.js); the sky over the pond has downtown coming up through the cloud,
 // and the one over the hills has the McDonald Observatory, out in the Davis Mountains (both js/heights.js)
 import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1254";
-import { balloon } from "./austin-folk.js";
-import { TAUROS, loadCast } from "./cast.js";
+import { balloon } from "./austin-sky.js";
 import { utTower, handsAt } from "./towers.js";
 
 const { sin, cos, abs, min, max, round, floor, ceil, hypot, sqrt, random } = Math;
@@ -55,21 +54,6 @@ export function treeOf(season, rank, seed, named) {
 export const CYPRESSES = [[0.03, 0.585, 0.34], [0.115, 0.545, 0.25], [0.33, 0.53, 0.22], [0.4, 0.522, 0.17], [0.72, 0.528, 0.2], [0.775, 0.545, 0.27], [0.955, 0.575, 0.36], [1.06, 0.6, 0.4]];
 // Bluebonnets, with a paintbrush here and there
 export const BONNET = (x, y) => { const h = hs(x + 3, y + 9); return h < 0.05 ? [226, 92, 62] : h < 0.24 ? [232, 236, 250] : h < 0.6 ? [104, 122, 218] : [72, 88, 188]; };
-
-// Three TAUROS on the far bank, grazing their way along it
-export function herd() {
-  const H = [[0.4, 0.13], [0.437, 0.115], [0.468, 0.1]].map(([u, size], i) => ({ u, size, x: 0, way: i & 1 ? -1 : 1, rest: 40 + i * 50, low: 0, ph: i * 2 }));
-  let ready = false, asked = false, was = 0;
-  return (A, S, G, t) => {
-    if (!ready) { if (!asked) { asked = true; (TAUROS.base ? Promise.resolve() : loadCast([TAUROS])).then(() => (ready = true)); } return; }
-    const dt = max(0, min(3, t - was)); was = t;
-    for (const o of H) {
-      const go = o.rest <= 0; if (go) { o.x += o.way * 0.00016 * dt; o.ph += 0.42 * dt; if (abs(o.x) > 0.012) { o.x = 0.012 * o.way; o.way = -o.way; o.rest = 120 + random() * 160; } } else o.rest -= dt;
-      o.low += ((go ? 0.1 : sin(t * 0.02 + o.ph) > -0.5 ? 1 : 0) - o.low) * 0.08 * dt;
-      const s = o.size * G.H / 900, x = S.X(o.u + o.x) * G.cw, y = 0.532 * G.H; A.actor(TAUROS, x - TAUROS.w * s / 2, y - TAUROS.h * s, s, { t: t + o.ph * 9, go: go ? 0.25 : 0, step: o.ph, low: o.low, paw: 0, blink: false }, { flip: o.way > 0 });
-    }
-  };
-}
 
 /* ---------- Downtown, up through the cloud ---------- */
 // where, how wide, its top, what it is, its glass (shade, face, light) and how far off

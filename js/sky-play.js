@@ -1,4 +1,4 @@
-// Something to do in the sky over the pond: a small cloud that you can rub until it's WOOPER, and that drifts
+// Something to do in the sky over the bell tower: a small cloud that you can rub until it's WOOPER, and that drifts
 // apart again after a while
 import { luck } from "./cast.js";
 import { SHAPES, puffed } from "./puffs.js";

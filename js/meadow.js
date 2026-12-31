@@ -164,7 +164,7 @@ export function createMeadow(V, river) {
   const perch = () => [G.W * V.PERCH[0], G.H * V.PERCH[1]];
 
   function describe() {
-    V.canvas.setAttribute("aria-label", (document.documentElement.dataset.town === "tx" ? "ASCII Hill Country meadow" : "ASCII mountain meadow") + ". On land: " + residents.slice(0, 3).map((m) => cast[m.id].name).join(", ") + ". In the river: " + cast[residents[3].id].name + ". Overhead: " + sky.map((m) => cast[m.id].name).join(" and ") + ".");
+    V.canvas.setAttribute("aria-label", (document.documentElement.dataset.town === "tx" ? "ASCII Hill Country meadow" : "ASCII river meadow") + ". On land: " + residents.slice(0, 3).map((m) => cast[m.id].name).join(", ") + ". In the river: " + cast[residents[3].id].name + ". Overhead: " + sky.map((m) => cast[m.id].name).join(" and ") + ".");
   }
   // Whether somebody at x, y would stand in front of anybody, or behind them, where they are or where they're off to
   const clash = (m, x, y, room = 1) => guests.some((o) => o !== m && o.kind !== "sky" && [[o.x, o.y], o.to || [o.x, o.y]].some(([ox, oy]) => abs(ox * G.W - x) < body() * 1.45 * room && abs(oy * G.H - y) < body() * 1.05 * room));
@@ -231,7 +231,7 @@ export function createMeadow(V, river) {
   function perform(m) {
     const k = m.did = ((m.did ?? -1) + 1) % (m.id === 12 ? 4 : 3), a = acts.solo[m.id][k - 1];
     if (k === 0) { move(m); return title(m) + " " + cast[m.id].line; }
-    if (k === 3) { start(m, "round", null, 120); return title(m) + " went for a fly round the valley."; }
+    if (k === 3) { start(m, "round", null, 120); return title(m) + " went for a fly round the river."; }
     solo(m, a); return a.line;
   }
   function part(m) {
@@ -515,15 +515,15 @@ export function createMeadow(V, river) {
     for (const m of guests) if (m.act?.def) run(m, dt);
   }
 
-  // BRAVIARY rides the air over the peaks; NOCTOWL keeps to its tree till it goes for a turn round the valley
-  // (on a phone the heading's right across the sky: BRAVIARY keeps below it)
+  // BRAVIARY rides the air over the woods; NOCTOWL keeps to its tree till it goes for a turn round the valley
+  // (over Burton Tower, or on a phone beside it, where the heading's right across the sky: BRAVIARY keeps below that)
   let under = 0;
   const heading = () => { const box = document.querySelector(".vale__intro"), r = box?.offsetWidth ? box.getBoundingClientRect() : null, c = V.canvas.getBoundingClientRect(); under = r && r.width > c.width * 0.6 ? min(0.42, (r.bottom - c.top + birds[0].h * 1.25 + G.H * 0.055) / G.H) : 0; };
   function soar(m, dt) {
     const { W, H } = G, a = m.act;
     if (m.id === 11) {
       m.g += dt * 0.012; if ((V.t | 0) % 24 === 0) heading();
-      let x = (W / H < 0.84 ? 0.52 + 0.26 * sin(m.g) : 0.7 + 0.2 * sin(m.g)), y = max(0.27, under) + 0.055 * sin(m.g * 2 + 0.6);
+      const slim = W / H < 0.84; let x = slim ? 0.3 + 0.13 * sin(m.g) : 0.7 + 0.2 * sin(m.g), y = max(slim ? 0.27 : 0.225, under) + (slim ? 0.045 : 0.022) * sin(m.g * 2 + 0.6);
       if (a?.name === "swoop") { const e = sin(a.p * PI) ** 2; x += (a.target[0] - x) * e; y += (max(0.14, a.target[1]) - y) * e; if (random() < dt * 0.9) fx.add({ x: m.x * W + (random() - 0.5) * m.w, y: m.y * H - random() * m.h, vx: -m.vx * 0.3, ch: "-", c: "#ffffff", size: 13, life: 7, a: 0.7 }); }
       if (m.lure) { x += (m.lure[0] - x) * m.lure[2]; y += (m.lure[1] - y) * m.lure[2]; }
       const vx = (x - m.x) * W; m.vx = vx / max(dt, 0.01); m.x += (x - m.x) * min(1, dt * 0.3); m.y += (y - m.y) * min(1, dt * 0.3);

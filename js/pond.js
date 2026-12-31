@@ -8,6 +8,8 @@ import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
 import { town } from "./town.js";
 import { austinPond } from "./austin-pond.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
+import { burton } from "./burton.js";
+import { spireAt } from "./austin-route.js";
 import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, moonLight, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
@@ -119,6 +121,17 @@ function resize(grown = 0) {
   if (L.short > 1 && grown < 3) { hero.style.minHeight = Math.ceil(H + L.short) + "px"; resize(grown + 1); }
 }
 
+// Everybody's own stretch of open sky, [left, top, right], clear of the words, the links and Burton Tower:
+// SWABLU next to the words, ALTARIA between it and the tower (or over the tower, with no room for that), and
+// WINGULL going by over the top of them all
+function lanes(narrow, k, waterRow, words, wordsEnd, flyTop) {
+  const nav = document.querySelector(".nav"), T = town().id === "tx" ? spireAt(narrow, cols, waterRow * 2) : burton(narrow, cols, waterRow * 2), gap = 14 * k, x0 = (T.cx - T.hw * 1.2) * cw - gap, x1 = (T.cx + T.hw * 1.2) * cw + gap;
+  const links = nav ? nav.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : 60, top = narrow ? flyTop - 14 * k : Math.max(60, links + 8), under = top + (narrow ? 34 : 104) * k;
+  const roof = (T.b - T.tall) * ch / 2 - gap, a = narrow ? 8 : Math.max(words + gap, W * 0.36);
+  if (!narrow) { const wide = x0 - a > (ALTARIA.w * 0.42 + SWABLU.w * 0.3) * k * 1.7, mid = a + ((wide ? x0 : W) - a) * 0.4; return { gull: [words + gap, top, W], swablu: [a, under, mid, Infinity], altaria: wide ? [mid, under, x0, Infinity] : [mid, under, W - 10, roof], tower: [x0, roof, x1] }; }
+  return { gull: [0, top, W], swablu: [a, under, x0, Infinity], altaria: [x1, under, W - 10, Infinity], tower: [x0, roof, x1] };
+}
+
 /* ---------- Scene layout (actor positions in CSS pixels) ---------- */
 // How big Wooper is: as big as fits under the intro (with its hat, in Austin)
 const woopFit = (k, narrow, waterY, introBottom) => Math.max(0.28 * k, Math.min((narrow ? 0.32 : 0.5) * k, (waterY - introBottom - 14) / (WOOPER.h + (WOOPER.up || 0))));
@@ -155,7 +168,7 @@ function buildLayout() {
   // Wooper, Quagsire and Lapras all stand about as tall above the waterline
   const qs = (narrow ? 0.44 : 0.62) * k, qw = QUAGSIRE.w * qs;
   const lps = 0.58 * k, lw = LAPRAS.w * lps;
-  // (the Mountains signpost stands on the far bank at the right: nobody swims in under it)
+  // (the River signpost stands on the far bank at the right: nobody swims in under it)
   const signW = W < 520 ? 62 : narrow ? 104 : 126, swimL = bankEnd * cw - 70 * k, swimR = W - signW - 8 * k;
   // Lapras keeps to the middle of the pond, Quagsire to the right
   const qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
@@ -164,27 +177,30 @@ function buildLayout() {
   // (in Austin it keeps further out, so TAUROS's hill and whoever's round the foot of it stay in view)
   const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k)), lapOut = narrow ? 0 : Math.max(0, Math.min(104 * k, below * 0.42));
 
+  const sky = lanes(narrow, k, waterRow, ir ? ir.right - cr.left : 0, introBottom, flyTop), mid = ([a, , b], w) => (a + b - w) / 2;
+
   L = {
     narrow, k, signW, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
     woopS, // (Wooper's scale before any evolving: the snow is measured on it)
     showLapras: !narrow, // no room for it on a phone
     reeds: [], pads: [],
-    introBox, flyTop,
+    introBox, flyTop, lanes: sky,
     stars: Array.from({ length: narrow ? 16 : 46 }, () => ({ x: Math.floor(rand() * cols), y: 1 + Math.floor(rand() * waterRow * 0.62), ph: rand() * 6.28, big: rand() < 0.2 })),
     drops: [],
     flies: Array.from({ length: narrow ? 16 : 36 }, () => ({ x: rand() * cols, y: 3 + rand() * waterRow * 0.85, ph: rand() * 6.28, sp: 0.03 + rand() * 0.05 })),
     wooper: { s: evolved ? (woopS * WOOPER.w) / EVOLVED.w : woopS, face: 1, x: Math.max(10, bankEnd * cw * 0.45), target: null, hop: 0, happy: 0, blink: 0, wait: 30, vx: 0, vy: 0, jy: 0, sq: 0, lean: 0 },
     quag: {
       s: qs, x: qx, x0: qx, y: waterY - QUAGSIRE.wet * qs, blink: 0, happy: 0, look: 0,
-      minX: narrow ? qx - 90 * k : bankEnd * cw + 10, maxX: narrow ? qx : swimR - qw,
+      minX: narrow ? qx - 90 * k : town().id === "tx" ? Math.min(qx, W * 0.655) : bankEnd * cw + 10, // (Austin: clear of TAUROS's hill)
+      maxX: narrow ? qx : swimR - qw,
     },
     lapras: {
       s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps + (town().id === "tx" ? lapOut : 0), in: lapLine - LAPRAS.wet * lps, out: lapOut,
       minX: swimL, maxX: swimR - lw, face: -1, sing: 0, blink: 0,
     },
-    swablu: { s: (narrow ? 0.22 : 0.3) * k, x: W * 0.56, y: narrow ? Math.max(H * 0.48, flyTop) : H * 0.2, vx: 0, vy: 0, tx: W * 0.56, ty: H * 0.2, wander: 60, face: -1 },
-    gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: H * (narrow ? 0.52 : 0.1), vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
-    altaria: { s: (narrow ? 0.28 : 0.42) * k, x: W * 0.78, y: narrow ? Math.max(H * 0.44, flyTop) : H * 0.2, vx: -1.2 * k, vy: 0, tx: W * 0.7, ty: H * 0.2, wander: 60, face: -1, sing: 0 },
+    swablu: { s: (narrow ? 0.22 : 0.3) * k, y: sky.swablu[1] + 20 * k, vx: 0, vy: 0, ty: sky.swablu[1] + 20 * k, wander: 60, face: -1 },
+    gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: sky.gull[1] + 10 * k, vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
+    altaria: { s: (narrow ? 0.28 : 0.42) * k, y: sky.altaria[1] + 20 * k, vx: -0.4 * k, vy: 0, ty: sky.altaria[1] + 20 * k, wander: 60, face: -1, sing: 0 },
     ripples: [],
     prints: [],
     bits: [],
@@ -195,6 +211,7 @@ function buildLayout() {
     encounter: 0,
   };
 
+  L.swablu.x = L.swablu.tx = mid(sky.swablu, SWABLU.w * L.swablu.s); L.altaria.x = L.altaria.tx = mid(sky.altaria, ALTARIA.w * L.altaria.s);
   L.floor = box ? box.getBoundingClientRect().top - cr.top : H;
   sonar.ring = null;
 
@@ -292,7 +309,7 @@ function heapUp() {
   gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
   if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
   const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
-  heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.key);
+  heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.still);
   heapsRun();
 }
 // The wash from the waterline down is painted afresh each tick, for what moves over it: the lily
@@ -1639,16 +1656,15 @@ function doTrick(o, dir) {
   if (k.name === "loop") {
     const th = e * Math.PI * 2;
     o.x = k.lx + Math.sin(th) * k.R * dir;
-    o.y = k.ly - k.R + Math.cos(th) * k.R;
+    o.y = k.ly + (Math.cos(th) - 1) * k.R * (k.down ? -1 : 1);
     o.vx = dir * (k.R / k.dur) * 1.2; o.vy = 0;
-    out.rot = -th * dir;
+    out.rot = -th * dir * (k.down ? -1 : 1);
   }
   if (k.name === "roll") out.sy = Math.cos(e * Math.PI * 2);
   if (k.name === "spin") out.sx = Math.cos(e * Math.PI * 4);
   if (k.t >= k.dur) o.trick = null;
   return out;
 }
-// Whether there's open sky for a trick (a loop climbs 2R above and sweeps R ahead)
 // In Austin the birds stay to one side of the tower, so nobody's ever in front of its clock. One that's drifted
 // over is eased back out on the side it came from
 const spire = () => { const t = town().id === "tx" && route?.tower; return t ? [(t.x - t.half) * cw - 8 * L.k, t.top * ch - 10 * L.k, (t.x + t.half) * cw + 8 * L.k, (t.top + (t.foot - t.top) * 0.8) * ch] : null; };
@@ -1660,6 +1676,7 @@ function beside(o, w, h) {
   o.trick = null; o.x += s * (over > w ? over : Math.min(over, 6 * L.k)); if (o.vx * s < 0) o.vx *= 0.4;
   if (o.dir) o.dir = s;
 }
+// Whether there's open sky for a trick (a loop climbs 2R above and sweeps R ahead, or goes under: down)
 function skyRoom(o, w, R, dir, top, left) {
   const z = spire(); if (z && o.x + w / 2 + dir * R + R + w / 2 > z[0] && o.x + w / 2 + dir * R - R - w / 2 < z[2]) return false;
   return o.y - 2 * R > top - 10 * L.k && o.x + w / 2 + dir * R > left && o.x + w / 2 + dir * R < W - w / 2;
@@ -1882,10 +1899,10 @@ function stepEntry() {
   }
   if (t === e.land) L.wake = Math.round((e.qx + e.qw * 0.8) / cw);
   // Arriving on the wake
-  const top = L.narrow ? L.flyTop : 60, al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu;
+  const al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu, own = L.lanes;
   if (t === 34 && al.away) {
-    Object.assign(al, { away: false, inbound: true, x: W + 10, y: top + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
-      tx: W * (L.narrow ? 0.4 : 0.62), ty: top + 10 * L.k, wander: 150 });
+    Object.assign(al, { away: false, inbound: true, x: W + 10, y: own.altaria[1] + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
+      tx: (own.altaria[0] + W - ALTARIA.w * al.s) / 2, ty: own.altaria[1] + 10 * L.k, wander: 150 });
   }
   if (t === 38 && gl.away) {
     const glh = WINGULL.h * gl.s;
@@ -1897,7 +1914,7 @@ function stepEntry() {
     Object.assign(p, { away: false, x: W + 10, face: -1, glide: { t: 0, dur: 60, from: W + 10, to } });
   }
   if (t === 45 && sb.reeds) {
-    Object.assign(sb, { reeds: false, mode: "drift", vy: -3 * L.k, tx: W * (L.narrow ? 0.5 : 0.66), ty: top + 40 * L.k, wander: 140 });
+    Object.assign(sb, { reeds: false, mode: "drift", vy: -3 * L.k, tx: (own.swablu[0] + own.swablu[2] - SWABLU.w * sb.s) / 2, ty: own.swablu[1] + 30 * L.k, wander: 140 });
     emote(sb, "\u266a", 16);
   }
   if (t >= 53) { L.wooper.script = null; L.wooper.wait = 30; L.entry = null; }
@@ -3147,6 +3164,11 @@ function paintActors() {
   const glw = WINGULL.w * gl.s, glh = WINGULL.h * gl.s;
   const alw = ALTARIA.w * al.s, alh = ALTARIA.h * al.s;
 
+  // (each in its own stretch of it, so nobody's in front of anybody, the words or the tower)
+  const own = L.lanes, pickIn = ([x0, y0, x1, y1], w, h, low) => [x0 + Math.random() * Math.max(0, x1 - x0 - w), y0 + Math.random() * Math.max(0, Math.min(low, y1 - h) - y0)];
+  // (over the top of the tower, on the way past it)
+  const overTower = (o, w, h) => { const [a, y, b] = own.tower; if (o.x + w > a - 30 * L.k && o.x < b + 30 * L.k && o.y + h > y && (o.x + w < a) !== (o.tx + w < a)) { o.vy -= 0.5 * L.k; o.vx *= 0.93; } };
+
   // Birds give each other room: close ones push apart
   const fliers = [[gl, glw, glh], [al, alw, alh]];
   if (!sb.perch && sb.mode !== "perch" && !sb.reeds) fliers.push([sb, sbw, sbh]);
@@ -3186,15 +3208,16 @@ function paintActors() {
       if (--sb.wander <= 0) {
         const r = Math.random();
         sb.on = L.showLapras && Math.random() < 0.5 ? "lapras" : "quag";
-        sb.mode = r < 0.3 ? "follow" : r < 0.5 && seat() ? "perch" : "drift";
-        sb.tx = left + Math.random() * Math.max(10, W - left - sbw - 10);
-        sb.ty = top + Math.random() * Math.max(10, bottom - top);
+        sb.mode = r < 0.2 && !L.narrow ? "follow" : r < 0.5 && seat() ? "perch" : "drift";
+        [sb.tx, sb.ty] = pickIn(own.swablu, sbw, sbh, bottom);
         sb.wander = 170 + Math.random() * 200;
         if (sb.mode === "follow" && Math.random() < 0.5) sayIdle("SWABLU is tagging along after ALTARIA.");
       }
       if (sb.mode === "follow") {
-        sb.tx = al.x + alw / 2 - al.face * (alw * 0.55 + sbw * 0.45) - sbw / 2;
-        sb.ty = Math.max(top, Math.min(bottom, al.y + alh * 0.35));
+        sb.tx = al.x + alw / 2 - al.face * (alw * 0.68 + sbw * 0.62) - sbw / 2;
+        // (as near as its own stretch goes)
+        sb.tx = Math.max(own.swablu[0], Math.min(own.swablu[2] - sbw, sb.tx));
+        sb.ty = Math.max(own.swablu[1], Math.min(bottom, own.swablu[3] - sbh, al.y + alh * 0.35));
       } else if (sb.mode === "perch") {
         const at = seat();
         if (!at) sb.mode = "drift";
@@ -3217,7 +3240,7 @@ function paintActors() {
     if (Math.random() < 0.002) emote(sb, "♪", 22);
     if (!sb.perch && !sb.trick && sb.mode !== "perch" && Math.random() < 0.0028) {
       const R = 38 * L.k, r = Math.random();
-      if (r < 0.4 && skyRoom(sb, sbw, R, sb.face, top, left)) { startTrick(sb, "loop", 26, R); sayIdle("SWABLU did a loop-the-loop!"); }
+      if (r < 0.4 && skyRoom(sb, sbw, R, sb.face, own.swablu[1], own.swablu[0]) && sb.x + sbw / 2 + sb.face * R < own.swablu[2] - sbw / 2) { startTrick(sb, "loop", 26, R); sayIdle("SWABLU did a loop-the-loop!"); }
       else if (r >= 0.4) { startTrick(sb, r < 0.7 ? "roll" : "spin", r < 0.7 ? 16 : 20); emote(sb, "♪", 18); }
     }
     let sbT = null;
@@ -3241,6 +3264,7 @@ function paintActors() {
       const pull = sb.mode === "perch" ? 0.006 : 0.003;
       sb.vx = (sb.vx + (sb.tx - sb.x) * pull) * 0.92;
       sb.vy = (sb.vy + (0.16 - lift * (0.92 + climb * 2.6)) * L.k + (sb.mode === "perch" ? (sb.ty - sb.y) * 0.004 : 0)) * 0.9;
+      overTower(sb, sbw, sbh);
       sb.x += sb.vx; sb.y += sb.vy;
       if (L.narrow && sb.y < top - 10 * L.k) { sb.y = top - 10 * L.k; sb.vy = Math.max(0, sb.vy); }
       if (sb.mode !== "perch" && sb.y > bottom + 20 * L.k) { sb.y = bottom + 20 * L.k; sb.vy = Math.min(0, sb.vy); }
@@ -3255,13 +3279,16 @@ function paintActors() {
   // Wingull riding the wind across the sky: a glide that slowly sinks, bursts of wingbeats
   // that climb, and now and then a dive to skim the water
   bottom = Math.max(top, floor - glh);
+  const high = own.gull[1], low = Math.min(bottom, high + (L.narrow ? 14 : 46) * L.k);
   if (gl.away) gl.box = null;
   else if (!carry("gull", { bottom, left, top })) {
     if (gl.flee > 0) gl.flee--;
     if (near(gl, 80) && !gl.flee) { gl.flee = 40; gl.flap = 30; gl.skim = 0; emote(gl, "!", 14); }
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.0035) {
       const R = 55 * L.k;
-      if (Math.random() < 0.55) { if (skyRoom(gl, glw, R, gl.dir, top, left) && gl.x > 0 && gl.x < W - glw) { startTrick(gl, "loop", 28, R); sayIdle("WINGULL looped the loop on the wind."); } }
+      if (Math.random() < 0.55) { // (under, not over: it's up by the links already, so only where there's nobody below)
+        const clear = [al, sb].every((o) => !o.box || o.box[0] > gl.x + glw + R + 20 || o.box[0] + o.box[2] < gl.x - R - 20) && (gl.x + glw + R < own.tower[0] || gl.x - R > own.tower[2]);
+        if (clear && !L.narrow && gl.x - R > left && gl.x + R < W - glw && gl.y + 2 * R < bottom) { startTrick(gl, "loop", 28, R); gl.trick.down = true; sayIdle("WINGULL looped the loop on the wind."); } }
       else startTrick(gl, "roll", 14);
     }
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.008) {
@@ -3290,7 +3317,9 @@ function paintActors() {
         if (Math.random() < 0.4) sayIdle("WINGULL skimmed the water for a snack.");
       }
     } else if (gl.flap > 0) gl.flap--;
-    else if (Math.random() < 0.006 || gl.y > bottom - 30 * L.k) gl.flap = 10 + rnd(0, 8);
+    else if (Math.random() < 0.006 || gl.y > low - 10 * L.k) gl.flap = 10 + rnd(0, 8);
+    // (it comes about before the words)
+    if (!L.narrow && gl.dir < 0 && !gl.swipe && !gl.trick && gl.x < own.gull[0] + 16 * L.k && gl.y < L.introBox[3] * ch) gl.dir = 1;
     const speed = (gl.flee > 0 ? 7 : gl.skim || gl.swipe ? 4.2 : gl.flap > 0 ? 3.4 : 2.6) * L.k;
     const glT = gl.trick ? doTrick(gl, gl.dir) : null;
     if (gl.trick && (gl.flee || gl.skim || gl.swipe)) gl.trick = null;
@@ -3300,16 +3329,20 @@ function paintActors() {
       const glLift = beat(gl, 0.95, gl.flap > 0 || gl.flee > 0, 0.25);
       if (gl.skim) gl.vy = gl.vy * 0.88 + (skimY - gl.y) * 0.025;
       else if (!gl.swipe) gl.vy = (gl.vy + (0.07 - glLift * 0.95 - (gl.flee > 0 ? 0.3 : 0)) * L.k) * 0.93;
+      // (back up to its own height, after a dive)
+      if (!gl.skim && !gl.swipe && gl.y > low) { gl.vy -= Math.min(0.5, (gl.y - low) / (90 * L.k)) * L.k; gl.flap = Math.max(gl.flap, 3); }
       gl.x += gl.vx; gl.y += gl.vy;
     }
-    if (gl.y < top - 40 * L.k) { gl.y = top - 40 * L.k; gl.vy = Math.max(0, gl.vy); }
-    if (!gl.skim && !gl.swipe && gl.y > bottom + 40 * L.k) { gl.y = bottom + 40 * L.k; gl.vy = Math.min(0, gl.vy); }
+    if (gl.y < high && !glT?.rot) { gl.y += (high - gl.y) * 0.3; gl.vy = Math.max(0, gl.vy); }
     // Climbing over the intro text instead of flying through it
     if (!L.narrow && !gl.skim && !gl.swipe && gl.x < left && gl.y > L.introTop - glh - 10) gl.vy -= 0.6 * L.k;
-    if (gl.x < -glw - 60 || gl.x > W + 60) {
-      gl.dir = Math.random() < 0.5 ? -1 : 1;
+    // (on a phone there's less sky: it's a while till it comes by again)
+    if (L.narrow && (gl.x < -glw - 60 || gl.x > W + 60) && (gl.off = (gl.off ?? 150) - 1) > 0) { gl.x -= gl.vx; gl.vy = 0; gl.y = high; }
+    else if (gl.x < -glw - 60 || gl.x > W + 60) {
+      gl.off = 150 + Math.random() * 120;
+      gl.dir = L.narrow && Math.random() < 0.5 ? 1 : -1;
       gl.x = gl.dir < 0 ? W + 40 : -glw - 40;
-      gl.y = top + Math.random() * Math.max(10, (bottom - top) * 0.7);
+      gl.y = high + Math.random() * Math.max(4, low - high);
       gl.vx = gl.dir * 2.6 * L.k; gl.vy = 0; gl.flee = 0; gl.skim = 0; gl.trick = null; gl.swipe = 0;
     }
     beside(gl, glw, glh);
@@ -3332,7 +3365,7 @@ function paintActors() {
     if (!al.sing && Math.random() < 0.0012) al.sing = 50;
     // Now and then a loop or a slow roll of its own, just for fun
     if (!al.trick && !al.sing && Math.random() < 0.0018) {
-      if (Math.random() < 0.5 && skyRoom(al, alw, 60 * L.k, al.face, top, left)) startTrick(al, "loop", 34, 60 * L.k);
+      if (Math.random() < 0.5 && skyRoom(al, alw, 60 * L.k, al.face, own.altaria[1], own.altaria[0])) startTrick(al, "loop", 34, 60 * L.k);
       else startTrick(al, "roll", 24);
     }
     let alRot, alT = null;
@@ -3349,10 +3382,11 @@ function paintActors() {
     if (!alT) {
       if (al.trick) alT = doTrick(al, al.face);
       if (--al.wander <= 0) {
-        al.tx = left + Math.random() * Math.max(10, W - left - alw);
-        al.ty = top + Math.random() * Math.max(10, (bottom - top) * 0.85);
+        [al.tx, al.ty] = pickIn(own.altaria, alw, alh, bottom);
         al.wander = 150 + Math.random() * 170;
       }
+      // (on a phone it makes room for SWABLU on QUAGSIRE's head)
+      if (L.narrow && sb.mode === "perch") { al.tx = W - alw * 0.94; al.ty = own.altaria[1]; }
       // Leaning into the air: it banks gently toward where it's going
       const ax = Math.max(-0.07, Math.min(0.07, (al.tx - al.x) * 0.0016)) * L.k;
       al.vx = (al.vx + ax) * 0.975;
@@ -3360,6 +3394,9 @@ function paintActors() {
       const alLift = beat(al, 0.3, climbing || al.sing > 0, 0.1);
       al.vy = (al.vy + (0.035 - alLift * 0.9) * L.k) * 0.95;
       if (gem.n > 12 && gem.n < 36) { al.vx *= 0.6; al.vy *= 0.6; } // (it hangs there while it changes)
+      if (al.x < own.altaria[0]) al.vx += 0.12 * L.k;
+      if (al.y < own.altaria[1] && !al.trick) al.vy += 0.05 * L.k;
+      overTower(al, alw, alh);
       al.x += al.vx; al.y += al.vy;
       if (al.y > bottom) { al.y = bottom; al.vy = Math.min(0, al.vy); }
       if (al.y < top - 20 * L.k) { al.y = top - 20 * L.k; al.vy = Math.max(0, al.vy); }
@@ -4107,7 +4144,6 @@ function poke(e) {
     return;
   }
   else if (town().id === "tx" && texan.lucky(p)) say(pick(["You saw the white squirrel! That's good luck on your next exam.", "The white squirrel looked right at you. That's an A for sure.", "It's the lucky squirrel. WOOPER still has to study."]), true);
-  else if (town().id === "tx" && !texan.hit(p) && (friend = texan.friend(p))) { sfx("pop"); say(FRIENDS[friend], true); }
   else if (town().id === "tx" && texan.hit(p)) {
     texan.poke(); sfx("hoof");
     say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS saw somebody in Oklahoma crimson. It's pawing at the ground.", "TAUROS would like you to know this is its field."]), true);
@@ -4119,12 +4155,6 @@ function poke(e) {
   tapGlint(p.x, p.y);
   if (!running) frame();
 }
-
-let friend = "";
-const FRIENDS = {
-  SAWSBUCK: "SAWSBUCK looks up. It was here before the Tower was.", ODDISH: "ODDISH is walking to class. It has no idea which one.", BIBAREL: "BIBAREL is thinking about a dam. A small one. Nobody would mind.", PICHU: "PICHU used PLAY NICE! TOGEPI won anyway.", TOGEPI: "TOGEPI thinks everybody here is lucky.",
-  AZURILL: "AZURILL is bouncing on its tail. It could do this all day.", CLEFFA: "CLEFFA came out to look at the stars.", JUMPLUFF: "JUMPLUFF goes wherever the wind goes. Today that's Austin.", BRAVIARY: "BRAVIARY is keeping an eye on the whole campus.",
-};
 
 // Pressing on a Pokémon: a click pokes it, a drag picks it up (see Picking them up)
 canvas.addEventListener("pointerdown", (e) => {
@@ -4195,7 +4225,11 @@ if (sonarBtn) {
     if (!running) frame();
   });
 }
-pauseBtn.addEventListener("click", () => setRunning(!running));
+// (paused stays paused from page to page. A refresh starts it all over, moving)
+const PAUSED = "paused", refreshed = performance.getEntriesByType("navigation")[0]?.type === "reload";
+if (refreshed) try { sessionStorage.removeItem(PAUSED); } catch { /* storage blocked */ }
+const wasPaused = () => { try { return !!sessionStorage.getItem(PAUSED); } catch { return false; } };
+pauseBtn.addEventListener("click", () => { setRunning(!running); try { running ? sessionStorage.removeItem(PAUSED) : sessionStorage.setItem(PAUSED, "1"); } catch { /* storage blocked */ } });
 reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
@@ -4231,7 +4265,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   if (SHINY === "lapras" && !L.showLapras) SHINY = "quag"; // (Lapras stays home on phones)
   if (SHINY) { makeShiny(SPRITES[SHINY]); SPRITES[SHINY].shiny = true; }
   tick = 1;
-  setRunning(!reduceMotion.matches);
+  setRunning(!reduceMotion.matches && !wasPaused());
   say(SHINY === "wooper" ? "A wild WOOPER appeared! It's shiny!" : "A wild WOOPER appeared!", true);
   if (SHINY && SHINY !== "wooper") say(`Huh? A shiny ${STATS[SHINY][0]} is here!`);
   // (still shiny from the secret code earlier this visit)
@@ -4255,7 +4289,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   const how = performance.getEntriesByType("navigation")[0]?.type;
   let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
   try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
-  if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
+  if (!arrived && running && !/^#(mountains|sky|stars)$/.test(location.hash) && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
   document.documentElement.dataset.met = ""; // (the opening's either playing by now or isn't going to, for js/ride.js)
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }

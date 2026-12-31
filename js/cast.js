@@ -7,6 +7,7 @@
 
 import { turner } from "./shiny.js";
 import { town } from "./town.js";
+import { hooked, hide } from "./coats.js";
 import { hat, horns, TALL, SPAN } from "./hat.js";
 
 const sin = Math.sin;
@@ -408,7 +409,7 @@ export const WISHIWASHI_SCHOOL = sprite("wishiwashi-school.png", [33, 109, 442, 
 export const KYOGRE = sprite("kyogre.png", [22, 139, 453, 336], { marks: [[62, 37], [87, 58], [212, 62], [187, 12], [87, 137], [162, 137], [237, 112], [262, 137], [287, 155], [312, 125]] });
 // Up on the pond: SUICUNE running across it, PELIPPER bringing the mail
 export const SUICUNE = sprite("suicune.png", [22, 30, 453, 444]);
-// The one at the mountain river, in the dusk: it bows its head to drink
+// The one at the river, in the dusk: it bows its head to drink
 export const RIVER_SUICUNE = sprite("suicune.png", [22, 30, 453, 444], { art: true, pad: 40, dusk: "rgba(70, 50, 100, 0.1)",
   eyes: [[69, 191, 6, "head"]],
   parts: [
@@ -600,7 +601,7 @@ function rig(d) {
     fg.fillRect(0, 0, d.w, d.h);
     fg.globalCompositeOperation = "source-over";
   }
-  // (in another light: the mountains' dusk, see js/vale.js)
+  // (in another light: the river's dusk, see js/vale.js)
   if (d.dusk) {
     fg.globalCompositeOperation = "source-atop";
     fg.fillStyle = d.dusk;
@@ -686,17 +687,8 @@ export function recoat(d, turn) {
   d.coat = turn ? shinyCopy(d.base, turn) : null;
   for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
 }
-// In Austin, WOOPER's got up as Bevo, UT's longhorn: its blues turn cream white, its stripes and eyes stay as dark as they
-// are, its gills go burnt orange, and it has the horns and a hat (js/hat.js)
-const BEVO = [[0, 40, 30, 28], [0.25, 130, 116, 104], [0.5, 214, 202, 186], [0.72, 244, 236, 222], [1, 255, 252, 244]];
-const HOOK = [[0, 60, 24, 6], [0.22, 158, 68, 0], [0.45, 204, 94, 4], [0.72, 236, 124, 30], [0.9, 250, 172, 98], [1, 255, 232, 208]];
-function hooked(r, g, b) {
-  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (r * 0.3 + g * 0.59 + b * 0.11) / 255, S = r > g + 8 ? HOOK : BEVO; // (the gills, pink and purple)
-  if (hi - lo < 24) return [r, g, b];
-  let i = 1; while (i < S.length - 1 && S[i][0] < l) i++;
-  const [a, ...p] = S[i - 1], [z, ...q] = S[i], k = Math.max(0, Math.min(1, (l - a) / (z - a)));
-  return p.map((v, j) => v + (q[j] - v) * k);
-}
+// (WOOPER as Bevo and TAUROS as a longhorn: js/coats.js. WOOPER has the horns and a hat too, js/hat.js)
+export const longhorn = () => recoat(TAUROS, hide);
 export async function coatWooper() {
   const tx = town().id === "tx";
   if (tx === !!WOOPER.coat) return;

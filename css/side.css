@@ -1,4 +1,4 @@
-/* The mountain screen beside the pond, and the way there (js/side.js) */
+/* The river screen beside the pond, and the way there (js/side.js) */
 .hero { overflow: hidden; touch-action: pan-y pinch-zoom; } /* (sideways is ours: walking over) */
 .hero > canvas { transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0) scale(var(--lean, 1)); transform-origin: 50vw 50vh; }
 .vale { position: absolute; inset: 0; z-index: 3; visibility: hidden; overflow: hidden; background: #243a2c; transform: translate3d(var(--vale-x, 100%), var(--fall, 0), 0); }
@@ -13,23 +13,26 @@
 .wood__shade { inset: 0; background: #050d10; opacity: 0; }
 
 /* The signposts: a board on a post, the name over the drawn wood */
-.side { position: absolute; z-index: 3; width: 122px; height: 92px; padding: 0; border: 0; background: none; color: var(--paper-93b); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.side { position: absolute; z-index: 3; width: 122px; height: 92px; padding: 0; border: 0; background: none; color: #fff6df; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .side--go { right: 0; top: calc(var(--bank, 74%) - 91px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
 .side--back { left: 0.4rem; top: calc(61% - 91px); }
 .side__stand { position: absolute; inset: 0; transition: translate 0.12s; }
+.side__board > canvas:first-child { margin-top: -6px; }
 .side__stand canvas { display: block; image-rendering: pixelated; }
 .side { transition: opacity 0.15s; }
 .side.is-faint { opacity: 0.22; }
 .side__post { position: absolute; left: 30px; bottom: 0; }
+.side__pole { position: absolute; top: -8px; left: calc(var(--half) - 8px); }
 .side__board { position: absolute; left: 0; top: 0; width: 122px; height: 49px; transform-origin: 61px 80%; transition: filter 0.2s; }
-.side__name { position: absolute; top: 0; left: 41px; font: 700 11px/45px var(--mono); letter-spacing: 0; text-shadow: 0 1px 0 #2a1914, 0 -1px 0 #2a1914, 1px 0 0 #2a1914, -1px 0 0 #2a1914; }
-.side__arrow { position: absolute; top: 16px; right: 4px; transition: translate 0.18s; }
+.side__name { position: absolute; top: 0; left: 40px; font: 700 11px/45px var(--mono); letter-spacing: -0.3px; text-shadow: 0 1px 0 rgb(8 14 28 / 0.6); }
+.side__arrow { position: absolute; top: 16px; right: 13px; transition: translate 0.18s; }
 .side--small, .side--small .side__board { width: 68px; }
 .side--small .side__post { left: 6px; }
 .side--small .side__board { transform-origin: 38px 80%; }
 .side--small .side__name { display: none; }
-.side:is(.side--back, .side--clouds) .side__name { left: auto; right: 41px; }
-.side:is(.side--back, .side--clouds) .side__arrow { left: 5px; right: auto; }
+.side--small .side__arrow { right: 14px; }
+.side:is(.side--back, .side--clouds) .side__name { left: auto; right: 40px; }
+.side:is(.side--back, .side--clouds) .side__arrow { left: 13px; right: auto; }
 .side:is(:hover, :focus-visible) .side__board { filter: brightness(1.12); animation: side-swing 0.85s ease-out; }
 .side--go:is(:hover, :focus-visible) .side__arrow { translate: 4px 0; }
 .side--back:is(:hover, :focus-visible) .side__arrow { translate: -4px 0; }
@@ -48,9 +51,8 @@
 :root[data-side="vale"] .hero > .nav.nav, :root[data-side="moving"][data-walk="vale"] .hero > .nav.nav, :root[data-side="vale"] .hero > .hero__foot.hero__foot { --text: var(--navy-10c); --muted: var(--navy-15f); --link: var(--navy-15f); --bg: #ecdfcf; color: var(--text); }
 :root[data-side="moving"][data-walk="wood"] .hero > .nav.nav { --text: var(--paper-95c); --muted: var(--paper-89c); --link: var(--paper-95c); --bg: var(--glow-12); }
 :root:is([data-side="moving"], [data-side="vale"]) .hero > .nav.nav::before { background: none; }
-:root[data-side="moving"][data-walk="wood"] .hero > .nav > * { text-shadow: 0 0 5px var(--glow-7), 0 0 2px var(--glow-7); }
 :root[data-side="vale"] .hero__dive::before { display: none; }
-:root[data-side="vale"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.8rem -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: rgb(236 223 207 / 0.9); }
+:root[data-side="vale"] .hero > .hero__foot::before { content: ""; position: absolute; inset: 0 -0.9rem 0 -0.4rem; z-index: -1; background: var(--bg); }
 
 /* The valley after dark: light ink on its sky, and everyone in it in the moon's light */
 .vale__cast { transition: filter 0.6s; }
@@ -65,11 +67,11 @@
   .side__arrow, .side__stand, .hero .intro, .hero .hero__foot, .hero .textbox { transition: none; }
 }
 
-/* The valley's name, in the same box as the pond's (css/intro.css): small, up in the corner off the peaks */
+/* The valley's name, in the same box as the pond's (css/intro.css): small, up in the corner off the woods */
 .vale__intro {
   display: none; box-sizing: border-box; position: absolute; z-index: 4; pointer-events: none;
-  top: clamp(4.9rem, 10.4vh, 6.6rem); left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, 100% - 2rem);
-  padding: 0.7rem 1.1rem 0.8rem; --box: var(--paper-90); --in: var(--navy-40b); color: var(--navy-13f); background: var(--box);
+  top: clamp(5.9rem, 11.6vh, 7rem); left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, 100% - 2rem);
+  padding: 0 1.1rem 0.8rem; --box: var(--paper-90); --in: var(--navy-40b); color: var(--navy-13f); background: var(--box);
   border: 3px solid currentColor; border-radius: 11px;
   box-shadow: inset 0 0 0 3px var(--box), inset 0 0 0 5px color-mix(in oklab, var(--in) 70%, transparent);
 }
@@ -77,13 +79,14 @@
 /* (between its links, the bar across the top lets a click through to what's under it) */
 :root[data-side="vale"] .hero > .nav { pointer-events: none; }
 :root[data-side="vale"] .hero > .nav > * { pointer-events: auto; }
-.vale__intro h2 { margin: 0; font: 400 1.7rem/1.1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; }
-.vale__intro p { margin: 0.25rem 0 0; font: 400 0.98rem/1.4 var(--serif); text-wrap: pretty; }
-.vale__intro.is-folded { width: auto; padding: 0.35rem 1.7rem 0.45rem 0.9rem; }
-.vale__intro.is-folded h2 { font-size: 1.15rem; }
+.vale__intro .place { margin: -1.05rem 0 0 -0.35rem; }
+.vale__intro p { margin: 0.5rem 0 0; font: 400 0.98rem/1.4 var(--serif); text-wrap: pretty; }
+.vale__intro.is-folded { width: auto; margin-top: -1.05rem; padding: 0; background: none; border-color: transparent; box-shadow: none; }
+.vale__intro.is-folded .place { margin: 0 0 0 -3px; }
+.vale__intro.is-folded .fold { right: -18px; }
 .vale__intro.is-folded p { display: none; }
 :root[data-vale="night"] .vale__intro { --box: var(--navy-12c); --in: var(--sky-58); color: var(--paper-95c); }
-@media (max-width: 600px) { .vale__intro { top: 4.9rem; left: 1rem; } .vale__intro:not(.is-folded) { padding: 0.55rem 0.95rem 0.65rem; } .vale__intro h2 { font-size: 1.45rem; } .vale__intro p { font-size: 0.92rem; line-height: 1.35; } }
+@media (max-width: 600px) { .vale__intro { top: 5.5rem; left: 1rem; } .vale__intro:not(.is-folded) { padding: 0 0.95rem 0.65rem; } .vale__intro p { font-size: 0.92rem; line-height: 1.35; } }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-side="vale"] .vale__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
   @keyframes vale-in { from { opacity: 0; translate: -26px 0; } }
@@ -120,24 +123,27 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 .side--plank { height: 46px; width: 72px; }
 .side--plank .side__board { height: 43px; transform-origin: 50% 100%; }
 .side--plank .side__name { left: 40px; line-height: 37px; }
-.side--plank .side__arrow { top: 12px; right: 4px; translate: 0; }
+.side--plank .side__arrow { top: 12px; right: 8px; translate: 0; }
 .side--plank.side--small .side__name { display: none; }
 .side--plank:is(:hover, :focus-visible) .side__arrow { translate: 0 -3px; }
 .side--down:is(:hover, :focus-visible) .side__arrow { translate: 0 3px; }
 .side--plank:focus-visible::after { inset: -3px -1px 4px; }
-.side--rise { right: 21px; top: calc(var(--bank, 74%) - 134px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
-.side--rise.side--small { right: 3px; }
-.side--rise.side--risev { right: auto; left: calc(0.4rem + 21px); top: calc(61% - 134px); transform: none; }
-.side--rise.side--risev.side--small { left: calc(0.4rem + 33px); }
+.side--rise { right: calc(62px - var(--half)); top: calc(var(--bank, 74%) - 134px); transform: translate3d(var(--pond-x, 0), calc(var(--bob, 0px) + var(--fall, 0px)), 0); }
+.side--rise.side--small { right: calc(32px - var(--half)); }
+.side--rise.side--risev { right: auto; left: calc(0.4rem + 60px - var(--half)); top: calc(61% - 134px); transform: none; }
 :root[data-side="vale"] .side--rise:not(.side--risev) { visibility: hidden; }
 .side:is(.side--stars, .side--clouds, .side--down) { z-index: 5; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
-.side--stars { right: 0; bottom: 4.5rem; }
-.side--downp { right: 17px; bottom: calc(4.5rem + 89px); }
-.side--downp.side--small { right: 3px; }
-.side--clouds { left: 0.4rem; bottom: 4.5rem; }
+/* (clear of the message box, where that's the whole way across) */
+.hero { --stand: 4.5rem; }
+@media (max-width: 1250px) { .hero { --stand: 8.6rem; } }
+.side--stars { right: 0; bottom: var(--stand); }
+.side--downp { right: calc(62px - var(--half)); bottom: calc(var(--stand) + 89px); }
+.side--downp.side--small { right: calc(32px - var(--half)); }
+.side--clouds { left: 0.4rem; bottom: var(--stand); }
 .side--clouds:is(:hover, :focus-visible) .side__arrow { translate: -4px 0; }
 .side--stars:is(:hover, :focus-visible) .side__arrow { translate: 4px 0; }
-.side--downv { left: calc(0.4rem + 9px); bottom: calc(4.5rem + 89px); }
+.side--downv { left: calc(0.4rem + 60px - var(--half)); bottom: calc(var(--stand) + 89px); }
+.side--downv.side--small { left: calc(0.4rem + 36px - var(--half)); }
 :root[data-high="sky"][data-loft="day"] :is(.side--stars, .side--downp), :root[data-high="sky"][data-loft="night"] :is(.side--clouds, .side--downv) { opacity: 1; visibility: visible; }
 :root[data-high="moving"] .side { pointer-events: none; }
 
@@ -145,16 +151,12 @@ html { overscroll-behavior-y: contain; } /* (pulling down at the top is going up
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is(.intro, .textbox:not(.vale__say)), :root[data-high="moving"] .hero .hero__foot { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 :root:is([data-high="moving"], [data-high="sky"]) .hero :is([data-weather], [data-tag], .legend, .legend__card, .hero__dive), :root:is([data-high="moving"], [data-high="sky"]) .hero .vale__intro:not(.sky__intro) { display: none; }
 :root[data-loft]:not([data-loft=""])[data-skytone="light"] .hero > .nav.nav, :root[data-high="sky"][data-loft] .hero > .hero__foot.hero__foot { --text: var(--navy-10d); --muted: var(--navy-15g); --link: var(--navy-15g); --bg: var(--sky-90); color: var(--text); }
+:root[data-high="sky"][data-loft][data-skytone="dark"] .hero > .hero__foot.hero__foot.hero__foot { --text: var(--paper-94); --muted: var(--sky-89); --link: var(--paper-94); --bg: var(--navy-15h); }
+:root[data-valetone="dark"][data-side="vale"]:not([data-high]) .hero > .hero__foot.hero__foot.hero__foot { --text: var(--paper-94); --muted: var(--sky-89); --link: var(--paper-94); --bg: var(--navy-15h); }
 :root[data-loft]:not([data-loft=""])[data-skytone="dark"] .hero > .nav.nav { --text: var(--paper-94); --muted: var(--sky-89); --link: var(--paper-94); --bg: var(--navy-15h); color: var(--text); }
-/* (on plates like the Menu key, so they read over stars, snow and bright cloud alike) */
-:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child) { position: relative; isolation: isolate; width: fit-content; }
-:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > :is(.nav__pages, div:first-child)::before {
-  content: ""; position: absolute; inset: -1px -0.9rem; z-index: -1; border-radius: 5px; corner-shape: notch; background: color-mix(in srgb, var(--ui-water-mix) 12%, var(--bg)); border: 1px solid var(--rule);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 32%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--text) 16%, transparent);
-}
-:root[data-loft]:not([data-loft=""]) .hero > .nav.nav > div:first-child::before { inset: -1px -0.3rem -1px -0.65rem; }
+
 :root:is([data-loft="day"], [data-loft="night"], [data-high="moving"]) .hero > .nav.nav::before { background: none; }
-:root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: -0.1rem -0.45rem; z-index: -1; border-radius: 1.5rem; background: var(--sky-90-90a); }
+:root[data-high="sky"] .hero > .hero__foot::before { content: ""; position: absolute; inset: 0 -0.4rem; z-index: -1; background: var(--bg); }
 :root[data-high="sky"] .hero > .nav { pointer-events: none; }
 :root[data-high="sky"] .hero > .nav > * { pointer-events: auto; }
 :root[data-high="sky"]:not([data-talk="off"]) .textbox.vale__say.on { opacity: 1; visibility: visible; translate: 0 0; }
