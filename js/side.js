@@ -5,6 +5,8 @@ import { createVale } from "./vale.js";
 import { sfx, ambience } from "./sound.js";
 import { foldable } from "./fold.js";
 import { createRise } from "./rise.js";
+import { town } from "./town.js";
+import { oak, OAK_TONES } from "./austin-places.js";
 
 const hero = document.querySelector(".hero"), pond = document.querySelector(".pond"), root = document.documentElement;
 const MS = 1900, calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,11 +16,18 @@ const rgb = (c, k = 1) => `rgb(${c.map((v) => Math.round(v * k)).join(" ")})`;
 const el = (tag, cls, more) => Object.assign(document.createElement(tag), { className: cls }, more);
 const FONT = '"JetBrains Mono", ui-monospace, monospace';
 
+// (the same places as they're called in Austin)
+const TX = {
+  Mountains: "Hills", Valley: "Hills", peaks: "dome", "Walk right, to the mountains": "Walk right, to the Hill Country", "Fly up to the sky above the pond": "Fly up over downtown", "Fly up to the sky above the mountains": "Fly up to the observatory", "Fly right, to the sky above the mountains": "Fly right, to the observatory",
+  "Fly left, to the sky above the pond": "Fly left, over downtown", "Go back down to the mountains": "Go back down to the hills", "Last Light Valley": "Enchanted Rock", Cloudtop: "Over Austin", "Starlight Summit": "McDonald Observatory",
+}, T = (s) => (town().id === "tx" && TX[s]) || s;
+
 /* ---------- The signposts ---------- */
 // Drawn in small flat pixels: a framed picture of where it goes, the name, and an arrow
 const PIX = 2;
 const ICON = {
   peaks: [["oooooooooooo", "oooowwoooooo", "ooowwwdooooo", "yyylwwddyywy", "yylllddddwwd", "yllllldddldd", "llllllddlldd", "gllglllgdddg", "ggggglgggggg", "gggggggggggg"], { o: "#f5a567", y: "#ffd18a", w: "#fff6e6", l: "#a9849c", d: "#6b5474", g: "#2f5a45" }],
+  dome: [["ssssssssssss", "ssssssssssss", "ssssswwsssss", "sssswllwksss", "ssswllllkkss", "sswllllllkks", "gwlllkllllkg", "ggggggglgggg", "bbbggbbbgggg", "gbbbbbbbbbgg"], { s: "#8cc6e8", w: "#ffe3cc", l: "#e0a488", k: "#b57a6c", g: "#5b8f45", b: "#3d8fb8" }],
   lily: [["bbbbbbbbbbbb", "bbrrrbbbbbbb", "bbbbbbbppbbb", "rrbbbpwppwpb", "bbllllpyypbb", "blllllgppggb", "bgglbblgggkb", "bbkggggggkbb", "bbbbkkkkbbrr", "bbrrrbbbbbbb"], { b: "#3d8fb8", r: "#8fd4e8", l: "#a5d977", g: "#6fb757", k: "#3f7f4b", p: "#f79dba", w: "#ffe3ec", y: "#ffd76a" }],
   cloud: [["ssssssssssss", "sssssswwsssp", "sssswwwwwsss", "sswwwwwwwwss", "swwwwwwwwwws", "wwwwwwwwwwww", "gwwwwwwwwwwg", "sggggggggggs", "ppssssssssss", "ssssssssppps"], { s: "#69b0e2", p: "#a5d4f0", w: "#ffffff", g: "#c3dcef" }],
   star: [["nnnnnhhnnnnn", "nsnnnhynnnsn", "nnnnhhyynnnn", "hhhhhyyyyyyy", "nhhhyyyyyyon", "nnhhyyyyyonn", "nnnhyyyyonnn", "nnhhyooyyonn", "nnhoonnooonn", "snonnnnnnonn"], { n: "#2b3a68", s: "#a9bde8", h: "#fff3b8", y: "#ffd34f", o: "#e09a34" }],
@@ -44,21 +53,21 @@ function board(box, w, h, far, flip) {
   for (const [x, y, n] of [[0.42, 0.26, 0.16], [0.7, 0.34, 0.12], [0.36, 0.62, 0.12], [0.6, 0.87, 0.18]]) row(Math.round(w * x), Math.round(h * y), Math.round(w * n), WOOD.grain);
 }
 function picture(box, icon, x, y) {
-  const [rows, inks] = ICON[icon]; box(x - 2, y - 2, 16, 14, WOOD.edge); box(x - 1, y - 1, 14, 12, WOOD.nail);
+  const [rows, inks] = ICON[T(icon)]; box(x - 2, y - 2, 16, 14, WOOD.edge); box(x - 1, y - 1, 14, 12, WOOD.nail);
   rows.forEach((r, j) => [...r].forEach((k, i) => box(x + i, y + j, 1, 1, inks[k])));
 }
 const point = (box, way, x, y) => { for (const [d, ink] of [[1, WOOD.edge], [0, "#ffd98a"]]) ARROW[way].forEach((r, j) => [...r].forEach((k, i) => k === "1" && box(x + i, y + j + d, 1, 1, ink))); };
 const arrowed = (way) => { const [c, box] = cells(7, 8); c.className = "side__arrow"; point(box, way, 0, 0); return c; };
 function button(cls, label) {
   const b = el("button", "side " + cls, { type: "button" });
-  b.setAttribute("aria-label", label);
+  b.setAttribute("aria-label", T(label)); b.label = label;
   b.addEventListener("pointerenter", (e) => { warm(); if (e.pointerType === "mouse") sfx("cursor"); });
   b.addEventListener("focus", warm);
   return b;
 }
 function hang(b, wide, art, text, way, post) {
   const hung = el("span", "side__stand"), swing = el("span", "side__board"); hung.setAttribute("aria-hidden", "true");
-  swing.style.width = b.style.width = wide * PIX + "px"; swing.append(art, el("span", "side__name", { textContent: text }), arrowed(way));
+  swing.style.width = b.style.width = wide * PIX + "px"; swing.append(art, el("span", "side__name", { textContent: T(text) }), arrowed(way));
   if (post) hung.append(post); hung.append(swing); b.replaceChildren(hung);
 }
 // (on a phone they're short ones, only the picture and the arrow, to keep off QUAGSIRE)
@@ -141,15 +150,16 @@ const TONES = [["#0a171b", "#0d1c20", "#102226", "#13272b"], ["#10242a", "#18313
 let W = 0, H = 0, sizes = [0, 0, 0], shafts = null, motes = [], drawn = "";
 function drawWood() {
   W = hero.clientWidth; H = hero.clientHeight;
-  if (drawn === W + "x" + H) return;
-  drawn = W + "x" + H;
+  const tx = town().id === "tx", key = W + "x" + H + (tx ? "tx" : "");
+  if (drawn === key) return;
+  drawn = key;
   // the back rank is solid from its first trunk to its last, so the join between the two views is
   // always behind it (see place); its tops are above the view, so it closes overhead too
   const half = Math.min(0.32 * H, 0.42 * W), solid = 0.8 * W;
   const rank = (i, w, cell, trees) => {
     const c = layers[i]; c.width = sizes[i] = Math.ceil(w); c.height = H + 40;
-    const g = c.getContext("2d"); if (!i) { g.fillStyle = TONES[0][1]; g.fillRect(half, 0, solid, H + 40); }
-    for (const [x, top, tall, wide] of trees) tree(g, cell, cell * 2.05, x, top * H, tall * H, wide, TONES[i], H + 40);
+    const g = c.getContext("2d"); if (!i) { g.fillStyle = tx ? OAK_TONES[0][1] : TONES[0][1]; g.fillRect(half, 0, solid, H + 40); }
+    for (const [n, [x, top, tall, wide]] of trees.entries()) if (tx) oak(g, cell, cell * 2.05, x, i ? -0.3 * H : -0.12 * H, 1.1 * H, wide, OAK_TONES[i], H + 40, n * 7 + i); else tree(g, cell, cell * 2.05, x, top * H, tall * H, wide, TONES[i], H + 40);
   };
   const n = Math.max(3, Math.round(solid / (half * 0.62)));
   rank(0, solid + 2 * half, 7.2, Array.from({ length: n + 1 }, (_, i) => [half + (solid * i) / n, -0.5 - rnd(i) * 0.12, 1.62, half]));
@@ -395,6 +405,14 @@ let tall = 0;
 new ResizeObserver(([e]) => { const h = e.contentRect.height; if (tall && Math.abs(h - tall) > 0.6) dispatchEvent(new Event("resize")); tall = h; }).observe(hero);
 W = hero.clientWidth; H = hero.clientHeight;
 stand(); state("pond"); place(0); settle();
+// (their names go with the town)
+function names() {
+  for (const b of [go, back, riseP, riseV, toStars, toClouds, downP, downV]) { b.setAttribute("aria-label", T(b.label)); b.small = null; b.fit(); }
+  for (const [box, s] of [[valleyIntro, "Last Light Valley"], [skyIntro.day, "Cloudtop"], [skyIntro.night, "Starlight Summit"]]) { box.querySelector("h2").textContent = T(s); for (const e of box.querySelectorAll("[aria-label]")) { const l = (e.named ||= e.getAttribute("aria-label")); e.setAttribute("aria-label", l.replace(s, T(s))); } }
+  const art = world.querySelector(".vale__art"); art.about ||= art.getAttribute("aria-label"); art.setAttribute("aria-label", town().id === "tx" ? "An ASCII-art view of the Texas Hill Country that follows the real time of day. Enchanted Rock, a pink granite dome, stands over live oaks and a river lined with cypress. Wooper and visiting Pokémon live beside the river." : art.about);
+}
+if (town().id === "tx") names();
+document.addEventListener("townchange", () => { names(); if (drawn && root.dataset.side !== "moving") drawWood(); });
 // (a refresh starts over from the pond, where WOOPER and QUAGSIRE come in)
 if (here() && !calm.matches && performance.getEntriesByType("navigation")[0]?.type === "reload") history.replaceState(null, "", bare());
 if (here()) {

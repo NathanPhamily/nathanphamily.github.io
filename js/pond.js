@@ -161,7 +161,8 @@ function buildLayout() {
   const qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
   // Lanes by depth: Quagsire at the back, Lapras a little nearer
   const below = H - waterY;
-  const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k));
+  // (in Austin it keeps further out, so TAUROS's hill and whoever's round the foot of it stay in view)
+  const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k)), lapOut = narrow ? 0 : Math.max(0, Math.min(104 * k, below * 0.42));
 
   L = {
     narrow, k, signW, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
@@ -178,7 +179,7 @@ function buildLayout() {
       minX: narrow ? qx - 90 * k : bankEnd * cw + 10, maxX: narrow ? qx : swimR - qw,
     },
     lapras: {
-      s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps,
+      s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps + (town().id === "tx" ? lapOut : 0), in: lapLine - LAPRAS.wet * lps, out: lapOut,
       minX: swimL, maxX: swimR - lw, face: -1, sing: 0, blink: 0,
     },
     swablu: { s: (narrow ? 0.22 : 0.3) * k, x: W * 0.56, y: narrow ? Math.max(H * 0.48, flyTop) : H * 0.2, vx: 0, vy: 0, tx: W * 0.56, ty: H * 0.2, wander: 60, face: -1 },
@@ -2939,7 +2940,7 @@ function paintActors() {
     if (wading) wake(q, QUAGSIRE.w * q.s, L.waterY, 0.5);
   }
 
-  if (town().id === "tx" && route) texan.herd(L, { W, H, cw, t, pointer, still: !!L.entry });
+  if (town().id === "tx" && route) texan.herd(L, { W, H, cw, ch, t, pointer, still: !!L.entry, route, night: phase === "night", dusk: phase === "dusk", rain: rain.amt > 0.25, wind: real ? Math.min(1, (real.now?.wind || 5) / 20) : 0.3 });
 
   // Lapras roaming the pond, turning to face where it swims, humming now and then
   const p = L.lapras;
@@ -3758,6 +3759,8 @@ function update() {
   drawGlint();
   lakeLife();
   if (town().id === "tx" && route && phase === "dusk" && season !== "winter" && rain.amt < 0.3) { skyOnly = true; texan.bats(L, { cols, tick, ink: light ? INK.eye : INK.line }); skyOnly = false; }
+  if (town().id === "tx" && route && phase !== "night" && rain.amt < 0.3) { skyOnly = true; texan.passing(L, { cols, tick, season, ink: light ? INK.eye : INK.line, warm: INK.gold }); skyOnly = false; }
+  if (town().id === "tx" && route && phase === "night" && !light && clearSky()) { skyOnly = true; texan.night(L, { cols, tick, season, ink: INK.white, dim: INK.line }); skyOnly = false; }
   drawFlies();
   drawPads();
   if (!route) drawBank();
@@ -4104,6 +4107,7 @@ function poke(e) {
     return;
   }
   else if (town().id === "tx" && texan.lucky(p)) say(pick(["You saw the white squirrel! That's good luck on your next exam.", "The white squirrel looked right at you. That's an A for sure.", "It's the lucky squirrel. WOOPER still has to study."]), true);
+  else if (town().id === "tx" && !texan.hit(p) && (friend = texan.friend(p))) { sfx("pop"); say(FRIENDS[friend], true); }
   else if (town().id === "tx" && texan.hit(p)) {
     texan.poke(); sfx("hoof");
     say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS saw somebody in Oklahoma crimson. It's pawing at the ground.", "TAUROS would like you to know this is its field."]), true);
@@ -4115,6 +4119,12 @@ function poke(e) {
   tapGlint(p.x, p.y);
   if (!running) frame();
 }
+
+let friend = "";
+const FRIENDS = {
+  SAWSBUCK: "SAWSBUCK looks up. It was here before the Tower was.", ODDISH: "ODDISH is walking to class. It has no idea which one.", BIBAREL: "BIBAREL is thinking about a dam. A small one. Nobody would mind.", PICHU: "PICHU used PLAY NICE! TOGEPI won anyway.", TOGEPI: "TOGEPI thinks everybody here is lucky.",
+  AZURILL: "AZURILL is bouncing on its tail. It could do this all day.", CLEFFA: "CLEFFA came out to look at the stars.", JUMPLUFF: "JUMPLUFF goes wherever the wind goes. Today that's Austin.", BRAVIARY: "BRAVIARY is keeping an eye on the whole campus.",
+};
 
 // Pressing on a Pokémon: a click pokes it, a drag picks it up (see Picking them up)
 canvas.addEventListener("pointerdown", (e) => {
@@ -4202,6 +4212,7 @@ document.addEventListener("townchange", () => {
   if (!L) return;
   real = null; early = true; driftInches = 0; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
   season = seasonNow(); phase = phaseNow(); talk.queue = [];
+  L.lapras.y = L.lapras.in + (town().id === "tx" ? L.lapras.out : 0);
   readPalette(); syncRoute(); lookUp(); frame();
 });
 

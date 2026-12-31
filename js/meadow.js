@@ -164,7 +164,7 @@ export function createMeadow(V, river) {
   const perch = () => [G.W * V.PERCH[0], G.H * V.PERCH[1]];
 
   function describe() {
-    V.canvas.setAttribute("aria-label", "ASCII mountain meadow. On land: " + residents.slice(0, 3).map((m) => cast[m.id].name).join(", ") + ". In the river: " + cast[residents[3].id].name + ". Overhead: " + sky.map((m) => cast[m.id].name).join(" and ") + ".");
+    V.canvas.setAttribute("aria-label", (document.documentElement.dataset.town === "tx" ? "ASCII Hill Country meadow" : "ASCII mountain meadow") + ". On land: " + residents.slice(0, 3).map((m) => cast[m.id].name).join(", ") + ". In the river: " + cast[residents[3].id].name + ". Overhead: " + sky.map((m) => cast[m.id].name).join(" and ") + ".");
   }
   // Whether somebody at x, y would stand in front of anybody, or behind them, where they are or where they're off to
   const clash = (m, x, y, room = 1) => guests.some((o) => o !== m && o.kind !== "sky" && [[o.x, o.y], o.to || [o.x, o.y]].some(([ox, oy]) => abs(ox * G.W - x) < body() * 1.45 * room && abs(oy * G.H - y) < body() * 1.05 * room));

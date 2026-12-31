@@ -155,6 +155,24 @@ export function mall(S, year, x, y) {
   return null;
 }
 
+// The hill TAUROS has to itself: a round-shouldered rise by the water, flat enough on top to walk about on
+const KNOLL = {
+  txspring: [[70, 112, 52], [98, 146, 62], [128, 176, 74], [164, 204, 96]], txsummer: [[118, 106, 54], [154, 138, 70], [188, 170, 90], [216, 198, 118]],
+  txfall: [[104, 108, 54], [136, 138, 66], [168, 166, 82], [198, 192, 106]], txwinter: [[122, 104, 66], [158, 138, 88], [190, 170, 112], [216, 198, 142]],
+};
+const BLOOMS = { txspring: [[[74, 88, 186], [104, 120, 216], [232, 236, 250]], 0.34], txsummer: [[[200, 74, 48], [240, 178, 60], [240, 178, 60]], 0.05], txfall: [[[236, 190, 66], [220, 160, 50], [250, 220, 120]], 0.07] };
+function knoll(S, set, u, wide, high, slab) {
+  const { cols, W, year } = S, mid = u * cols, half = wide * cols, T = KNOLL[year] || KNOLL.txsummer, top = new Float32Array(cols).fill(W), bloom = BLOOMS[year];
+  for (let x = max(0, floor(mid - half)); x < min(cols, mid + half); x++) { const k = 1 - abs((x - mid) / half), e = clamp01(k / 0.52), rise = e * e * (3 - 2 * e); top[x] = W - round(high * rise + (vn(x * 0.09, 6) - 0.5) * 2.4 * rise); }
+  for (let x = max(0, floor(mid - half)); x < min(cols, mid + half); x++) for (let y = top[x]; y < W; y++) {
+    const down = (y - top[x]) / high, roll = vn(x * 0.045 + 3, y * 0.13 + x * 0.02), side = (x - mid) / half, k = max(0, min(3, round(2.7 - down * 1.9 + side * 0.7 + (roll - 0.5) * 2.2 - (y > W - 3 ? 1 : 0)))), h = hs(x, y);
+    let c = T[k]; if (y === top[x]) c = T[min(3, k + 1)]; if (bloom && y > top[x] + 1 && vn(x * 0.12 + 9, y * 0.2) > 0.42 && h < bloom[1]) c = bloom[0][h < bloom[1] * 0.12 ? 2 : (x + y) & 1];
+    set(x, y, { mat: "field", bg: c, g: " ", col: null, dist: 0.02, lit: k / 3 });
+  }
+  for (const [a, d, n] of [[-0.62, 0.42, 5], [-0.2, 0.7, 7], [0.36, 0.55, 6], [0.7, 0.75, 5]]) { const x = round(mid + a * half); slab(x, round(top[x] + (W - top[x]) * d), n * (S.narrow ? 0.5 : 1), 2); }
+  S.knoll = { x0: mid - half * 0.98, x1: mid + half * 0.98, walk: [mid - half * 0.7, mid + half * 0.7], top };
+}
+
 export function austinPlant(S, shoreX) {
   const { cols, rows, W, C, year } = S, over = new Map(), shade = new Float32Array(cols * max(rows, W + 1)), deepest = max(rows, W);
   const water = (x, y) => S.lake && y >= W && x > shoreX(y - W, S.bankEnd);
@@ -200,7 +218,7 @@ export function austinPlant(S, shoreX) {
   // What grows where, from the back: every kind, each with room round it
   const list = S.narrow
     ? [["juniper", 0.03, 0.02, 7], ["elm", 0.22, 0.05, 7], ["redoak", 0.5, 0.06, 6], ["oak", 0.1, 0.2, 13], ["palm", 0.31, 0.24, 8], ["crape", 0.45, 0.3, 7], ["buckeye", 0.24, 0.42, 6]]
-    : [["juniper", 0.012, 0.02, 7], ["elm", 0.09, 0.02, 7], ["juniper", 0.385, 0.02, 6], ["pecan", 0.41, 0.12, 10.5], ["juniper", 0.485, 0.05, 6], ["redoak", 0.505, 0.14, 8.5], ["elm", 0.632, 0.1, 6.5], ["redoak", 0.15, 0.1, 8], ["oak", 0.055, 0.34, 17], ["crape", 0.235, 0.26, 8], ["elm", 0.3, 0.16, 8], ["palm", 0.345, 0.4, 8.5], ["palm", 0.372, 0.34, 7], ["oak", 0.455, 0.4, 14], ["buckeye", 0.535, 0.46, 8]];
+    : [["juniper", 0.012, 0.02, 7], ["elm", 0.09, 0.02, 7], ["juniper", 0.385, 0.02, 6], ["pecan", 0.41, 0.12, 10.5], ["redoak", 0.15, 0.1, 8], ["oak", 0.055, 0.34, 17], ["crape", 0.235, 0.26, 8], ["elm", 0.3, 0.16, 8], ["palm", 0.345, 0.4, 8.5], ["palm", 0.372, 0.34, 7], ["buckeye", 0.418, 0.5, 8]];
   for (const [i, [kind, u, t, R]] of list.entries()) grow(kind, u, t, R, i + 3);
   // The Mall's live oaks, a row down each side, bigger toward you
   const top = S.hedge[mid] + 3;
@@ -216,8 +234,9 @@ export function austinPlant(S, shoreX) {
   const blade = [mix(C.tall, INK, 0.45), mix(C.near, C.tall, 0.35)];
   const tuft = (x0, base, n) => { for (let a = -n; a <= n; a++) for (let j = 0, h = 2 * (n + 1.4) * (1 - (abs(a) / (n + 1)) ** 1.6) * (0.65 + 0.5 * hs(a + x0, base)); j < h; j++) { const x = round(x0 + a * (0.85 + 0.35 * (j / n / 2) ** 2)), y = base - j; if (!water(x, y)) set(x, y, { mat: "tall", bg: mix(blade[0], blade[1], (round(clamp01(j / h + (a & 1) * 0.2) * 3) / 3) * 0.85), g: " ", col: null, dist: 0.02, lit: 0 }); } };
   const reeds = (x0, base, n, tall, seed) => { for (let i = 0; i < n; i++) { const h = round(tall * 2 * (0.55 + 0.45 * hs(seed, i))), lean = (hs(i, seed) - 0.5) * 0.5, x1 = x0 + (i - n / 2) * 1.5; for (let j = 0; j < h; j++) { const f = j / h; set(round(x1 + lean * f * f * h * 0.25), base - j, { mat: "tall", bg: mix(blade[0], blade[1], round(f * 3) / 3), g: " ", col: null, dist: 0.02, lit: 0 }); } } };
+  knoll(S, set, ...(S.narrow ? [0.235, 0.21, 11] : [0.53, 0.108, round(19 * size)]), slab);
   for (const u of S.narrow ? [0.54] : [0.43, 0.5, 0.625]) slab(u * cols, W, (3 + 3 * hs(u, 1)) * size);
-  if (!S.narrow) { for (const [u, r, n] of [[0.575, 8.5, 4], [0.388, 7.5, 9]]) { foot(cols * u, W - 1, 6); T.cypress(cols * u, W, r * size, 0, n); } }
+  if (!S.narrow) { for (const [u, r, n] of [[0.388, 7.5, 9]]) { foot(cols * u, W - 1, 6); T.cypress(cols * u, W, r * size, 0, n); } }
   // The old live oak on the right, for the Battle Oaks: three hundred years of limbs
   const N = S.narrow, ox = round(cols * (N ? 0.93 : 0.915)), R = (N ? 15 : 31) * (N ? 1 : size), h = R * 1.3 * A;
   foot(ox, W - 1, R * 0.8, 2);

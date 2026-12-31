@@ -8,6 +8,7 @@ import { createMeadow } from "./meadow.js";
 import { sfx } from "./sound.js";
 import { airNow, airReady, onAir, dulled, createFalling } from "./air.js";
 import { createClouds } from "./clouds.js";
+import { GRANITE, GRASS, rockAt, rockTone, treeOf, CYPRESSES, BONNET, herd } from "./austin-places.js";
 
 const hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const sm = (t) => t * t * (3 - 2 * t);
@@ -39,8 +40,8 @@ const SEASON = {
 const BLOOM = { spring: [[[176, 92, 128], [255, 196, 216], [112, 46, 78]], [[190, 116, 146], [255, 224, 234], [120, 58, 88]]], fall: [[[156, 74, 26], [250, 178, 66], [82, 34, 14]], [[148, 48, 28], [240, 122, 58], [80, 22, 14]], [[164, 112, 28], [255, 216, 96], [92, 56, 14]]] };
 // The same hour under the weather there is: flatter and greyer the more cloud there is, and hazier in fog
 function under(look, air) {
-  const L = LOOKS[look], d = (k) => (c) => dulled(air, c, k), all = (list, k = 1) => list.map(d(k)), fog = air.fog * 0.55, grey = d(0.6)(L.far);
-  const turn = SEASON[air.season], fly = L.fly * ({ spring: 0.7, summer: 1.8, fall: 0.5 }[air.season] || 0);
+  const L = air.tx ? { ...LOOKS[look], rock: GRANITE[look] } : LOOKS[look], d = (k) => (c) => dulled(air, c, k), all = (list, k = 1) => list.map(d(k)), fog = air.fog * 0.55, grey = d(0.6)(L.far);
+  const turn = (air.tx ? GRASS : SEASON)[air.season], fly = L.fly * ({ spring: 0.7, summer: 1.8, fall: 0.5 }[air.season] || 0);
   if (!air.dull && !air.lying && !air.cold) return { ...L, look, air, fly, grade: turn ? (c) => L.grade(turn(c)) : L.grade };
   // (grass that's been cold is dry and pale)
   const g = turn ? (c) => L.grade(turn(c)) : L.grade, flat = shift(air.lying || air.cold ? [1.06, 0.97, 0.94] : [1, 1, 1], [0, 0, 0], (1 - air.dull * 0.4) * (air.lying || air.cold ? 0.62 : 1));
@@ -88,7 +89,7 @@ function tidy(map, w, h, times, rx = 1) {
 function* build(cols, rows, asp, { left, span }, L) {
   const TONES = L.rock, skyAt = (k) => skyIn(L, k); let grade = null;
   // (how much of it is under snow: none, a dusting in the hollows, or all but the tallest grass)
-  const { air, snow } = L, lying = air.lying, white = (k) => snow[Math.max(0, Math.min(2, k))];
+  const { air, snow } = L, tx = air.tx, lying = air.lying, white = (k) => snow[Math.max(0, Math.min(2, k))];
   const n = cols * rows, wide = cols / span, U = (x) => left + (x / cols) * span, X = (u) => ((u - left) / span) * cols;
   const S = { chars: new Uint16Array(n).fill(32), rgb: new Int32Array(n), wash: new Uint8ClampedArray(n * 4), wet: new Uint8Array(n), hot: new Uint8Array(n), sky: new Uint8Array(n), snag: new Uint8Array(n), tips: [], stars: [], U, X, wide };
   const { chars, rgb, wash, wet } = S;
@@ -101,7 +102,7 @@ function* build(cols, rows, asp, { left, span }, L) {
   };
   // Each peak: a ridge winding down from its summit, the side toward the sun lit and the other in
   // shade, with spurs running off it. The tallest thing at a spot is the one you see
-  const at = (u) => {
+  const at = tx ? rockAt : (u) => {
     let c = 0.43, who = null;
     for (const p of PEAKS) {
       const [pu, pv, w] = p, d = Math.abs(u - pu) / w;
@@ -111,7 +112,7 @@ function* build(cols, rows, asp, { left, span }, L) {
     }
     return [c, who];
   };
-  const toneOf = (u, v) => {
+  const toneOf = tx ? rockTone : (u, v) => {
     const [c, p] = at(u);
     if (!p || v < c) return 0;
     const [pu, pv, w] = p, down = (v - pv) / (0.44 - pv);
@@ -138,7 +139,7 @@ function* build(cols, rows, asp, { left, span }, L) {
     let tone = TONES[k];
     if (snow && (lying || air.cold)) { const down = 0.2 + lying * 0.26 + (vn(U(x) * 34, 3) - 0.5) * 0.07 + (k > 2 ? 0.03 : 0); if (v < down && (k > 1 || lying > 0.5)) tone = white(k > 3 ? 2 : k > 1 ? 1 : 0); }
     const w = mix(tone, L.far, (Math.round(st(0.36, HAZE, v) * 4) / 4) * 0.6), l = x ? rock[i - 1] : k, q = x < cols - 1 ? rock[i + 1] : k, edge = y === top[x];
-    set(x, y, w, edge ? line(x, y) : l !== 255 && l < k && k > 2 ? "/" : q !== 255 && q < k && k > 2 ? "\\" : " ", mix(w, [70, 40, 62], edge ? 0.5 : 0.3));
+    set(x, y, w, edge ? line(x, y) : tx ? " " : l !== 255 && l < k && k > 2 ? "/" : q !== 255 && q < k && k > 2 ? "\\" : " ", mix(w, [70, 40, 62], edge ? 0.5 : 0.3));
   }
   // (stars, and the moon over the lower peaks)
   if (L.look === "night" && air.cover < 0.85) {
@@ -152,6 +153,8 @@ function* build(cols, rows, asp, { left, span }, L) {
   }
   const peakIn = (u, v) => v >= at(u)[0];
   yield;
+  // (their own colours, only darker by night and duller under cloud: no green in it to bring out)
+  const HOUR = { morning: [1.02, 1, 1.04], day: [1.06, 1.06, 1.04], evening: [0.92, 0.8, 0.8], night: [0.34, 0.38, 0.6] }[L.look], tame = (c) => dulled(air, c.map((q, k) => Math.min(255, q * HOUR[k])), 0.8);
   // the meadow and the river through it
   grade = L.grade;
   const y0 = Math.floor(MEADOW * rows), land = new Uint8Array(cols * (rows - y0));
@@ -184,6 +187,8 @@ function* build(cols, rows, asp, { left, span }, L) {
     }
     const j = (y - y0) * cols + x, k = land[j], above = y > y0 ? land[j - cols] : k, clump = vn(x * 0.09, y * 0.6) > 0.62;
     let w = GROUND[k], g = " ", col = mix(w, [8, 16, 14], 0.35);
+    if (tx && v > SPRING && off < half + (v < RIVER ? 0.004 : t < 0.1 ? 0.008 : 0.016) * (0.7 + 0.8 * vn(v * 30, u < mid ? 4 : 8))) { grade = tame; w = [[156, 146, 128], [206, 196, 172], [232, 224, 202]][y % 5 === 0 ? 0 : r > 0.5 ? 2 : 1]; set(x, y, w, " "); grade = L.grade; continue; }
+    if (tx && air.season === "spring" && t > 0.015 && vn(u * 8 + 2, v * 15) > 0.44 && r < 0.62) { grade = tame; set(x, y, BONNET(x, y), " "); grade = L.grade; continue; }
     if (v > SPRING && off < half + (v < RIVER ? 0.003 : t < 0.1 ? 0.005 : 0.009)) { w = mix(w, [30, 24, 24], 0.55); }
     else if (k > above && t > 0.03 && clump) { g = x % 2 ? "v" : "w"; col = mix(w, [206, 190, 104], 0.3); S.tips.push([i, x, y]); }
     else if (hs(x * 3.1, y * 5.7) < 0.003 * (0.4 + t) * (vn(u * 12, v * 14) > 0.5 ? 3 : 0.3) * ({ spring: 3.4, summer: 1.5, fall: 3.2 }[air.season] || 1)) { g = t > 0.4 ? "*" : "."; col = (air.season === "spring" ? [[255, 176, 206], [255, 236, 244], [250, 214, 120]] : air.season === "fall" ? [[232, 120, 50], [206, 70, 40], [244, 184, 70]] : [[236, 190, 120], [214, 140, 150], [226, 214, 180]])[Math.floor(hs(x, y * 2) * 3)]; }
@@ -224,21 +229,20 @@ function* build(cols, rows, asp, { left, span }, L) {
       if (dress) grade = tame; set(x, y, w, l ? "(" : r ? ")" : up ? "~" : dress && hs(y, x) > 0.97 ? "*" : " ", dress ? mix(w, dress[2], 0.5) : mix(w, [8, 16, 14], 0.5)); grade = L.grade;
     });
   };
-  // (their own colours, only darker by night and duller under cloud: no green in it to bring out)
-  const HOUR = { morning: [1.02, 1, 1.04], day: [1.06, 1.06, 1.04], evening: [0.92, 0.8, 0.8], night: [0.34, 0.38, 0.6] }[L.look], tame = (c) => dulled(air, c.map((q, k) => Math.min(255, q * HOUR[k])), 0.8);
   // A round-headed tree among the pines, in blossom or turned
-  const crown = (pu, base, tall, rank, seed) => {
-    const x0 = X(pu), y1 = Math.round(base * rows), h = tall * rows, sets = BLOOM[air.season], [dark, bright, ink] = sets[Math.floor(hs(seed, 43) * sets.length)], far = rank ? 0 : 0.4, heaps = [[0, 0.72, 0.3], [-0.24, 0.52, 0.25], [0.25, 0.54, 0.26], [0, 0.48, 0.3], [-0.12, 0.62, 0.26], [0.13, 0.64, 0.25]].map(([a, b, r], i) => [a + (hs(seed, i) - 0.5) * 0.08, b, r * (0.9 + 0.2 * hs(seed, i + 9))]);
+  const crown = (pu, base, tall, rank, seed, as) => {
+    const x0 = X(pu), y1 = Math.round(base * rows), h = tall * rows, sets = BLOOM[air.season], [dark, bright, ink] = as ? as.set : sets[Math.floor(hs(seed, 43) * sets.length)], far = rank ? 0 : 0.4, reach = as ? as.reach : 0.6, heaps = (as ? as.heaps : [[0, 0.72, 0.3], [-0.24, 0.52, 0.25], [0.25, 0.54, 0.26], [0, 0.48, 0.3], [-0.12, 0.62, 0.26], [0.13, 0.64, 0.25]]).map(([a, b, r], i) => [a + (hs(seed, i) - 0.5) * 0.08, b, r * (0.9 + 0.2 * hs(seed, i + 9))]);
     if (x0 + h / asp < 0 || x0 - h / asp > cols) return;
     const whose = (x, y) => { const p = ((x - x0) * asp) / h, q = (y1 - y) / h; for (let i = heaps.length; i--;) if (Math.hypot(p - heaps[i][0], q - heaps[i][1]) < heaps[i][2] * (0.94 + 0.12 * hs(x >> 1, y))) return i; return -1; };
     if (rank) for (let x = Math.floor(x0 - h * 0.4 / asp); x < x0 + h * 0.62 / asp; x++) for (let y = y1; y < y1 + 2 + rank * 2; y++) if (x >= 0 && x < cols && y < rows && !wet[y * cols + x]) shadow(x, y, (y < y1 + 2 ? 0.5 : 0.28));
-    const half = Math.max(0, Math.round(h * 0.035 / asp)); for (let y = Math.round(y1 - h * 0.4); y <= y1; y++) for (let x = Math.round(x0) - half; x <= Math.round(x0) + half; x++) set(x, y, x > x0 ? [54, 38, 38] : [76, 52, 46], " ");
-    shape(x0 - h * 0.6 / asp, x0 + h * 0.6 / asp, y1 - h * 1.1, y1 - h * 0.2, (x, y) => whose(x, y) >= 0, (x, y, l, r, up, down) => {
+    const half = Math.max(0, Math.round(h * 0.035 * (as ? as.trunk : 1) / asp)); for (let y = Math.round(y1 - h * (as ? as.leg : 0.4)); y <= y1; y++) for (let x = Math.round(x0) - half - (as && y > y1 - h * 0.05 ? 1 : 0); x <= Math.round(x0) + half + (as && y > y1 - h * 0.05 ? 1 : 0); x++) set(x, y, x > x0 ? [54, 38, 38] : [76, 52, 46], " ");
+    shape(x0 - h * reach / asp, x0 + h * reach / asp, y1 - h * 1.1, as ? y1 : y1 - h * 0.2, (x, y) => whose(x, y) >= 0, (x, y, l, r, up, down) => {
       const i = whose(x, y), [a, b, s] = heaps[i], p = ((x - x0) * asp) / h - a, q = (y1 - y) / h - b, k = Math.round(cl(0.52 + q / s * 0.44 - p / s * 0.3) * 3) / 3, w = mix(mix(dark, bright, k), L.far, far), cut = !l && whose(x - 1, y) !== i;
       grade = tame; set(x, y, w, l ? "(" : r ? ")" : up ? "~" : down ? "_" : cut ? "(" : hs(x, y) > 0.975 ? "*" : " ", mix(w, ink, cut ? 0.35 : 0.5)); grade = L.grade;
     });
   };
-  const wood = (u, base, tall, rank, seed) => (BLOOM[air.season] && hs(seed, 40) < [0.16, 0.24, 0.3][rank] ? crown(u, base, tall * [0.86, 0.8, 0.72][rank], rank, seed) : pine(u, base, tall, rank, seed));
+  const wood = (u, base, tall, rank, seed) => tx ? texan(u, base, tall, rank, seed) : (BLOOM[air.season] && hs(seed, 40) < [0.16, 0.24, 0.3][rank] ? crown(u, base, tall * [0.86, 0.8, 0.72][rank], rank, seed) : pine(u, base, tall, rank, seed));
+  const texan = (u, base, tall, rank, seed, named) => { const T = treeOf(air.season, rank, seed, named); crown(u, base, tall * (named ? 1 : T.tall), rank, seed, T); };
   // (a tuft of taller grass, fanning out from its foot)
   const tuft = (u, v, n) => {
     const x0 = Math.round(X(u)), y1 = Math.round(v * rows);
@@ -277,6 +281,7 @@ function* build(cols, rows, asp, { left, span }, L) {
     const u = i / 25 + (hs(i, 6) - 0.5) * 0.03, g = gap(u, 0.105); if (hs(i, 14) < 0.16 + g * 0.45) continue;
     wood(u, 0.497 + hs(i, 9) * 0.036, (0.07 + hs(i, 7) * 0.07 + stand(u) * 0.09 + (hs(i, 8) > 0.75 ? 0.05 : 0)) * (1 - g * 0.55), 2, i + 90);
   }
+  if (tx) { CYPRESSES.forEach(([u, v, h], i) => texan(u, v, h, 2, i + 400, "cypress")); }
   for (const [u, v, r] of [[0.572, 0.492, 0.011], [0.625, 0.494, 0.012], [0.6, 0.486, 0.014], [0.075, 0.548, 0.017], [0.1, 0.556, 0.011], [0.265, 0.535, 0.013], [0.41, 0.552, 0.012], [0.86, 0.545, 0.016], [0.885, 0.553, 0.011], [1.02, 0.56, 0.018]]) bush(u, v, r, 1.05, [26, 46, 34], [112, 114, 60]);
   for (let i = 0; i < 34; i++) { const v = 0.565 + Math.pow(hs(i, 83), 0.8) * 0.33, [mid, half] = river(v), side = hs(i, 84) < 0.5 ? -1 : 1; if (side > 0 && v > 0.64 && v < 0.76) continue; tuft(mid + side * (half + 0.008 + hs(i, 85) * hs(i, 86) * 0.2), v, 2 + Math.round((v - 0.5) * 7)); }
   yield;
@@ -307,7 +312,7 @@ function* build(cols, rows, asp, { left, span }, L) {
     for (let y = Math.floor(by - ry); y <= by; y++) for (let x = Math.floor(bx - rx); x <= bx + rx; x++) {
       if (((x - bx) / rx) ** 2 + ((y - by) / ry) ** 2 > 1 || x < 0 || x >= cols || y >= rows) continue;
       const cap = lying && (y - by) / ry < -1.05 + lying * 0.55; if (cap) { grade = null; set(x, y, white(2), " ", white(0)); grade = L.grade; wet[y * cols + x] = 0; continue; }
-      const w = mix([62, 62, 76], [186, 146, 128], Math.round(cl(0.2 - (y - by) / ry * 0.6 - (x - bx) / rx * 0.25) * 3) / 3);
+      const w = mix(...(tx ? [[112, 104, 98], [226, 216, 194]] : [[62, 62, 76], [186, 146, 128]]), Math.round(cl(0.2 - (y - by) / ry * 0.6 - (x - bx) / rx * 0.25) * 3) / 3);
       set(x, y, w, " ", mix(w, [24, 24, 34], 0.5)); wet[y * cols + x] = 0;
     }
   }
@@ -342,7 +347,7 @@ export async function createVale(canvas, washCanvas, rest) {
     bit: b => { if (bits.length < 110) bits.push({n:0, ...b}); },
     ring: (x,y) => { if (rings.length < 24) rings.push({x,y,n:0}); }
   };
-  const meadow = createMeadow(here, river);
+  const meadow = createMeadow(here, river), cattle = herd();
 
   // (the site's time of day; on a fixed theme, that theme's)
   const root = document.documentElement, lookNow = () => (LOOKS[root.dataset.time] ? root.dataset.time : root.dataset.theme === "light" ? "day" : "night");
@@ -456,6 +461,7 @@ export async function createVale(canvas, washCanvas, rest) {
         if (Math.abs(s) > 0.35) G.putRgb(x, y, s > 0 ? "_" : "-", pack(mix(washAt(i), L.glint, a * 0.8)));
       }
     }
+    if (L.air.tx && ready) cattle(A, S, G, t);
     if (ready) { meadow.draw(); controls.sync(); }
     grass();
     for (const f of flies) {

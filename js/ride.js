@@ -16,9 +16,9 @@ const send = (type, detail) => document.dispatchEvent(new CustomEvent(type, { de
 // under it, which stop of the dive
 const STOPS = [
   { mark: "pond", ink: "#8fdcf0", ms: 5600, at: [0, 0], name: "Hi, I’m Nathan", get line() { return `I study computer engineering at ${prank() ? "Texas" : town().id === "tx" ? "Michigan, whatever this pond says" : "Michigan"}. My favorite Pokémon is Wooper, and this is Wooper’s pond.`; } },
-  { mark: "peaks", ink: "#ffc78f", ms: 5900, at: [1, 0], name: "Last Light Valley", get line() { return `Next door to the pond. The sky here follows the real weather in ${town().name}.`; }, show: "valley" },
-  { mark: "star", ink: "#ffe27a", ms: 7000, at: [1, 1], name: "Starlight Summit", line: "Straight up from the mountains. Keep an eye on those stars.", show: "stars" },
-  { mark: "cloud", ink: "#d6ecff", ms: 6200, at: [0, 1], name: "Cloudtop", line: "Away from the computer I like swimming and soccer. I’ve refereed over 700 youth matches.", show: "clouds" },
+  { mark: "peaks", ink: "#ffc78f", ms: 5900, at: [1, 0], get name() { return town().id === "tx" ? "Enchanted Rock" : "Last Light Valley"; }, get line() { return `Next door to the pond. The sky here follows the real weather in ${town().name}.`; }, show: "valley" },
+  { mark: "star", ink: "#ffe27a", ms: 7000, at: [1, 1], get name() { return town().id === "tx" ? "McDonald Observatory" : "Starlight Summit"; }, get line() { return town().id === "tx" ? "UT’s telescopes, way out in West Texas. Keep an eye on those stars." : "Straight up from the mountains. Keep an eye on those stars."; }, show: "stars" },
+  { mark: "cloud", ink: "#d6ecff", ms: 6200, at: [0, 1], get name() { return town().id === "tx" ? "Over Austin" : "Cloudtop"; }, line: "Away from the computer I like swimming and soccer. I’ve refereed over 700 youth matches.", show: "clouds" },
   { mark: "drop", ink: "#7fd6f5", ms: 3900, at: [0, 0], name: "Hold your breath!", line: "Back down, and straight into the water.", leaves: true },
   { mark: "drop", ink: "#7fe6d8", ms: 3300, stop: 0, name: "Under the pond", line: "Four of my projects sank down here. Let’s go find them." },
   { mark: "gem", ink: "#ffd45e", ms: 4600, stop: 1, name: "This Pond", line: "The site you’re on, typed out in characters and drawn live in your browser." },

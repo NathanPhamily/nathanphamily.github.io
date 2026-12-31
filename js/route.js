@@ -7,7 +7,7 @@
 
 import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1254";
 import { utTower } from "./towers.js";
-import { austinPlant, mall } from "./austin-land.js";
+import { austinPlant, mall, MALL } from "./austin-land.js";
 
 // (worked out two cells to a character's height, as the skies and the mountains are; see `whole` below)
 const K = 2, shore = (d, bankEnd) => Math.round(shoreX(d / K, bankEnd));
@@ -641,7 +641,7 @@ export function buildRoute(o) {
   out.fogG = pack(S.fogG); out.fogW = pack(S.fogW);
   out.mist = S.mist; out.sunny = S.sunny; out.puddles = out.puddle.reduce((s, v) => s + v, 0);
   // (where the UT Tower stands, for the birds to keep clear of: its middle, its top and its foot, in characters)
-  if (S.tx) { const mid = towerAt(S), tall = S.narrow ? 52 : 82, foot = S.hedge[mid] + stands(S); out.tower = { x: mid + 0.5, half: S.narrow ? 9 : 11, top: (foot - tall) / K, foot: foot / K }; }
+  if (S.tx) { const mid = towerAt(S), tall = S.narrow ? 52 : 82, foot = S.hedge[mid] + stands(S); out.tower = { x: mid + 0.5, half: S.narrow ? 9 : 11, top: (foot - tall) / K, foot: foot / K }; out.knoll = S.knoll; const [a, b] = S.narrow ? MALL.narrow : MALL.wide; out.mall = { x: mid, top: S.hedge[mid] + 3, foot: S.W - 1, a, b }; }
   else { const mid = towerAt(S); out.tower = { x: mid + 0.5, half: 8, top: S.hedge[mid] / K - (S.narrow ? 19 : 32), foot: S.hedge[mid] / K }; }
   out.key = routeKey(o);
   return out;

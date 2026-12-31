@@ -1,6 +1,7 @@
-// Who lives at the pond while the site's in Austin (js/austin.js): TAUROS on the far shore, grackles all year, the
+// Who lives at the pond while the site's in Austin (js/austin.js): TAUROS on its hill, grackles all year, the
 // turtle pond's turtles, the lucky white squirrel, and from spring to fall the bats that pour out at dusk. js/pond.js calls these a tick at a time, and never in Ann Arbor
 import { TAUROS, loadCast } from "./cast.js";
+import { austinFolk } from "./austin-folk.js";
 
 const { sin, abs, min, max, round, floor, random } = Math;
 
@@ -29,32 +30,48 @@ const squirrel = () => ({ w: 20, h: 15, draw(g, st) {
 
 const BATS = 90;
 
+// (Orion, the Big Dipper, Scorpius and the Great Square: where their stars are, and which are joined)
+const SHAPES = {
+  winter: [[[0.24, 0.05, 1], [0.7, 0.1], [0.42, 0.47], [0.5, 0.45], [0.58, 0.43], [0.32, 0.9], [0.78, 0.86, 1], [0.48, 0.0]], [[0, 7], [7, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [5, 6]]],
+  spring: [[[0, 0.2, 1], [0.2, 0.12], [0.34, 0.24], [0.52, 0.34], [0.58, 0.62], [0.88, 0.62], [0.96, 0.28, 1]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]]],
+  summer: [[[0.94, 0.0], [0.98, 0.18], [0.92, 0.34], [0.7, 0.24, 1], [0.58, 0.42], [0.5, 0.64], [0.46, 0.86], [0.3, 0.98], [0.12, 0.9], [0.1, 0.72, 1]], [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]]],
+  fall: [[[0.3, 0.22, 1], [0.72, 0.16], [0.78, 0.7, 1], [0.34, 0.76], [0.1, 0.1], [0.98, 0.0]], [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [1, 5]]],
+};
+
 export function austinPond({ actor, put, emote, dust }) {
-  const T = { x: 0, vx: 0, face: 1, rest: 60, goal: 0, blink: 0, stomp: 0, box: null }, flock = Array.from({ length: 4 }, (_, i) => ({ def: grackle(), at: i, x: -1, y: 0, hop: 0, peck: 0, wait: 20 + i * 17, face: 1, off: 0, box: null }));
+  const T = { x: 0, vx: 0, face: 1, rest: 60, goal: 0, blink: 0, mad: 0, run: 0, graze: false, low: 0, paw: 0, step: 0, tilt: 0, box: null }, flock = Array.from({ length: 4 }, (_, i) => ({ def: grackle(), at: i, x: -1, y: 0, hop: 0, peck: 0, wait: 20 + i * 17, face: 1, off: 0, box: null }));
   const sun = [[0.43, 0], [0.62, 0], [0.633, 1]].map(([u, i]) => ({ def: turtle(), u, i, off: 0, neck: 0, box: null })), lucky = { def: squirrel(), k: 0.2, go: 0, rest: 40, face: 1, box: null };
+  const folk = austinFolk({ actor, put, emote });
   let ready = false, asked = false, key = "";
 
-  // Where TAUROS can walk: the far shore between the message boxes and the tower, or up on the grass on a phone
-  function ground(L, W) {
-    const s = (L.narrow ? 0.15 : 0.27) * L.k, w = TAUROS.w * s, x0 = W * (L.narrow ? 0.02 : 0.48), x1 = W * (L.narrow ? 0.21 : 0.63);
-    return { s, w, x0, x1: max(x0 + 1, x1 - w), feet: L.narrow ? L.waterY - 72 * L.k : L.waterY + 3 };
+  // The hill it has to itself (js/austin-land.js), in pixels
+  function hillOf(route, cw, ch) {
+    const K = route?.knoll; if (!K) return null;
+    const last = K.top.length - 1, top = (x) => { const c = max(0, min(last, x / cw)), i = floor(c), f = c - i; return (K.top[i] * (1 - f) + K.top[min(last, i + 1)] * f) * ch / 2; };
+    return { x0: K.x0 * cw, x1: K.x1 * cw, walk: K.walk.map((v) => v * cw), top };
   }
-  function tauros(L, W, t, still) {
+  // TAUROS: grazes, looks about, walks its hill, and when it's poked paws at the ground and charges to the other end
+  function tauros(L, W, t, still, G) {
     if (!ready) { if (!asked) { asked = true; loadCast([TAUROS]).then(() => (ready = true)); } T.box = null; return; }
-    const G = ground(L, W); if (key !== W + ":" + L.waterY) { key = W + ":" + L.waterY; T.x = G.x0; T.goal = G.x1; }
-    if (T.stomp) T.stomp--;
-    else if (T.rest > 0) { if (!still) T.rest--; }
+    if (!G) { T.box = null; return; }
+    const s = (L.narrow ? 0.2 : 0.43) * L.k, half = TAUROS.w * s / 2, [x0, x1] = [G.walk[0] + half * 0.35, G.walk[1] - half * 0.35];
+    if (key !== W + ":" + L.waterY) { key = W + ":" + L.waterY; T.x = T.goal = x0 + (x1 - x0) * 0.4; T.vx = 0; }
+    if (T.mad > 0) { T.mad--; T.vx *= 0.5; T.low += (0.75 - T.low) * 0.25; T.paw += (1 - T.paw) * 0.4; if (T.mad % 7 === 3) dust?.(T.x + T.face * half * 0.2, G.top(T.x) - 2); if (!T.mad) { T.run = 1; T.goal = T.x > (x0 + x1) / 2 ? x0 : x1; } }
     else {
-      const gap = T.goal - T.x; T.vx += (max(-1.5, min(1.5, gap * 0.05)) * L.k - T.vx) * 0.15; T.x += T.vx;
-      if (abs(gap) < 5) { T.rest = 90 + random() * 160; T.vx = 0; T.goal = G.x0 + random() * (G.x1 - G.x0); }
+      T.paw *= 0.6; const gap = T.goal - T.x;
+      if (T.rest > 0) { if (!still) T.rest--; T.vx *= 0.6; T.low += ((T.graze && T.rest > 8 ? 1 : 0) - T.low) * 0.12; }
+      else {
+        const top = (T.run ? 13 : 2.3) * L.k * (L.narrow ? 0.6 : 1); T.vx += (max(-top, min(top, gap * (T.run ? 0.3 : 0.09))) - T.vx) * (T.run ? 0.24 : 0.14); T.x += T.vx; T.low += ((T.run ? 0.7 : 0.1) - T.low) * 0.2;
+        if (T.run && abs(T.vx) > 5 * L.k && round(t) % 2) dust?.(T.x - T.face * half * 0.7, G.top(T.x - T.face * half * 0.5) - 3);
+        if (abs(gap) < 6 * L.k) { T.rest = 70 + random() * 150; T.graze = random() < 0.6 && !T.run; T.run = 0; T.goal = x0 + random() * (x1 - x0); if (abs(T.goal - T.x) < 50 * L.k) T.goal = T.x > (x0 + x1) / 2 ? x0 : x1; }
+      }
     }
-    if (abs(T.vx) > 0.1) T.face = T.vx > 0 ? 1 : -1;
-    if (T.blink > 0) T.blink--; else if (random() < 0.01) T.blink = 2;
-    // (a trot: up on every step, and leaning into it. When it stomps, it's the ground that notices)
-    const go = min(1, abs(T.vx) / L.k), step = abs(sin(T.x * 0.16 / L.k)) * go, kick = T.stomp ? abs(sin(T.stomp * 0.5)) : 0;
-    const y = G.feet - TAUROS.h * G.s - step * 4 * L.k - kick * 7 * L.k;
-    if (T.stomp && T.stomp % 6 === 0) dust?.(T.x + G.w * (T.face > 0 ? 0.75 : 0.25), G.feet - 3);
-    T.box = actor(TAUROS, T.x, y, G.s, { t, go, blink: T.blink > 0 }, { flip: T.face > 0, rot: sin(T.x * 0.16 / L.k) * 0.03 * go + kick * 0.05 * -T.face });
+    if (T.rest <= 0 && T.mad <= 0) T.face = T.goal > T.x ? 1 : -1;
+    if (T.blink > 0) T.blink--; else if (random() < 0.012) T.blink = 2;
+    // (its feet go as far as it does; it leans with the slope, and a run lifts it off the ground)
+    T.step += abs(T.vx) / (s * 30); const go = min(1, abs(T.vx) / (9 * L.k)), hop = abs(sin(T.step)) * go * 9 * L.k, lean = (G.top(T.x + half * 0.4) - G.top(T.x - half * 0.4)) / (half * 0.8);
+    T.tilt += (max(-0.16, min(0.16, lean * 0.7)) - T.tilt) * 0.3;
+    T.box = actor(TAUROS, T.x - half, G.top(T.x) + 5 * s - TAUROS.h * s - hop, s, { t, go: abs(T.vx) < 0.15 ? 0 : max(0.12, go), step: T.step, low: T.low, paw: T.paw, blink: T.blink > 0 }, { flip: T.face > 0, rot: T.tilt + sin(T.step * 2) * 0.03 * go });
   }
   function grackles(L, W, H, t, pointer) {
     const s = (L.narrow ? 1.15 : 1.5) * L.k;
@@ -100,7 +117,19 @@ export function austinPond({ actor, put, emote, dust }) {
   }
   return {
     // The ones that are painted
-    herd(L, { W, H, cw, t, pointer, still }) { turtles(L, W, cw, t, pointer); squirrels(L, W, still); tauros(L, W, t, still); grackles(L, W, H, t, pointer); },
+    herd(L, o) {
+      const { W, H, cw, ch, t, pointer, still, route } = o, G = hillOf(route, cw, ch);
+      folk.draw(L, { ...o, G, M: route?.mall }); turtles(L, W, cw, t, pointer); squirrels(L, W, still); tauros(L, W, t, still, G); grackles(L, W, H, t, pointer);
+    },
+    passing: folk.passing,
+    // A bigger night than Ann Arbor's: more stars, and the season's own constellation where the sky's emptiest
+    night(L, { cols, tick, season, ink, dim }) {
+      const rows = L.waterRow;
+      for (let i = 0; i < (L.narrow ? 70 : 330); i++) { const a = sin(i * 127.1) * 43758.5453, b = sin(i * 311.7 + 4) * 43758.5453, x = (a - floor(a)) * cols, y = (b - floor(b)) ** 1.2 * rows * 0.62 + 1, tw = sin(tick * 0.045 + i * 1.7); if (tw > -0.7) put(x, y, i % 7 === 0 ? (tw > 0.5 ? "+" : "*") : tw > 0.8 ? "*" : ".", i % 3 === 0 ? ink : dim); }
+      const [pts, lines] = SHAPES[season] || SHAPES.winter, w = L.narrow ? cols * 0.34 : cols * 0.15, x0 = cols * (L.narrow ? 0.5 : 0.47), y0 = rows * (L.narrow ? 0.12 : 0.19), at = ([u, v]) => [x0 + (u - 0.5) * w, y0 + v * w * 0.5];
+      for (const [p, q] of lines) { const [a, b] = [at(pts[p]), at(pts[q])], n = max(abs(a[0] - b[0]), abs(a[1] - b[1]) * 2) / 2.4; for (let k = 1; k < n; k++) put(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, ".", dim); }
+      for (const [i, p] of pts.entries()) { const [x, y] = at(p); put(x, y, "*", ink); if (p[2]) { const on = sin(tick * 0.06 + i) > -0.3; put(x - 1, y, on ? "-" : " ", ink); put(x + 1, y, on ? "-" : " ", ink); } }
+    }, friend: folk.at,
     // The bats: one long ribbon out from behind the trees, over the tower and away
     bats(L, { cols, tick, ink }) {
       const y0 = L.waterRow * 0.62, high = L.waterRow * (L.narrow ? 0.5 : 0.24);
@@ -112,7 +141,7 @@ export function austinPond({ actor, put, emote, dust }) {
     },
     hit: (p) => { const b = T.box; return !!b && p.x > b[0] && p.x < b[0] + b[2] && p.y > b[1] + b[3] * 0.25 && p.y < b[1] + b[3]; },
     lucky(p) { const b = lucky.box; if (!b || p.x < b[0] - 6 || p.x > b[0] + b[2] + 6 || p.y < b[1] - 6 || p.y > b[1] + b[3] + 6) return false; lucky.rest = 0; lucky.go = lucky.k > 0.5 ? 0 : 1; return true; },
-    poke() { T.stomp = 30; T.vx = 0; emote(T, "!", 18); },
+    poke() { if (T.run) return; T.mad = 26; T.rest = 0; emote(T, "!", 18); },
     tauros: T,
   };
 }
