@@ -169,8 +169,10 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
   function cue() {
     if (stopped !== null || skipped !== null) return;
     if (t < T.white) for (const [n, s] of (now.show.swaps || []).entries()) once(`go${n}`, s, () => sfx("evolving"));
-    if (from === "tx") once("down", T.trade, () => song("windDown"));
+    // (going home, Texas's tune is still going when it starts, and runs down as the towers trade places)
+    if (from === "tx") { once("tune", T.shut, () => songs?.playing() || song("sing", A.song, { from: 8 })); once("down", T.trade, () => { song("windDown", max(1.2, T.white - T.trade - 0.4)); label(); }); }
     if (!cues.has("out")) return;
+    once("heard", T.out + 0.6, label);
     if (!songs) once("won", T.out + 0.5, () => sfx("evolved"));
     if (to === "tx") {
       once("sing", T.out + 0.35, () => song("sing", B.song)); once("bell", T.out + 1.65, () => sfx("bell"));
@@ -199,7 +201,7 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
     if (!playing) return;
     cancelAnimationFrame(raf); clearTimeout(still); clearTimeout(gone);
     for (const [on, type, f, how] of heard) on.removeEventListener(type, f, how);
-    cover(false); box.close(); box.remove(); playing = false; finish(stopped === null);
+    sound.giveBack("scene"); cover(false); box.close(); box.remove(); playing = false; finish(stopped === null);
   }
   function key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || ["Tab", "Shift"].includes(e.key)) return;
@@ -226,10 +228,13 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
   });
   const heardNow = () => (sound.audible ? sound.audible() : sound.soundOn());
   const label = () => { const on = heardNow(); soundKey.setAttribute("aria-pressed", String(on)); soundKey.setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on"); };
-  function mute() { if (heardNow()) song("hush"); sound.setSound(!heardNow()); label(); }
+  let pressed = null; // (as it looked when they reached for it: the press itself is what lets the sound start)
+  hear(box, "pointerdown", () => { pressed = soundKey.getAttribute("aria-pressed") === "true"; }, true);
+  function mute() { const was = pressed ?? heardNow(); pressed = null; if (was) song("hush"); sound.setSound(!was); if (!was) sound.borrow("scene"); label(); }
   hear(document, "soundchange", () => label());
 
   now = stage(A, B, T, when, reveal);
+  sound.borrow("scene");
   box.prepend(now.c); document.body.append(box); label();
   dressed.then(() => { keys.hidden = false; });
   box.showModal(); box.focus({ preventScroll: true });

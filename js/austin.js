@@ -13,7 +13,7 @@ const page = location.pathname.replace(/\/$/, "/index.html").split("/").pop().re
 
 /* ---------- What the pages say ---------- */
 // [where, what it says in Austin, and what it says there while it's keeping quiet]. Only the place changes: the
-// projects, the résumé, the teams and the ways to get in touch are the real ones and stay put
+// projects and their pictures, the résumé, the teams and the ways to get in touch are the real ones and stay put
 const TEXT = [
   [".affiliation", 'The University of Texas at Austin <i aria-hidden="true">·</i> <span>Class of ’28</span>'],
   ["#tour .scene:first-child .scene__txt > p:last-child", "I study computer engineering at Michigan. The pond is having a phase.", "I study computer engineering at Texas. Here’s what I’ve been making."],
@@ -21,10 +21,6 @@ const TEXT = [
   [".letter__to", "The University of Texas at Austin<br>Austin, Texas"],
   [".postmark__town", "AUSTIN"],
   [".cmd__ask [data-town-name]", "Austin"],
-  // (what This Pond says about itself, on Projects)
-  [".hood li:nth-child(2)", "<b>Real sky</b> The sun and moon are worked out for Austin, minute by minute."],
-  ["[data-tour] li:nth-child(1) span", "The UT Tower, the live oaks and a pond where Pokémon meet, fish and play. It can follow the real time of day in Austin."],
-  ["[data-tour] li:nth-child(2) span", "When it’s raining in Austin, it can rain here too. So can fog and storms. Snow is a big ask."],
 ];
 const TITLES = {
   index: ["Nathan Pham · Howdy from Austin", "Nathan Pham · Computer Engineering Portfolio | Texas Engineering"],
@@ -35,9 +31,6 @@ const swap = (el, key, v) => { if (!was.has(el)) was.set(el, {}); const had = wa
 function words() {
   const tx = town().id === "tx";
   for (const [where, html, quiet] of TEXT) for (const el of document.querySelectorAll(where)) if (tx || was.has(el)) swap(el, "html", tx ? (prank() && quiet) || html : null);
-  // (the pictures of the pond with its tower in them)
-  for (const [where, key] of [["img[src*='pond/campus']", "src"], ["video[poster*='pond/campus']", "poster"], ["video[data-src*='pond/campus']", "data-src"]])
-    for (const el of document.querySelectorAll(where)) if (tx || was.has(el)) { const from = el.getAttribute(key); swap(el, key, tx ? from.replace(/campus(-tx)?\./, "campus-tx.") : null); }
   document.title = tx ? TITLES[page]?.[+prank()] || title : title;
   if (icon) icon.setAttribute("href", tx ? leaf.replace("favicon", "favicon-tx") : leaf);
   import("./cast.js").then((c) => c.coatWooper?.()).catch(() => {});
@@ -141,7 +134,7 @@ function quietly() {
     for (const t of ["pointerup", "keydown"]) removeEventListener(t, first, true);
     if (!prank() || going || e.target.closest?.("[data-sound]")) return;
     let sung = false; try { sung = !!sessionStorage.getItem("prank-sung"); sessionStorage.setItem("prank-sung", "1"); } catch { /* storage blocked */ }
-    if (!sung) Promise.all([import("./sound.js"), import("./songs.js")]).then(([s, m]) => { s.borrow(); m.sing("eyes"); }).catch(() => {});
+    if (!sung) import("./songs.js").then((m) => m.sing("eyes")).catch(() => {});
   };
   for (const t of ["pointerup", "keydown"]) addEventListener(t, first, { capture: true, passive: true });
 }

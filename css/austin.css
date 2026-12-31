@@ -59,7 +59,7 @@
 .nav + .townhome { width: 100%; min-height: 44px; margin: 0; text-align: center; color: #fff; background: #a34a00; }
 .cmd .townhome { margin: 0; padding: 0.35rem 0.75rem; }
 .lost .townhome { margin: 0 auto 1.5rem; }
-.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 var(--mono); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+p.campus.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 var(--mono); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
 .campus b { font-weight: 700; color: var(--gold); } .campus a { color: inherit; }
 /* (the line about both cities is a long one, so the message box sits above it for longer) */
 @media (max-width: 1640px) { :root[data-town="tx"] .hero .textbox { bottom: 3.6rem; } }

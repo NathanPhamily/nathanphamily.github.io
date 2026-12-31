@@ -1,6 +1,6 @@
 import {bindHints} from './previews.js?v=1253';
 import {annArbor,michiganTime,WORDS,otherTemp,against} from './weather.js';
-import {town} from './town.js';
+import {town,prank} from './town.js';
 const query=new URLSearchParams(location.search);
 const preview=['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));
 const tip=document.createElement('div');
@@ -43,7 +43,7 @@ function clock(){
 }
 function update(wx){
  reading=wx;gap=null;clock();
- if(wx&&town().id==='tx')otherTemp().then(t=>{if(reading===wx){gap=t;clock()}});
+ if(wx&&town().id==='tx'&&!prank())otherTemp().then(t=>{if(reading===wx){gap=t;clock()}});
 }
 annArbor().then(update);
 document.addEventListener('townchange',()=>update(null));

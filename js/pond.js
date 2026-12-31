@@ -6,6 +6,7 @@ import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
 import { town } from "./town.js";
+import { austinPond } from "./austin-pond.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
 import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, moonLight, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
@@ -1284,7 +1285,7 @@ function drawGlade() {
 function drawAurora() {
   const s = auroraStrength(sky.kp);
   if (!s || sky.sun.alt > -10) return;
-  if (!sky.told) { sky.told = true; say("The northern lights are out over Ann Arbor tonight!"); }
+  if (!sky.told) { sky.told = true; say("The northern lights are out over " + town().name + " tonight!"); }
   const horizon = L.waterRow - 2;
   // (behind the intro too: its glow keeps the words readable)
   aurora((x, y, g, c, b) => putRgb(x, y, g, blend(tone.bg, c, 0.3 + 0.7 * b)),
@@ -1375,6 +1376,8 @@ function drawSeason() {
   }
   for (let x = cols - (L.narrow ? 5 : 9); x < cols; x++) put(x, waterRow, x % 3 ? "=" : "-", INK.white);
 }
+
+const texan = austinPond({ actor: (...a) => actor(...a), put: (...a) => put(...a), emote: (...a) => emote(...a), dust: (x, y) => { sparkle(x, y); sparkle(x + 8 * L.k, y - 2 * L.k); } });
 
 function drawFlies() {
   if (light) return;
@@ -1643,7 +1646,19 @@ function doTrick(o, dir) {
   return out;
 }
 // Whether there's open sky for a trick (a loop climbs 2R above and sweeps R ahead)
+// In Austin the birds stay to one side of the tower, so nobody's ever in front of its clock. One that's drifted
+// over is eased back out on the side it came from
+const spire = () => { const t = town().id === "tx" && route?.tower; return t ? [(t.x - t.half) * cw - 8 * L.k, t.top * ch - 10 * L.k, (t.x + t.half) * cw + 8 * L.k, (t.top + (t.foot - t.top) * 0.8) * ch] : null; };
+function beside(o, w, h) {
+  const z = spire(); if (!z || o.y > z[3] || o.y + h < z[1]) return;
+  const mid = (z[0] + z[2]) / 2, roomy = W - z[2] > w + 8, s = o.x + w / 2 < mid || !roomy ? -1 : 1, edge = s < 0 ? z[0] - w : z[2], over = (edge - o.x) * s;
+  if (o.tx != null && (o.tx - edge) * s < 0) o.tx = edge + s * Math.random() * 90 * L.k;
+  if (over <= 0) return;
+  o.trick = null; o.x += s * (over > w ? over : Math.min(over, 6 * L.k)); if (o.vx * s < 0) o.vx *= 0.4;
+  if (o.dir) o.dir = s;
+}
 function skyRoom(o, w, R, dir, top, left) {
+  const z = spire(); if (z && o.x + w / 2 + dir * R + R + w / 2 > z[0] && o.x + w / 2 + dir * R - R - w / 2 < z[2]) return false;
   return o.y - 2 * R > top - 10 * L.k && o.x + w / 2 + dir * R > left && o.x + w / 2 + dir * R < W - w / 2;
 }
 
@@ -1871,7 +1886,8 @@ function stepEntry() {
   }
   if (t === 38 && gl.away) {
     const glh = WINGULL.h * gl.s;
-    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - 150 * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
+    // (in Austin it comes in lower, under the tower's windows and up the far side)
+    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - (spire() ? 70 : 150) * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
   }
   if (t === 41 && p.away) {
     const to = Math.min(p.maxX, Math.max(e.keep.lapras, e.qx + e.qw + 30 * L.k));
@@ -2921,6 +2937,8 @@ function paintActors() {
     if (wading) wake(q, QUAGSIRE.w * q.s, L.waterY, 0.5);
   }
 
+  if (town().id === "tx" && route) texan.herd(L, { W, H, t, pointer, still: !!L.entry });
+
   // Lapras roaming the pond, turning to face where it swims, humming now and then
   const p = L.lapras;
   if (L.showLapras && !p.away && !carry("lapras")) {
@@ -3225,6 +3243,7 @@ function paintActors() {
       if (sb.mode !== "perch" && sb.y > bottom + 20 * L.k) { sb.y = bottom + 20 * L.k; sb.vy = Math.min(0, sb.vy); }
     }
     if (Math.abs(sb.vx) > 0.4 && !(sb.trick && sb.trick.name === "loop")) sb.face = sb.vx > 0 ? 1 : -1;
+    if (!sb.perch && sb.mode !== "perch") beside(sb, sbw, sbh);
     sb.box = actor(SWABLU, sb.x, sb.y, sb.s, { t, ph: sb.ph, amp: sb.amp, fold: sb.perch ? 1 : 0, blink: Math.random() < 0.02 },
       { flip: sb.face > 0, mid: true, rot: sbT && sbT.rot ? sbT.rot : sb.perch ? 0 : Math.max(-0.16, Math.min(0.16, sb.vx * 0.05 + sb.vy * 0.03 * sb.face)),
         sx: sbT ? sbT.sx : 1, sy: sbT ? sbT.sy : 1 });
@@ -3290,6 +3309,7 @@ function paintActors() {
       gl.y = top + Math.random() * Math.max(10, (bottom - top) * 0.7);
       gl.vx = gl.dir * 2.6 * L.k; gl.vy = 0; gl.flee = 0; gl.skim = 0; gl.trick = null; gl.swipe = 0;
     }
+    beside(gl, glw, glh);
     // Nose up as it climbs, down as it glides
     gl.box = actor(WINGULL, gl.x, gl.y, gl.s, { t, ph: gl.ph, amp: gl.amp },
       { flip: gl.dir > 0, mid: true, rot: glT && glT.rot ? glT.rot : Math.max(-0.22, Math.min(0.22, (gl.vy / Math.max(1, Math.abs(gl.vx))) * 0.4 * gl.dir)),
@@ -3342,6 +3362,7 @@ function paintActors() {
       if (al.y < top - 20 * L.k) { al.y = top - 20 * L.k; al.vy = Math.max(0, al.vy); }
       if (al.inbound) al.inbound = al.x > W - alw;
       else al.x = Math.max(left - 20, Math.min(W - alw + 20, al.x));
+      if (!al.inbound) beside(al, alw, alh);
       if (Math.abs(al.vx) > 0.25 * L.k) al.face = Math.sign(al.vx);
       alRot = Math.max(-0.14, Math.min(0.14, al.vx * 0.04 + al.vy * 0.05 * al.face));
     }
@@ -3734,6 +3755,7 @@ function update() {
   drawGlade();
   drawGlint();
   lakeLife();
+  if (town().id === "tx" && route && phase === "dusk" && season !== "winter" && rain.amt < 0.3) { skyOnly = true; texan.bats(L, { cols, tick, ink: light ? INK.eye : INK.line }); skyOnly = false; }
   drawFlies();
   drawPads();
   if (!route) drawBank();
@@ -4009,9 +4031,21 @@ function tapGlint(x, y) {
   }
 }
 
+// Five quick taps on the tower: the way into the secret without a keyboard (js/austin.js)
+let knocks = [];
+function knock(p) {
+  const t = route?.tower, x = p.x / cw, y = p.y / ch, pad = 12 / cw;
+  if (!t || x < t.x - t.half - pad || x > t.x + t.half + pad || y < t.top - 1 || y > t.foot + 1) { knocks = []; return false; }
+  const now = performance.now(); knocks = [...knocks.filter((k) => now - k < 2500), now];
+  if (knocks.length < 5) return false;
+  knocks = []; document.dispatchEvent(new CustomEvent("town-go", { detail: town().id === "tx" ? "mi" : "tx" }));
+  return true;
+}
+
 // Poking a Pokémon makes it react; poking open water casts a line (see Fishing)
 function poke(e) {
   const p = local(e);
+  if (knock(p)) return; // (a bird in front of it doesn't matter)
   // (when something's biting, a click anywhere reels it in)
   if (fish && fish.state === "bite") { tapGlint(fish.x, L.waterY); hook(); if (!running) frame(); return; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -4065,6 +4099,10 @@ function poke(e) {
     }
     if (!running) frame();
     return;
+  }
+  else if (town().id === "tx" && texan.hit(p)) {
+    texan.poke(); sfx("hoof");
+    say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS stared straight ahead. It saw a red shirt once.", "TAUROS would like you to know this is its field."]), true);
   }
   else {
     if (running && !reduceMotion.matches) L.touch=p;

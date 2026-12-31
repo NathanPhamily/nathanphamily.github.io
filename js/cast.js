@@ -216,6 +216,13 @@ export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
   },
 });
 
+/* ---------- Tauros, only ever seen in Austin: three tails that never stop ---------- */
+export const TAUROS = sprite("tauros.png", [22, 39, 453, 435], {
+  eyes: [[69, 219, 6]],
+  parts: [part("tails", "back", [311, 166], [[190, 20], [431, -5], [431, 262], [345, 262], [324, 180], [306, 168], [298, 122], [262, 72], [190, 78]])],
+  pose: (st) => ({ tails: { r: sin(st.t * (st.go > 0.3 ? 0.3 : 0.12)) * 0.13 } }),
+});
+
 /* ---------- Swablu: cotton wings flap slowly, head plumes bounce ---------- */
 export const SWABLU = sprite("swablu.png", [22, 108, 453, 366], {
   pad: 24,

@@ -6,6 +6,12 @@ try { on = localStorage.getItem("sound") === "on"; } catch { /* storage blocked 
 let cues=true;
 try { cues=localStorage.getItem('pond-ui-sounds')!=='off' } catch {}
 const last = {};
+// The secret's songs (js/songs.js) borrow the speaker: on for as long as somebody holds it, quieter than usual, and
+// never written down. Turned off while it's lent, it stays off for the rest of the visit
+const lent = new Set(), waiting = [];
+let saved = on, muted = false;
+try { muted = sessionStorage.getItem("prank-mute") === "1"; } catch { /* storage blocked */ }
+const loud = () => (!on ? 0 : lent.size && !saved ? 0.1 : 0.16);
 
 function wake() {
   if (!ac) {
@@ -13,7 +19,8 @@ function wake() {
     if (!AC) return false;
     ac = new AC();
     out = ac.createGain();
-    out.gain.value = 0.16;
+    out.gain.value = loud();
+    ac.addEventListener("statechange", () => { if (ac.state === "running") waiting.splice(0).forEach((f) => f()); });
     out.connect(ac.destination);
     effects = ac.createGain(); habitat = ac.createGain(); filter = ac.createBiquadFilter();
     effects.gain.value = levels.effects;
@@ -256,7 +263,7 @@ function refresh() {
   if (!ac) return;
   const t = ac.currentTime;
   filter.frequency.setTargetAtTime(cutoff(), t, .18);
-  if (!on || document.hidden || !levels.habitat || (!pond && !depth) || pause?.dataset.state === "paused") {
+  if (!on || (lent.size && !saved) || document.hidden || !levels.habitat || (!pond && !depth) || pause?.dataset.state === "paused") {
     if (air) {
       clearTimeout(air.timer);
       air.gain.gain.cancelScheduledValues(t);
@@ -304,10 +311,39 @@ document.addEventListener("visibilitychange", refresh);
 for (const node of [pause,pond]) if (node) new MutationObserver(refresh).observe(node,
   {attributes:true,attributeFilter:["data-state","data-weather"]});
 export const soundOn = () => on;
+export function borrow(who) {
+  if (muted) return false;
+  lent.add(who);
+  const was = on; on = true;
+  if (navigator.userActivation?.hasBeenActive !== false) wake();
+  if (out) out.gain.value = loud();
+  if (!was) { label(); document.dispatchEvent(new Event("soundchange")); }
+  return true;
+}
+export function giveBack(who) {
+  if (!lent.delete(who) || lent.size) return;
+  const was = on; on = saved && !muted;
+  if (out) out.gain.setTargetAtTime(loud(), ac.currentTime, 0.02);
+  if (was !== on) { label(); document.dispatchEvent(new Event("soundchange")); }
+  refresh();
+}
+// Where the songs plug in, once the browser lets anything be heard
+export const now = () => ({ ac, desk: effects });
+export const ready = () => new Promise((r) => { const f = () => r(now()); if (ac && ac.state === "running") f(); else waiting.push(f); });
+export const audible = () => on && !!ac && ac.state === "running";
 export function setSound(next) {
-  on = !!next;
+  if (lent.size || (muted && document.documentElement.dataset.town)) {
+    on = !!next; muted = !on;
+    try { muted ? sessionStorage.setItem("prank-mute", "1") : sessionStorage.removeItem("prank-mute"); } catch { /* storage blocked */ }
+    if (muted) lent.clear();
+    if (on) wake();
+    if (out) out.gain.value = loud();
+    refresh(); label(); document.dispatchEvent(new Event("soundchange"));
+    return;
+  }
+  on = saved = !!next; muted = false;
   try { on ? localStorage.setItem("sound", "on") : localStorage.removeItem("sound"); } catch { /* storage blocked */ }
-  if(out)out.gain.value=on ? .16 : 0;
+  if(out)out.gain.value=loud();
   if (on && wake()) sfx("pop");
   refresh();
   label();

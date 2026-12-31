@@ -132,7 +132,7 @@ const COMMANDS = {
     run: async () => {
       const [wx, there] = await Promise.all([annArbor(), otherTemp()]), tx = town().id === "tx", here = wx ? wx.temp : null;
       const deg = (v) => (v == null ? "?" : `${v}°F`), row = (a, b, c) => a.padEnd(17) + String(b).padStart(9) + String(c).padStart(11);
-      return [row("", "Austin", "Ann Arbor"), row("right now", deg(tx ? here : there), deg(tx ? there : here)), row("January high", "63°F", "32°F"), row("August high", "98°F", "82°F"), row("nights below 32°", 12, 130), row("days over 100°", 29, 0), row("snow a year", "0.2 in", "61.4 in"), "", "Austin has a winter. It was in February 2021."];
+      return [row("", "Austin", "Ann Arbor"), row("right now", deg(tx ? here : there), deg(tx ? there : here)), row("January high", "63°F", "32°F"), row("August high", "98°F", "82°F"), row("freezing nights", 12, 130), row("100°F days", 29, 0), row("snow a year", "0.2 in", "61.4 in"), "", "Austin has a winter. It was in February 2021."];
     },
   },
   sudo: { run: () => "nathan is not in the sudoers file. This incident will be reported to PROFESSOR OAK." },

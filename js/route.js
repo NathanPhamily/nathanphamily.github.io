@@ -470,9 +470,10 @@ function campus(S, c, x, y) {
   }
 }
 
+const towerAt = (S) => Math.round(S.cols * (S.narrow ? .63 : .74));
 // In Austin it's the UT Tower instead, over the red tile roofs and pale limestone of the old campus
 function fortyAcres(S, c, x, y) {
-  const mid = Math.round(S.cols * (S.narrow ? .63 : .74)), dx = x - mid, a = Math.abs(dx);
+  const mid = towerAt(S), dx = x - mid, a = Math.abs(dx);
   if (a > (S.narrow ? 34 : 66)) return;
   const tall = S.narrow ? 58 : 82, night = S.night ? 1 : S.L === LOOK.evening ? 0.45 : 0;
   const t = utTower(dx, y - (S.hedge[mid] + 4 - tall), tall, { hands: S.hands, night, glow: S.night || S.L === LOOK.evening ? 1 : 0 });
@@ -640,6 +641,9 @@ export function buildRoute(o) {
   // (the fog's own colours, for what the pond draws over the scene each tick)
   out.fogG = pack(S.fogG); out.fogW = pack(S.fogW);
   out.mist = S.mist; out.sunny = S.sunny; out.puddles = out.puddle.reduce((s, v) => s + v, 0);
+  // (where the UT Tower stands, for the birds to keep clear of: its middle, its top and its foot, in characters)
+  if (S.tx) { const mid = towerAt(S), tall = S.narrow ? 58 : 82, foot = S.hedge[mid] + 4; out.tower = { x: mid + 0.5, half: S.narrow ? 9 : 11, top: (foot - tall) / K, foot: foot / K }; }
+  else { const mid = towerAt(S); out.tower = { x: mid + 0.5, half: 8, top: S.hedge[mid] / K - (S.narrow ? 19 : 32), foot: S.hedge[mid] / K }; }
   out.key = routeKey(o);
   return out;
 }
