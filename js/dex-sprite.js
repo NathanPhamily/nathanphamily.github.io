@@ -14,7 +14,7 @@ function paint() {
   const { G, ctx, slide } = s;
   if (!G.W || !G.H) return;
   G.clear();
-  const k = Math.min((G.H * 0.84) / WOOPER.h, (G.W * 0.8) / WOOPER.w), x = (G.W - WOOPER.w * k) / 2, y = G.H * 0.92 - WOOPER.h * k;
+  const k = Math.min((G.H * 0.84) / (WOOPER.h + (WOOPER.up || 0)), (G.W * 0.8) / WOOPER.w), x = (G.W - WOOPER.w * k) / 2, y = G.H * 0.92 - WOOPER.h * k;
   const pose = { t: s.tick, blink: s.blink > 0 };
   G.actor(WOOPER, x, y, k, pose);
   G.sample();

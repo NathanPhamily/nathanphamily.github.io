@@ -120,6 +120,8 @@ function resize(grown = 0) {
 }
 
 /* ---------- Scene layout (actor positions in CSS pixels) ---------- */
+// How big Wooper is: as big as fits under the intro (with its hat, in Austin)
+const woopFit = (k, narrow, waterY, introBottom) => Math.max(0.28 * k, Math.min((narrow ? 0.32 : 0.5) * k, (waterY - introBottom - 14) / (WOOPER.h + (WOOPER.up || 0))));
 function buildLayout() {
   const narrow = W < 760;
   const k = narrow ? W / 420 : Math.min(1.3, Math.max(0.72, Math.min(W / 1440, H / 900)));
@@ -146,7 +148,7 @@ function buildLayout() {
   const waterRow = base + lift;
   const waterY = waterRow * ch;
   canvas.setAttribute("data-water-row", waterRow);
-  const woopS = Math.max(0.28 * k, Math.min(wantS, (waterY - introBottom - 14) / WOOPER.h));
+  const woopS = woopFit(k, narrow, waterY, introBottom);
   const bankEnd = Math.round(cols * (narrow ? 0.5 : 0.36));
   const rand = mulberry(11);
 
@@ -2937,7 +2939,7 @@ function paintActors() {
     if (wading) wake(q, QUAGSIRE.w * q.s, L.waterY, 0.5);
   }
 
-  if (town().id === "tx" && route) texan.herd(L, { W, H, t, pointer, still: !!L.entry });
+  if (town().id === "tx" && route) texan.herd(L, { W, H, cw, t, pointer, still: !!L.entry });
 
   // Lapras roaming the pond, turning to face where it swims, humming now and then
   const p = L.lapras;
@@ -4101,6 +4103,7 @@ function poke(e) {
     if (!running) frame();
     return;
   }
+  else if (town().id === "tx" && texan.lucky(p)) say(pick(["You saw the white squirrel! That's good luck on your next exam.", "The white squirrel looked right at you. That's an A for sure.", "It's the lucky squirrel. WOOPER still has to study."]), true);
   else if (town().id === "tx" && texan.hit(p)) {
     texan.poke(); sfx("hoof");
     say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS saw somebody in Oklahoma crimson. It's pawing at the ground.", "TAUROS would like you to know this is its field."]), true);
@@ -4200,6 +4203,13 @@ document.addEventListener("townchange", () => {
   real = null; early = true; driftInches = 0; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
   season = seasonNow(); phase = phaseNow(); talk.queue = [];
   readPalette(); syncRoute(); lookUp(); frame();
+});
+
+document.addEventListener("coatchange", () => {
+  if (!L) return;
+  const intro = document.querySelector(".intro"), was = L.woopS;
+  L.woopS = woopFit(L.k, L.narrow, L.waterY, intro ? Math.max(0, intro.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 0);
+  L.wooper.s *= L.woopS / was; syncRoute(); frame();
 });
 
 // Starting once the mono font is ready, so the grid lines up

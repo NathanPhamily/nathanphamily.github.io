@@ -7,6 +7,7 @@
 
 import { turner } from "./shiny.js";
 import { town } from "./town.js";
+import { hat, TALL } from "./hat.js";
 
 const sin = Math.sin;
 
@@ -579,6 +580,7 @@ function rig(d) {
   });
 
   d.parts.forEach((p, i) => {
+    if (p.worn) return; // (a hat: it was never in the artwork)
     const xs = p.poly.map((v) => v[0]), ys = p.poly.map((v) => v[1]);
     p.bx = Math.max(0, Math.floor(Math.min(...xs)));
     p.by = Math.max(0, Math.floor(Math.min(...ys)));
@@ -651,7 +653,8 @@ export function recoat(d, turn) {
   d.coat = turn ? shinyCopy(d.base, turn) : null;
   for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
 }
-// In Austin, WOOPER's burnt orange: its blues turn, its stripes and eyes stay as dark as they are, and its gills go cream
+// In Austin, WOOPER's burnt orange: its blues turn, its stripes and eyes stay as dark as they are, and its gills go cream.
+// And it puts a hat on (js/hat.js)
 const HOOK = [[0, 18, 14, 14], [0.22, 92, 38, 4], [0.5, 191, 87, 0], [0.72, 226, 116, 26], [0.9, 250, 172, 98], [1, 255, 232, 208]];
 function hooked(r, g, b) {
   const hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
@@ -666,7 +669,10 @@ export async function coatWooper() {
   if (tx === !!WOOPER.coat) return;
   if (tx && !WOOPER.base) await loadCast([WOOPER]);
   if (tx !== (town().id === "tx")) return;
+  WOOPER.parts = WOOPER.parts.filter((p) => p.name !== "hat");
   recoat(WOOPER, tx ? hooked : undefined);
+  if (tx) WOOPER.parts.push(hat());
+  WOOPER.pad = tx ? TALL + 16 : 0; WOOPER.up = tx ? TALL : 0; // (up: how much taller it stands)
   WOOPER.coatSkin = tx ? WOOPER.skin.map((c) => `rgb(${hooked(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`) : null;
   document.dispatchEvent(new CustomEvent("coatchange"));
 }

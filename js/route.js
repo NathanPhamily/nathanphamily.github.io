@@ -6,7 +6,8 @@
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
 import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1254";
-import { utTower, UT } from "./towers.js";
+import { utTower } from "./towers.js";
+import { austinPlant, mall } from "./austin-land.js";
 
 // (worked out two cells to a character's height, as the skies and the mountains are; see `whole` below)
 const K = 2, shore = (d, bankEnd) => Math.round(shoreX(d / K, bankEnd));
@@ -56,10 +57,10 @@ const PAL = {
 // Austin's (js/town.js), by the same four names. Spring is bluebonnets, with paintbrush among them; summer has
 // burnt the grass off; fall keeps its green with a tree here and there turned; winter is tan grass under green oaks
 Object.assign(PAL, {
-  txspring: { skyT: "#5fb4ee", skyB: "#d3edf8", haze: "#bcd8dc", far: "#9dbd9c", mid: "#9cc46c", near: "#a5cb68", deep: "#6c9c44", tall: "#4f8636", leaf: "#5f7f3f", leaf2: "#c46294", leafMix: 0.2, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#dcc79c", water: "#3f9ccb", flowers: ["#3f4fb4", "#5a6fd6", "#3f4fb4", "#e8603c"], flowerAmt: 0.1, bonnets: true, leaves: "txspring" },
-  txsummer: { skyT: "#3f9de8", skyB: "#dcebee", haze: "#d3d3ba", far: "#a9b38c", mid: "#b3ae66", near: "#c9b56c", deep: "#978745", tall: "#857638", leaf: "#4e6b38", leaf2: "#6f8a48", leafMix: 0.3, trunk: "#5f4c3e", stone: "#d2c6aa", path: "#e2cda0", water: "#3a94bd", flowers: ["#f2c230", "#e8823a"], flowerAmt: 0.015, leaves: "txsummer" },
-  txfall: { skyT: "#5fa9e2", skyB: "#eee6d0", haze: "#d2cfb4", far: "#adb58e", mid: "#a9ae62", near: "#b4b464", deep: "#848641", tall: "#757a38", leaf: "#5f7a3c", leaf2: "#d79a35", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#d9c194", water: "#3b90bf", flowers: ["#f2c230", "#d79a35", "#ffffff"], flowerAmt: 0.04, leaves: "txfall" },
-  txwinter: { skyT: "#69abe0", skyB: "#dde8ea", haze: "#cfccb8", far: "#a9ae92", mid: "#b7aa72", near: "#c8b57c", deep: "#a08c56", tall: "#937e48", leaf: "#58713e", leaf2: "#86745f", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cdc2a9", path: "#d9c398", water: "#4a8fb4", flowers: [], flowerAmt: 0, leaves: "txwinter" },
+  txspring: { skyT: "#5fb4ee", skyB: "#d3edf8", haze: "#bcd8dc", far: "#9dbd9c", mid: "#9cc46c", near: "#a5cb68", deep: "#6c9c44", tall: "#4f8636", leaf: "#5f7f3f", leaf2: "#c46294", leafMix: 0.2, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#dcc79c", water: "#3f9ccb", flowers: ["#3f4fb4", "#5a6fd6", "#3f4fb4", "#e8603c"], flowerAmt: 0.1, bonnets: true },
+  txsummer: { skyT: "#3f9de8", skyB: "#dcebee", haze: "#d3d3ba", far: "#a9b38c", mid: "#b3ae66", near: "#c9b56c", deep: "#978745", tall: "#857638", leaf: "#4e6b38", leaf2: "#6f8a48", leafMix: 0.3, trunk: "#5f4c3e", stone: "#d2c6aa", path: "#e2cda0", water: "#3a94bd", flowers: ["#f2c230", "#e8823a"], flowerAmt: 0.015 },
+  txfall: { skyT: "#5fa9e2", skyB: "#eee6d0", haze: "#d2cfb4", far: "#adb58e", mid: "#a9ae62", near: "#b4b464", deep: "#848641", tall: "#757a38", leaf: "#5f7a3c", leaf2: "#d79a35", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cfc3a8", path: "#d9c194", water: "#3b90bf", flowers: ["#f2c230", "#d79a35", "#ffffff"], flowerAmt: 0.04 },
+  txwinter: { skyT: "#69abe0", skyB: "#dde8ea", haze: "#cfccb8", far: "#a9ae92", mid: "#b7aa72", near: "#c8b57c", deep: "#a08c56", tall: "#937e48", leaf: "#58713e", leaf2: "#86745f", leafMix: 0.25, trunk: "#5f4c3e", stone: "#cdc2a9", path: "#d9c398", water: "#4a8fb4", flowers: [], flowerAmt: 0 },
 });
 const COLORS = {};
 for (const k in PAL) {
@@ -160,10 +161,13 @@ function setup(o, W, lake) {
   // per column: where the far hills, middle hills and field start (as v), the hills' crest rows and the wall
   S.farV = new Float32Array(cols); S.midV = new Float32Array(cols); S.nearV = new Float32Array(cols);
   S.hedge = new Int16Array(cols); S.farRow = new Int16Array(cols); S.wall = new Int16Array(cols).fill(-99); S.wallEnd = Math.ceil(cols * 0.3) - 1;
+  // (in Austin the hill's levelled where the Main Building stands, so all of it's seen on a phone too)
+  const hill = (u) => 0.475 - 0.045 * (0.5 + 0.5 * Math.sin(u * 3.1 + 2.2)) - 0.019 * Math.sin(u * 9.4), flat = S.tx && S.narrow, mid = towerAt(S);
   for (let x = 0; x < cols; x++) {
     const u = x / cols;
     S.farV[x] = 0.405 - 0.03 * (0.5 + 0.5 * Math.sin(u * 5.2 + 0.4)) - 0.022 * Math.sin(u * 13);
-    S.midV[x] = 0.475 - 0.045 * (0.5 + 0.5 * Math.sin(u * 3.1 + 2.2)) - 0.019 * Math.sin(u * 9.4);
+    S.midV[x] = hill(u);
+    if (flat) { const k = Math.min(1, Math.max(0, (Math.abs(x - mid) - 30) / 22)), v = hill(mid / cols); S.midV[x] = v + (S.midV[x] - v) * k * k * (3 - 2 * k); }
     S.nearV[x] = 0.535 + 0.025 * Math.sin(u * 2.6 + 1);
     S.hedge[x] = Math.ceil((S.midV[x] * W) / 0.6); S.farRow[x] = Math.ceil((S.farV[x] * W) / 0.6);
     // a nearer ridge folded into the far hills
@@ -185,7 +189,8 @@ function setup(o, W, lake) {
   S.iceF = q.fdd >= 40 ? 1 : q.fdd / 40;
   S.maxD = 1; S.glass = lake ? Math.min(o.rows - W, W * 0.42) : 0;
   if (lake) for (let d = 0; W + d < o.rows; d++) S.maxD = Math.max(S.maxD, Math.min(cols - 1 - shore(d, bankEnd), d + 1));
-  Object.assign(S, plant(S, shore));
+  S.year = season; S.towerX = towerAt(S);
+  Object.assign(S, S.tx ? austinPlant(S, shore) : plant(S, shore));
   return S;
 }
 
@@ -288,12 +293,13 @@ function drift(S, c, x, y) {
 const fieldDist = (S, x, y, d) => (d >= 0 ? 0.02 : 0.02 + 0.38 * Math.pow(clamp01((S.W - 1 - y) / Math.max(1, S.W - 1 - (S.nearV[x] * S.W) / 0.6)), 1.5));
 // The dry-stone wall: a cap of n m over rough O o. It stands in front of the drift, so under
 // snow it keeps its course and takes a cap, and banks up from 6 in
+const LIMESTONE = { stone: [204, 190, 162] }; // (in Austin)
 function wall(S, c, x, y, d) {
   const w = S.wall[x], r = w + 1 - y; // (four cells tall: a pale cap, then two courses of stones)
   if (r < 0 || r > 3) return false;
   const [pc, pw] = pathAt(S, y, d);
   if (Math.abs(x - pc) < pw) return false;
-  const C = S.C, top = r === 3, joint = !top && (x + (r > 1 ? 2 : 0)) % 5 === 0;
+  const C = S.tx ? LIMESTONE : S.C, top = r === 3, joint = !top && (x + (r > 1 ? 2 : 0)) % 5 === 0;
   c.mat = top ? "walltop" : "wall"; c.dist = fieldDist(S, x, y, d);
   c.col = mix(C.stone, top ? WHITE : BLACK, 0.25); c.bg = top ? mix(C.stone, WHITE, 0.22) : mix(C.stone, BLACK, joint ? 0.42 : 0.08 + 0.18 * hs(Math.floor((x + (r > 1 ? 2 : 0)) / 5), r >> 1));
   return true;
@@ -325,7 +331,7 @@ function field(S, c, x, y, u, v, t, d) {
     c.mat = "path"; c.bg = C.path; c.col = mix(C.path, BLACK, 0.18); c.g = h > 0.992 ? "." : " ";
     // (two worn ruts, a paler crown between them, and stones)
     c.sh = Math.abs(e - 0.5) < 0.17 ? -0.6 : e > 0.8 ? -0.25 : 0.35;
-  } else if (tallN > 0.62 && v > 0.55 && [-3, 3].every((k) => fbm((x + k) / S.cols * 8 + 5, v * 6 + 1) + t * 0.12 > 0.615)) {
+  } else if (!(S.tx && d < 0) && tallN > 0.62 && v > 0.55 && [-3, 3].every((k) => fbm((x + k) / S.cols * 8 + 5, v * 6 + 1) + t * 0.12 > 0.615)) {
     const top = fbm(u * 8 + 5, (((y - 1) * 0.6) / W) * 6 + 1) + t * 0.12 < 0.59;
     tallGrass(S, c, x, top, meadow, tallN > 0.7);
     if (top) c.bg = mix(c.bg, [250, 246, 170], S.night ? 0.08 : 0.22);
@@ -470,26 +476,18 @@ function campus(S, c, x, y) {
   }
 }
 
+const stands = (S) => (S.narrow ? 0 : 4); // (how far down behind the crest the UT Tower's foot is)
 const towerAt = (S) => Math.round(S.cols * (S.narrow ? .63 : .74));
-// In Austin it's the UT Tower instead, over the red tile roofs and pale limestone of the old campus
+// In Austin it's the UT Tower instead (the halls round it, and the Mall below, are js/austin-land.js)
 function fortyAcres(S, c, x, y) {
   const mid = towerAt(S), dx = x - mid, a = Math.abs(dx);
   if (a > (S.narrow ? 34 : 66)) return;
   const tall = S.narrow ? 52 : 82, night = S.night ? 1 : S.L === LOOK.evening ? 0.45 : 0;
-  const t = utTower(dx, y - (S.hedge[mid] + 4 - tall), tall, { hands: S.hands, night, glow: S.night || S.L === LOOK.evening ? 1 : 0 });
+  const t = utTower(dx, y - (S.hedge[mid] + stands(S) - tall), tall, { hands: S.hands, night, glow: S.night || S.L === LOOK.evening ? 1 : 0 });
   if (t) {
     c.mat = "campus"; c.dist = 1.4; c.g = " "; c.col = null; c.bg = t.c; c.sh = 0; c.lamp = t.lamp;
     return;
   }
-  if (a <= UT.wide) return;
-  const block = Math.floor((dx + 66) / 12), base = Math.min(S.cols - 1, Math.max(0, mid + block * 12 - 60));
-  const k = (dx + 66) % 12, h = S.hedge[base] - y, roof = 9 + Math.floor(9 * hs(block, 5));
-  // (each its own height, with the tiles sloping up from the eaves)
-  if (k === 0 || h > roof + 3 || (h > roof && (k < h - roof || k > 12 - (h - roof)))) return;
-  const tile = h > roof, win = !tile && h % 4 > 1 && k % 3 === 1 && h < roof - 1;
-  c.mat = "campus"; c.dist = 1.6; c.g = " "; c.col = null;
-  c.bg = tile ? [184, 98, 68] : h === roof ? [246, 234, 208] : win ? [120, 112, 118] : k < 6 ? [206, 190, 160] : [226, 212, 184]; c.sh = 0;
-  if (win && (S.night || S.L === LOOK.evening) && hs(k + block * 12, h >> 2) > 0.35) { c.bg = [255, 196, 116]; c.lamp = true; }
 }
 
 /* ---------- The scene ---------- */
@@ -523,7 +521,7 @@ const MAT = Object.fromEntries(MATS.map((m, i) => [m, i]));
 function paint(S, y0, n) {
   const { cols, W } = S, total = cols * n;
   const out = { chars: new Uint16Array(total), rgb: new Int32Array(total), wash: new Uint8ClampedArray(total * 4), ice: new Uint8Array(total), sky: new Uint8Array(total), snow: new Uint8Array(total), mat: new Uint8Array(total), fade: new Float32Array(total), puddle: new Uint8Array(total) };
-  const c = {}, lit = new Uint8Array(cols * (y0 + n));
+  const c = {}, lit = new Uint8Array(cols * (y0 + n)); let lawn;
   for (let yo = 0; yo < n; yo++) {
     const y = y0 + yo, v = (y * 0.6) / W, t = Math.max(0, (v - 0.5) / 0.5), d = y - W;
     for (let x = 0; x < cols; x++) {
@@ -535,6 +533,7 @@ function paint(S, y0, n) {
       else if (S.lake && encounter(S, c, x, y, u, v, t)) { /* the bank's tall grass, out of any drift */ }
       else if (wall(S, c, x, y, d)) { /* the wall, standing out of any drift */ }
       else if (S.lake && d < 0 && d >= -S.snowRows && x <= S.bankEnd) drift(S, c, x, y);
+      else if (S.tx && S.lake && d < 0 && (lawn = mall(S, S.year, x, y))) { c.mat = "field"; c.dist = 0.1; c.bg = c.col = lawn; }
       else if (sign(S, c, x, y)) { /* drawn */ }
       else if (v < S.farV[x]) sky(S, c, x, y, v);
       else if (v < S.midV[x]) farHills(S, c, x, y, v);
@@ -642,7 +641,7 @@ export function buildRoute(o) {
   out.fogG = pack(S.fogG); out.fogW = pack(S.fogW);
   out.mist = S.mist; out.sunny = S.sunny; out.puddles = out.puddle.reduce((s, v) => s + v, 0);
   // (where the UT Tower stands, for the birds to keep clear of: its middle, its top and its foot, in characters)
-  if (S.tx) { const mid = towerAt(S), tall = S.narrow ? 52 : 82, foot = S.hedge[mid] + 4; out.tower = { x: mid + 0.5, half: S.narrow ? 9 : 11, top: (foot - tall) / K, foot: foot / K }; }
+  if (S.tx) { const mid = towerAt(S), tall = S.narrow ? 52 : 82, foot = S.hedge[mid] + stands(S); out.tower = { x: mid + 0.5, half: S.narrow ? 9 : 11, top: (foot - tall) / K, foot: foot / K }; }
   else { const mid = towerAt(S); out.tower = { x: mid + 0.5, half: 8, top: S.hedge[mid] / K - (S.narrow ? 19 : 32), foot: S.hedge[mid] / K }; }
   out.key = routeKey(o);
   return out;

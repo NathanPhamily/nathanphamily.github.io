@@ -54,8 +54,8 @@ function make() {
 // WOOPER, as small as it reads
 function face() {
   if (!WOOPER.base || !walker) return;
-  const h = 42, d = min(3, max(2, devicePixelRatio || 1)), k = h / WOOPER.h, w = round(WOOPER.w * k); walker.width = w * d; walker.height = h * d; walker.style.width = w + "px"; walker.style.height = h + "px";
-  const g = walker.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(k * d, k * d); WOOPER.draw(g, { t: 0, blink: false });
+  const h = 42, d = min(3, max(2, devicePixelRatio || 1)), up = WOOPER.up || 0, k = h / (WOOPER.h + up), w = round(WOOPER.w * k); walker.width = w * d; walker.height = h * d; walker.style.width = w + "px"; walker.style.height = h + "px";
+  const g = walker.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(k * d, k * d); g.translate(0, up); WOOPER.draw(g, { t: 0, blink: false });
 }
 document.addEventListener("shinychange", face); document.addEventListener("coatchange", face);
 

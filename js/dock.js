@@ -8,6 +8,7 @@ import { annArbor, fakeNow } from "./weather.js";
 import { airNow, onAir, dulled } from "./air.js";
 import { createClouds } from "./clouds.js";
 import { sfx } from "./sound.js";
+import { utTower, handsAt, UT } from "./towers.js";
 
 const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dock = document.querySelector("[data-dock]"), K = window.scenes.kit, TAU = 6.2832;
@@ -59,14 +60,32 @@ function pines(g, y, size, n, seed, lit, dark) {
     }
   }
 }
+// In Austin it's live oaks instead: low and wide, each a few round clumps, and the odd cypress over them
+function oaks(g, y, size, n, seed, lit, dark) {
+  for (let i = 0; i < n; i++) {
+    const x = cell(((i + rnd(i, seed) * 0.8) / n) * W), spire = rnd(i, seed + 2) > 0.86, rx = size * (spire ? 0.26 : 0.55 + 0.3 * rnd(i, seed + 1)), ry = size * (spire ? 0.62 : 0.27 + 0.1 * rnd(i, seed + 3)), cy = cell(y(x)) - ry * 0.62;
+    for (const [a, b, k] of spire ? [[0, -0.5, 0.6], [0, 0.1, 0.9], [0, 0.6, 1]] : [[0, -0.3, 0.66], [-0.52, 0.1, 0.56], [0.54, 0.06, 0.56], [0, 0.35, 0.7]]) {
+      const p = rx * k, q = ry * (spire ? 0.56 : k * 1.15);
+      for (let v = cell(-q); v <= q; v += C) { const half = cell(p * Math.sqrt(Math.max(0, 1 - (v / q) ** 2))); g.fillStyle = dark; g.fillRect(x + cell(a * rx) - half, cell(cy + b * ry) + v, half * 2 + C, C); if (v < -q * 0.2 && half > C) { g.fillStyle = lit; g.fillRect(x + cell(a * rx) - half, cell(cy + b * ry) + v, cell(half * 1.1), C); } }
+    }
+    g.fillStyle = dark; g.fillRect(x, cell(cy), C, cell(ry * 1.4) + C * 2);
+  }
+}
+// (and over them the Tower, lit up orange once the sun's low)
+function tower(g, L, y) {
+  if (W < 760) return;
+  const tall = 58, x0 = cell(W * 0.53), foot = cell(y(x0)) + C * 4, when = hour(), late = when === "night" ? 1 : when === "evening" ? 0.45 : 0;
+  for (let r = 0; r <= tall; r++) for (let d = -UT.wide; d <= UT.wide; d++) { const t = utTower(d, r, tall, { hands: handsAt([10, 10]), glow: late ? 1 : 0, night: late }); if (t) { g.fillStyle = late ? "rgb(" + t.c.map(Math.round) + ")" : tint("#" + t.c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""), L.sky[2], 0.22); g.fillRect(x0 + d * C, foot - (tall - r) * C, C, C); } }
+}
 const RIDGE = [[104, 0.0052, 0.013, 1], [62, 0.0071, 0.019, 4], [26, 0.0093, 0.027, 8]];
 const ridge = (j, u) => { const [tall, a, b, s] = RIDGE[j]; return (x) => at.hz - u * tall * (0.62 + 0.3 * Math.sin((x * a) / u + s) + 0.18 * Math.sin((x * b) / u + s * 2)); };
 const scale = () => Math.max(0.55, Math.min(1.2, W / 1280));
 function shore(g, L) {
-  const u = scale(), { hz } = at;
+  const u = scale(), { hz } = at, tx = root.dataset.town === "tx", trees = tx ? oaks : pines;
   for (let j = 0; j < 3; j++) {
     const y = ridge(j, u), base = j < 2 ? L.far[j] : L.far[2];
-    if (j) pines(g, y, u * (j === 1 ? 40 : 74), Math.round(W / (j === 1 ? 19 : 30) / u), j * 4, tint(j === 1 ? L.far[1] : L.far[2], j === 1 ? L.far[0] : L.far[1], 0.35), j === 1 ? L.far[2] : L.pine);
+    if (tx && j === 1) tower(g, L, y);
+    if (j) trees(g, y, u * (j === 1 ? 40 : 74), Math.round(W / (j === 1 ? 19 : 30) / u), j * 4, tint(j === 1 ? L.far[1] : L.far[2], j === 1 ? L.far[0] : L.far[1], 0.35), j === 1 ? L.far[2] : L.pine);
     for (let x = 0; x < W; x += C) {
       const top = cell(y(x)), left = y(x - 24) - y(x + 24);
       g.fillStyle = j < 2 ? base : L.pine; g.fillRect(x, top, C, hz - top + C);
@@ -222,7 +241,7 @@ const open = dock.querySelector("[data-letter]"), actor = (sel, art) => { const 
 const peli = actor(".peli", PELIPPER), woop = actor(".woop", WOOPER), actors = [peli, woop];
 let ready = false, lean = 0, near = false, out_ = false;
 function pose(a) {
-  const { G, art } = a, s = (G.H * 0.8) / Math.max(art.h, art.w), w = art.w * s, h = art.h * s, up = a.hop ? hump(a.hop / 9) * G.H * 0.09 : 0, breathe = still_() ? 0 : Math.sin(a.tick * 0.16 + (a === woop ? 2 : 0)) * 0.014, squash = a.hop === 1 || a.hop === 9 ? 0.05 : 0;
+  const { G, art } = a, s = (G.H * 0.8) / Math.max(art.h + (art.up || 0), art.w), w = art.w * s, h = art.h * s, up = a.hop ? hump(a.hop / 9) * G.H * 0.09 : 0, breathe = still_() ? 0 : Math.sin(a.tick * 0.16 + (a === woop ? 2 : 0)) * 0.014, squash = a.hop === 1 || a.hop === 9 ? 0.05 : 0;
   G.clear(); G.actor(art, (G.W - w) / 2, G.H * 0.97 - h - up, s, { t: a.tick }, { sy: 1 + breathe - squash, sx: 1 - breathe * 0.5 + squash, rot: a.look * 0.05 }); G.sample(); G.render();
 }
 const HEART = { poke(a) { if (!a.hop) a.hop = 1; a.look = a.look > 0 ? -1 : 1; sfx("cry", a === peli ? "pelipper" : "wooper"); if (still_()) pose(a); } };
