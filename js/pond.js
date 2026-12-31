@@ -1918,6 +1918,8 @@ function stepRodeo(e) {
   // Where WOOPER sits: on its back, wherever that's got to
   const h = SEAT * T.s, wh = SPRITES.wooper.h * w.s;
   if (t <= e.c) { e.seat = { x: T.x + Math.sin(T.rot) * h - TAUROS.w * T.s * 0.02, y: T.y - Math.cos(T.rot) * h - at.up * wh, rot: T.rot + at.rot, size: (e.size * T.s) / e.s, hat: at.hat }; e.p0 = e.p1; e.p1 = { x: T.x + (e.up ? 40 * k : 0), y: T.y - e.tall * 0.5 * (T.s / e.s), z: e.z }; }
+  // (the card may have grown a line since: WOOPER comes home the size that fits under it)
+  if (t === e.c) { const was = w.s; fitWooper(); e.seat.size *= was / w.s; e.ww = SPRITES.wooper.w * w.s; }
   if (t === e.d) flockIn(e);
   if (t === e.d + 1) { e.cam.words(); if (!prank()) say("WOOPER rode in on TAUROS! Howdy, y'all!"); }
   if (t >= e.end) settleEntry();
@@ -4368,11 +4370,15 @@ document.addEventListener("townchange", () => {
   frame();
 });
 
+// (from the hero's top, not the canvas's: that one's moved about while the opening's close up)
+function fitWooper() {
+  const intro = document.querySelector(".intro"), was = L.woopS;
+  L.woopS = woopFit(L.k, L.narrow, L.waterY, intro ? Math.max(0, intro.getBoundingClientRect().bottom - hero.getBoundingClientRect().top - canvas.offsetTop) : 0);
+  L.wooper.s *= L.woopS / was;
+}
 document.addEventListener("coatchange", () => {
   if (!L) return;
-  const intro = document.querySelector(".intro"), was = L.woopS;
-  L.woopS = woopFit(L.k, L.narrow, L.waterY, intro ? Math.max(0, intro.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top) : 0);
-  L.wooper.s *= L.woopS / was; syncRoute(); frame();
+  fitWooper(); syncRoute(); frame();
 });
 
 // Starting once the mono font is ready, so the grid lines up
