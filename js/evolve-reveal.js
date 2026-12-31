@@ -1,8 +1,8 @@
 // One way for a town to turn into the other: white outlines trading places in front of slow rays, then a white that
 // spreads from the tower and clears. (What a reveal is given, and has to do, is at the top of js/evolve-town.js)
-import { at, cl, hs, css, pack } from "./evolve-art.js?v=1253";
-import { disc } from "./evolve-places.js?v=1253";
-import { mix } from "./flora.js?v=1253";
+import { at, cl, hs, css, pack } from "./evolve-art.js?v=1254";
+import { disc } from "./evolve-places.js?v=1254";
+import { mix } from "./flora.js?v=1254";
 
 const { min, max, round, floor, sin, cos, PI, hypot, atan2, pow } = Math;
 const WHITE = [255, 252, 246], EVERY = 0.36; // (never less between two swaps than this, in seconds: under three a second)

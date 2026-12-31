@@ -20,9 +20,9 @@
 //   draw(t)          the whole picture at t, from T.shut to T.land. From T.white to T.out it has to be one flat, still
 //                    white, for that's when the page behind is changed. No more than three swaps, or flashes, a second
 //   stopped(s, t)    the same, s seconds after B: the old tower popping back to normal
-import { at, css, tower, shrink, board } from "./evolve-art.js?v=1253";
-import { texas, michigan } from "./evolve-places.js?v=1253";
-import { glow } from "./evolve-reveal.js?v=1253";
+import { at, css, tower, shrink, board } from "./evolve-art.js?v=1254";
+import { texas, michigan } from "./evolve-places.js?v=1254";
+import { glow } from "./evolve-reveal.js?v=1254";
 import * as sound from "./sound.js";
 
 const { min, max, round, floor, ceil, hypot, sqrt } = Math;
@@ -38,7 +38,7 @@ const SIDES = {
 const TOTAL = 11.9, OPEN = 0.5, READ = 1.35, TYPE = 58; // (all of it, the page irising open, how long a line stays once it's typed, letters a second)
 
 // Ready as soon as this file is: its look, whoever's coming to see, and the songs, if there are any
-const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1253") }));
+const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1254") }));
 const dressed = look.sheet ? Promise.resolve() : new Promise((r) => { look.addEventListener("load", r); look.addEventListener("error", r); });
 const guests = Object.fromEntries(Object.values(SIDES).map((s) => { const img = Object.assign(new Image(), { src: url(`../assets/pokemon/${s.guest}.png`) }); img.decode?.().catch(() => {}); return [s.guest, img]; }));
 let songs = null;
@@ -158,7 +158,7 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
     if (swapped && !settled && (steady > 2 || t > swappedAt + 0.9)) settled = true;
     if (skipped === null && stopped === null && t >= T.white) {
       if (!settled) { const late = max(0, t + 0.02 - T.out); T.out += late; T.land += late; }
-      else if (t >= T.out) once("out", T.out, () => { box.dataset.side = to; plan(); song("sing", to === "mi" ? B.song : ""); });
+      else if (t >= T.out) once("out", T.out, () => { if (covered) root.dataset.evolving = "still"; box.dataset.side = to; plan(); song("sing", to === "mi" ? B.song : ""); });
     }
     cue(); draw(); drew = t; speak();
     if (closing !== null) { if (t >= closing + OPEN) done(); return; }

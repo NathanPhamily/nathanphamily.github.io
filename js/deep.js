@@ -1,21 +1,21 @@
-import { foldable } from "./fold.js?v=1253";
+import { foldable } from "./fold.js?v=1254";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1253";
+import { WATER, createScene, seabed } from "./reef.js?v=1254";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1253";
+import { createShoals } from "./shoals.js?v=1254";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1253";
-import { createWrecks } from "./wrecks.js?v=1253";
-import { createNest } from "./nest.js?v=1253";
+import { createCove } from "./cove.js?v=1254";
+import { createWrecks } from "./wrecks.js?v=1254";
+import { createNest } from "./nest.js?v=1254";
 import { createChest } from "./chest.js";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1253";
-import { createDoor, MSG } from "./door.js?v=1253";
+import { createSecrets } from "./secrets.js?v=1254";
+import { createDoor, MSG } from "./door.js?v=1254";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";

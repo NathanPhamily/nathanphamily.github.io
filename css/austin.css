@@ -42,7 +42,7 @@
   --trim-45b: color-mix(in oklab,#f8971f 45%,transparent); --trim-70: color-mix(in oklab, #f8971f 70%, transparent); --trim-70b: color-mix(in oklab,#f8971f 70%,transparent);
 }
 :root[data-town="tx"][data-town][data-town][data-theme="light"] {
-  --bg: #f6f4ee; --text: #242d34; --muted: #4a5862; --rule: #c9c4b3; --link: #bf5700; --focus: #bf5700; --gold: #bf5700; --ui-gold: #bf5700; --ui-wooper: #bf5700; --ui-wooper-mix: #bf5700;
+  --bg: #f6f4ee; --text: #242d34; --muted: #4a5862; --rule: #c9c4b3; --link: #a34a00; --focus: #bf5700; --gold: #a34a00; --ui-gold: #bf5700; --ui-wooper: #bf5700; --ui-wooper-mix: #bf5700;
   --ui-firefly: #bf5700; --ui-orange: #bf5700; --ui-foam: #333f48; --ui-sky-foam: #333f48; --ui-cream: #5b564a; --ui-water-mix: #333f48; --ui-mud: #333f48; --ui-select: #bf5700;
   --ui-red: #bf5700; --tide-18-fill: color-mix(in srgb, #8a8574 18%, transparent); --tide-22-fill: color-mix(in srgb, #8a8574 22%, transparent);
   --tide-32-fill: color-mix(in srgb, #8a8574 32%, transparent); --tide-45: color-mix(in srgb, #8a8574 45%, transparent); --trim-16-fill: color-mix(in srgb, #bf5700 16%, transparent);
@@ -51,7 +51,8 @@
 }
 /* (where a box sets its gold for itself) */
 :root[data-town="tx"] :is(.hero .intro, #links, .post__who, .tour, .tcard) { --gold: var(--maize-68); }
-:root[data-town="tx"][data-theme="light"] :is(.hero .intro, #links, .post__who) { --gold: var(--maize-24); }
+:root[data-town="tx"][data-theme="light"] :is(.hero .intro, #links, .post__who) { --gold: #a34a00; } /* (small orange words on white: a shade darker, to read) */
+:root[data-town="tx"] [fill="#f2c14e"] { fill: #f8971f; }
 /* The way home, and what's on at UT today */
 .townhome { display: block; width: fit-content; min-height: 28px; margin: 0.1rem 0 0.2rem; padding: 0.25rem 0; border: 0; background: none; color: var(--gold, inherit); font: 500 0.74rem/1.4 var(--mono); text-align: left; cursor: pointer; }
 .townhome u { text-underline-offset: 3px; } .townhome:hover u { text-decoration-thickness: 2px; }
@@ -63,3 +64,4 @@ p.campus.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 v
 .campus b { font-weight: 700; color: var(--gold); } .campus a { color: inherit; }
 /* (the line about both cities is a long one, so the message box sits above it for longer) */
 @media (max-width: 1640px) { :root[data-town="tx"] .hero .textbox { bottom: 3.6rem; } }
+:root[data-town="tx"][data-theme="light"] .term__prompt { color: #a34a00; }

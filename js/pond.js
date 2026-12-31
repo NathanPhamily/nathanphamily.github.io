@@ -16,7 +16,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1253";
+import { createGreet } from "./greet.js?v=1254";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -3915,6 +3915,7 @@ function loop(now) {
   acc += now - last;
   last = now;
   if (acc > 500) acc = TICK_MS;
+  if (document.documentElement.dataset.evolving === "still") return; // (moved already, and covered: js/evolve-town.js)
   let stepped = false;
   while (acc >= TICK_MS) { tick++; acc -= TICK_MS; stepped = true; }
   if (stepped) { const t = performance.now(); update(); timed.up += performance.now() - t; timed.ms += performance.now() - t; }
@@ -4102,7 +4103,7 @@ function poke(e) {
   }
   else if (town().id === "tx" && texan.hit(p)) {
     texan.poke(); sfx("hoof");
-    say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS stared straight ahead. It saw a red shirt once.", "TAUROS would like you to know this is its field."]), true);
+    say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS saw somebody in Oklahoma crimson. It's pawing at the ground.", "TAUROS would like you to know this is its field."]), true);
   }
   else {
     if (running && !reduceMotion.matches) L.touch=p;

@@ -243,7 +243,7 @@ function again() {
   stage.fit(4, W, H); backdrop(); paint();
   if (ready) for (const a of actors) { a.G.readPalette(); a.G.resize(); pose(a); }
 }
-stage = K.make?.();
+stage = K.make?.(); if (stage) window.dye(stage.g, ""); // (sky, water and a mailbox: the same colours in Austin)
 if (stage) {
   stage.flat(); stage.canvas.className = "dock__art"; dock.prepend(stage.canvas, clouds.box);
   new ResizeObserver(again).observe(dock); again();

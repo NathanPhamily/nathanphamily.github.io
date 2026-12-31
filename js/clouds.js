@@ -1,7 +1,7 @@
 // The clouds over the pond and the valley when there's cloud over Ann Arbor: the same heaps as up in the
 // sky (js/heights.js), painted once in two long strips and slid along by the wind behind the hills and trees
 import { sheet, cloud } from "./heights.js";
-import { mix, hs } from "./flora.js?v=1253";
+import { mix, hs } from "./flora.js?v=1254";
 
 const { abs, ceil, max, min, round, random } = Math;
 const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;

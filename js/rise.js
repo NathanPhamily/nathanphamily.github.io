@@ -12,7 +12,7 @@ import { createClimb } from "./climb.js";
 import { meadowControls } from "./meadow-controls.js";
 import { createSkyEvents } from "./sky-events.js";
 import { createSkyPlay } from "./sky-play.js";
-import { mix, hs } from "./flora.js?v=1253";
+import { mix, hs } from "./flora.js?v=1254";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;
@@ -60,7 +60,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
         turned = false;
         for (const k of kind === "day" ? ["day", "night"] : ["night", "day"]) {
           const Z = skies[k]; if (!Z?.fits) continue;
-          while (mode || sizing) await new Promise((r) => setTimeout(r, 300));
+          while (mode || sizing || "evolving" in document.documentElement.dataset) await new Promise((r) => setTimeout(r, 300));
           Z.events.end(); await Z.sky.build(A.W, A.H); Z.play.size(); if (k === kind) tone(); await puffs(k); await rest(); if (still() && at === 1 && k === kind && !mode) { scene(); draw(); }
         }
         await wall();
