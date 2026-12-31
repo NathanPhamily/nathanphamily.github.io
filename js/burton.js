@@ -1,7 +1,8 @@
-// Ann Arbor across the pond: a wide open sky, thick woods down to the water with pines among them, and Burton
-// Tower off to one side over a few low roofs, for every light, season and weather.
+// Ann Arbor across the pond: a wide open sky, low woods, and central campus down to the water with Burton Tower over
+// it (js/campus.js), for every light, season and weather.
 // Painted by the route's rules (two cells to a character's height, flat tones) over its far side: see buildRoute
 import { hs, vn, clamp01 as cl, mix } from "./flora.js?v=1254";
+import { campus } from "./campus.js";
 
 const A = 1.1, sm = (t) => t * t * (3 - 2 * t), st = (a, b, x) => sm(cl((x - a) / (b - a)));
 const H = (s) => s.split(" ").map((c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)));
@@ -39,18 +40,20 @@ export const crowns = (put, cols, rows) => (cx, cy, r, C, seed) => (r > 13 ? [..
     const on = inside(x, y); if (on) { let l = 0.48 + 0.14 * ((x - x0) / rx) - 0.34 * ((y - y0) / ry) + 0.13 * a - (n > 14 ? 0.3 : 0.17) * b; if (!low) l -= 0.24; put(x, y, C[Math.round(cl(l) * 3)]); } low = on;
   }
 });
-// Burton Tower: three tall bays of stone, the clock, the belfry's long openings, a stepped crown. Gives back the
-// clock's cells, and where it is
-export function tower(put, { cx, b, tall, hw }, { stone, roof, win, glass, dark, lamp = put, pane }) {
-  const top = b - tall, face = [];
+// Burton Tower, by its photos: a limestone shaft a little narrower as it goes up, small windows in three files, then the
+// belfry's long openings with the clock hung in front of them, and a flat crown in steps. Gives back the clock's cells,
+// and where it is
+export function tower(put, { cx, b, tall, hw }, { stone, win, glass, dark, lamp = put, pane }) {
+  const top = b - tall, face = [], fine = hw > 7;
   for (let y = top; y < b; y++) {
-    const t = (y - top) / tall, ledge = (t >= 0.11 && t < 0.125) || (t >= 0.29 && t < 0.305) || (t >= 0.45 && t < 0.465), w = Math.round(hw * (t < 0.085 ? 0.62 * (t / 0.085) : t < 0.125 ? 0.72 : t < 0.29 ? 0.86 : t < 0.305 ? 1.08 : t < 0.45 ? 1 : t < 0.465 ? 1.14 : 1));
-    for (let x = -w; x <= w; x++) { const e = x / Math.max(1, w); put(cx + x, y, t < 0.085 ? mix(roof[e < 0 ? 1 : 0], [90, 150, 136], 0.3) : stone[Math.min(3, (e < -0.62 ? 3 : e < 0.3 ? 2 : e < 0.72 ? 1 : 0) + (ledge ? 1 : 0))]); }
+    const t = (y - top) / tall, ledge = (t >= 0.028 && t < 0.04) || (t >= 0.088 && t < 0.1) || (t >= 0.345 && t < 0.36), w = Math.round(hw * (t < 0.028 ? 0.5 : t < 0.088 ? 0.7 : t < 0.345 ? 0.86 : t < 0.36 ? 0.98 : 0.9 + 0.12 * (t - 0.36)));
+    for (let x = -w; x <= w; x++) { const e = x / Math.max(1, w), rib = fine && t > 0.1 && Math.abs(Math.abs(x) - Math.round(w * 0.72)) < 0.5; put(cx + x, y, stone[Math.max(0, Math.min(3, (e < -0.62 ? 3 : e < 0.3 ? 2 : e < 0.76 ? 1 : 0) + (ledge ? 1 : 0) - (rib ? 1 : 0)))]); }
   }
-  const bay = Math.max(2, Math.round(hw * 0.5)), bays = [-bay, 0, bay];
-  for (const x of bays) for (let y = Math.round(top + tall * 0.15); y < top + tall * 0.275; y++) { for (let k = 0; k <= (hw > 8 ? 1 : 0); k++) if (dark) lamp(cx + x + k, y, win, 0.7); else put(cx + x + k, y, glass); }
-  for (let y = Math.round(top + tall * 0.5); y < b - 6; y += 7) for (const x of bays) pane?.(cx + x, y, 4, 0.35, 0.8);
-  const ry = tall * 0.056, cy = top + tall * 0.378; face.at = [cx, cy, ry];
+  const bay = Math.max(2, Math.round(hw * 0.42)), bays = [-bay, 0, bay], wide = hw > 8 ? 1 : 0;
+  const open = (x, y) => { if (dark) lamp(cx + x, y, win, 0.7); else put(cx + x, y, glass); };
+  for (const x of bays) { for (let y = Math.round(top + tall * 0.125); y < top + tall * 0.325; y++) for (let k = -wide; k <= wide; k++) open(x + k, y); if (fine) for (let y = Math.round(top + tall * 0.052); y < top + tall * 0.08; y++) open(x, y); }
+  for (let y = Math.round(top + tall * 0.41); y < b - 8; y += Math.max(6, Math.round(tall * 0.085))) for (const x of bays) pane?.(cx + x, y, 3, 0.35, 0.8);
+  const ry = Math.max(3, tall * 0.052), cy = top + tall * 0.222; face.at = [cx, cy, ry];
   for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = -hw; x <= hw; x++) { const d = Math.hypot((x * A) / ry, (y - cy) / ry); if (d <= 1) { if (dark) lamp(cx + x, y, [255, 240, 184], 1); else put(cx + x, y, [255, 246, 218]); face.push([cx + x, y]); } else if (d < 1.28) put(cx + x, y, stone[0]); }
   return face;
 }
@@ -63,7 +66,7 @@ export function hands([cx, cy, ry], [hour, minute]) {
 
 // S: the scene as js/route.js sets it up (sizes, light, season, weather). R: what it painted, painted over here.
 // Where Burton Tower stands, in cells: its middle, its foot, how tall, half its width (the birds fly round it, js/pond.js)
-export const burton = (narrow, cols, W) => { const tall = Math.round((narrow ? 0.36 : 0.38) * W); return { cx: Math.round((narrow ? 0.49 : 0.827) * cols), b: Math.round(0.965 * W), tall, hw: Math.max(5, Math.round(tall * 0.088)) }; };
+export const burton = (narrow, cols, W) => { const tall = Math.round((narrow ? 0.34 : 0.55) * W); return { cx: Math.round((narrow ? 0.49 : 0.742) * cols), b: Math.round(0.9 * W), tall, hw: Math.max(5, Math.round(tall * 0.094)) }; };
 // Returns the clock: set(R, [hour, minute]) puts its hands in, so a minute going by needn't draw it all again
 export function town(S, R, rows) {
   const { cols, W, bankEnd } = S, look = S.look, T = LIGHT[look], leaves = LEAF[S.season], q = Math.max(S.narrow ? 0.5 : 0.7, Math.min(1.25, cols / 381, W / 160));
@@ -117,49 +120,17 @@ export function town(S, R, rows) {
       if (y < W + r) crown(u * cols, y, r * (0.75 + 0.5 * hs(i, seed + k + 4)), kind(row, s).map((c) => mix(c, deep, (k / Math.max(1, many - 1)) * 0.5)), s);
     }
   };
-  const shrubs = (x0, x1, v, r, seed, gap = 5.4) => { const n = Math.max(1, Math.round(((x1 - x0) * cols) / (gap * q))); for (let i = 0; i < n; i++) crown((x0 + ((x1 - x0) * (i + hs(i, seed))) / n) * cols, v * W + 1, r * q * (0.6 + 0.8 * hs(i, seed + 3)), kind(2, seed + i), seed + i); };
   const hump = (u, a, w, h) => h * Math.exp(-(((u - a) / w) ** 2));
   const crest1 = (u) => 0.735 - hump(u, 0.2, 0.2, 0.05) - hump(u, 0.92, 0.2, 0.07) + 0.006 * Math.sin(u * 27), crest2 = (u) => 0.79 - hump(u, 0.62, 0.19, 0.055) - hump(u, 1.02, 0.12, 0.05) - hump(u, 0.3, 0.1, 0.03) + 0.005 * Math.sin(u * 31);
   const r1 = 5 * Math.max(0.75, q), r2 = 6 * Math.max(0.75, q);
   now = FAR; grove(crest1, 0, r1, 0.09, 3);
   now = HILL; grove(crest2, 1, r2, 0.2, 21);
-  // White pines standing up out of the woods, green all year: tiers of branches, ragged and drooping, narrow at the top
-  const pine = (cx, b, tall, seed) => {
-    const C = pines[hs(seed, 5) > 0.5 ? 0 : 1], top = b - tall;
-    for (let y = Math.floor(top); y <= b; y++) {
-      const t = (y - top) / tall, tier = (t * (5 + tall / 9)) % 1, w = tall * 0.23 * Math.pow(t, 0.85) * (0.5 + 0.62 * tier) + 0.4;
-      for (let x = Math.ceil(cx - w); x <= cx + w; x++) { const e = (x - cx) / Math.max(1, w); if (Math.abs(e) > 0.6 && hs(x + seed, y) < 0.3) continue; put(x, y, C[Math.round(cl(0.62 - e * 0.34 - tier * 0.62 + 0.1) * 3)]); }
-    }
-  };
-  const spire = H("1f4440 2d5c50 47795c 78a072"), pines = [0, 0.2].map((k) => tones(spire, 1).map((c) => mix(c, T.ramp ? T.ramp[1][0] : spire[0], k)));
-  for (let i = 0, n = Math.round(cols / 9.5); i < n; i++) { if (hs(i, 301) < 0.34) continue; const u = (i + 0.2 + 0.6 * hs(i, 303)) / n, t = (0.085 + 0.085 * hs(i, 305)) * W; pine(u * cols, (0.9 + 0.05 * hs(i, 307)) * W, t, i); }
   /* ---------- The town ---------- */
   now = TOWN;
   const { stone, brick, slate } = T, roof = slate.map((c, k) => (white ? mix(c, T.snow[k + 1], white * 0.9) : c));
   // (windows: lit by night, some still on in the morning, dark glass by day)
   const pane = (x, y, tall, s, chance = 1) => { const on = T.lit && hs(x + 5, y) < T.lit * 0.8 * chance; for (let k = 0; k < tall; k++) if (on) lamp(x, y + k, T.win, s); else if (T.pane || k === 0 && chance === 1) put(x, y + k, T.pane || mix(stone[0], T.win, 0.4)); };
-  // Houses and low halls along the river road
-  const halls = (u0, u1, base, size, seed) => {
-    const walls = [mix(stone[1], brick[1], 0.3), brick[1], mix(stone[0], slate[1], 0.4)];
-    for (let x = u0 * cols, i = 0; x < u1 * cols; i++) {
-      const w = Math.round((9 + hs(i, seed) * 14) * size), h = Math.round((8 + hs(i, seed + 2) * 13) * size), b = Math.round(base * W), peak = hs(i, seed + 4) > 0.45, c = walls[Math.floor(hs(i, seed + 5) * 3)], xx = Math.round(x);
-      for (let y = 0; y < h; y++) for (let k = 0; k < w; k++) put(xx + k, b - y, mix(c, k > w * 0.72 ? [20, 20, 40] : [255, 240, 210], k > w * 0.72 ? 0.22 : 0.05));
-      const rh = peak ? Math.round(w * 0.32) : 2; for (let y = 0; y < rh; y++) for (let k = peak ? y : -1; k < w - (peak ? y : -1); k++) put(xx + k, b - h - y, roof[k > w * 0.6 ? 0 : 1]);
-      for (let y = 3; y < h - 1; y += 4) for (let k = 2; k < w - 2; k += 3) pane(xx + k, b - y - 1, 2, 0.35, 0.7);
-      x += w * (0.86 + hs(i, seed + 8) * 0.3);
-    }
-  };
-  if (S.narrow) halls(0.36, 0.9, 0.955, 0.6 * q, 14); else halls(0.755, 0.95, 0.955, 0.8 * q, 14);
-  const face = tower(put, burton(S.narrow, cols, W), { stone, roof, win: T.win, glass: T.pane, dark, lamp, pane });
-
-  /* ---------- The near bank: trees along the water, the footbridge, the big tree by the signpost ---------- */
-  now = NEAR;
-  shrubs(0, bankEnd / cols * 0.96, 0.932, 3.4, 121, 11);
-  if (!S.narrow) shrubs(0.775, 0.93, 0.945, 5, 81, 3.4);
-  shrubs(0.34, 1.02, 0.985, 4.8, 4, 4.4);
-  { const cx = 0.975 * cols, r = Math.max(9, 0.058 * cols), cy = W - r * A * 1.5, w0 = r * 0.13, bark = T.ramp ? [T.ramp[2][0], mix(T.ramp[2][1], [92, 60, 66], 0.4), mix(T.ramp[2][2], [120, 84, 80], 0.5)] : H("4a3630 6e503e 94704e");
-    for (let y = Math.round(cy); y < W; y++) { const k = (y - cy) / (W - cy), hw = w0 * (0.7 + 0.4 * k + 1.3 * Math.pow(Math.max(0, k - 0.8) / 0.2, 2)); for (let x = Math.ceil(cx - hw); x <= cx + hw; x++) put(x, y, bark[x - cx > hw * 0.2 ? 2 : x - cx > -hw * 0.5 ? 1 : 0]); }
-    crown(cx, cy, r, kind(2, 1), 17); }
+  const face = campus({ S, W, cols, q, T, put, lamp, pane, dark, stone, brick, roof, white, own, tower: () => tower(put, burton(S.narrow, cols, W), { stone, win: T.win, glass: T.pane, dark, lamp, pane }) });
 
   /* ---------- The weather over it, then the lake it all lies in ---------- */
   const fog = MILES.map((d) => (S.visMi < Infinity && S.ramp ? (1 - Math.exp((-1.2 * d) / S.visMi)) * S.ramp : 0));

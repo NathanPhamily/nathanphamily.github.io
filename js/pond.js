@@ -1667,7 +1667,7 @@ function doTrick(o, dir) {
 }
 // In Austin the birds stay to one side of the tower, so nobody's ever in front of its clock. One that's drifted
 // over is eased back out on the side it came from
-const spire = () => { const t = town().id === "tx" && route?.tower; return t ? [(t.x - t.half) * cw - 8 * L.k, t.top * ch - 10 * L.k, (t.x + t.half) * cw + 8 * L.k, (t.top + (t.foot - t.top) * 0.8) * ch] : null; };
+const spire = () => { const m = town().id !== "tx" && L && burton(L.narrow, cols, L.waterRow * 2), t = m ? { x: m.cx + 0.5, half: m.hw + 1, top: (m.b - m.tall) / 2, foot: m.b / 2 } : route?.tower; return t ? [(t.x - t.half) * cw - 8 * L.k, t.top * ch - 10 * L.k, (t.x + t.half) * cw + 8 * L.k, (t.top + (t.foot - t.top) * 0.8) * ch] : null; };
 function beside(o, w, h) {
   const z = spire(); if (!z || o.y > z[3] || o.y + h < z[1]) return;
   const mid = (z[0] + z[2]) / 2, roomy = W - z[2] > w + 8, s = o.x + w / 2 < mid || !roomy ? -1 : 1, edge = s < 0 ? z[0] - w : z[2], over = (edge - o.x) * s;
@@ -1907,7 +1907,7 @@ function stepEntry() {
   if (t === 38 && gl.away) {
     const glh = WINGULL.h * gl.s;
     // (in Austin it comes in lower, under the tower's windows and up the far side)
-    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - (spire() ? 70 : 150) * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
+    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - (town().id === "tx" ? 70 : 150) * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
   }
   if (t === 41 && p.away) {
     const to = Math.min(p.maxX, Math.max(e.keep.lapras, e.qx + e.qw + 30 * L.k));

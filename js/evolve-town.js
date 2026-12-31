@@ -206,12 +206,15 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
     for (const [on, type, f, how] of heard) on.removeEventListener(type, f, how);
     sound.giveBack("scene"); cover(false); box.close(); box.remove(); playing = false; finish(stopped === null);
   }
+  // Only Skip and Esc skip it. Any other key or click (the Enter after the word, a click to look closer) just
+  // hurries the end along, once it has changed
+  const opened = performance.now(), meant = () => swapped && performance.now() - opened > 2500;
   function key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || ["Tab", "Shift"].includes(e.key)) return;
     if (["Enter", " "].includes(e.key) && e.target.closest?.(".evolve__keys, .evolve__link")) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.key.toLowerCase() === "b" && !calm.matches) stop(); else if (t > 0.6) (still ? shut : skip)(); // (the last of a fast typist's keys isn't a skip)
+    if (e.key.toLowerCase() === "b" && !calm.matches) stop(); else if (e.key === "Escape" || meant()) (still ? shut : skip)();
   }
   const heard = [];
   const hear = (on, type, f, how) => { on.addEventListener(type, f, how); heard.push([on, type, f, how]); };
@@ -227,7 +230,7 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
   hear(box, "cancel", (e) => { e.preventDefault(); (still ? shut : skip)(); });
   hear(box, "click", (e) => {
     e.stopPropagation();
-    if (e.target.closest("[data-stop]")) stop(); else if (e.target.closest("[data-sound]")) mute(); else if (!e.target.closest(".evolve__link") && (t > 0.6 || e.target.closest("[data-skip]"))) (still ? shut : skip)();
+    if (e.target.closest("[data-stop]")) stop(); else if (e.target.closest("[data-sound]")) mute(); else if (!e.target.closest(".evolve__link") && (e.target.closest("[data-skip]") || meant())) (still ? shut : skip)();
   });
   const heardNow = () => (sound.audible ? sound.audible() : sound.soundOn());
   const label = () => { const on = heardNow(); soundKey.setAttribute("aria-pressed", String(on)); soundKey.setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on"); };

@@ -220,7 +220,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   }
   function down(how = {}) {
     const Z = skies[kind], P = Z.flock.pair; want = 0;
-    if (mode === "up") return; Z.events.end();
+    if (mode === "up") return; Z.events.end(); hide(kind === "day" ? "night" : "day", []); // (come down somewhere else than you went up from: whoever left there is home again)
     if (how.now) { at = 0; hide(kind, []); Z.flock.leave(); scene(); mode = ""; stop(); run(); opened(); view.classList.remove("on"); arrived("ground", kind); return; }
     const g = ground(kind), mate = g.list.find((m) => m.key === P.key);
     P.act = P.held = P.toss = null; P.th = P.tall * A.H * (P.h / (P.tall * A.H * (P.grow || 1))); ride = { key: P.key, away: P.wild !== kind || !P.key, box: mate?.box, to: { x: P.x, y: P.y }, small: P.th / (P.tall * A.H) }; P.guided = true;

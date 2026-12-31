@@ -125,7 +125,16 @@ export function michiganLand(S) {
   const s = sheet(S.W, S.H), { mid, base } = S;
   land(s, (x) => base - 17 - round(5 * sin((x - mid) * 0.032 + 0.6) + 2 * sin((x - mid) * 0.085)), [[0, [152, 176, 214]], [2, [104, 132, 180]]]);
   land(s, (x) => base - 8 - round(3 * sin((x - mid) * 0.042 + 2.6)), [[0, [196, 212, 238]], [2, [142, 168, 208]]]);
-  for (const [x, h] of [[34, 30], [58, 42], [84, 34], [-66, 36], [-90, 46], [-114, 34], [108, 44]]) fir(s, mid + x, base + 1, h);
+  // (Hill Auditorium on one side, a limestone hall on the other, the lights on and snow along the roofs)
+  const hall = (x0, w, h, wall, trim, porch) => {
+    const x1 = x0 + w, y0 = base - h, lit = pack([255, 206, 118]), dim = pack([70, 74, 112]), white = pack([240, 246, 255]), T = pack(trim), C = pack(wall), D = pack(mix(wall, [30, 34, 80], 0.35));
+    for (let y = y0; y <= base; y++) { s.run(x0, x1, y, C); s.run(x1 - 3, x1, y, D); }
+    s.run(x0 + 4, x1 - 4, y0 - 4, white); s.run(x0 + 2, x1 - 2, y0 - 3, white); s.run(x0 + 1, x1 - 1, y0 - 2, D); s.run(x0 - 1, x1 + 1, y0 - 1, white); s.run(x0 - 1, x1 + 1, y0, T);
+    const px = porch ? 8 : 2; if (porch) for (let y = y0 + 5; y <= base; y++) s.run(x0 + px, x1 - px, y, y < y0 + 8 ? T : pack(mix(trim, [30, 34, 80], 0.4)));
+    for (let x = x0 + px + 2, i = 0; x + 2 < x1 - px; x += 5, i++) { for (let y = y0 + (porch ? 9 : 4); y < base - (porch ? 1 : 3); y++) if (porch || y !== base - 9) s.run(x, x + 1, y, hs(i, w) > 0.2 ? lit : dim); if (porch) for (let y = y0 + 8; y <= base; y++) s.run(x + 3, x + 3, y, T); }
+  };
+  hall(mid + 9, 46, 21, [150, 78, 70], [232, 210, 180], true); hall(mid - 56, 47, 18, [176, 160, 158], [236, 220, 196], false);
+  for (const [x, h] of [[63, 30], [84, 42], [108, 34], [-64, 34], [-86, 46], [-112, 34], [132, 44]]) fir(s, mid + x, base + 1, h);
   land(s, (x) => base - 1 - round(1.4 * sin((x - mid) * 0.06 + 1.1)), [[0, [250, 252, 255]], [3, [230, 238, 250]], [10, [206, 220, 242]], [19, [180, 198, 228]]]);
   return s.canvas();
 }

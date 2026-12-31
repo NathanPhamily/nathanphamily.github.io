@@ -69,16 +69,16 @@ export function utTower(dx, r, tall, { hands = handsAt([12, 0]), glow = 0, night
   return { c: lamp && night ? mix(c, LAMP, 0.9 * night) : c, lamp: lamp && night > 0.5 };
 }
 
-// Burton Tower, as js/route.js has it: a peaked roof, open belfry, the clock, and tall slits below
+// Burton Tower, by its photos: a flat crown in steps, the belfry's long openings with the clock in front of them, and
+// a plain limestone shaft with small windows in three files
 export const BURTON = { half: 7 };
+const WARM = [[146, 128, 126], [204, 184, 158], [236, 215, 180], [252, 236, 204]];
 export function burtonTower(dx, r, tall, { hands = handsAt([12, 0]), night = 0 } = {}) {
-  const a = Math.abs(dx), left = dx < 0; if (r < 0 || r >= tall || a > 7 || (r < 10 && a > r * 0.7)) return null;
-  let c = left ? [161, 146, 136] : [193, 177, 155], lamp = false;
-  if (r < 10) { c = left ? [148, 128, 116] : [186, 160, 136]; }
-  else if (r === 10 || r === 20 || r === 33) c = [226, 208, 178];
-  else if (r < 20) { if (a % 3 === 0) { c = [96, 88, 98]; lamp = true; } }
-  else if (r < 33) { const y = r - 26.5, d = Math.hypot(dx, y); if (d < 5) { if (onHand(hands, dx, y, 3.6)) return { c: HAND, lamp: false }; c = [246, 206, 120]; lamp = true; } }
-  else if (a === 3 && r % 8 < 4) { c = [96, 92, 104]; lamp = true; }
-  if (night) c = mix(c, [30, 34, 66], (lamp ? 0 : 0.6) * night);
-  return { c: lamp && night ? mix(c, [255, 206, 118], 0.85 * night) : c, lamp: lamp && night > 0.5 };
+  const a = Math.abs(dx), w = r < 3 ? 3 : r < 9 ? 5 : r === 9 || r === 28 ? 8 : 7; if (r < 0 || r >= tall || a > w) return null;
+  const y = r - 18, d = Math.hypot(dx, y); let c = WARM[r === 0 || r === 3 || r === 9 || r === 28 ? 3 : dx > w * 0.5 ? 0 : dx > 0 ? 1 : dx < -w * 0.55 ? 3 : 2], lamp = false;
+  if (d < 5) { if (onHand(hands, dx, y, 3.6)) return { c: HAND, lamp: false }; c = FACE; lamp = true; }
+  else if (d < 6) c = WARM[0];
+  else if (r > 10 && r < 27 && a !== 2 && a < 6 && a !== 5 || r > 4 && r < 8 && a % 3 === 0 && a < 4 || r > 32 && r < tall - 6 && a % 4 === 0 && a < 5 && (r - 33) % 7 < 3) { c = GLASS; lamp = r < 30 || hs(r, dx + 9) > 0.25; }
+  if (night) c = lamp ? mix(c, d < 5 ? [255, 240, 184] : [255, 206, 118], 0.9) : mix(c, [40, 44, 84], 0.6 * night);
+  return { c, lamp: lamp && night > 0.5 };
 }

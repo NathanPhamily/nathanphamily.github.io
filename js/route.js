@@ -441,6 +441,8 @@ function paint(S, y0, n) {
         } else if (c.mat === "far") w = mix(w, [92, 98, 160], .56);
         else if (c.mat === "mid") w = mix(w, [38, 66, 112], .68);
         else if (c.mat === "tree") { w = mix(mix([9, 24, 38], [70, 106, 128], step(c.lit * 1.1 - 0.12, 5)), w, 0.24); if (c.dist > 0.5) w = mix(w, [40, 62, 100], 0.4); if (col) col = mix(w, c.lit > 0.6 ? [150, 184, 214] : [2, 8, 18], 0.4); }
+        // (snow keeps what light there is, the same as across the water)
+        else if (S.D >= 1 && c.bg && c.bg[0] > 180 && c.bg[2] > c.bg[0]) w = mix([58, 82, 128], [138, 164, 204], step((c.bg[0] - 186) / 56, 5));
         else w = mix(w, [20, 46, 66], .5);
       }
       // The last of the sun: it's left the ground, so the grass and trees go dark, the hills
