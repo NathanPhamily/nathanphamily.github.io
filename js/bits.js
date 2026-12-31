@@ -7,7 +7,7 @@ const S = window.scenes, TAU = 6.2832, INK = "#17324a", CREAM = "#fff6da";
 if (S) {
   const { cl, part, mix, soft, out, into, rnd, box, poly, fade, disc, tunnel, CARDS } = S.kit, hump = (t) => Math.sin(cl(t) * Math.PI);
   // (small things, so in finer characters)
-  const alone = { cut: 1, page: null, cell: 4, bold: 0.5 };
+  const alone = { cut: 1, page: null, cell: 5, bold: 0.9 };
   const larger = (sc) => ({ ...sc, paint(g, w, h, T, run, day, at) { sc.paint(g, w, h, T, run, day, { ...at, k: at.k * (innerWidth < 760 ? 1.1 : 1.3) }); } });
   const line = (g, pts, w, ink) => { g.lineCap = g.lineJoin = "round"; g.lineWidth = w; g.strokeStyle = ink; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   // (as much of a path as has been drawn by `t`)
@@ -218,15 +218,15 @@ export function onStage(d, name, show, { from, sounds = [] } = {}) {
       d.classList.toggle("by-scene", !!can());
       if (!can()) { show(); return; }
       busy = true;
-      sfx(sounds[0]);
       if (!S.play(name, 0, 1, over, { at: where(), mid: show })) { busy = false; d.classList.remove("by-scene"); show(); }
+      sfx(sounds[0], undefined, 0, S.pace() / 1000);
     },
     shut() {
       if (!d.open || busy) return;
       if (!can()) { d.classList.remove("by-scene"); d.close(); return; }
       busy = true; d.classList.add("by-scene");
-      sfx(sounds[1]);
       if (!S.play(name, 1, 0, over, { at: where(), mid: () => d.close() })) { busy = false; d.close(); }
+      sfx(sounds[1], undefined, 0, S.pace() / 1000);
     },
     // (Escape, a click beside it, and its own Close all go the same way)
     listen() {

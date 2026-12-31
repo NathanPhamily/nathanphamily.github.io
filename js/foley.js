@@ -11,7 +11,7 @@ const LEVEL = {
   sonar: 0.45, echo: 0.74, shiny: 0.85, evolving: 0.76, evolved: 0.87, mega: 0.82, hatch: 1.17, bite: 1.5,
   thunder: 1.21, rustle: 1.12, hoot: 0.54, knock: 0.63, walk: 1.25, hoof: 0.69, thump: 0.74, valley: 0.52,
   pondside: 1.09, swoop: 0.84, climb: 0.56, plunge: 0.91, warp: 0.55, curtain: 1.12, brakes: 0.8, hum: 0.74, fizz: 0.9,
-  screen: 1.6, screenoff: 2.1, power: 0.71, unpower: 0.63, dexopen: 0.6, dexshut: 0.82, branch: 0.89, link: 0.8,
+  screen: 1.6, screenoff: 2.1, power: 0.71, unpower: 0.63, leap: 0.7, climbout: 0.85, branch: 0.89, link: 0.8,
   bell: 0.48, burst: 1.66, crackle: 1.83, wooper: 0.47, quag: 0.51, lapras: 0.58, gull: 0.39, altaria: 0.66,
   articuno: 0.74, lugia: 0.36, wishiwashi: 1.74, kyogre: 0.48, suicune: 0.7, sawsbuck: 0.47, oddish: 0.55,
   jumpluff: 1.74, bibarel: 0.7, braviary: 0.43, togepi: 0.54, cleffa: 0.86, mantine: 0.55, pelipper: 0.85,
@@ -40,7 +40,8 @@ export function foley(ac, desk) {
   function blow(t, long) { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; s.start(t, random() * 2); s.stop(t + long); return s; }
 
   /* ---------- What there is to play ---------- */
-  const at0 = (at) => ac.currentTime + 0.004 + at;
+  let pace = 1; // (how drawn out: a scene's first time is twice as long)
+  const at0 = (at) => ac.currentTime + 0.004 + at * pace;
   const ring = (f, at, long, vol, attack) => { const t = at0(at); osc(f, t, long * 1.1).connect(fade(t, vol, long, attack)); };
   const slide = (f, to, at, long, vol, type = "sine", attack = 0.01) => { const t = at0(at), o = osc(f, t, long * 1.1, type); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + long); o.connect(fade(t, vol, long * 1.2, attack)); };
   const tap = (at, f, long, vol, q = 1.2) => { const t = at0(at); blow(t, long * 1.3).connect(band("bandpass", f, q)).connect(fade(t, vol * 2.4, long, 0.001)); };
@@ -213,8 +214,9 @@ export function foley(ac, desk) {
     screenoff() { slide(1200, 160, 0, 0.2, 0.12); thud(62, 0.16, 0.36, 0.13); tap(0.16, 1500, 0.014, 0.16); },
     power() { pad(55, 0, 1, 0.42, 165); pad(110, 0.05, 1, 0.24, 330); grains(0, 0.3, 8, 3000, 7000, 0.12, 0.008); run(glass, [988, 1318, 1976], 0.07, 0.8, 0.17, 0.36); },
     unpower() { pad(330, 0, 0.42, 0.22, 82); tap(0, 1500, 0.014, 0.18); thud(58, 0.26, 0.26, 0.16); },
-    dexopen() { S.splash(16); tap(0.27, 2100, 0.016, 0.34); thud(120, 0.27, 0.34, 0.1); pad(196, 0.28, 0.5, 0.18, 392); run(tine, [784, 988, 1318], 0.06, 0.5, 0.2, 0.36); wind(0.48, 0.55, 500, 2800, 0.24, 1, 0.6); pad(220, 0.48, 0.6, 0.14, 660); },
-    dexshut() { wind(0, 0.48, 2800, 500, 0.24, 1, 0.4); pad(587, 0, 0.5, 0.16, 220); tap(0.46, 1700, 0.018, 0.36); thud(92, 0.46, 0.5, 0.16); },
+    // (WOOPER's dive to Projects: little feet, a boing, a breath held, and in. Then back out the same way)
+    leap() { for (let i = 0; i < 5; i++) { drop(330 + (i % 2) * 80, 0.03 + i * 0.038, 0.24, 0.05, 1.5); thud(110, 0.03 + i * 0.038, 0.16, 0.06); } drop(170, 0.29, 0.6, 0.24, 3.4); wind(0.3, 0.26, 500, 2600, 0.26, 1.1, 0.4); run(harp, [523, 659, 784], 0.05, 0.6, 0.16, 0.31); thud(58, 0.52, 0.9, 0.3); wash(0.52, 0.5, 2300, 260, 0.42); drops(0.56, 0.5, 14, 380, 1500, 0.2); pad(147, 0.56, 0.8, 0.2, 98); },
+    climbout() { drops(0, 0.4, 12, 420, 1700, 0.2); wind(0, 0.44, 300, 1500, 0.24, 0.9, 0.7); pad(98, 0, 0.5, 0.18, 196); wash(0.46, 0.4, 2400, 400, 0.32); run(harp, [784, 988, 1318], 0.05, 0.7, 0.18, 0.48); thud(84, 0.7, 0.5, 0.14); for (let i = 0; i < 4; i++) drop(330 + (i % 2) * 80, 0.78 + i * 0.05, 0.2, 0.05, 1.5); },
     // (and the small ones: paper into a tray or off into the sky, a branch growing, two things joined)
     tray() { grains(0, 0.17, 12, 2400, 6000, 0.16, 0.012); wind(0, 0.18, 3600, 1800, 0.13, 0.8, 0.2); thud(130, 0.42, 0.34, 0.1); tine(988, 0.5, 0.4, 0.15); tine(1318, 0.56, 0.5, 0.15); },
     mailoff() { grains(0, 0.1, 7, 2600, 6000, 0.15, 0.012); wind(0.18, 0.5, 700, 3200, 0.3, 1, 0.55); run(harp, [523, 784, 1046, 1568], 0.06, 0.8, 0.18, 0.26); },
@@ -228,10 +230,11 @@ export function foley(ac, desk) {
     crackle() { grains(0, 0.75, 26, 2800, 7600, 0.17, 0.011); },
     cry(who) { (CRIES[who] || CRIES.wooper)(); },
   };
-  return { ...K, SOUNDS: S, CRIES, noise, through: (node) => { bus = node || desk; }, play(name, arg) {
+  return { ...K, SOUNDS: S, CRIES, noise, through: (node) => { bus = node || desk; }, play(name, arg, slow = 1) {
     const k = LEVEL[name === "cry" ? CRIES[arg] ? arg : "wooper" : name] || 1, was = bus, g = ac.createGain();
     g.gain.value = k; g.connect(was); bus = g;
-    try { S[name](arg); } finally { bus = was; }
+    pace = slow;
+    try { S[name](arg); } finally { bus = was; pace = 1; }
   } };
 }
 // The room it's all in: a short soft echo off the trees, a different one in each ear

@@ -1,7 +1,7 @@
 // Ann Arbor across the pond: a wide open sky, low woods, and central campus down to the water with Burton Tower over
 // it (js/campus.js), for every light, season and weather.
 // Painted by the route's rules (two cells to a character's height, flat tones) over its far side: see buildRoute
-import { hs, vn, clamp01 as cl, mix } from "./flora.js?v=1254";
+import { hs, vn, clamp01 as cl, mix } from "./flora.js?v=1255";
 import { campus } from "./campus.js";
 
 const A = 1.1, sm = (t) => t * t * (3 - 2 * t), st = (a, b, x) => sm(cl((x - a) / (b - a)));

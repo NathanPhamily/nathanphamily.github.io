@@ -19,7 +19,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1254";
+import { createGreet } from "./greet.js?v=1255";
 import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");

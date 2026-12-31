@@ -74,7 +74,7 @@ function realCry(key) {
 const GAP = { power:260,unpower:200,rustle:190,cursor:60,drip:120, button:90,trail:110,stamp:350, text: 55, splash: 140, bubble: 90, lift: 90, burst: 70, crackle: 260, cry: 250, pop: 80 };
 
 // (nothing until a click or key press has started the sound; until then ac is null)
-export function sfx(name, arg, pan = 0) {
+export function sfx(name, arg, pan = 0, pace = 1) {
   if(!cues && ['button','confirm','select','back','toggle','flip','paper','stamp','trail','cursor'].includes(name))return;
   if (!on || !ac || document.hidden || !kit.SOUNDS[name]) return;
   const now = performance.now();
@@ -86,7 +86,7 @@ export function sfx(name, arg, pan = 0) {
     to.connect(effects);
   } else to = effects;
   kit.through(to);
-  try { if (name !== "cry" || !realCry(arg)) kit.play(name, arg); } finally { kit.through(); }
+  try { if (name !== "cry" || !realCry(arg)) kit.play(name, arg, pace); } finally { kit.through(); }
   if (air && levels.effects && !["cursor","trail","select","toggle"].includes(name)) {
     const gain = air.gain.gain, t = ac.currentTime;
     gain.cancelScheduledValues(t);

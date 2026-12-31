@@ -20,9 +20,9 @@
 //   draw(t)          the whole picture at t, from T.shut to T.land. From T.white to T.out it has to be one flat, still
 //                    white, for that's when the page behind is changed. No more than three swaps, or flashes, a second
 //   stopped(s, t)    the same, s seconds after B: the old tower popping back to normal
-import { at, css, tower, shrink, board } from "./evolve-art.js?v=1254";
-import { texas, michigan } from "./evolve-places.js?v=1254";
-import { glow } from "./evolve-reveal.js?v=1254";
+import { at, css, tower, shrink, board } from "./evolve-art.js?v=1255";
+import { texas, michigan } from "./evolve-places.js?v=1255";
+import { glow } from "./evolve-reveal.js?v=1255";
 import { hide, hooked } from "./coats.js";
 import { hat, horns } from "./hat.js";
 import * as sound from "./sound.js";
@@ -40,7 +40,7 @@ const SIDES = {
 const TOTAL = 11.9, OPEN = 0.5, READ = 1.35, TYPE = 58; // (all of it, the page irising open, how long a line stays once it's typed, letters a second)
 
 // Ready as soon as this file is: its look, whoever's coming to see, and the songs, if there are any
-const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1254") }));
+const look = document.querySelector('link[href*="evolve.css"]') || document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url("../css/evolve.css?v=1255") }));
 const dressed = look.sheet ? Promise.resolve() : new Promise((r) => { look.addEventListener("load", r); look.addEventListener("error", r); });
 // (TAUROS in its burnt orange, as it is on the pond)
 const dye = (c, hide_ = hide) => { const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = hide_(p[i], p[i + 1], p[i + 2]); g.putImageData(d, 0, 0); };
@@ -149,7 +149,16 @@ export function play(from, to, swap, { ending = "", link = null, reveal = glow }
     else now.town(t - T.out);
   }
   const town = (r) => { const was = T.out; T.out = t - r; now.town(r); T.out = was; };
+  // (what's painted, put into the same characters as every other scene: js/scene.js)
+  const print = window.scenes?.kit.make();
   function draw() {
+    compose();
+    if (!print || print.lost()) { now.c.style.visibility = ""; return; }
+    if (!print.canvas.isConnected) { print.canvas.className = "evolve__print"; now.c.after(print.canvas); }
+    now.c.style.visibility = "hidden"; print.fit(now.px); print.bold(0.85);
+    const { g } = print, k = 2 * now.px * print.w / (2 * innerWidth); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, print.w, print.h); g.drawImage(now.c, 0, 0, now.W * k, now.H * k); print.show();
+  }
+  function compose() {
     if (t < T.shut && skipped === null) { clear(); dark(); now.hole(1 - at(t, 0, T.shut - 0.03), css(A.ink)); return; }
     picture();
     if (closing !== null) now.hole(at(t, closing, closing + OPEN), css(stopped !== null ? A.ink : B.ink)); else if (!waking) cover(true);

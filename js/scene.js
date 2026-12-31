@@ -3,7 +3,7 @@
 // A scene is one run from 0 (the page being left) to 1 (the page arrived at): the first page plays up
 // to `cut`, the next page plays the rest, and going back plays the same run the other way.
 // (Not a module, and in the head: the next page needs it for its first frame. js/ways.js uses it.
-// The Pokédex is here; the others are in js/scenes.js, and the small ones a press sets off in js/bits.js)
+// They're in js/scenes.js, and the small ones a press sets off in js/bits.js)
 (() => {
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), part = (t, a, b) => cl((t - a) / (b - a)), mix = (a, b, t) => a + (b - a) * t;
 const soft = (t) => t * t * (3 - 2 * t), out = (t) => 1 - (1 - t) ** 3, into = (t) => t * t * t;
@@ -31,15 +31,17 @@ void main(){
   vec4 d = texture2D(art, (c + vec2(.25, .75)) / grid), e = texture2D(art, (c + vec2(.75, .75)) / grid);
   vec4 m = (a + b + d + e) * .25;
   if (m.a < .03) { gl_FragColor = vec4(0.); return; }
-  vec3 ink = floor(m.rgb / m.a * 22. + .5) / 22.;
-  float l = dot(ink, vec3(.3,.59,.11)), gx = lum(b) + lum(e) - lum(a) - lum(d), gy = lum(d) + lum(e) - lum(a) - lum(b), g = length(vec2(gx, gy)), n;
-  bool edge = g > .3;
-  if (edge) { float t = abs(gy) / (abs(gx) + .0001); n = t < .45 ? 11. : t > 2.2 ? (gy > 0. ? 12. : 3.) : gx * gy > 0. ? 9. : 10.; }
+  vec3 all = floor(m.rgb / m.a * 22. + .5) / 22.;
+  float l = dot(all, vec3(.3,.59,.11)), gx = lum(b) + lum(e) - lum(a) - lum(d), gy = lum(d) + lum(e) - lum(a) - lum(b), g = length(vec2(gx, gy)), n;
+  if (g > .3) { float t = abs(gy) / (abs(gx) + .0001); n = t < .45 ? 11. : t > 2.2 ? (gy > 0. ? 12. : 3.) : gx * gy > 0. ? 9. : 10.; }
   else { n = floor(l * 7.4 + hash(c) * 1.5 - .35); n = l < .07 ? 0. : clamp(n, 0., 8.); }
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
-  vec3 face = ink * (1. - .16 * bold), mark = edge && l > .34 ? ink * .46 : ink * (1. + .22 * bold) + .045 * bold;
-  float al = floor(m.a * 9. + .5) / 9.;
-  gl_FragColor = vec4(mix(face, min(mark, 1.), on) * al, al);
+  // (the colour in half cells, so shapes stay sharp, and the character over it brighter than what it's made of)
+  vec4 q = texture2D(art, (floor(p / (cell.x * .5)) + .5) / (grid * vec2(2., 4.)));
+  if (q.a < .03) { gl_FragColor = vec4(0.); return; }
+  vec3 ink = floor(q.rgb / q.a * 40. + .5) / 40.;
+  float al = floor(q.a * 9. + .5) / 9.;
+  gl_FragColor = vec4(mix(ink * (1. - .26 * bold), min(ink * (1. + .22 * bold) + .05 * bold, 1.), on) * al, al);
 }`;
 let stage = null;
 function make() {
@@ -59,7 +61,7 @@ function make() {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.uniform1i(u("art"), 0); gl.uniform1i(u("set"), 1); gl.uniform1f(u("bold"), 1);
   const small = document.createElement("canvas"), g = window.dye(small.getContext("2d", { willReadFrequently: true }), "gold");
-  const s = { canvas, g, w: 0, h: 0, fit(cell = 6, W = innerWidth, H = innerHeight) {
+  const s = { canvas, g, w: 0, h: 0, fit(cell = 7, W = innerWidth, H = innerHeight) {
     const dpr = Math.min(2, devicePixelRatio || 1), key = [W, H, dpr, cell].join();
     if (s.key === key) return;
     s.key = key;
@@ -92,73 +94,7 @@ const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.line
 const fade = (g, x0, y0, x1, y1, stops) => { const f = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); return f; };
 const disc = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); };
 
-/* ---------- The Pokédex: 100 wide, 150 tall, its middle at 0,0 ---------- */
-const RIM = "#30070f", SCREEN = { x: -31, y: -27, w: 62, h: 46 }, HINGE = 50;
-const STEP = [[-50, -40], [-4, -40], [10, -53], [50, -53]];
-function body(g, lit) {
-  // (its thickness, away from the light)
-  g.fillStyle = "#5a0a19"; box(g, -46, -70, 102, 151, 9); g.fill();
-  g.fillStyle = fade(g, -50, -75, 50, 75, ["#ff5a4e", "#de2c36", "#a8162b"]); box(g, -50, -75, 100, 150, 8); g.fill();
-  g.strokeStyle = RIM; g.lineWidth = 2.4; g.stroke();
-  g.strokeStyle = "#ff9d88"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-46.5, 66); g.lineTo(-46.5, -66); g.quadraticCurveTo(-46, -71.5, -41, -71.5); g.lineTo(44, -71.5); g.stroke();
-  // the band with the lens
-  g.fillStyle = "#7d1024"; g.beginPath(); STEP.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); [...STEP].reverse().forEach(([x, y]) => g.lineTo(x, y + 4)); g.fill();
-  g.fillStyle = "#4d0816"; disc(g, -32, -56, 14.6); g.fill();
-  g.fillStyle = "#f3f7f8"; disc(g, -33, -57, 13.4); g.fill();
-  const eye = g.createRadialGradient(-37, -61, 1, -33, -57, 11); eye.addColorStop(0, lit > 0.5 ? "#f4ffff" : "#a5dcf4"); eye.addColorStop(0.45, lit > 0.5 ? "#58d8ff" : "#2b86cf"); eye.addColorStop(1, "#0d3d86");
-  g.fillStyle = eye; disc(g, -33, -57, 10.6); g.fill();
-  g.fillStyle = "#fff"; disc(g, -37, -61, 2.6); g.fill();
-  [["#ff8b7c", "#8f1020"], ["#ffe36a", "#a87512"], ["#8df08a", "#1d7a35"]].forEach(([a, b], i) => { g.fillStyle = RIM; disc(g, -12 + i * 10, -65, 4); g.fill(); g.fillStyle = lit > 0.25 * (i + 1) ? a : b; disc(g, -12 + i * 10, -65, 2.9); g.fill(); });
-  // the screen's housing, with a corner off it
-  poly(g, [[-38, -34], [38, -34], [38, 30], [-28, 30], [-38, 21]]); g.fillStyle = "#6f1022"; g.save(); g.translate(1.6, 2); g.fill(); g.restore();
-  g.fillStyle = fade(g, -38, -34, 38, 30, ["#ffffff", "#d3dde1", "#9fb0b8"]); g.fill(); g.strokeStyle = "#2c3a42"; g.lineWidth = 1.4; g.stroke();
-  g.fillStyle = "#c62434"; for (const x of [-5, 5]) { disc(g, x, -30.4, 1.6); g.fill(); }
-  g.fillStyle = "#c62434"; disc(g, -24, 24.6, 3); g.fill();
-  g.fillStyle = "#4c5c65"; for (let i = 0; i < 4; i++) g.fillRect(16, 21.2 + i * 2.1, 15, 1);
-  // the buttons
-  g.fillStyle = "#17212b"; disc(g, -37, 47, 7); g.fill(); g.fillStyle = "#4b5d6b"; disc(g, -38.4, 45.4, 3.4); g.fill();
-  g.fillStyle = "#d8404a"; box(g, -22, 37, 15, 3.6, 1.6); g.fill(); g.fillStyle = "#3d8fe0"; box(g, -2, 37, 15, 3.6, 1.6); g.fill();
-  g.fillStyle = "#0f5c36"; box(g, -22, 46, 35, 21, 3); g.fill(); g.fillStyle = "#5fd07e"; box(g, -20.5, 47.4, 32, 17.6, 2); g.fill();
-  g.fillStyle = "#11201a"; for (const [x, w] of [[-16, 20], [-16, 13], [-16, 17]].map(([x, w], i) => [x + i * 0, w])) g.fillRect(x, 51 + (w === 20 ? 0 : w === 13 ? 4 : 8), w, 1.7);
-  g.fillStyle = "#17212b"; g.fillRect(26, 45.5, 7, 21); g.fillRect(19, 52.5, 21, 7); g.fillStyle = "#4b5d6b"; g.fillRect(27.4, 47, 2, 8); g.fillRect(20.6, 53.8, 7, 2);
-}
-// The lid's two faces, painted once and folded a strip at a time
-const LID = { w: 100, h: 128, top: -53, k: 3 };
-let faces = null;
-function lid() {
-  return faces ||= [0, 1].map((inside) => {
-    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = LID.w * LID.k; c.height = LID.h * LID.k; g.scale(LID.k, LID.k); g.translate(50, 53);
-    const shape = () => poly(g, [[-49, -39], [-4, -39], [10, -52], [49, -52], [49, 74], [-49, 74]]);
-    shape(); g.fillStyle = inside ? fade(g, -50, -50, 50, 75, ["#a01529", "#c9293a", "#e8463f"]) : fade(g, -50, -50, 50, 75, ["#ff6153", "#dd2b36", "#b2182d"]); g.fill(); g.strokeStyle = RIM; g.lineWidth = 2.4; g.stroke();
-    if (!inside) {
-      g.strokeStyle = "#ffa08b"; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-46, 71); g.lineTo(-46, -36); g.lineTo(-3, -36); g.lineTo(11, -49); g.lineTo(46, -49); g.stroke();
-      g.strokeStyle = "#8c1226"; g.lineWidth = 2; g.beginPath(); g.moveTo(-38, 64); g.lineTo(38, 64); g.lineTo(38, -40); g.stroke();
-      poly(g, [[-42, 15], [-26, 2], [-26, 28]]); g.fillStyle = "#6d0e1f"; g.save(); g.translate(1.4, 1.6); g.fill(); g.restore(); g.fillStyle = "#ffd75c"; g.fill(); g.strokeStyle = RIM; g.lineWidth = 1.2; g.stroke();
-      return c;
-    }
-    g.fillStyle = "#0c1a20"; box(g, -37, -26, 74, 26, 3); g.fill(); g.fillStyle = "#1e4a4c"; box(g, -34.5, -23.5, 69, 21, 2); g.fill();
-    g.fillStyle = "#8fe8c4"; [46, 58, 34].forEach((w, i) => g.fillRect(-30, -20 + i * 5.6, w, 2));
-    for (let i = 0; i < 10; i++) { g.fillStyle = "#0d3565"; box(g, -37 + (i % 5) * 15, 8 + (i > 4) * 11, 13.4, 9.6, 1.5); g.fill(); g.fillStyle = "#4aa6f0"; box(g, -36 + (i % 5) * 15, 8.6 + (i > 4) * 11, 11.6, 7.4, 1.2); g.fill(); }
-    g.fillStyle = "#f2f5f4"; box(g, -37, 36, 17, 10, 2); g.fill(); box(g, -17, 36, 17, 10, 2); g.fill();
-    g.fillStyle = "#f7cb4d"; disc(g, 29, 43, 6.4); g.fill();
-    g.fillStyle = "#0c1a20"; box(g, -37, 55, 33, 11, 2); g.fill(); box(g, 4, 55, 33, 11, 2); g.fill();
-    return c;
-  });
-}
-// (hinged down its right side and swinging out toward you; `turn` in radians)
-function swing(g, turn) {
-  const inside = turn > Math.PI / 2, face = lid()[inside ? 1 : 0], n = 34, far = 330, c = Math.cos(turn), s = Math.sin(turn);
-  const at = (d) => { const k = far / (far - d * s * 0.9); return [HINGE - d * c * k, k]; };
-  for (let i = 0; i < n; i++) {
-    const d0 = (i / n) * LID.w, d1 = ((i + 1) / n) * LID.w, [x0, k0] = at(d0), [x1, k1] = at(d1), k = (k0 + k1) / 2, u = inside ? d0 : LID.w - d1;
-    // (the inside is painted the way it reads, so its left edge is the hinge)
-    g.drawImage(face, u * LID.k, 0, (LID.w / n) * LID.k, LID.h * LID.k, Math.min(x0, x1) - 0.25, 11 + (LID.top - 11) * k, Math.abs(x1 - x0) + 0.5, LID.h * k);
-  }
-  const shade = inside ? 0.34 * (1 + c) : 0.5 * s;
-  if (shade > 0.03) { const [xe, ke] = at(LID.w); g.fillStyle = `rgb(20 2 10 / ${shade})`; poly(g, [[HINGE, LID.top + (inside ? 13 : 0)], [xe, 11 + (LID.top - 11 + 13) * ke], [xe, 11 + (LID.top - 11 + LID.h) * ke], [HINGE, LID.top + LID.h]]); g.fill(); }
-}
-
-/* ---------- Inside its screen: a tunnel of frames, the projects on its walls, the page at the far end ---------- */
+/* ---------- A tunnel of frames, the projects on its walls, the page at the far end ---------- */
 const CARDS = [
   [-1, 0, ["#10233f", "#f0b13c"], (g) => { g.fillStyle = "#54616e"; poly(g, [[-20, 26], [20, 26], [6, -8], [-6, -8]]); g.fill(); g.fillStyle = "#ffe9a8"; for (const y of [18, 8, -1]) g.fillRect(-1.4, y, 2.8, 5); g.fillStyle = "#f2503c"; g.fillRect(-26, -17, 52, 8); g.fillStyle = "#fff"; for (const x of [-18, 0, 18]) g.fillRect(x - 3, -17, 6, 8); }],
   [1, 0, ["#0b4a34", "#6fe39a"], (g) => { g.strokeStyle = "#f3c14f"; g.lineWidth = 2.6; for (const [a, b] of [[-14, -20], [0, 4], [14, 20]]) { g.beginPath(); g.moveTo(-30, a); g.lineTo(-10, a); g.lineTo(2, b); g.lineTo(30, b); g.stroke(); } g.fillStyle = "#0a1614"; g.fillRect(-10, -9, 18, 18); g.fillStyle = "#ffeab0"; for (const y of [-14, 0, 14]) { disc(g, -28, y, 3.4); g.fill(); } }],
@@ -198,7 +134,7 @@ function tunnel(g, cx, cy, hw, hh, go, glow, gate) {
   g.restore();
 }
 
-/* ---------- The water it comes up through ---------- */
+/* ---------- Water ---------- */
 const SEA = { dark: [["#1d6d92", "#0d3a5e", "#061d38"], ["#2f93b4", "#13557c", "#08284a"], "#c9f3f7"], light: [["#58b4cf", "#2f86ab", "#1d5f86"], ["#7fd0dd", "#3c9dbd", "#22709a"], "#ffffff"] };
 function swell(g, w, h, y, amp, t, tones, foam, k) {
   const top = (x) => y + (Math.sin(x * 0.03 * k + t * 9) * 0.6 + Math.sin(x * 0.011 * k - t * 6 + 1) + Math.sin(x * 0.071 * k + t * 14) * 0.25) * amp - amp * 1.7 * Math.exp(-(((x / w - 0.5) * 3.4) ** 2));
@@ -210,54 +146,7 @@ function swell(g, w, h, y, amp, t, tones, foam, k) {
   g.setLineDash([]); g.globalAlpha = 1;
 }
 
-// The drops thrown up with it: a crown of them behind, then a few that go right past you
-function spray(g, w, h, T, sea, close) {
-  const n = close ? 12 : 90, unit = h / 260;
-  for (let i = 0; i < n; i++) {
-    const k = i + (close ? 500 : 0), v = part(T, 0.03 + rnd(k, 4) * 0.07, 0.3 + rnd(k, 4) * 0.12); if (v <= 0 || v >= 1) continue;
-    const side = i % 2 ? 1 : -1, a = side * (0.25 + rnd(k) * 0.75), up = 0.55 + rnd(k, 3) * 0.6, big = unit * (close ? 7 + rnd(k, 2) * 7 : 1.6 + rnd(k, 2) ** 2 * 3.4) * (close ? 0.5 + v : 1);
-    const x = w / 2 + side * h * (close ? 0.34 : 0.2) + a * h * (close ? 1.1 : 0.62) * v, y = h * 0.84 - h * up * 4 * v * (1 - v) * 0.78 + (close ? v * h * 0.5 : 0), vx = a * (close ? 1.1 : 0.62), vy = -up * 4 * (1 - 2 * v) * 0.78, tilt = Math.atan2(vy, vx), len = 1 + Math.hypot(vx, vy) * 0.75;
-    g.save(); g.translate(x, y); g.rotate(tilt);
-    g.fillStyle = sea[1][1]; g.beginPath(); g.ellipse(0, 0, big * len, big, 0, 0, 6.2832); g.fill();
-    g.fillStyle = i % 3 ? sea[1][0] : sea[2]; g.beginPath(); g.ellipse(big * 0.2 * len, -big * 0.12, big * len * 0.7, big * 0.62, 0, 0, 6.2832); g.fill();
-    if (big > unit * 3) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse(big * 0.45 * len, -big * 0.3, big * 0.28, big * 0.18, 0, 0, 6.2832); g.fill(); }
-    g.restore();
-  }
-}
-
-const SCENES = {
-  dex: {
-    ms: 1250, cut: 0.6,
-    paint(g, w, h, T, run, day) {
-      const sea = SEA[day ? "light" : "dark"], up = part(T, 0, 0.27), rise = spring(up), turn = soft(part(T, 0.2, 0.47)) * 2.9, near = part(T, 0.33, 0.6), inside = T >= 0.6;
-      const go = run * 9 + 40, glow = part(T, 0.26, 0.5) * (1 - part(T, 0.62, 0.78)), hole = T > 0.6 ? gate(T) : 0;
-      if (inside) { tunnel(g, w / 2, h / 2, w * 0.56, h * 0.56, go, glow, hole); return; }
-      const dark = 0.62 * soft(part(T, 0, 0.24));
-      g.fillStyle = day ? `rgb(18 62 92 / ${dark})` : `rgb(3 12 26 / ${dark})`; g.fillRect(0, 0, w, h);
-      // how close the camera is: at arm's length, then right through the glass
-      const arm = Math.min(h * 0.74 / 150, w * 0.6 / 100), full = 1.12 * Math.max(w / SCREEN.w, h / SCREEN.h), e = into(near) * 0.75 + near * 0.25, k = arm * (full / arm) ** e;
-      const fx = mix(0, SCREEN.x + SCREEN.w / 2, soft(near)), fy = mix(0, SCREEN.y + SCREEN.h / 2, soft(near));
-      const cx = w / 2 - fx * k, cy = mix(h * 1.55, h * 0.47, rise) - fy * k, lean = (1 - rise) * -0.22 + Math.sin(up * 7) * 0.03 * (1 - up);
-      const level = h * mix(1.12, 0.79, out(part(T, 0, 0.2))) + (k / arm - 1) * h * 0.5 + h * 0.5 * into(part(T, 0.3, 0.5));
-      // light off the screen, in shafts, as the lid lets it out
-      const beam = part(turn, 0.25, 1.6);
-      swell(g, w, h, level - h * 0.05, h * 0.02, run, sea[0], sea[2], 1);
-      if (beam > 0) {
-        const f = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.95); f.addColorStop(0, `rgb(120 255 226 / ${0.75 * beam})`); f.addColorStop(0.5, `rgb(70 200 210 / ${0.3 * beam})`); f.addColorStop(1, "rgb(60 190 210 / 0)"); g.fillStyle = f; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 12; i++) { const a = i * 0.5236 + 0.2 + run * 0.35, d = 0.05 + rnd(i) * 0.07, r = Math.hypot(w, h); g.fillStyle = `rgb(190 255 236 / ${0.2 * beam})`; poly(g, [[cx, cy], [cx + Math.cos(a - d) * r, cy + Math.sin(a - d) * r], [cx + Math.cos(a + d) * r, cy + Math.sin(a + d) * r]]); g.fill(); }
-      }
-      spray(g, w, h, T, sea, false);
-      g.save(); g.translate(cx, cy); g.rotate(lean); g.scale(k, k);
-      body(g, part(T, 0.14, 0.26));
-      g.fillStyle = "#10242c"; box(g, SCREEN.x - 1.5, SCREEN.y - 1.5, SCREEN.w + 3, SCREEN.h + 3, 2.5); g.fill();
-      if (turn > 0.05) tunnel(g, 0, -4, SCREEN.w / 2, SCREEN.h / 2, go, glow, 0);
-      if (near < 0.96) swing(g, turn);
-      g.restore();
-      swell(g, w, h, level + h * 0.07, h * 0.035, run + 3, sea[1], sea[2], 0.8);
-      spray(g, w, h, T, sea, true);
-    },
-  },
-};
+const SCENES = {};
 
 /* ---------- Playing one, from a to b ---------- */
 // The page itself moves too: it comes closer as it's left, and grows out of the frame as it's arrived at.
@@ -291,11 +180,19 @@ const isDay = () => document.documentElement.dataset.theme === "light" && !docum
 const place = (r, k) => (r ? { x: (r.left + r.width / 2) * k, y: (r.top + r.height / 2) * k, w: (r.width / 2) * k, h: (r.height / 2) * k, k, to: r.to, was: r.was, which: r.which, from: place(r.from, k) } : null);
 // `here`, if given, says when what it opens onto has been drawn: it goes slower until then. `mid` is
 // called at the cut, for one that stays on its page, and `at` is where on the screen it's about
-function play(name, from, to, done, { here, mid, at, light } = {}) {
+// (the first time one's seen it takes its time, and after that it's quick. `long` is how long all of it takes)
+const FULL = 2000, QUICK = 1000;
+let pace = QUICK;
+function timed(name, back) {
+  const key = name + (back ? "-" : ""); let known = [];
+  try { known = JSON.parse(localStorage.getItem("scenes-seen")) || []; if (!known.includes(key)) localStorage.setItem("scenes-seen", JSON.stringify([...known, key])); } catch { return QUICK; }
+  return known.includes(key) ? QUICK : FULL;
+}
+function play(name, from, to, done, { here, mid, at, light, long } = {}) {
   const sc = SCENES[name], s = ready();
   if (!sc || !s) return null;
   live?.stop();
-  s.fit(sc.cell); s.bold(sc.bold ?? 1); const { canvas, g } = s, back = to < from, ms = sc.ms * Math.abs(to - from) * (back ? 0.62 : 0.72), day = light ?? isDay();
+  s.fit(sc.cell); s.bold(sc.bold ?? 1); const { canvas, g } = s, back = to < from, small = sc.page !== null || sc.big ? 0 : sc.ms * (back ? 0.62 : 0.72), ms = (pace = small || long || timed(name, back)) * Math.abs(to - from), day = light ?? isDay();
   document.documentElement.append(canvas); canvas.style.opacity = "";
   if (sc.page !== null) document.documentElement.style.overflowX = "clip";
   lift(canvas);
@@ -303,20 +200,20 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
   const draw = (T) => {
     if (mid && (back ? T <= sc.cut : T >= sc.cut)) { const f = mid; mid = null; f(); lift(canvas); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, s.w, s.h);
-    sc.paint(g, s.w, s.h, T, (gone / 1000) * (back ? -1 : 1), day, place(typeof at === "function" ? at() : at, s.w / innerWidth)); s.show(); hold(T, sc);
+    sc.paint(g, s.w, s.h, T, (gone / 1000) * (back ? -1 : 1), day, place(typeof at === "function" ? at() : at, s.w / innerWidth), back); s.show(); hold(T, sc);
     // (a page coming up from small is first painted at its full size, while it's covered, so it isn't painted again on the way)
     if (full && seen) { full--; document.body.style.transform = "scale(.999)"; }
     if (sc.fade) canvas.style.opacity = sc.fade(T);
   };
   const me = live = {
-    big: ms > 700,
+    big: !small,
     stop() { cancelAnimationFrame(raf); canvas.remove(); let_go(); if (live === me) live = null; if (mid) { const f = mid; mid = null; f(); } },
     skip() { gone = Math.max(gone, ms); },
   };
   const frame = (now) => {
     // (a page busy loading slows it for a moment, rather than jumping it ahead)
     let d = last ? Math.min(34, now - last) : 0; last = now;
-    if (here && held < 1100) { if (here()) here = null; else { held += d; d *= 0.12; } }
+    if (here && held < 1100) { if (here() && (held > 350 || sc.set?.() !== false)) here = null; else { held += d; d *= 0.12; } }
     gone += d;
     const u = cl(gone / ms);
     draw(mix(from, to, u));
@@ -330,11 +227,11 @@ function play(name, from, to, done, { here, mid, at, light } = {}) {
 }
 window.scenes = {
   play, stop: () => live?.stop(), skip: () => live?.skip(), busy: () => !!live?.big, on: () => !!live,
-  has: (n) => Object.hasOwn(SCENES, n), cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms,
+  has: (n) => Object.hasOwn(SCENES, n), cut: (n) => SCENES[n].cut, ms: (n) => SCENES[n].ms, pace: () => pace, FULL,
   add: (more) => Object.assign(SCENES, more),
   // (one at a time, so the page never waits on more than one of them)
   warm() {
-    const todo = [ready, lid, ...Object.values(SCENES).map((s) => () => s.warm?.())], next = () => { if (live) return setTimeout(next, 400); if (todo.shift()?.() !== null && todo.length) setTimeout(next, 60); };
+    const todo = [ready, ...Object.values(SCENES).map((s) => () => s.warm?.())], next = () => { if (live) return setTimeout(next, 400); if (todo.shift()?.() !== null && todo.length) setTimeout(next, 60); };
     next();
   },
 // (drawn through once where nobody sees it, a frame at a time, so the first real time isn't the slow one)
@@ -347,12 +244,12 @@ window.scenes = {
       if (live) return;
       const T = mix(from, to, i / (steps - 1));
       s.fit(sc.cell); s.bold(sc.bold ?? 1); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h);
-      sc.paint(s.g, s.w, s.h, T, 0.1 + i * 0.1, isDay(), place({ left: innerWidth / 2, top: 20, width: 80, height: 30 }, s.w / innerWidth)); s.show();
+      sc.paint(s.g, s.w, s.h, T, 0.1 + i * 0.1, isDay(), place({ left: innerWidth / 2, top: 20, width: 80, height: 30 }, s.w / innerWidth), back); s.show();
       if (++i < steps) setTimeout(next, 12);
     };
     next();
   },
-    still(n, T, run = T * 1.25, at) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth)); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
-  kit: { make, cl, part, mix, soft, out, into, spring, rnd, box, poly, fade, disc, swell, spray, tunnel, CARDS, SEA },
+    still(n, T, run = T * 1.25, at, back) { const s = ready(), sc = SCENES[n]; s.fit(sc.cell); s.bold(sc.bold ?? 1); s.canvas.popover = null; document.documentElement.append(s.canvas); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.globalAlpha = 1; s.g.clearRect(0, 0, s.w, s.h); sc.paint(s.g, s.w, s.h, T, run, isDay(), place(at, s.w / innerWidth), back); s.show(); hold(T, sc); s.canvas.style.opacity = sc.fade ? sc.fade(T) : ""; },
+  kit: { make, cl, part, mix, soft, out, into, spring, rnd, box, poly, fade, disc, swell, tunnel, CARDS, SEA },
 };
 })();

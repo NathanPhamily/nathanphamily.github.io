@@ -1,5 +1,5 @@
-// Going from page to page: each has a scene of its own (js/scene.js, js/scenes.js). Projects is a Pokédex
-// that opens, Contact a letter PELIPPER drops off, and each project something from it. The page being
+// Going from page to page: each has a scene of its own (js/scene.js, js/scenes.js). Projects is WOOPER's
+// dive off the bank, Contact a letter PELIPPER drops off, and each project something from it. The page being
 // left plays the first half, the one it opens the rest, and going back plays it the other way.
 // (To the pond it's the water: see js/tide.js.)
 // (Not a module, and in the head: it has to be there with the next page's first frame.)
@@ -18,10 +18,10 @@ function sceneTo(a, u) {
     // (on Projects itself, only the menus' links go anywhere: the rest are places on the page)
     if (at === "projects" && dry && !(u.hash && a.closest(".nav, dialog"))) return null;
     if (at === "projects" && !a.closest(".nav, .dive-nav, dialog")) return null;
-    return [TO[u.hash.split("/")[0]] || "dex", 0, 1];
+    return [TO[u.hash.split("/")[0]] || "leap", 0, 1];
   }
   // (back out the way it came. Scrolling up off the page is still the water)
-  if (page === "index" && a.closest(".nav")) return at === "contact" ? ["mail", 1, 0] : at === "projects" && dry ? ["dex", 1, 0] : null;
+  if (page === "index" && a.closest(".nav")) return at === "contact" ? ["mail", 1, 0] : at === "projects" && dry ? ["leap", 1, 0] : null;
   return null;
 }
 window.sceneOf = (a) => (a.matches("a[href]") && !a.target && !reduceMotion.matches ? sceneTo(a, new URL(a.href)) : null);
@@ -42,7 +42,8 @@ addEventListener("resize", (e) => {
   due = setTimeout(later, 90);
 }, true);
 
-let going = false;
+let going = false, hurry = false;
+const long = () => (hurry ? 1 : window.scenes.pace());
 function tidy() {
   going = false;
   window.scenes?.stop();
@@ -66,10 +67,10 @@ function travel(a, u, [name, from, to]) {
       here.scrollIntoView({ block: "start", behavior: "instant" });
       if (!here.matches("a, button, [tabindex]")) here.setAttribute("tabindex", "-1");
       here.focus({ preventScroll: true });
-      if (!window.scenes.play(name, cut, to, tidy, { at })) tidy();
+      if (!window.scenes.play(name, cut, to, tidy, { at, long: long() })) tidy();
       return;
     }
-    try { sessionStorage.setItem("way", JSON.stringify([name, from, to, at])); } catch { /* storage blocked */ }
+    try { sessionStorage.setItem("way", JSON.stringify([name, from, to, at, long()])); } catch { /* storage blocked */ }
     // (covered now: if the page behind isn't quite ready yet, it's given a moment more)
     const leave = () => {
       location.href = u.href;
@@ -79,10 +80,10 @@ function travel(a, u, [name, from, to]) {
     setTimeout(leave, needs(u.href));
   };
   before = size();
-  going = true;
+  going = true; hurry = false;
   if (!window.scenes.play(name, from, cut, go, { at })) { location.href = u.href; going = false; return; }
   // (a page that's stopped animating, in a busy or hidden tab, still goes where it was told)
-  setTimeout(go, window.scenes.ms(name) + 300);
+  setTimeout(go, window.scenes.FULL + 300);
 }
 
 // Home goes back to whichever of the four scenes you left (js/side.js), as it was
@@ -112,7 +113,7 @@ const arrive = (tries = 0) => {
   try { from = JSON.parse(sessionStorage.getItem("way")); sessionStorage.removeItem("way"); tide = sessionStorage.getItem("tide"); } catch { /* storage blocked */ }
   // (a page got ready ahead of time can be here a moment before the last one's note is)
   if (!from && !tide && ready && tries < 6) { requestAnimationFrame(() => arrive(tries + 1)); return; }
-  const [name, , to, at] = from || [];
+  const [name, , to, at, long] = from || [];
   // (the pond's drawn, but only starts moving once it's all in view)
   if (name) { root.dataset.still = ""; document.dispatchEvent(new CustomEvent("pond-rest", { detail: true })); }
   if (tide) { root.classList.add("tide-in"); root.classList.remove("way-in"); return; }
@@ -124,7 +125,7 @@ const arrive = (tries = 0) => {
     return document.readyState !== "loading" && calm > 2 && (to !== 0 || file(location) !== "index" || !!document.querySelector("[data-water-row]"));
   };
   before = size();
-  if (name && window.scenes?.has(name) && !reduceMotion.matches && window.scenes.play(name, window.scenes.cut(name), to, tidy, { at, here: wait })) requestAnimationFrame(() => root.classList.remove("way-in"));
+  if (name && window.scenes?.has(name) && !reduceMotion.matches && window.scenes.play(name, window.scenes.cut(name), to, tidy, { at, long, here: wait })) requestAnimationFrame(() => root.classList.remove("way-in"));
   else tidy();
 };
 if (document.prerendering) {
@@ -133,13 +134,13 @@ if (document.prerendering) {
   // (its scripts have run by then. "load" itself only comes once it's gone to)
   addEventListener("DOMContentLoaded", () => {
     const at = file(location);
-    window.scenes?.near(at === "contact" ? "mail" : at === "projects" ? TO[location.hash.split("/")[0]] || "dex" : "dex", at === "index");
+    window.scenes?.near(at === "contact" ? "mail" : at === "projects" ? TO[location.hash.split("/")[0]] || "leap" : "leap", at === "index");
   });
 } else if (root.classList.contains("way-in")) arrive();
 // (coming back with the browser's back button shows the page)
 addEventListener("pageshow", (e) => { if (e.persisted) tidy(); });
-// A press while one is playing skips to its end
-addEventListener("pointerdown", () => window.scenes?.skip(), true);
+// A press while one is playing skips to its end, the next page's half of it too
+addEventListener("pointerdown", () => { if (window.scenes?.on()) { hurry = true; window.scenes.skip(); } }, true);
 addEventListener("load", () => (window.requestIdleCallback || setTimeout)(() => { if (!reduceMotion.matches) window.scenes?.warm(); }));
 // A page is fetched as soon as its link is pointed at, so it's there by the time it's covered. Where the
 // browser can, it's opened out of sight too, with everything loaded and drawn, and only swapped in at the click

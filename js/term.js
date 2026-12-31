@@ -4,7 +4,7 @@
 import { annArbor, otherTemp, WORDS } from "./weather.js";
 import { town } from "./town.js";
 import { setSound, soundOn } from "./sound.js";
-import { onStage } from "./bits.js?v=1254";
+import { onStage } from "./bits.js?v=1255";
 
 const opener = document.querySelectorAll("[data-term-open]");
 const onHome = !!document.querySelector("[data-textbox]");

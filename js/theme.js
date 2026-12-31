@@ -4,7 +4,7 @@
 import { annArbor } from "./weather.js";
 import { town } from "./town.js";
 import { timeOfDay, moonAt } from "./sky.js";
-import { bit } from "./bits.js?v=1254";
+import { bit } from "./bits.js?v=1255";
 
 const root = document.documentElement;
 const toggle = document.querySelector("[data-theme-toggle]");

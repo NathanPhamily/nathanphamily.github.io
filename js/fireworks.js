@@ -2,7 +2,7 @@
 // the Main Building, where the university has fired them for commencement since 1994. Built the way a real show is:
 // an opener, a middle with room to breathe, a finale that isn't one, a dark pause, and then everything at once.
 // js/pond.js starts it and hands it the scene; it's painted a square cell at a time between the sky and the pond
-import { hs } from "./flora.js?v=1254";
+import { hs } from "./flora.js?v=1255";
 import { utTower, handsAt, windowAt, YEAR } from "./towers.js";
 
 const { sin, cos, round, floor, abs, min, max, hypot, exp, PI } = Math;
