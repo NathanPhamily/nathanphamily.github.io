@@ -403,5 +403,13 @@ if (here()) {
   (async () => { if (goal.x) await move(true, { now: true, quiet: goal.y }); if (!goal.y) return; height("moving"); rush = true; await warm(); if (goal.y) { await rise.up(goal.x ? "night" : "day", { now: true }); rush = false; } else { height(""); next(); } })();
 }
 else (window.requestIdleCallback || setTimeout)(() => setTimeout(() => warm().then(() => rise.make("day")), 2600));
+// The pond tour (js/ride.js) goes the same ways, and has something going on when it gets there
+document.addEventListener("tour-go", (e) => { if (here()) history.replaceState(null, "", bare()); travel(e.detail.x, e.detail.y); });
+document.addEventListener("tour-show", ({ detail: k }) => {
+  if (calm.matches) return;
+  if (k === "valley") { const m = view.meadow, o = m.visitors().filter((v) => v.box && v.kind !== "sky" && !v.act).sort((a, b) => Math.abs(a.x - 0.5) - Math.abs(b.x - 0.5))[0]; if (o) m.touch(o.box[0] + o.box[2] / 2, o.box[1] + o.box[3] / 2, false, false); return; }
+  const E = rise.skies[k === "stars" ? "night" : "day"]?.events; if (!E) return;
+  if (k === "stars") E.begin("constellation", 0.21); else E.begin(E.names().includes("rainbow") ? "rainbow" : E.names()[0], 0.4);
+});
 window.sideAt = async (k) => { await warm(); view.start(); vale.classList.toggle("on", k > 0); cancelAnimationFrame(raf); raf = 0; zoom = 1; there = k > 0.5; state(k >= 1 ? "vale" : k <= 0 ? "pond" : "moving"); place(k); goal.x = there; settle(); };
 window.skies = rise;

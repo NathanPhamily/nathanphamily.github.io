@@ -40,9 +40,9 @@
   content: ""; position: absolute; left: 0.55rem; top: calc(50% - 7px); width: 8px; height: 14px; background: var(--gold); opacity: 0;
   clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 8px 6px, 8px 8px, 6px 8px, 6px 10px, 4px 10px, 4px 12px, 2px 12px, 2px 14px, 0 14px);
 }
-/* The cursor: on whatever is pointed at, or resting on Projects */
-.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child a, .cmd__list :is(a, button):is(:hover, :focus-visible) { color: var(--gold); }
-.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child a::before, .cmd__list :is(a, button):is(:hover, :focus-visible)::before { opacity: 1; }
+/* The cursor: on whatever is pointed at, or resting on the first */
+.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child :is(a, button), .cmd__list :is(a, button):is(:hover, :focus-visible) { color: var(--gold); }
+.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child :is(a, button)::before, .cmd__list :is(a, button):is(:hover, :focus-visible)::before { opacity: 1; }
 .cmd__list :is(a, button):hover { background: color-mix(in srgb, var(--ink-wooper) 16%, transparent); }
 .cmd__list :is(a, button):active { background: color-mix(in srgb, var(--gold) 30%, transparent); translate: 0 2px; }
 .cmd__list :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; box-shadow: none; }
@@ -76,7 +76,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .plate { animation: plate-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
   .cmd { animation: cmd-in 0.42s 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
-  .cmd__list :is(a, button):is(:hover, :focus-visible)::before, .cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child a::before { animation: point 0.7s steps(2, jump-none) infinite alternate; }
+  .cmd__list :is(a, button):is(:hover, :focus-visible)::before, .cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child :is(a, button)::before { animation: point 0.7s steps(2, jump-none) infinite alternate; }
   @keyframes plate-in { from { opacity: 0; translate: -26px 0; } }
   @keyframes cmd-in { from { opacity: 0; translate: 0 16px; } }
   @keyframes point { to { translate: 3px 0; } }

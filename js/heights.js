@@ -1,7 +1,7 @@
 // The two skies: a snowy peak over a sea of cloud, above the pond ("day"), and the Milky Way over a dark
 // ridge, above the mountains ("night"). Each is a stack of sheets drawn once, a flat colour and a mark a
 // cell, that drift and bob; only the sheet of light (trails, twinkling, shooting stars) is drawn as it goes
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1252";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1253";
 import { airNow, dulled, createFalling } from "./air.js";
 import { moonAt } from "./sky.js";
 

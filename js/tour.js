@@ -2,7 +2,7 @@
 // arrow keys and Next go anywhere. With reduced motion nothing plays until it's asked to
 import { sfx } from "./sound.js";
 import { countUp } from "./count.js";
-import { bit, onStage } from "./bits.js?v=1252";
+import { bit, onStage } from "./bits.js?v=1253";
 
 const tour = document.querySelector("#tour"), opener = document.querySelector(".tour-open");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");

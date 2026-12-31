@@ -3,7 +3,7 @@
 // default; a choice of day or dusk is kept in localStorage ("theme")
 import { annArbor } from "./weather.js";
 import { timeOfDay, moonAt } from "./sky.js";
-import { bit } from "./bits.js?v=1252";
+import { bit } from "./bits.js?v=1253";
 
 const root = document.documentElement;
 const toggle = document.querySelector("[data-theme-toggle]");

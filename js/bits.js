@@ -185,7 +185,15 @@ if (S) {
       g.restore();
     } });
 
-  S.add({ resume: larger(flown("sheet")), plan: larger(flown("plan")), saved: larger(kept("sheet")), vcard: larger(kept("vcard")), copy: larger(copy), post: larger(post), stamp: larger(stamp), branch: larger(branch), linked: larger(linked), sky, ringsOut: rings(false), ringsIn: rings(true), held: still(false), going: still(true), term, letter, slot, filmOn: film(false), filmBack: film(true) });
+  // Everyone turns shiny: a ring of four-pointed stars bursts out of the button and off across the page. Or goes back in
+  const gleam = (back) => ({ ...alone, ms: back ? 520 : 900,
+    paint(g, w, h, T, run, day, at) {
+      const k = at.k, far = Math.max(w, h) * 0.62, C = ["#ffd45e", "#ff9ec4", "#8fdcf0", "#fffbe6", "#c9a6ff"], t = back ? 1 - T : T;
+      const star = (x, y, r, ink) => { g.fillStyle = ink; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8 - TAU / 4, d = i % 2 ? r * 0.32 : r; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.closePath(); g.fill(); };
+      for (let i = 0; i < 42; i++) { const late = (i % 3) * 0.09, u = cl((t - late) / (1 - 0.18)); if (!u || u >= 1) continue; const a = i * 2.39996, d = out(u) * far * (back ? 0.3 : 0.35 + rnd(i) * 0.75), r = hump(u) * (15 + rnd(i + 60) * 26) * k; if (r > 1) star(at.x + Math.cos(a) * d, at.y + Math.sin(a) * d * 0.72, r, C[i % 5]); }
+      if (!back && T < 0.3) star(at.x, at.y, hump(T / 0.3) * 110 * k, "#fffbe6");
+    } });
+  S.add({ gleamed: gleam(false), dulled: gleam(true), resume: larger(flown("sheet")), plan: larger(flown("plan")), saved: larger(kept("sheet")), vcard: larger(kept("vcard")), copy: larger(copy), post: larger(post), stamp: larger(stamp), branch: larger(branch), linked: larger(linked), sky, ringsOut: rings(false), ringsIn: rings(true), held: still(false), going: still(true), term, letter, slot, filmOn: film(false), filmBack: film(true) });
 }
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");

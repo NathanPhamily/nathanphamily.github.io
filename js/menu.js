@@ -33,5 +33,15 @@ if (menu && ask) {
   });
 }
 
+// Shiny: everyone at once, here, in the skies and under the water, for the rest of the visit (js/pond.js)
+const shiny = document.querySelector("[data-shiny]");
+if (shiny) {
+  const show = (on) => { shiny.setAttribute("aria-pressed", String(on)); shiny.dataset.say = on ? "Put everyone back." : "Turn everyone shiny."; };
+  let on = false; try { on = !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
+  show(on);
+  document.addEventListener("shinychange", (e) => { show(e.detail); if (shiny.matches(":hover, :focus-visible")) shiny.dispatchEvent(new Event("focusin", { bubbles: true })); });
+  shiny.addEventListener("click", () => document.dispatchEvent(new Event("shiny-all")));
+}
+
 const plate = document.querySelector(".plate");
 if (plate) foldable(plate, "name box", "fold-home", { hold: plate.closest(".intro") });

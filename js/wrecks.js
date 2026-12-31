@@ -4,7 +4,7 @@
 // click that and you swim into it and come out at its entry in the Pokédex. js/deep.js tells it where the water is
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1252";
+import { seats } from "./reef.js?v=1253";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";

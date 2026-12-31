@@ -1,20 +1,20 @@
-import { foldable } from "./fold.js?v=1252";
+import { foldable } from "./fold.js?v=1253";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1252";
+import { WATER, createScene, seabed } from "./reef.js?v=1253";
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1252";
+import { createShoals } from "./shoals.js?v=1253";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1252";
-import { createWrecks } from "./wrecks.js?v=1252";
-import { createNest } from "./nest.js?v=1252";
+import { createCove } from "./cove.js?v=1253";
+import { createWrecks } from "./wrecks.js?v=1253";
+import { createNest } from "./nest.js?v=1253";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1252";
-import { createDoor, MSG } from "./door.js?v=1252";
+import { createSecrets } from "./secrets.js?v=1253";
+import { createDoor, MSG } from "./door.js?v=1253";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -938,6 +938,21 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const {H} = depthAt(), height = G.H || view.clientHeight;
     window.scrollTo({top: section.offsetTop + (stop === habitats.length - 1 ? H - height : stopAt(stop, H, height)), behavior: reduceMotion.matches ? "instant" : "smooth"});
   }
+  // The pond tour (js/ride.js) swims down the same stops at its own pace, and in at the door
+  let gliding = 0;
+  document.addEventListener("tour-still", () => cancelAnimationFrame(gliding));
+  document.addEventListener("tour-door", () => ruin.enter());
+  document.addEventListener("tour-swim", ({ detail: d }) => {
+    if (!initialized || section.hidden) return;
+    d.ready = true; cancelAnimationFrame(gliding); if (SUNK[d.stop]) wrecks.wake(SUNK[d.stop]);
+    const y0 = scrollY, t0 = performance.now(), low = G.H < 500 ? 20 : 44;
+    const glide = (now) => {
+      const u = d.ms ? Math.min(1, Math.max(0, (now - t0) / d.ms)) : 1, e = u * u * u * (u * (u * 6 - 15) + 10), y1 = section.offsetTop + stopAt(d.stop, depthAt().H, G.H) + (d.stop ? low : 0);
+      scrollTo({ top: y0 + (y1 - y0) * e, behavior: "instant" });
+      if (u < 1) gliding = requestAnimationFrame(glide); else d.done();
+    };
+    glide(t0);
+  });
   const habitatAt = f => Math.max(0, habitats.findLastIndex(([limit]) => f >= limit));
   let currentStop = -1, shining = null;
   let area = "", areaNext = "", areaT = 0;

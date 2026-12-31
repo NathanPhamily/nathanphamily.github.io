@@ -52,7 +52,7 @@ export const inCave = () => !!on;
 export async function enterCave({ from, back, fuse: first, now } = {}) {
   if (on) return;
   // (coming in, you're introduced: js/cave-meet.js, every time)
-  const hello = !calm.matches && (first === "tour" || !now && !first); if (first === "tour") first = undefined;
+  const riding = document.documentElement.dataset.touring !== undefined, hello = !riding && !calm.matches && (first === "tour" || !now && !first); if (first === "tour") first = undefined;
   const box = document.createElement("dialog"); box.className = "cave"; box.setAttribute("aria-labelledby", "cave-name");
   on = box;
   box.innerHTML = `<div class="cave__back" aria-hidden="true"><div class="cave__room"></div></div><div class="cave__stage"><canvas aria-hidden="true"></canvas><div class="cave__spots"></div></div>
@@ -532,6 +532,17 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
     }
     tour = meet({ box, stage, back: q(".cave__back"), list, say, shiny, face, gate: M.gate, wake: (v) => { if (v && !S.wake) { sfx("power"); } S.wake = v; if (v) quake = max(quake, 2.4 * v); }, blast: () => { quake = 9; sfx("thunder"); burst(...M.gate, "#8fe8ff", 50); }, whoosh: (m, d) => sfx("swoop", 0, d), to: (x) => { cam = goal = x; aim(); }, cut: () => { cut = true; }, done: () => { over = true; nextAct = tick + 30; nextShow = max(nextShow, tick + 12 * 120); say(HERE); }, get cam() { return cam; }, get V() { return V; }, get W() { return W; }, get H() { return H; } });
   }
+  // On the pond tour (js/ride.js) it's one look along the whole room, and each does its move as it comes into view
+  function stroll() {
+    let n = 0; const met = new Set(), ends = () => W - V, from = cam = goal = 0; aim(); nextAct = nextShow = tick + 400;
+    tour = {
+      step(dt) {
+        n += dt; const u = min(1, max(0, (n - 300) / 4300)), e = u * u * (3 - 2 * u); cam = goal = from + (ends() - from) * e; aim();
+        for (const m of list) if (!met.has(m) && n > 350 && m.x > cam + V * 0.08 && m.x < cam + V * (V < 700 ? 0.7 : 0.62)) { met.add(m); if (!m.act && !m.held && !m.toss && !m.busy) { m.act = { n: 0, of: MOVES[moveOf(m)][0] }; m.happy = 30; sfx("cry", m.id, pan(m.x)); } }
+        return u < 1;
+      }, stop() { n = 1e6; },
+    };
+  }
   { const b = q(".cave__again"); if (b) b.onclick = introduce; }
   const onSize = () => { tour?.stop(); layout(); draw(); }, onSight = () => { cancelAnimationFrame(raf); last = 0; if (!document.hidden && !calm.matches && on === box) raf = requestAnimationFrame(frame); };
   function shut() {
@@ -545,7 +556,9 @@ export async function enterCave({ from, back, fuse: first, now } = {}) {
   deck(); layout(); await loadCast(list.map((m) => m.def).filter((d) => !d.base)); if (on !== box) return;
   for (const m of list) { recoat(m.def); roll(m.def); }
   deck(); layout(); lights(); draw(); onSight(); box.dataset.ready = "";
-  if (hello) introduce(); else if (first === "concert") perform(); else if (first) fuse(first);
+  document.addEventListener("tour-stop", () => { if (on === box) { tour?.stop(); nextAct = tick + 30; } }, { once: true });
+  document.addEventListener("tour-out", () => { if (on === box) shut(); }, { once: true });
+  if (riding && !calm.matches) stroll(); else if (hello) introduce(); else if (first === "concert") perform(); else if (first) fuse(first);
   // (for the address: ?cave=roper goes straight to its fusing. For trying things out: play("lift", …))
   return { shut, fuse, perform, poke, look, S, list, her, get cam() { return cam; }, get W() { return W; }, get P() { return P; }, fun, route, aheadOne: step, ahead: (n) => { while (n--) { step(); fx.advance(1); } sub = 0; draw(); }, still: (n) => { nextAct = nextShow = tick + n; }, play: (a, b) => { const f = fun.acts[a] ? null : b ? PAIRS.find((p) => p[0] === a && p[1] === b)?.[2] : SOLO[a]; if (fun.acts[a]) return !!fun.acts[a](...(b || "").split("+").filter(Boolean).map((k) => her[k])); return f && !!start(b ? [her[a], her[b]] : [her[a]], f); }, drop: (k, x, y) => drop(BERRIES.find((b) => b.id === k), x, y), mix: (a, b) => { picks = [her[a], her[b]]; fuse(); }, state: () => ({ tick, run: run?.n, show: !!show, scenes: scenes.size, food: food.length }) };
 }

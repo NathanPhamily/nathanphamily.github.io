@@ -5,7 +5,7 @@ import { WOOPER } from "./cast.js";
 import { FLYERS } from "./flyers.js";
 import { sheet, cloud } from "./heights.js";
 import { SHAPES, puffed } from "./puffs.js";
-import { mix, hs, vn } from "./flora.js?v=1252";
+import { mix, hs, vn } from "./flora.js?v=1253";
 import { sfx } from "./sound.js";
 
 const { sin, cos, abs, min, max, PI, random, floor, ceil, round, hypot, atan2 } = Math, TAU = PI * 2;
@@ -344,8 +344,8 @@ export function createSkyEvents(sky, flock, A, fx, say) {
       const side = X > A.W / 2 ? -1 : 1, down = sky.slim ? 1 : m.y > Y ? 0.5 : 0.08; m.to = null; m.rest = 25; m.vx += side * 0.0011 * A.H * dt * (sky.slim ? 0.2 : 1); m.vy += down * 0.0009 * A.H * dt;
     }
   }
-  function begin(name) {
-    end(); if (!E[name]) return; const e = E[name](); last = name; on = { name, n: 0, open: 0, ...e, e };
+  function begin(name, brisk = 1) {
+    end(); if (!E[name]) return; const e = E[name](); e.long *= brisk; last = name; on = { name, n: 0, open: 0, ...e, e };
     if (e.light) sky.scene = (put, s) => { if (on?.e === e) e.light(put, s, on.n / e.long); };
     say(e.line); if (e.cry) sfx("cry", e.cry);
   }

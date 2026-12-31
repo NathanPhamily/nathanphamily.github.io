@@ -2,7 +2,7 @@
 // open to a click: the two slabs slide apart and you swim through to the cave (js/cave.js). The dots over the door are braille.
 // Shining a light on RELICANTH and WAILORD still lights the seals on it, and wakes the three faces up top (js/secrets.js)
 import { poly, disc, box, path, blend } from "./wreck-art.js";
-import { seats } from "./reef.js?v=1252";
+import { seats } from "./reef.js?v=1253";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
 
@@ -77,7 +77,7 @@ export function createDoor(view, G, { calm, light, gate, say }) {
   const door = { box: null, near: false, over: false }; let z = 1, row = 0, x0 = 0, cells = [], painted = -1e9, at = 0, going = false, p = 0, cave = null;
   const def = { w: W, h: H, parts: [1], pad: 40, draw(q, st) { temple(q, st); const a = (light() ? 0.16 : 0.24) * (1 - st.p); q.globalCompositeOperation = "source-atop"; q.fillStyle = light() ? `rgba(28, 84, 128, ${a})` : `rgba(12, 40, 80, ${a})`; q.fillRect(-40, -40, W + 80, H + 80); q.globalCompositeOperation = "source-over"; } };
   const state = (t) => ({ t, p, near: door.over || link.matches(":hover, :focus-visible") ? 1 : 0, seals: [gate.relicanth || gate.n >= 0, gate.wailord || gate.n >= 0], wake: gate.n < 0 ? 0 : clamp((gate.n - 50) / 40) });
-  const fetchCave = () => (cave ||= import("./cave.js?v=1252").catch(() => (cave = null)));
+  const fetchCave = () => (cave ||= import("./cave.js?v=1253").catch(() => (cave = null)));
 
   function layout(depth) {
     const small = G.W < 760, s = seats(G.cols, depth / G.ch, small, G.cw).door, scale = small ? clamp(G.W / 390, 0.85, 1.4) * 0.7 : clamp(min(G.W / 1370, G.H / 760), 0.74, 1.3);

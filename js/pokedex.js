@@ -3,7 +3,7 @@
 // built from the page's own list, which is left as it is if anything here goes wrong (and with no
 // JavaScript at all). Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page"
 // on a page
-import { showPond, stopPond } from "./dex-sprite.js?v=1252";
+import { showPond, stopPond } from "./dex-sprite.js?v=1253";
 import { sfx } from "./sound.js";
 
 const list = document.querySelector("ul.projects");

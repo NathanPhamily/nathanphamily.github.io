@@ -1,0 +1,57 @@
+/* The pond tour (js/ride.js): a strip along the bottom, as in the cave's opening, with WOOPER walking the trail in it */
+.ride {
+  --ink: #ffd45e; position: fixed; z-index: 70; inset: auto 0 0; box-sizing: border-box; min-height: calc(6.9rem + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: minmax(0, 29rem) minmax(10rem, 1fr) auto; align-items: center; column-gap: clamp(1.4rem, 3vw, 3rem);
+  padding: 0.8rem max(1.6rem, (100vw - 86rem) / 2) calc(0.8rem + env(safe-area-inset-bottom)); color: #fff6e6; background: #050a18;
+}
+.ride p { margin: 0; max-width: none; text-shadow: none; }
+.ride__words { align-self: start; }
+.ride__name { font: 400 1.6rem/1.2 var(--serif-display); letter-spacing: -0.02em; color: var(--ink); }
+.ride__line { min-height: 2.9em; margin-top: 0.1rem !important; font: 400 1.02rem/1.45 var(--serif); text-wrap: pretty; }
+.ride__line s { text-decoration: none; visibility: hidden; }
+.ride__trail { position: relative; align-self: center; height: 66px; margin-inline: 1rem; }
+.ride__trail::before, .ride__done { content: ""; position: absolute; left: 0; right: 0; top: 43px; height: 3px; background: repeating-linear-gradient(90deg, #55708f 0 6px, transparent 6px 12px); }
+.ride__done { background: repeating-linear-gradient(90deg, #ffd45e 0 6px, transparent 6px 12px); clip-path: inset(0 calc(100% - var(--far, 0) * 100%) 0 0); }
+.ride__trail canvas { position: absolute; left: 0; top: 2px; will-change: transform; }
+.ride__trail ol { list-style: none; margin: 0; padding: 0; }
+.ride__trail li { position: absolute; left: var(--at); top: 52px; translate: -50% 0; color: #55708f; transition: color 0.2s; }
+.ride__trail li.is-on { color: var(--ink); }
+.ride__trail svg { display: block; width: 21px; height: 12px; fill: currentColor; shape-rendering: crispEdges; } .ride__trail .o { fill: #050a18; }
+.ride__trail li:nth-child(2) .o { fill: currentColor; opacity: 0.55; }
+.ride__keys { display: flex; align-items: center; gap: 0.35rem; }
+.ride__keys button { position: relative; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono); color: #cfe6f2; background: #1b3150; cursor: pointer; overflow: clip; isolation: isolate; transition: translate 0.1s; }
+.ride__keys button[hidden] { display: none; }
+.ride__keys .ride__end { padding: 0 0.9rem; margin-left: 0.35rem; }
+.ride__keys svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges; }
+.ride__keys button:hover { color: #fff; background: #2a5a8c; } .ride__keys button:active { translate: 0 2px; }
+.ride__keys button:disabled { color: #6d86a0; background: #12243b; cursor: default; }
+.ride__keys :focus-visible { outline: 2px solid #ffd45e; outline-offset: 2px; box-shadow: none; }
+.ride__bye { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ride__bye .key { font-size: 0.95rem; }
+.ride.is-over .ride__keys { display: none; } .ride.is-over .ride__name { white-space: nowrap; }
+@media (max-width: 1160px) { .ride.is-over .ride__trail { display: none; } .ride.is-over { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* What's written on the page steps aside while it's on */
+:root[data-touring] .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar, .legend__card, .vale__intro), :root[data-touring] :is(.vale .side, .vale__intro, .sky__intro),
+:root[data-touring] .deep__view > :is(.dive-nav, .deep__hint, .deep__banner, .deep__gauge), :root[data-touring] .deep__view .wreck__tag,
+:root[data-touring] .cave > :is(.cave__top, .cave__dock), :root[data-touring] .cave .cave__side { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+:root[data-close] .pond { image-rendering: pixelated; pointer-events: none; }
+
+@media (max-width: 860px) {
+  .ride, .ride.is-over { grid-template-columns: 1fr; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); row-gap: 0.3rem; }
+  .ride__name { font-size: 1.4rem; } .ride__trail { align-self: auto; margin-inline: 0.9rem; }
+  .ride__keys .ride__end { margin-left: auto; } .ride__bye .key { flex: 1 1 auto; justify-content: center; } .ride.is-over .ride__line { min-height: 0; }
+}
+@media (max-width: 480px) { .ride__line { min-height: 4.35em; } .ride__trail svg { width: 17.5px; height: 10px; } }
+@media (max-height: 500px) {
+  .ride { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-block: 0.45rem; } .ride__trail { display: none; } .ride__name { font-size: 1.15rem; } .ride__line { font-size: 0.88rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ride:not(.is-going) { animation: ride-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; } .ride.is-out { animation: ride-out 0.2s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+  .ride__words.is-new .ride__name { animation: ride-name 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .ride__bye { animation: ride-name 0.3s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes ride-in { from { translate: 0 100%; } }
+  @keyframes ride-out { to { translate: 0 100%; } }
+  @keyframes ride-name { from { opacity: 0; translate: 0.9rem 0; } }
+}
+@media (forced-colors: active) { .ride { border-top: 2px solid; } }

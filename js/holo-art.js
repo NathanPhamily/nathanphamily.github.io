@@ -97,18 +97,29 @@ function michillion(g, W, H, s, { img, extra }) {
 
 /* ---------- This Pond: paint, turning into typed characters and back as a line sweeps over it ---------- */
 const RAMP = " .,:;+*ox#%@";
+const sheet = (w, h, how) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", how)]; };
+// (which character goes where is worked out once a sweep, while none of them show, as reading the picture back
+// every frame held everything up. Their colours are the picture's own as it moves, laid through them)
 function pond(g, W, H, s, { live }) {
   const src = live(); if (!src) return;
   g.drawImage(src, 0, 0, W, H);
-  const C = 84, R = floor((C * H) / W * 0.56), c = (pond.c ||= document.createElement("canvas")), k = (pond.k ||= c.getContext("2d", { willReadFrequently: true }));
-  if (c.width !== C || c.height !== R) { c.width = C; c.height = R; }
-  k.drawImage(src, 0, 0, C, R);
-  const d = k.getImageData(0, 0, C, R).data, cw = W / C, ch = H / R, u = (s % 7) / 7, x = W * (u < 0.36 ? ease(u / 0.3) : u < 0.5 ? 1 : u < 0.86 ? 1 - ease((u - 0.5) / 0.3) : 0), edge = floor(x / cw);
+  const C = 84, R = floor((C * H) / W * 0.56), cw = W / C, ch = H / R, turn = floor(s / 7), u = (s % 7) / 7, x = W * (u < 0.36 ? ease(u / 0.3) : u < 0.5 ? 1 : u < 0.86 ? 1 - ease((u - 0.5) / 0.3) : 0), edge = floor(x / cw);
+  let m = pond.m; if (!m || m.R !== R || m.H !== H) m = pond.m = { R, H, turn: -1, small: sheet(C, R), type: sheet(W * 2, Math.ceil(H * 2)), ink: sheet(W * 2, Math.ceil(H * 2)) };
+  const [small, sg] = m.small, [type, tg] = m.type, [ink, ig] = m.ink;
+  if (m.turn !== turn) {
+    m.turn = turn;
+    const [read, k] = sheet(C, R, { willReadFrequently: true }); k.drawImage(src, 0, 0, C, R);
+    const d = k.getImageData(0, 0, C, R).data;
+    tg.setTransform(2, 0, 0, 2, 0, 0); tg.clearRect(0, 0, W, H); tg.font = `800 ${ch * 1.02}px ${MONO}`; tg.textBaseline = "top"; tg.fillStyle = "#fff";
+    for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) { const i = (r * C + q) * 4, l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; tg.fillText(RAMP[min(11, 1 + floor(l * 11))], q * cw, r * ch); }
+  }
   if (edge > 0) {
+    sg.drawImage(src, 0, 0, C, R);
+    ig.globalCompositeOperation = "copy"; ig.drawImage(type, 0, 0); ig.globalCompositeOperation = "source-in"; ig.imageSmoothingEnabled = false; ig.drawImage(small, 0, 0, ink.width, ink.height);
+    ig.globalCompositeOperation = "source-atop"; ig.fillStyle = "#ffffff2e"; ig.fillRect(0, 0, ink.width, ink.height);
     g.fillStyle = "#04203a"; g.fillRect(0, 0, x, H);
-    g.font = `800 ${ch * 1.02}px ${MONO}`; g.textBaseline = "top";
-    for (let r = 0; r < R; r++) for (let q = 0; q < edge; q++) { const i = (r * C + q) * 4, a = d[i], b = d[i + 1], e = d[i + 2], l = (a * 0.3 + b * 0.59 + e * 0.11) / 255; g.fillStyle = `rgba(${a}, ${b}, ${e}, .42)`; g.fillRect(q * cw, r * ch, cw + 0.6, ch + 0.6); g.fillStyle = `rgb(${min(255, a * 1.2 + 26)}, ${min(255, b * 1.2 + 26)}, ${min(255, e * 1.2 + 26)})`; g.fillText(RAMP[min(11, 1 + floor(l * 11))], q * cw, r * ch); }
-    g.textBaseline = "alphabetic";
+    g.save(); g.beginPath(); g.rect(0, 0, edge * cw, H); g.clip();
+    g.imageSmoothingEnabled = false; g.globalAlpha = 0.42; g.drawImage(small, 0, 0, W, H); g.imageSmoothingEnabled = true; g.globalAlpha = 1; g.drawImage(ink, 0, 0, W, H); g.restore();
   }
   if (x > 2 && x < W - 2) { line(g, [[x, 0], [x, H]]); glow(g, "#fff3bd", 3); }
 }

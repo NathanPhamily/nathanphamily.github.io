@@ -5,7 +5,7 @@
 // (the drawing rules come from the route-lake and weather mockups, where the waterline sits at
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
-import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1252";
+import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1253";
 
 // (worked out two cells to a character's height, as the skies and the mountains are; see `whole` below)
 const K = 2, shore = (d, bankEnd) => Math.round(shoreX(d / K, bankEnd));

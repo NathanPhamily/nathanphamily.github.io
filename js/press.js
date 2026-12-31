@@ -3,7 +3,7 @@
 // left is pressed in, with a line of characters running through it like light over a plate. Nothing ever
 // comes loose from a button. With reduced motion a press only dims for a moment
 import { sfx } from "./sound.js";
-import { bit } from "./bits.js?v=1252";
+import { bit } from "./bits.js?v=1253";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
 const pressed = (el) => el.getAttribute("aria-pressed") === "true";
@@ -22,6 +22,9 @@ const RULES = [
   ["[data-theme-toggle], [data-term-open], [data-flip], [data-card-open], .tour-open, .badge, [data-tour-next], [data-bars] button, .dexlist__tab", null, null],
   // (the letter comes out of its box, and goes back in it)
   ["[data-letter], [data-shut]", null, null],
+  // (the pond tour sets off at once, and everyone turning shiny is something to see)
+  ["[data-ride], .ride__keys button, .ride__bye button", null, null],
+  ["[data-shiny]", (el) => (pressed(el) ? "dulled" : "gleamed"), "shiny"],
   ["[data-sound]", (el) => (pressed(el) ? "ringsIn" : "ringsOut"), null],
   [".cue-toggle", (el) => (pressed(el) ? "ringsIn" : "ringsOut"), "toggle"],
   ["[data-pause], .clip__pause, #toggle, [data-tour-play], [data-night]", pausing, "toggle"],

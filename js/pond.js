@@ -14,7 +14,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1252";
+import { createGreet } from "./greet.js?v=1253";
 import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -3496,6 +3496,7 @@ function shinyAll(quiet = false) {
     for (const key of Object.keys(SPRITES)) SPRITES[key].shiny = key === SHINY;
     for (const d of [ARTICUNO, LUGIA]) d.shiny = false;
     say("Everyone went back to normal.", true);
+    document.dispatchEvent(new CustomEvent("shinychange", { detail: false }));
     if (SHINY) say(`(The shiny ${STATS[SHINY][0]} was shiny all along.)`);
     return;
   }
@@ -3504,7 +3505,10 @@ function shinyAll(quiet = false) {
   for (const key of Object.keys(SPRITES)) { makeShiny(SPRITES[key]); SPRITES[key].shiny = true; L[key].glint = 14; }
   for (const d of [ARTICUNO, LUGIA]) if (d.base) { makeShiny(d); d.shiny = true; }
   if (!quiet) say("Whoa! Everyone turned shiny!", true);
+  document.dispatchEvent(new CustomEvent("shinychange", { detail: true }));
 }
+// (the menu's Shiny, js/menu.js)
+document.addEventListener("shiny-all", () => { if (!L) return; shinyAll(); if (!running) frame(); });
 document.addEventListener("keydown", (e) => {
   typed = typed.concat(e.key.toLowerCase()).slice(-CODE.length);
   if (typed.join() !== CODE.join() || !L) return;
@@ -4173,6 +4177,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
   try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
+  document.documentElement.dataset.met = ""; // (the opening's either playing by now or isn't going to, for js/ride.js)
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }
   // (paused, the pond still shows the weather once it's known)
