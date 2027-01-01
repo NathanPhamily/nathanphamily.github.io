@@ -1,12 +1,23 @@
 // The camera for the pond's opening (startEntry in js/pond.js): it goes in close on whoever's being met, with
 // their name, then draws back to the whole pond. A click, a key or a scroll ends it
 const { min, max } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, k) => a + (b - a) * k;
-const AIM = 0.47;
+let AIM = 0.47;
 
 export function createGreet(hero, names, stop) {
   const root = document.documentElement, over = document.createElement("div"), scene = [...hero.querySelectorAll(":scope > :is(canvas, .clouds, .pond-gloom)")];
   over.className = "greet";
   over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"></p><i aria-hidden="true">${names.map(() => "<b></b>").join("")}</i><button type="button">Skip</button></div>`;
+  // (whose pond it is, where the name box will be: the box itself waits until this is over)
+  const plate = hero.querySelector(".plate"), tag = document.createElement("div");
+  if (plate?.offsetWidth) {
+    const a = plate.getBoundingClientRect(), b = hero.getBoundingClientRect();
+    tag.className = "greet__name"; tag.style.cssText = `left:${a.left - b.left}px;top:${a.top - b.top}px;width:${a.width}px`;
+    for (const q of ["h1", ".affiliation", ".sofar"]) { const was = plate.querySelector(q), p = document.createElement("p"); if (!was) continue; p.innerHTML = was.innerHTML.replace(/<\/?a\b[^>]*>/g, ""); const s = getComputedStyle(was); p.style.cssText = `font:${s.font};letter-spacing:${s.letterSpacing}`; tag.append(p); }
+    tag.style.padding = getComputedStyle(plate).padding;
+    hero.append(tag);
+    // (whoever's being met, up to 0.4 of the height, stands clear of its bottom edge)
+    const tall = Math.min(hero.clientHeight, innerHeight); AIM = cl((tag.offsetTop + tag.offsetHeight + 18 + 0.21 * hero.clientHeight) / hero.clientHeight, 0.47, (tall / hero.clientHeight) * 0.62);
+  }
   hero.querySelector(".nav").before(over);
   const hello = over.firstChild, [line, pips] = hello.children;
   let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0, chase = null, shown = null, live = true;
@@ -50,10 +61,10 @@ export function createGreet(hero, names, stop) {
       go({ x: hero.clientWidth / 2, y: hero.clientHeight * AIM, z: 1 }, d);
     },
     // Straight back, all of it (the window's changed size, and the pond has to be measured as it is)
-    cut() { over_ = true; chase = done = null; cancelAnimationFrame(raf); live = false; view = { x: 0, y: 0, z: 1 }; place(); this.words(); },
+    cut() { over_ = true; chase = done = null; cancelAnimationFrame(raf); live = false; view = { x: 0, y: 0, z: 1 }; place(); this.words(); tag.remove(); },
     // For something painted over the scene: how far across, down and in it is, and a call whenever that changes
     at() { const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view; return z < 1.001 ? [0, 0, 1] : [cl(W / 2 - x * z, W - W * z, 0), cl(H * AIM - y * z, H - H * z, 0), z]; },
     drawn(f) { shown = f; }, live: () => live,
-    words() { removeEventListener("keydown", key); over.remove(); delete root.dataset.greet; },
+    words() { removeEventListener("keydown", key); over.remove(); delete root.dataset.greet; tag.classList.add("is-over"); setTimeout(() => tag.remove(), 450); },
   };
 }

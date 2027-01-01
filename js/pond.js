@@ -1,4 +1,4 @@
-import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1257";
+import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1258";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
@@ -20,7 +20,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1257";
+import { createGreet } from "./greet.js?v=1258";
 import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -4439,9 +4439,11 @@ reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
 document.addEventListener("visibilitychange", () => { heapsRun(); if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
+let lastWin = innerWidth + "x" + innerHeight, regrown = 0;
 window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return; // (out of sight, over in the mountains: it fits itself when it's back)
-  const again = L.entry?.rodeo && L.entry.t < 0; greeting?.cut(); greeting = null; if (L.entry) settleEntry();
-  resize(); sonar.aim = null; placeAim(); if (again) startRodeo(); frame(); });
+  const win = innerWidth + "x" + innerHeight, grew = win === lastWin && regrown++ < 3; lastWin = win;
+  const again = L.entry && (L.entry.rodeo ? L.entry.t < 0 && startRodeo : (grew || L.entry.t < 0) && startEntry); greeting?.cut(); greeting = null; if (L.entry) settleEntry();
+  resize(); sonar.aim = null; placeAim(); if (again) again(); frame(); }); // (only the page grew, as its letters arrived: the opening starts over at the new size)
 // (its room can change with the window the same size: a scrollbar going, the page growing. Not measured
 // again, the characters would stretch away from their colours)
 new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.contentRect.width - W) + Math.abs(e.contentRect.height - H) > 0.6) window.dispatchEvent(new Event("resize")); }).observe(canvas);

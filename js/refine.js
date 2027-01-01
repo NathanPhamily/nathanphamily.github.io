@@ -10,7 +10,7 @@ if (links && menuButton) {
       <a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy"><span>MICHILLION<small>Play today's game</small></span></a>
       <a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><span>CALEB<small>Roll a pencil at it</small></span></a>
       <a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><span>ThermistorDAQ<small>Trace a signal across two layers</small></span></a>
-      <a href="projects.html#this-pond"><img src="assets/og.png" alt="" loading="lazy"><span>This Pond<small>Send a sonar ping</small></span></a>
+      <a href="projects.html#this-pond"><img src="assets/og.png?v=2" alt="" loading="lazy"><span>This Pond<small>Meet 41 Pokémon made of letters</small></span></a>
     </div>`);
   // (places first, then the projects, then the way out)
   const shortcuts = [links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('[data-pelipper]')].filter(Boolean);
@@ -62,5 +62,5 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1257';
-import './press.js?v=1257';
+import './hints.js?v=1258';
+import './press.js?v=1258';

@@ -50,8 +50,8 @@
   --trim-45b: color-mix(in oklab,#bf5700 45%,transparent); --trim-70: color-mix(in oklab, #bf5700 70%, transparent); --trim-70b: color-mix(in oklab,#bf5700 70%,transparent);
 }
 /* (where a box sets its gold for itself) */
-:root[data-town="tx"] :is(.hero .intro, #links, .post__who, .tour, .tcard) { --gold: var(--maize-68); }
-:root[data-town="tx"][data-theme="light"] :is(.hero .intro, #links, .post__who) { --gold: #a34a00; } /* (small orange words on white: a shade darker, to read) */
+:root[data-town="tx"] :is(.hero .intro, .hero .greet__name, #links, .post__who, .tour, .tcard) { --gold: var(--maize-68); }
+:root[data-town="tx"][data-theme="light"] :is(.hero .intro, .hero .greet__name, #links, .post__who) { --gold: #a34a00; } /* (small orange words on white: a shade darker, to read) */
 :root[data-town="tx"] [fill="#f2c14e"] { fill: #f8971f; }
 /* Painted wood in burnt orange, lettered in white: the place names, and everything in the water (css/dive.css) */
 :root[data-town="tx"] { --sign: #ffffff; --sign-hi: #ffe9d6; --sign-top: #ffffff; --sign-low: #d6b79c; --sign-ink: #7a3600; --sign-soft: #ffe9d6; }

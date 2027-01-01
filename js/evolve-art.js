@@ -1,7 +1,7 @@
 // The still pictures the evolution scene is put together from (js/evolve-town.js), in small square cells: the two
 // towers, Austin at dusk and Ann Arbor in the snow. Each is painted once, in jobs short enough to fit between two
 // frames, so all that's left to do while it plays is lay them on top of each other and move what moves
-import { mix } from "./flora.js?v=1257";
+import { mix } from "./flora.js?v=1258";
 import { utTower, burtonTower, handsAt } from "./towers.js";
 
 const { min, max, round, floor, sin, cos, abs, PI, hypot, ceil, sqrt } = Math;

@@ -3,7 +3,7 @@
 // built from the page's own list, which is left as it is if anything here goes wrong (and with no
 // JavaScript at all). Other scripts hear "dex:select" and "dex:deselect" on an entry, and "dex:page"
 // on a page
-import { showPond, stopPond } from "./dex-sprite.js?v=1257";
+import { showPond, stopPond } from "./dex-sprite.js?v=1258";
 import { sfx } from "./sound.js";
 
 const list = document.querySelector("ul.projects");
@@ -49,6 +49,20 @@ function read() {
   });
 }
 
+const arrowhead = () => { const a = el("i", "entry__arrow", "→"); a.setAttribute("aria-hidden", "true"); return a; };
+const link = (cls, item) => { const a = el("a", cls); a.href = "#" + item.key; a.setAttribute("aria-label", "Next: " + item.name); return a; };
+// The card at the end of a project, in the next one's own colors and picture
+function nextUp(item) {
+  const a = link("upnext", item), pic = el("span", "upnext__pic"), img = el("img"), words = el("span", "upnext__words"), from = item.front.querySelector("img");
+  a.dataset.to = item.key;
+  img.src = from.getAttribute("src"); img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.width = from.width; img.height = from.height;
+  pic.append(img);
+  const line = item.front.querySelector(".project__summary").textContent.trim().match(/^.+?[.?!](?=\s|$)/)[0];
+  words.append(el("small", "", "Next up"), el("b", "", item.name), el("span", "", line));
+  a.append(pic, words, arrowhead());
+  return a;
+}
+
 function build() {
   const items = read(), undo = [];
   const tablist = el("div", "dexlist");
@@ -90,7 +104,7 @@ function build() {
       i.front.setAttribute("role", "group"); i.front.setAttribute("aria-label", i.name);
       fronts.append(i.front);
       undo.push(() => { li.insertBefore(i.front, under); i.front.inert = false; for (const a of ["id", "role", "aria-label"]) i.front.removeAttribute(a); });
-      const tabs = el("div", "entry__tabs"), stack = el("div", "entry__pages");
+      const bar = el("div", "entry__bar"), tabs = el("div", "entry__tabs"), stack = el("div", "entry__pages"), after = items[(n + 1) % items.length];
       tabs.setAttribute("role", "tablist");
       tabs.setAttribute("aria-label", i.name + " pages");
       tabs.append(...i.pages.map((p) => p.tab));
@@ -100,9 +114,13 @@ function build() {
         p.page.setAttribute("aria-labelledby", p.tab.id);
         undo.push(() => { p.page.removeAttribute("id"); p.page.removeAttribute("role"); p.page.removeAttribute("aria-labelledby"); p.page.removeAttribute("tabindex"); p.page.classList.remove("is-on"); });
       }
-      li.append(tabs, stack);
+      // (they stay at the top of the screen with its name while you read, and the way to the next one's at both ends)
+      const name = el("b", "entry__name", i.name), next = link("entry__next", after), up = nextUp(after);
+      next.append(el("span", "", "Next: " + after.name), arrowhead());
+      bar.append(name, tabs, next);
+      li.append(bar, stack, up);
       stack.append(...i.pages.map((p) => p.page));
-      undo.push(() => { li.append(...i.pages.map((p) => p.page)); tabs.remove(); stack.remove(); });
+      undo.push(() => { li.append(...i.pages.map((p) => p.page)); bar.remove(); stack.remove(); up.remove(); });
     });
     // (its items are tab panels now, so it isn't read out as a list)
     list.setAttribute("role", "none");
@@ -172,6 +190,8 @@ function step(by) {
   select(items[(items.indexOf(current) + by + n) % n], { chosen: true });
 }
 
+// Another page of it, from further down: back to where its pages start
+const atTop = (item) => { if (item.li.getBoundingClientRect().top < 0) down(item, "instant"); };
 // Down to more on this one, at a page of it
 const down = (item, behavior) => window.scrollTo({ top: item.li.getBoundingClientRect().top + scrollY, behavior });
 const calmly = () => (reduceMotion.matches ? "auto" : "smooth");
@@ -188,7 +208,7 @@ function fromHash(quiet = false) {
   try { [id, page] = decodeURIComponent(location.hash.slice(1)).split("/"); } catch { /* a mangled link names nothing */ }
   const item = id && items.find((i) => i.key === id);
   if (item) select(item, { chosen: true, hash: false, quiet, page });
-  if (item && !page && !quiet) scrollTo({ top: 0, behavior: calmly() });
+  if (item && !page && !quiet) scrollTo({ top: 0, behavior: window.scenes?.on() ? "instant" : calmly() }); // (at once, where a scene's covering it)
   if (item && page) {
     if (document.readyState !== "complete") addEventListener("load", () => down(item, "instant"), { once: true });
     down(item, "instant");
@@ -216,11 +236,14 @@ if (list) {
       i.tab.addEventListener("click", () => select(i, { chosen: true }));
       // (somebody arriving from the dive is there at once)
       i.li.addEventListener("dex:choose", () => { select(i, { chosen: true, slide: false }); fronts.scrollTo({ left: items.indexOf(i) * fronts.clientWidth, behavior: "instant" }); });
-      i.pages.forEach((p, n) => p.tab.addEventListener("click", () => { p.page.classList.toggle("from-left", n < i.at); turn(i, n, { chosen: true }); }));
-      keys(i.pages[0].tab.parentNode, i.pages.map((p) => p.tab), () => true, (n) => turn(i, n, { focus: true }));
+      i.pages.forEach((p, n) => p.tab.addEventListener("click", () => { p.page.classList.toggle("from-left", n < i.at); turn(i, n, { chosen: true }); atTop(i); }));
+      keys(i.pages[0].tab.parentNode, i.pages.map((p) => p.tab), () => true, (n) => { turn(i, n, { focus: true }); atTop(i); });
       // (the buttons on its front go down to the page they name)
       i.front.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) open(i, b.dataset.open, e.detail === 0); });
     }
+    // (the bar gets its line along the bottom once it's holding at the top)
+    const held = new IntersectionObserver((seen) => { for (const e of seen) e.target.classList.toggle("is-held", e.intersectionRatio < 1 && e.boundingClientRect.top < 1); }, { rootMargin: "-1px 0px 0px", threshold: [0, 1] });
+    for (const i of items) held.observe(i.li.querySelector(".entry__bar"));
     keys(items[0].tab.closest("[role=tablist]"), items.map((i) => i.tab), () => true, (n) => select(items[n], { focus: true }));
     // The big pictures nobody can see yet wait until the way in has finished, then come one at a time
     // (all at once, they made it stutter). Anybody sliding there sooner gets them straight away

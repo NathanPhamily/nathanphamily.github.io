@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nathan Pham · Computer Engineering Portfolio | Michigan Engineering</title>
-  <meta name="description" content="Nathan Pham’s University of Michigan engineering portfolio. Explore a two-layer sensor PCB, three-sensor voting logic and an interactive ASCII pond.">
+  <meta name="description" content="Nathan Pham builds things you can try: a live U-M trivia game, a braking prototype, a circuit board and this ASCII pond.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <!-- Link previews (LinkedIn, Discord, iMessage) need full addresses: these assume the site
        lives at nathanphamily.github.io; change them if it moves -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Nathan Pham · Engineering Portfolio">
-  <meta property="og:description" content="Nathan Pham’s University of Michigan engineering portfolio. Explore a two-layer sensor PCB, three-sensor voting logic and an interactive ASCII pond.">
+  <meta property="og:description" content="Nathan Pham builds things you can try: a live U-M trivia game, a braking prototype, a circuit board and this ASCII pond.">
   <meta property="og:url" content="https://nathanphamily.github.io/">
-  <meta property="og:image" content="https://nathanphamily.github.io/assets/og.png">
+  <meta property="og:image" content="https://nathanphamily.github.io/assets/og.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="An ASCII pond at dusk with Wooper, Lapras and Quagsire in the water and birds overhead, beside the greeting hi, i'm nathan.">
+  <meta property="og:image:alt" content="An ASCII pond at sunset on the Michigan campus, with Wooper, Lapras and three flying Pokémon beside a sign that reads Nathan Pham, Computer Engineering at Michigan, Class of 2028.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script>
@@ -80,23 +80,23 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/colors.css?v=1257">
-  <link rel="stylesheet" href="css/style.css?v=1257">
-  <link rel="stylesheet" href="css/intro.css?v=1257">
-  <link rel="stylesheet" href="css/card.css?v=1257">
-  <link rel="stylesheet" href="css/tour.css?v=1257">
-  <link rel="stylesheet" href="css/details.css?v=1257">
-  <link rel="stylesheet" href="css/austin.css?v=1257">
-  <link rel="stylesheet" href="css/evolve.css?v=1257">
-  <script src="js/dye.js?v=1257"></script>
-  <script src="js/scene.js?v=1257"></script>
-  <script src="js/scenes.js?v=1257"></script>
-  <script src="js/ways.js?v=1257"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1257">
-  <link rel="stylesheet" href="css/battle.css?v=1257">
-  <link rel="stylesheet" href="css/menu.css?v=1257">
-  <link rel="stylesheet" href="css/side.css?v=1257">
-  <link rel="stylesheet" href="css/ride.css?v=1257">
+  <link rel="stylesheet" href="css/colors.css?v=1258">
+  <link rel="stylesheet" href="css/style.css?v=1258">
+  <link rel="stylesheet" href="css/intro.css?v=1258">
+  <link rel="stylesheet" href="css/card.css?v=1258">
+  <link rel="stylesheet" href="css/tour.css?v=1258">
+  <link rel="stylesheet" href="css/details.css?v=1258">
+  <link rel="stylesheet" href="css/austin.css?v=1258">
+  <link rel="stylesheet" href="css/evolve.css?v=1258">
+  <script src="js/dye.js?v=1258"></script>
+  <script src="js/scene.js?v=1258"></script>
+  <script src="js/scenes.js?v=1258"></script>
+  <script src="js/ways.js?v=1258"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1258">
+  <link rel="stylesheet" href="css/battle.css?v=1258">
+  <link rel="stylesheet" href="css/menu.css?v=1258">
+  <link rel="stylesheet" href="css/side.css?v=1258">
+  <link rel="stylesheet" href="css/ride.css?v=1258">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -149,8 +149,9 @@
           <h1>Nathan Pham</h1>
           <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
         </div>
-        <p class="affiliation">Computer engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
+        <p class="affiliation">Computer Engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
         <p class="workline">I like taking things apart in my head until I know why they work, then making my own.</p>
+        <p class="sofar"><b>So far:</b> <a href="projects.html#michillion">a live trivia game</a>, <a href="projects.html#caleb">a braking prototype</a> and <a href="projects.html#thermistordaq">a circuit board</a>.</p>
       </div>
       <nav class="cmd" aria-label="What will you do?">
         <p class="cmd__ask" aria-hidden="true" data-ask>What will you do?</p>
@@ -187,11 +188,20 @@
           </div>
         </li>
         <li class="scene">
+          <div class="scene__pic"><img src="assets/michillion-home.webp" alt="MICHILLION&rsquo;s first screen: a neon theater on State Street, and a squirrel by the ticket booth." loading="lazy"></div>
+          <div class="scene__txt">
+            <p class="scene__k">MICHILLION, live now</p>
+            <h3><span data-count>100</span> points</h3>
+            <p>for the rarest answer. It’s an unofficial daily trivia game about U-M and Ann Arbor.</p>
+            <a class="key key--gold" href="https://michillion.com" target="_blank" rel="noopener">Play today’s game <span aria-hidden="true">↗</span></a>
+          </div>
+        </li>
+        <li class="scene">
           <div class="scene__pic"><img src="assets/caleb-photo.webp" alt="The CALEB prototype: an Arduino, chips on breadboards and three ultrasonic sensors." loading="lazy"></div>
           <div class="scene__txt">
             <p class="scene__k">CALEB, automatic braking</p>
-            <h3><span data-count>20</span> of 20</h3>
-            <p>pencil rolls caught at the 0.5 s setting. I designed the vote that keeps one bad sensor from slamming the brakes.</p>
+            <h3><span data-count>39</span> of 40</h3>
+            <p>pencil rolls caught. I designed the vote that keeps one bad sensor from slamming the brakes.</p>
             <a class="key key--gold" href="projects.html#caleb/play">Roll the pencil <span aria-hidden="true">→</span></a>
           </div>
         </li>
@@ -211,15 +221,6 @@
             <h3><span data-count>41</span> Pokémon</h3>
             <p>live here, in a pond, a river and a deep dive. Every one is drawn in typed characters. My favorite is Wooper!</p>
             <a class="key key--gold" href="projects.html?dive=combined">Dive in <span aria-hidden="true">→</span></a>
-          </div>
-        </li>
-        <li class="scene">
-          <div class="scene__pic"><img src="assets/michillion-home.webp" alt="MICHILLION&rsquo;s first screen: a neon theater on State Street, and a squirrel by the ticket booth." loading="lazy"></div>
-          <div class="scene__txt">
-            <p class="scene__k">MICHILLION, live now</p>
-            <h3><span data-count>100</span> points</h3>
-            <p>for the rarest answer. It’s an unofficial daily trivia game about U-M and Ann Arbor.</p>
-            <a class="key key--gold" href="https://michillion.com" target="_blank" rel="noopener">Play today’s game <span aria-hidden="true">↗</span></a>
           </div>
         </li>
         <li class="scene scene--end">
@@ -316,9 +317,9 @@
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/menu.js?v=1257"></script>
-  <script type="module" src="js/ride.js?v=1257"></script>
-  <script type="module" src="js/tour.js?v=1257"></script>
-  <script type="module" src="js/card.js?v=1257"></script>
-<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1257"></script><script type="module" src="js/buttons.js?v=1257"></script></body>
+  <script type="module" src="js/menu.js?v=1258"></script>
+  <script type="module" src="js/ride.js?v=1258"></script>
+  <script type="module" src="js/tour.js?v=1258"></script>
+  <script type="module" src="js/card.js?v=1258"></script>
+<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1258"></script><script type="module" src="js/buttons.js?v=1258"></script></body>
 </html>

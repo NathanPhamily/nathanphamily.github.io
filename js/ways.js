@@ -16,8 +16,8 @@ function sceneTo(a, u) {
   if (page === "contact") return at === "contact" ? null : ["mail", 0, 1];
   if (page === "projects") {
     // (on Projects itself, only the menus' links go anywhere: the rest are places on the page)
-    if (at === "projects" && dry && !(u.hash && a.closest(".nav, dialog"))) return null;
-    if (at === "projects" && !a.closest(".nav, .dive-nav, dialog")) return null;
+    if (at === "projects" && dry && !(u.hash && a.closest(".nav, dialog, .entry__next, .upnext"))) return null;
+    if (at === "projects" && !a.closest(".nav, .dive-nav, dialog, .entry__next, .upnext")) return null;
     return [TO[u.hash.split("/")[0]] || "leap", 0, 1];
   }
   // (back out the way it came. Scrolling up off the page is still the water)

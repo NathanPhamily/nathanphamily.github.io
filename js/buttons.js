@@ -1,7 +1,7 @@
 // A small tick as the menu cursor lands on something (only with the sound on; js/previews.js already
 // plays the press). The looks: css/buttons.css
 import { sfx } from "./sound.js";
-import "./lively.js?v=1257";
+import "./lively.js?v=1258";
 
 const MENU = ".cmd__list :is(a, button), #links a, #links button, .dexlist__tab, .nav__pages a, .dive-nav a";
 const mouse = matchMedia("(hover: hover)");

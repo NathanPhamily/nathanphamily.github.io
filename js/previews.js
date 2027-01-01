@@ -12,7 +12,7 @@ const rules=[
  ['[href^="mailto:"],[href^="contact.html"]','contact'],['[href*=".pdf"]','resume'],
  
  ['[data-layer=top]','top'],['[data-layer=bottom]','bottom'],['[data-spot=power]','power'],['[data-spot=u2]','u2'],['[data-spot=vias]','vias'],
- ['.sensor-vote button','reset'],['[data-open=play]','alarm'],['[data-open=explore]','layers'],['[data-open=ping],[data-ping]','sonar'],['[data-again],#replay','replay'],
+ ['.sensor-vote button','reset'],['[data-open=how]','vote'],['[data-trailer]','play'],['[data-open=play]','alarm'],['[data-open=explore]','layers'],['[data-open=ping],[data-ping]','sonar'],['[data-again],#replay','replay'],
  ['[aria-controls=caleb]','alarm'],['[aria-controls=thermistordaq]','projectBoard'],['[aria-controls=this-pond]','pixel'],['.dexlist__tab','egg'],
  ['.route button','route'],
  ['[href*="dive=combined"]','dive'],['[href^="projects.html"]','projects'],['[href^="index.html"]','home']
