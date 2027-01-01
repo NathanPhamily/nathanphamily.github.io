@@ -1,43 +1,78 @@
-/* The secret championship (js/bowl.js): the scoreboard, and how it ended. What's said is in the greeting's own box (css/intro.css) */
-.bowl { position: fixed; inset: 0; z-index: 60; overflow: hidden; touch-action: none; background: transparent; }
+/* The championship (js/bowl.js): the score along the top like a game on television, what's said, and the final */
+.bowl { position: fixed; inset: 0; z-index: 60; overflow: hidden; touch-action: none; background: transparent; font-family: var(--mono); color: #fff; }
 .bowl__stage { position: absolute; inset: 0; width: 100%; height: 100%; animation: bowl-in 0.4s ease-out; }
 @keyframes bowl-in { from { opacity: 0; } }
 :root[data-bowl] { overflow: hidden; }
 /* (once it's over the whole page, nothing under it is worth painting) */
 :root[data-bowl="over"] body > :not(.bowl) { visibility: hidden; }
 :root[data-bowl] .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar, .legend__card, .nav, .greet) { opacity: 0; visibility: hidden; transition: none; }
+.bowl [hidden] { display: none; }
+.bowl canvas[data-face] { display: block; flex: none; object-fit: contain; }
 
-.bowl__score, .bowl__end { position: absolute; left: 50%; translate: -50% 0; box-sizing: border-box; font-family: var(--mono); color: #fff; background: #0b1b2ff2; border-radius: 9px; corner-shape: notch; }
-.bowl__score { top: max(1.1rem, env(safe-area-inset-top)); display: flex; align-items: stretch; gap: 0.2rem; padding: 0.4rem; }
-.bowl__score[hidden], .bowl__end[hidden], .bowl__say[hidden] { display: none; }
-.bowl__score b { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.7rem 0.3rem; font-size: 0.95rem; font-weight: 800; background: #1b3150; border-radius: 6px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--team); }
-.bowl__score b span { min-width: 2ch; font: 400 1.7rem/1.15 var(--serif-display); font-variant-numeric: tabular-nums; color: var(--team); }
-.bowl__score i { display: grid; place-content: center; justify-items: center; padding: 0 0.9rem; font-style: normal; line-height: 1.25; }
-.bowl__score em { font-size: 0.76rem; font-weight: 700; font-style: normal; color: #cfe6f2; }
-.bowl__score i span { font-size: 1.05rem; font-weight: 800; color: #ffd45e; font-variant-numeric: tabular-nums; }
-.bowl__score.is-up b:first-child { animation: bowl-up 0.5s ease-out; }
-@keyframes bowl-up { 0%, 60% { background: #35699c; } 30%, 100% { background: #1b3150; } }
+.bowl :is(.bowl__score, .bowl__say, .bowl__end, .bowl__sound) { position: absolute; box-sizing: border-box; background: #0b1b2ff5; border-radius: 9px; corner-shape: notch; }
 
-.bowl__say { cursor: default; }
-.bowl__say p { grid-area: 1 / 1 / 3; }
-.bowl__sound { position: absolute; right: max(1rem, env(safe-area-inset-right)); top: max(1.1rem, env(safe-area-inset-top)); min-height: 44px; padding: 0 1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono); color: #cfe6f2; background: #0b1b2ff2; cursor: pointer; }
-.bowl__sound:hover { color: #fff; background: #2a5a8c; }
-.bowl__sound[hidden] { display: none; }
-.bowl__end { bottom: max(1.6rem, env(safe-area-inset-bottom)); width: min(35rem, 100% - 1.6rem); padding: 1.25rem 1.3rem 1.15rem; text-align: center; box-shadow: inset 0 4px 0 var(--ink); animation: bowl-end 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes bowl-end { from { opacity: 0; translate: -50% 0.9rem; } }
-.bowl__end h2 { margin: 0; font: 400 clamp(1.9rem, 8vw, 2.7rem)/1.1 var(--serif-display); letter-spacing: -0.02em; color: var(--ink); }
-.bowl__end p { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 0.45rem 0 0.95rem; font-size: 1rem; font-weight: 700; color: #fff; }
-.bowl__end s { width: 6px; height: 6px; background: var(--ink); }
-.bowl__end div { display: flex; justify-content: center; gap: 0.6rem; }
-.bowl__end button { min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.9rem var(--mono); color: #cfe6f2; background: #1b3150; cursor: pointer; }
-.bowl__end button:hover { color: #fff; background: #2a5a8c; }
-.bowl__end button[hidden] { display: none; }
+/* The score */
+.bowl__score { left: 50%; translate: -50% 0; top: max(1rem, env(safe-area-inset-top)); display: grid; grid-auto-flow: column; align-items: stretch; gap: 3px; padding: 5px; }
+.bowl__side { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.5rem 0.2rem 0.55rem; background: color-mix(in srgb, var(--team) 20%, #0f2440); border-radius: 5px; corner-shape: notch; }
+.bowl__side canvas { width: 46px; height: 36px; }
+.bowl__side b { font-size: 0.98rem; font-weight: 800; }
+.bowl__side span { min-width: 2.1ch; margin-left: 0.3rem; padding: 0.05rem 0.45rem; text-align: center; font: 400 1.75rem/1.25 var(--serif-display); font-variant-numeric: tabular-nums; color: #0b1b2f; background: var(--team); border-radius: 4px; corner-shape: notch; }
+.bowl__score.is-up .bowl__side:first-child span { animation: bowl-up 0.6s ease-out; }
+@keyframes bowl-up { 30% { scale: 1.35; } }
+.bowl__down { display: flex; align-items: center; justify-content: center; gap: 0.9rem; min-width: 11.5rem; margin: 0; padding: 0 0.9rem; }
+.bowl__down em { font-size: 0.98rem; font-weight: 800; font-style: normal; white-space: nowrap; }
+.bowl__down span { font-size: 1.25rem; font-weight: 800; color: #ffd45e; font-variant-numeric: tabular-nums; }
+
+/* What's said: whose turn it is, and their line typed out */
+.bowl__say { left: 50%; translate: -50% 0; bottom: max(1.4rem, env(safe-area-inset-bottom)); width: min(46rem, 100% - 1.6rem); min-height: 6.2rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: 0.8rem 1rem; box-shadow: inset 0 0 0 3px #0b1b2f, inset 0 0 0 5px var(--ink); transition: box-shadow 0.2s; }
+.bowl__say canvas { width: 88px; height: 68px; }
+.bowl__say p { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.bowl__say p i { opacity: 0; font-style: normal; }
+.bowl__say p > span:last-child::after { content: ""; display: inline-block; width: 12px; height: 8px; margin-left: 0.5rem; vertical-align: 0.1em; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 25%, 83% 25%, 83% 50%, 67% 50%, 67% 100%, 33% 100%, 33% 50%, 17% 50%, 17% 25%, 0 25%); opacity: 0; }
+.bowl__say.is-said p > span:last-child::after { opacity: 1; animation: bowl-next 0.7s steps(2, jump-none) infinite alternate; }
+@keyframes bowl-next { to { translate: 0 4px; } }
+
+.bowl button { min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.9rem var(--mono); color: #cfe6f2; background: #1b3150; cursor: pointer; }
+.bowl button:hover { color: #fff; background: #2a5a8c; }
+.bowl button:active { translate: 0 2px; }
 .bowl button:focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
-@media (max-width: 520px) {
-  .bowl__score { width: calc(100% - 1.6rem); justify-content: space-between; }
-  .bowl__score b { flex: 1; flex-direction: column; gap: 0; justify-content: center; font-size: 0.82rem; }
-  .bowl__score i { padding: 0 0.5rem; }
-  .bowl__say p { font-size: 1.25rem; }
-  .bowl__sound { top: calc(max(1.1rem, env(safe-area-inset-top)) + 5.6rem); right: 0.8rem; }
+.bowl .bowl__sound { right: max(1rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); }
+
+/* The final */
+.bowl__end { right: clamp(1.5rem, 5vw, 5rem); top: 50%; width: min(27rem, 100% - 1.6rem); translate: 0 -50%; padding: 1.4rem 1.5rem 1.5rem; box-shadow: inset 0 0 0 3px #0b1b2f, inset 0 0 0 5px var(--ink); animation: bowl-end 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes bowl-end { from { opacity: 0; translate: 2rem -50%; } }
+.bowl__final { margin: 0; font-size: 0.9rem; font-weight: 700; color: #cfe6f2; }
+.bowl__end h2 { margin: 0.1rem 0 0.8rem; font: 400 2.5rem/1.1 var(--serif-display); letter-spacing: -0.02em; white-space: nowrap; color: var(--ink); }
+.bowl__end table { width: 100%; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.bowl__end :is(th, td) { padding: 0.35rem 0.3rem; font-weight: 700; text-align: center; color: #cfe6f2; }
+.bowl__end thead th { font-size: 0.8rem; }
+.bowl__end tbody th { text-align: left; padding-left: 0; color: var(--team); }
+.bowl__end tbody tr { border-top: 2px solid #1f3c60; }
+.bowl__end td:last-child { font-size: 1.25rem; font-weight: 800; color: #fff; }
+.bowl__mvp { display: flex; align-items: center; gap: 0.9rem; margin: 0.9rem 0 1.1rem; padding: 0.6rem 0.8rem; background: #1b3150; border-radius: 6px; corner-shape: notch; }
+.bowl__mvp canvas { width: 72px; height: 56px; }
+.bowl__mvp p { margin: 0; font-size: 0.86rem; font-weight: 500; line-height: 1.45; color: #dcebf5; }
+.bowl__mvp b { display: block; font-weight: 800; color: #fff; }
+.bowl__go { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.6rem; }
+.bowl [data-rematch] { color: #0b1b2f; background: var(--ink); }
+.bowl [data-rematch]:hover { color: #0b1b2f; background: color-mix(in srgb, var(--ink) 75%, #fff); }
+
+@media (max-width: 760px) {
+  .bowl__score { width: calc(100% - 1.6rem); grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .bowl__side { gap: 0.4rem; padding-inline: 0.35rem; }
+  .bowl__side canvas { width: 36px; height: 28px; }
+  .bowl__side b { flex: 1; font-size: clamp(0.72rem, 3.4vw, 0.9rem); }
+  .bowl__side span { margin-left: 0; padding-inline: 0.3rem; font-size: 1.4rem; }
+  .bowl__down { grid-column: 1 / -1; min-height: 1.9rem; justify-content: flex-start; padding-inline: 0.5rem; }
+  .bowl .bowl__sound { top: calc(max(1rem, env(safe-area-inset-top)) + 2.55rem); right: 0.8rem; background: none; }
+  .bowl__end:not([hidden]) ~ .bowl__sound { top: max(0.8rem, env(safe-area-inset-top)); background: #0b1b2ff5; }
+  .bowl__say { grid-template-columns: auto 1fr; gap: 0.5rem 0.8rem; min-height: 7rem; padding: 0.8rem; }
+  .bowl__say canvas { width: 66px; height: 51px; }
+  .bowl__say p { min-height: 2.7em; font-size: 1.1rem; display: grid; align-content: center; }
+  .bowl__say button { position: absolute; right: 0; bottom: calc(100% + 0.5rem); background: #0b1b2ff5; }
+  .bowl__end { right: 0.8rem; top: auto; bottom: max(0.8rem, env(safe-area-inset-bottom)); translate: none; padding: 1rem 1.1rem 1.1rem; }
+  .bowl__end h2 { margin-bottom: 0.3rem; font-size: clamp(1.7rem, 8.4vw, 2.3rem); }
+  .bowl__mvp { margin: 0.6rem 0 0.8rem; }
+  @keyframes bowl-end { from { opacity: 0; translate: 0 1rem; } }
 }
-@media (prefers-reduced-motion: reduce) { .bowl__stage, .bowl__end, .bowl__score b, .bowl__say p { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .bowl :is(.bowl__stage, .bowl__end, .bowl__side span, .bowl__say p > span:last-child)::after, .bowl :is(.bowl__stage, .bowl__end, .bowl__side span) { animation: none !important; } }

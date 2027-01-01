@@ -80,23 +80,23 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/colors.css?v=1256">
-  <link rel="stylesheet" href="css/style.css?v=1256">
-  <link rel="stylesheet" href="css/intro.css?v=1256">
-  <link rel="stylesheet" href="css/card.css?v=1256">
-  <link rel="stylesheet" href="css/tour.css?v=1256">
-  <link rel="stylesheet" href="css/details.css?v=1256">
-  <link rel="stylesheet" href="css/austin.css?v=1256">
-  <link rel="stylesheet" href="css/evolve.css?v=1256">
-  <script src="js/dye.js?v=1256"></script>
-  <script src="js/scene.js?v=1256"></script>
-  <script src="js/scenes.js?v=1256"></script>
-  <script src="js/ways.js?v=1256"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1256">
-  <link rel="stylesheet" href="css/battle.css?v=1256">
-  <link rel="stylesheet" href="css/menu.css?v=1256">
-  <link rel="stylesheet" href="css/side.css?v=1256">
-  <link rel="stylesheet" href="css/ride.css?v=1256">
+  <link rel="stylesheet" href="css/colors.css?v=1257">
+  <link rel="stylesheet" href="css/style.css?v=1257">
+  <link rel="stylesheet" href="css/intro.css?v=1257">
+  <link rel="stylesheet" href="css/card.css?v=1257">
+  <link rel="stylesheet" href="css/tour.css?v=1257">
+  <link rel="stylesheet" href="css/details.css?v=1257">
+  <link rel="stylesheet" href="css/austin.css?v=1257">
+  <link rel="stylesheet" href="css/evolve.css?v=1257">
+  <script src="js/dye.js?v=1257"></script>
+  <script src="js/scene.js?v=1257"></script>
+  <script src="js/scenes.js?v=1257"></script>
+  <script src="js/ways.js?v=1257"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1257">
+  <link rel="stylesheet" href="css/battle.css?v=1257">
+  <link rel="stylesheet" href="css/menu.css?v=1257">
+  <link rel="stylesheet" href="css/side.css?v=1257">
+  <link rel="stylesheet" href="css/ride.css?v=1257">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -138,6 +138,7 @@
         <a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener">LinkedIn</a>
         <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé</a>
         <a href="contact.html">Contact</a>
+        <a href="index.html?bowl" data-bowl>Football</a>
       <a download href="assets/nathan-pham-resume.pdf">Download PDF ↓</a></nav></div>
     </header>
 
@@ -153,12 +154,21 @@
       </div>
       <nav class="cmd" aria-label="What will you do?">
         <p class="cmd__ask" aria-hidden="true" data-ask>What will you do?</p>
-        <ul class="cmd__list">
-          <li class="cmd__project"><a href="projects.html" data-say="See the projects I’ve built.">View projects <span aria-hidden="true">→</span></a></li>
+        <ul class="cmd__list" data-page="main" data-asks="What will you do?">
+          <li><a href="projects.html" data-say="See the projects I’ve built.">Projects</a></li>
+          <li><button type="button" data-turn="tours" data-say="Two quick ways to see it all.">Tours</button></li>
+          <li><button type="button" data-card-open aria-haspopup="dialog" data-say="Who I am, badges and all.">Trainer card</button></li>
+          <li><button type="button" data-turn="play" data-say="Football, and a shiny trick.">Play</button></li>
+        </ul>
+        <ul class="cmd__list" data-page="tours" data-asks="Which tour?" hidden>
           <li><button type="button" data-ride data-say="A minute’s ride: river, stars, projects, cave.">Pond tour</button></li>
           <li><button class="tour-open" type="button" aria-haspopup="dialog" aria-controls="tour" data-say="My work in half a minute.">30s tour</button></li>
-          <li><button type="button" data-card-open aria-haspopup="dialog" data-say="Who I am, badges and all.">Trainer card</button></li>
+          <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
+        </ul>
+        <ul class="cmd__list" data-page="play" data-asks="What do you want to play?" hidden>
+          <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny.">Shiny</button></li>
+          <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
       </nav>
     </main>
@@ -306,9 +316,9 @@
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/menu.js?v=1256"></script>
-  <script type="module" src="js/ride.js?v=1256"></script>
-  <script type="module" src="js/tour.js?v=1256"></script>
-  <script type="module" src="js/card.js?v=1256"></script>
-<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1256"></script><script type="module" src="js/buttons.js?v=1256"></script></body>
+  <script type="module" src="js/menu.js?v=1257"></script>
+  <script type="module" src="js/ride.js?v=1257"></script>
+  <script type="module" src="js/tour.js?v=1257"></script>
+  <script type="module" src="js/card.js?v=1257"></script>
+<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1257"></script><script type="module" src="js/buttons.js?v=1257"></script></body>
 </html>

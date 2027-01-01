@@ -1,23 +1,23 @@
-import { foldable } from "./fold.js?v=1256";
+import { foldable } from "./fold.js?v=1257";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { waterAt, createScene, seabed } from "./reef.js?v=1256";
+import { waterAt, createScene, seabed } from "./reef.js?v=1257";
 import { town } from "./town.js";
-import { NAMES as SPRINGS, SHORT as SPRING } from "./spring.js?v=1256"; // (the same water in Austin)
+import { NAMES as SPRINGS, SHORT as SPRING } from "./spring.js?v=1257"; // (the same water in Austin)
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1256";
+import { createShoals } from "./shoals.js?v=1257";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1256";
-import { createWrecks } from "./wrecks.js?v=1256";
-import { createNest } from "./nest.js?v=1256";
+import { createCove } from "./cove.js?v=1257";
+import { createWrecks } from "./wrecks.js?v=1257";
+import { createNest } from "./nest.js?v=1257";
 import { createChest } from "./chest.js";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1256";
-import { createDoor, MSG } from "./door.js?v=1256";
+import { createSecrets } from "./secrets.js?v=1257";
+import { createDoor, MSG } from "./door.js?v=1257";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";

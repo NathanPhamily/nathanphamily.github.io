@@ -7,7 +7,7 @@
 import { PICHU, TOGEPI, AZURILL, CLEFFA, loadCast, roll } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { sfx } from "./sound.js";
-import { EGG } from "./nest.js?v=1256";
+import { EGG } from "./nest.js?v=1257";
 
 const KINDS = { pichu: PICHU, togepi: TOGEPI, azurill: AZURILL, cleffa: CLEFFA };
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

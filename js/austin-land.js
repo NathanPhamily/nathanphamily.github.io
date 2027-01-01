@@ -2,7 +2,7 @@
 // university lists on its campus, each with a shape of its own and its own year; the South Mall runs down from the
 // Tower between its live oaks to Littlefield Fountain; and by the bank it's the dry garden from beside the Main
 // Building. Same rules as there: whole shapes, a few flat tones from shade to light. Pure: no DOM
-import { hs, vn, clamp01, mix } from "./flora.js?v=1256";
+import { hs, vn, clamp01, mix } from "./flora.js?v=1257";
 
 const A = 1.1, INK = [10, 26, 26], { round, floor, ceil, max, min, abs, sin, cos, PI, sqrt } = Math;
 // Leaves, from shade to full light

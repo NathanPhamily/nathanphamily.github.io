@@ -153,9 +153,9 @@ function place(k) {
 
 /* ---------- Going ---------- */
 let view = null, making = null, there = false, raf = 0;
-// (in small steps while there's time for it, straight through once you've asked to go)
+// (in small steps while there's time for it and no game's on, straight through once you've asked to go)
 let rush = false;
-const breath = () => rush || new Promise((r) => (window.requestIdleCallback || setTimeout)(r, { timeout: 400 }));
+const breath = async () => { do { if (rush) return; await new Promise((r) => ("bowl" in root.dataset ? setTimeout(r, 400) : (window.requestIdleCallback || setTimeout)(r, { timeout: 400 }))); } while ("bowl" in root.dataset); };
 function warm() {
   return (making ||= (async () => {
     await document.fonts.load("7px " + FONT);

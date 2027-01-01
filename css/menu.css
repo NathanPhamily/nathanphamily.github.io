@@ -59,4 +59,3 @@
 
 .menuKey:hover, .pdf a:hover { background: color-mix(in srgb, var(--ui-water-mix) 28%, var(--bg)); }
 
-.nav #links > a[download] { grid-column: 1 / -1; }

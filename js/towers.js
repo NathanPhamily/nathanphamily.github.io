@@ -2,7 +2,7 @@
 // Each is asked for the cell dx across from its middle and r down from its top, and answers with a
 // colour (null where it isn't). js/route.js stands the UT Tower on the pond's ridge, and
 // js/evolve-town.js turns one into the other. Pure: no DOM
-import { mix, hs } from "./flora.js?v=1256";
+import { mix, hs } from "./flora.js?v=1257";
 
 const STONE = [[164, 153, 136], [203, 194, 176], [231, 223, 205], [249, 244, 230]]; // (shade to lit: Texas limestone)
 const GLASS = [72, 84, 104], GOLD = [226, 176, 72], BRASS = [196, 158, 92], FACE = [244, 243, 236], HAND = [40, 36, 40], TILE = [166, 84, 58], BRICK = [196, 128, 92];

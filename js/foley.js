@@ -64,8 +64,8 @@ export function foley(ac, desk) {
       }
       return strings.get(key);
     },
-    // (strung ahead of time, one whenever there's a moment)
-    tune() { const left = [262, 330, 392, 494, 523, 587, 659, 784, 830, 988, 1046, 1175, 1318, 1568, 740], later = window.requestIdleCallback || ((f) => setTimeout(f, 60)); const next = () => { if (left.length) { K.string(left.shift()); later(next); } }; later(next); },
+    // (strung ahead of time, one whenever there's a moment, and none during the game)
+    tune() { const left = [262, 330, 392, 494, 523, 587, 659, 784, 830, 988, 1046, 1175, 1318, 1568, 740], later = window.requestIdleCallback || ((f) => setTimeout(f, 60)); const next = () => { if ("bowl" in document.documentElement.dataset) setTimeout(next, 500); else if (left.length) { K.string(left.shift()); later(next); } }; later(next); },
     harp(f, at, long = 1.2, vol = 0.4) {
       const t = at0(at), s = ac.createBufferSource(); s.buffer = K.string(f); s.start(t); s.stop(t + min(1.6, long * 1.2)); s.connect(fade(t, vol * 0.95, long * 1.8, 0.001)); ring(f, at, long * 0.7, vol * 0.3, 0.004);
     },

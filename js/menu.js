@@ -1,10 +1,12 @@
 // Home's menu: the question becomes what the choice under the cursor does, and the arrow keys
 // move between the choices the way they do in a battle
 import { foldable } from "./fold.js";
+import "./kickoff.js";
 
 const menu = document.querySelector(".cmd"), ask = menu?.querySelector("[data-ask]");
 if (menu && ask) {
-  const items = [...menu.querySelectorAll("[data-say]")], question = ask.textContent;
+  const lists = [...menu.querySelectorAll("[data-page]")];
+  let list = lists.find((l) => !l.hidden) || lists[0], items = [...list.querySelectorAll("[data-say]")], question = list.dataset.asks;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let timer = 0;
   function say(text) {
@@ -28,20 +30,19 @@ if (menu && ask) {
   menu.addEventListener("keydown", (e) => {
     const i = items.indexOf(document.activeElement);
     if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-    const primary = !!items[0].closest(".cmd__project");
-    let next;
-    if (primary && i === 0) {
-      if (e.key === "ArrowDown") next = 1;
-    } else if (e.key === "ArrowDown") next = i + 2;
-    else if (e.key === "ArrowUp") next = primary && i <= 2 ? 0 : i - 2;
-    else {
-      const col = (i - Number(primary)) % 2;
-      if (e.key === "ArrowRight" && col === 0) next = i + 1;
-      else if (e.key === "ArrowLeft" && col === 1) next = i - 1;
-    }
+    // (two to a row, and Back along the whole of the last one)
+    const row = i >> 1, next = e.key === "ArrowRight" ? (i % 2 ? i : i + 1) : e.key === "ArrowLeft" ? (i % 2 ? i - 1 : i) : e.key === "ArrowUp" ? (row ? i - 2 : i) : Math.min(i + 2, items.length - 1);
     e.preventDefault(); e.stopPropagation();
     items[next]?.focus();
   });
+  // Tours and Play open onto a menu of their own in the same box. Back and Escape come back out, to the one it was opened from
+  function turn(to) {
+    const was = list.dataset.page, next = lists.find((l) => l.dataset.page === to); if (!next || next === list) return;
+    list.hidden = true; list = next; list.hidden = false; items = [...list.querySelectorAll("[data-say]")]; question = list.dataset.asks; list.dataset.from = to === "main" ? "back" : "on";
+    (to === "main" ? items.find((b) => b.dataset.turn === was) : items[0]).focus({ preventScroll: true }); look();
+  }
+  menu.addEventListener("click", (e) => { const b = e.target.closest("[data-turn]"); if (b) turn(b.dataset.turn); });
+  menu.addEventListener("keydown", (e) => { if (e.key === "Escape" && list !== lists[0]) { e.preventDefault(); e.stopPropagation(); turn("main"); } });
 }
 
 // Shiny: everyone at once, here, in the skies and under the water, for the rest of the visit (js/pond.js)

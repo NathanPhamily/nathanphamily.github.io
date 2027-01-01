@@ -1,7 +1,7 @@
 // Central campus, across the pond while the site's at home: what js/austin-land.js is to the Forty Acres. Drawn from
 // photos of the real ones: the Law Quad, the Michigan Union, Rackham at the head of Ingalls Mall with Cooley Fountain
 // in front, and Hill Auditorium by Burton Tower, under the trees that grow there. Painted by js/burton.js, in its light
-import { hs, vn, clamp01, mix } from "./flora.js?v=1256";
+import { hs, vn, clamp01, mix } from "./flora.js?v=1257";
 import { trees, DOME, OVAL, OPEN, GRAND, SPIRE, VASE } from "./austin-land.js";
 
 const H = (s) => s.split(" ").map((c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)));

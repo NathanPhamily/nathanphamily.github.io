@@ -18,6 +18,8 @@ const ART = {
   star: [["nnnnnnnnsnnn", "nsnnnnnnnnns", "nnnndddnnnnn", "nnndddykkhnn", "snndddykknnn", "nnnwwwwwqnnn", "nnnwywywqnsn", "nnwwywywqqnn", "ggwwwwwwqqgg", "gggggggggggg"], { n: "#25336b", s: "#fff3b8", h: "#fff3b8", d: "#cdbfae", k: "#7c7794", y: "#ffd34f", w: "#e6cfa4", q: "#a08c8c", g: "#2f6157" }],
   map: [["kkkk....kkkk", "kggkkkkkkggk", "kgglbbblgrgk", "kwglbbblgwgk", "kgwlbbblgwgk", "kgglwbwlwggk", "kgglbwblgggk", "kgglbbblgggk", "kkkkbbbkkkkk", "...kkkkk...."], { k: "#24485a", g: "#7cc06a", l: "#cfe8a6", b: "#58b4dc", w: "#fff6df", r: "#e2503f" }],
   clock: [["....kkkk....", ".....kk.....", "...kkkkkk.k.", "..kwwwwwwkk.", ".kwwwrwwwwk.", ".kwwwrwwwwk.", ".kwwwrrrwwk.", ".kwwwwwwwwk.", "..kwwwwwwk..", "...kkkkkk..."], { k: "#4c7f9c", w: "#fff6df", r: "#e2503f" }],
+  ball: [["............", "...kkkkkk...", ".kkhhhhhhkk.", "kwbbbbbbbbwk", "kwbwwwwwwbwk", "kwbbbbbbbbwk", ".kkddddddkk.", "...kkkkkk...", "............", "............"], { k: "#4a2412", b: "#b4602a", h: "#d98546", d: "#8a4318", w: "#fff6df" }],
+  chip: [["...k..k..k..", ".kkkkkkkkkk.", ".kggggggggk.", "kkgnnnngygkk", ".kgnwnngggk.", "kkgnnnngygkk", ".kgnnnngggk.", ".kggggggggk.", ".kkkkkkkkkk.", "...k..k..k.."], { k: "#1f5a3c", g: "#5cb572", n: "#24323c", w: "#dcebf5", y: "#f2c23d" }],
   card: [["............", "kkkkkkkkkkkk", "kyyyyyyyyyyk", "kwwwwwwwwwwk", "kwbbbwddddwk", "kwnbnwwwwwwk", "kwbbbwdddwwk", "kwwwwwwwwwwk", "kkkkkkkkkkkk", "............"], { k: "#24485a", y: "#f2b632", w: "#fff6df", b: "#6cc3ea", n: "#1c3442", d: "#b39a6c" }],
   shiny: [["....y.......", "....y....p..", "...yyy..ppp.", ".yyyhyyy.p..", "yyyhhhyyy...", ".yyyhyyy..b.", "...yyy...bbb", "....y.....b.", "....y.......", "............"], { y: "#eda81c", h: "#fff0b0", p: "#ea6d9b", b: "#3f9ed6" }],
   "this-pond": [["nnnnwwwwnnnn", "nnwvvvvvvwnn", "nwvvyyvvvvwn", "nwoooyyooown", "nwgggoogggwn", "nwbbbbbbbbwn", "nnwbbllbbwnn", "rnnwwwwwwnnr", "rppprppprppr", "nrpprppprprn"], { n: "#2f7fa0", w: "#e6fbff", v: "#8a68a8", y: "#ffe9a8", o: "#f29a78", g: "#4f9a58", b: "#4db3c4", l: "#a9ecea", r: "#8a4860", p: "#f0b0a4" }],
@@ -118,4 +120,4 @@ export function onDress(fn) { const now = () => { const a = airNow(); return [a.
 
 // The name boards that are in the page already, and the pictures on the menu
 for (const b of document.querySelectorAll("[data-place]")) b.prepend(framed(b.dataset.place));
-for (const [s, name] of [["[data-ride]", "map"], [".tour-open", "clock"], ["[data-card-open]", "card"], ["[data-shiny]", "shiny"]]) document.querySelector(".cmd__list " + s)?.prepend(picture(name));
+for (const [s, name] of [["[href='projects.html']", "chip"], ["[data-turn='tours']", "map"], ["[data-turn='play']", "ball"], ["[data-bowl]", "ball"], ["[data-ride]", "map"], [".tour-open", "clock"], ["[data-card-open]", "card"], ["[data-shiny]", "shiny"]]) document.querySelector(".cmd__list " + s)?.prepend(picture(name));

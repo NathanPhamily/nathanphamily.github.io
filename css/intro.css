@@ -65,19 +65,17 @@
 .cmd__list :is(a, button):active { background: color-mix(in srgb, var(--gold) 30%, transparent); translate: 0 2px; }
 .cmd__list :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; box-shadow: none; }
 
-/* The direct Projects link sits above the exploration controls. */
-.cmd__list .cmd__project { grid-column: 1 / -1; margin-bottom: .18rem; }
-.cmd__list .cmd__project a {
-  justify-content: space-between; gap: .5rem; padding-inline: .8rem;
-  color: var(--text); border: 1px solid var(--trim-45);
-  background: color-mix(in srgb, var(--ui-wooper) 26%, var(--bg));
-}
-.cmd__list .cmd__project a::before { display: none; }
-.cmd__list .cmd__project a span { font-size: 1.1em; }
-.cmd__list .cmd__project a:is(:hover, :focus-visible),
-.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) .cmd__project:first-child a {
-  background: color-mix(in srgb, var(--ui-wooper) 34%, var(--bg));
-  color: var(--text);
+/* Home's is a battle menu: four of them, and two of those open onto a list of their own (js/menu.js) */
+.cmd__list[hidden] { display: none; }
+.cmd .cmd__back { grid-column: 1 / -1; }
+.hero .cmd__list :is(a, button) { min-height: 52px; font-size: 1.05rem; }
+.cmd__list [data-turn]:not([data-turn="main"])::after { content: ""; flex: none; margin-left: auto; margin-right: 0.35rem; width: 6px; height: 10px; background: currentColor; opacity: 0.75; clip-path: polygon(0 0, 2px 0, 2px 2px, 4px 2px, 4px 4px, 6px 4px, 6px 6px, 4px 6px, 4px 8px, 2px 8px, 2px 10px, 0 10px); }
+@media (prefers-reduced-motion: no-preference) {
+  .cmd__list[data-from] li { animation: turn-on 0.24s calc(var(--i, 0) * 40ms) cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .cmd__list[data-from="back"] li { animation-name: turn-back; }
+  .cmd__list li:nth-child(2) { --i: 1; } .cmd__list li:nth-child(3) { --i: 2; } .cmd__list li:nth-child(4) { --i: 3; }
+  @keyframes turn-on { from { opacity: 0; translate: 22px 0; } }
+  @keyframes turn-back { from { opacity: 0; translate: -22px 0; } }
 }
 
 /* Folded down to the name (js/fold.js), the menu with it */
@@ -101,11 +99,11 @@
   .plate__resume { font-size: 0.82rem; }
   .plate, .cmd { max-width: none; }
   .cmd { margin-top: 0.5rem; padding: 0.35rem; }
-  .cmd__list :is(a, button) { min-height: 44px; gap: 0.45rem; }
+  .cmd__list :is(a, button), .hero .cmd__list :is(a, button) { min-height: 46px; gap: 0.45rem; }
   .cmd__list { gap: 0; }
   .hero .cmd .cmd__ask { display: none; }
   .cmd__list { margin: 0; padding: 0.1rem 0.2rem; }
-  .cmd__list :is(a, button) { font-size: clamp(0.86rem, 3.9vw, 1rem); }
+  .cmd__list :is(a, button), .hero .cmd__list :is(a, button) { font-size: clamp(0.86rem, 3.9vw, 1rem); }
 }
 @media (max-width: 360px) {
   .plate__top { gap: .45rem; }
@@ -113,7 +111,7 @@
   .plate__resume { padding-inline: .5rem; font-size: .74rem; }
   .hero .plate .townhome { max-width: 100%; white-space: normal; text-align: left; }
   .cmd__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cmd__list :is(a, button) { gap: .35rem; padding-inline: .8rem .15rem; font-size: .76rem; }
+  .cmd__list :is(a, button), .hero .cmd__list :is(a, button) { gap: .35rem; padding-inline: .8rem .15rem; font-size: .76rem; }
   .cmd__list :is(a, button)::before { left: .15rem; width: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -94,7 +94,7 @@ const later = (k, from) => ({ ...k, thud: (f, at, ...a) => k.thud(f, at - from +
 export function mix(ac, dest, tape, tune, cues) {
   const all = ac.createGain(), press = ac.createDynamicsCompressor(), takes = ac.createGain(), desk = ac.createGain(), made = ac.createGain(), echo = ac.createDelay(1), back = ac.createGain(), far = ac.createGain();
   press.threshold.value = -12; press.ratio.value = 8; press.attack.value = 0.004; press.release.value = 0.2; made.gain.value = 0.34; takes.gain.value = 0.42; echo.delayTime.value = 0.17; back.gain.value = 0.13; far.gain.value = 0.2;
-  desk.connect(made); const out = outdoors(ac); made.connect(all); made.connect(far).connect(out).connect(all); made.connect(echo).connect(back).connect(all); takes.connect(all); all.connect(press).connect(dest);
+  desk.connect(made); const out = outdoors(ac); made.connect(all); made.connect(far).connect(out).connect(all); made.connect(echo).connect(back).connect(all); takes.connect(all); const safe = ac.createGain(); safe.gain.value = 0.88; all.connect(press).connect(safe).connect(dest);
   const k = foley(ac, desk);
   // One of the recordings: from `from` seconds into it, faster or slower, left or right
   const play = (n, vol = 1, { at = 0, rate = 1, from = 0, long = 0, pan = 0 } = {}) => {
@@ -113,7 +113,7 @@ export function mix(ac, dest, tape, tune, cues) {
     all,
     // (everything between the last frame and this one. Turned on partway: the crowd as it would be by now, and the song)
     to(t, late = false) {
-      if (late) { const c = list.findLast((q) => q[2] && q[0] <= t); c?.[1](); if (t > 11.6 && t < 60) song(); }
+      if (late) { const c = list.findLast((q) => q[2] && q[0] <= t); c?.[1](); if (t > 14.9 && t < 60) song(); }
       else if (t > last && t - last < 0.6) for (const q of list) if (q[0] > last && q[0] <= t) q[1]();
       last = t;
     },
