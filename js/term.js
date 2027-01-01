@@ -155,6 +155,7 @@ function complete() {
 }
 
 form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value; input.value = ""; run(v); });
+input.addEventListener("input", () => { if (onHome && /^touch/i.test(input.value)) bowl().then((m) => m.ready()); });
 input.addEventListener("keydown", (e) => {
   e.stopPropagation(); // (keeps the pond's secret code from hearing the arrow keys)
   if (e.key === "Tab") { e.preventDefault(); complete(); }

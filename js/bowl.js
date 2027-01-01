@@ -2,8 +2,7 @@
 // when it's asked for ("touchdown" in the terminal, or ?bowl). One scene with a home team and an away team; which is
 // which comes from the site it's played on (or ?bowl=mi, ?bowl=tx). Everything in it is worked out from the time, t
 import { sprite, recoat, loadCast, WOOPER, QUAGSIRE, LAPRAS, SWABLU, WINGULL, ALTARIA, PELIPPER, MAGIKARP } from "./cast.js";
-import { soundOn } from "./sound.js";
-import { foley, outdoors } from "./foley.js";
+import { load, tape, record, mix as desk } from "./bowl-sound.js";
 
 const { PI, sin, cos, min, max, abs, floor, round, pow, sqrt } = Math, TAU = PI * 2;
 const cl = (v, a = 0, b = 1) => max(a, min(b, v)), part = (t, a, b) => cl((t - a) / (b - a)), mix = (a, b, k) => a + (b - a) * k;
@@ -22,10 +21,8 @@ function rust(r, g, b) {
 // (as bright as the pond shows its own, which is brighter than the art it's made from)
 const bright = (turn) => (r, g, b) => { const l = 0.3 * r + 0.59 * g + 0.11 * b, k = l < 40 ? 1 : 1.75; const c = [r, g, b].map((v) => cl(l + (v - l) * k, 0, 255)); return turn ? turn(...c) : c; };
 const TEAMS = {
-  mi: { name: "MICHIGAN", ink: "#ffcb05", ink2: "#1f5fae", zone: "#123c73", shell: ["#12386e", "#1d5196", "#0a2347"], stripe: "#ffcb05", bar: "#ffcb05", works: ["#ffcb05", "#ffe48a", "#4f9bff", "#a9d2ff"], turn: null,
-    song: [0.2, "C5 4 Ab4 2 Bb4 2 C5 2 Ab4 2 Bb4 2 C5 2 Db5 4 Bb4 2 C5 2 Db5 2 Bb4 2 C5 2 Db5 2 Eb5 6", "Ab2 Eb3 Ab2 Eb2 Ab2 Eb3 Eb2 Ab2 Bb2 Eb2 G2 Eb2 Bb2 Eb2 Eb2 G2 Ab2 Eb3 Ab2"] },
-  tx: { name: "TEXAS", ink: "#ff9a45", ink2: "#ffffff", zone: "#a34a00", shell: ["#f4f1ea", "#ffffff", "#c9c2b4"], stripe: "#bf5700", bar: "#8f979d", works: ["#ff8a2b", "#ffb870", "#ffffff", "#e06a10"], turn: rust,
-    song: [0.32, "G4 1.5 D4 .5 G4 .75 D4 .25 G4 .75 A4 .25 B4 2 G4 2 C5 1.5 C5 .5 G4 1 A4 1 B4 3", "G2 D3 G2 D3 C3 G2 G2 D3"] },
+  mi: { name: "MICHIGAN", ink: "#ffcb05", ink2: "#1f5fae", zone: "#123c73", shell: ["#12386e", "#1d5196", "#0a2347"], stripe: "#ffcb05", bar: "#ffcb05", works: ["#ffcb05", "#ffe48a", "#4f9bff", "#a9d2ff"], turn: null },
+  tx: { name: "TEXAS", ink: "#ff9a45", ink2: "#ffffff", zone: "#a34a00", shell: ["#f4f1ea", "#ffffff", "#c9c2b4"], stripe: "#bf5700", bar: "#8f979d", works: ["#ff8a2b", "#ffb870", "#ffffff", "#e06a10"], turn: rust },
 };
 export const homeOf = () => { const q = new URLSearchParams(location.search).get("bowl"); return q === "mi" || q === "tx" ? q : root.dataset.town === "tx" ? "tx" : "mi"; };
 
@@ -50,17 +47,18 @@ function cast() {
 }
 
 /* ---------- The stage: painted small, then every cell shaded with a character, the way the pond is ---------- */
-const GLYPHS = " .:-+=*%#/\\|_", FINE = 2; // (FINE: how much sharper the painting is than the characters over it)
+const GLYPHS = " .:-+=*%#/\\|_", FINE = 4; // (FINE: how much sharper the painting is than the characters over it)
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-uniform sampler2D art, set; uniform vec2 cell, grid, size;
-float hash(vec2 v){ return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
+uniform sampler2D art, set; uniform vec2 cell, grid, size, field, hills; uniform float skyline;
+float hash(vec2 v){ v = mod(v, 289.); return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
 float lum(vec3 c){ return dot(c, vec3(.3,.59,.11)); }
 void main(){
-  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), c = floor(p / cell), f = p / cell - c, all = grid * vec2(2., 4.) * ${FINE}.;
-  vec3 ink = floor(texture2D(art, (floor(p / (cell.x * .5 / ${FINE}.)) + .5) / all).rgb * 40. + .5) / 40.;
-  vec3 a = texture2D(art, (c + vec2(.25, .25)) / grid).rgb, b = texture2D(art, (c + vec2(.75, .25)) / grid).rgb;
-  vec3 d = texture2D(art, (c + vec2(.25, .75)) / grid).rgb, e = texture2D(art, (c + vec2(.75, .75)) / grid).rgb;
+  // (the characters go along with the field, or with the hills above it, so they don't crawl over the picture as it moves)
+  vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), by = (p.y < skyline ? hills : field) / cell, c = floor(p / cell - by), f = p / cell - by - c, at = c + by;
+  vec3 ink = texture2D(art, p / cell / grid).rgb;
+  vec3 a = texture2D(art, (at + vec2(.25, .25)) / grid).rgb, b = texture2D(art, (at + vec2(.75, .25)) / grid).rgb;
+  vec3 d = texture2D(art, (at + vec2(.25, .75)) / grid).rgb, e = texture2D(art, (at + vec2(.75, .75)) / grid).rgb;
   float l = lum((a + b + d + e) * .25), gx = lum(b) + lum(e) - lum(a) - lum(d), gy = lum(d) + lum(e) - lum(a) - lum(b), g = length(vec2(gx, gy)), n;
   n = l < .1 ? 0. : clamp(floor(l * 7.4 + hash(c) * 1.6 - .5), 0., 8.);
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
@@ -73,7 +71,7 @@ function makeStage(cellCss) {
   const small = document.createElement("canvas"), g = small.getContext("2d"), set = g.setTransform.bind(g);
   g.setTransform = (a, b, c, d, e, f) => set(a * FINE, b * FINE, c * FINE, d * FINE, e * FINE, f * FINE); // (painted in half cells, whatever it's made of)
   canvas.className = "bowl__stage"; canvas.setAttribute("aria-hidden", "true");
-  const s = { canvas: canvas, small, g, w: 0, h: 0 };
+  const s = { canvas: canvas, small, g, w: 0, h: 0, field: [0, 0], hills: [0, 0], skyline: 0 };
   let u = null, tex = [];
   if (gl) {
     const build = (kind, src) => { const x = gl.createShader(kind); gl.shaderSource(x, src); gl.compileShader(x); return x; }, prog = gl.createProgram();
@@ -81,7 +79,7 @@ function makeStage(cellCss) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
     u = (n) => gl.getUniformLocation(prog, n);
-    tex = [gl.NEAREST, gl.LINEAR].map((how, i) => {
+    tex = [gl.LINEAR, gl.LINEAR].map((how, i) => {
       gl.activeTexture(gl.TEXTURE0 + i); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, how], [gl.TEXTURE_MAG_FILTER, how], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       return t;
@@ -92,7 +90,7 @@ function makeStage(cellCss) {
     const W = innerWidth, H = innerHeight, dpr = min(2, devicePixelRatio || 1), cw = max(4, round(min(cellCss, W < 760 ? 5 : 9) * dpr / 2) * 2), ch = cw * 2;
     canvas.width = round(W * dpr); canvas.height = round(H * dpr);
     const cols = Math.ceil(canvas.width / cw), rows = Math.ceil(canvas.height / ch);
-    s.w = cols * 2; s.h = rows * 4; small.width = s.w * FINE; small.height = s.h * FINE;
+    s.cw = cw; s.w = cols * 2; s.h = rows * 4; small.width = s.w * FINE; small.height = s.h * FINE;
     if (!gl) return;
     const set = document.createElement("canvas"), t = set.getContext("2d"); set.width = cw * GLYPHS.length; set.height = ch;
     t.font = `700 ${round(cw * 1.66)}px "JetBrains Mono", ui-monospace, Consolas, monospace`; t.textAlign = "center"; t.textBaseline = "middle"; t.fillStyle = "#fff";
@@ -101,7 +99,7 @@ function makeStage(cellCss) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, set);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[0]);
   };
-  s.show = () => { if (gl) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, small); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+  s.show = () => { if (gl) { const k = s.cw / 2; gl.uniform2f(u("field"), s.field[0] * k, s.field[1] * k); gl.uniform2f(u("hills"), s.hills[0] * k, s.hills[1] * k); gl.uniform1f(u("skyline"), s.skyline * k); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, small); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
   s.end = () => { canvas.remove(); gl?.getExtension("WEBGL_lose_context")?.loseContext(); };
   s.fit();
   return s;
@@ -121,16 +119,17 @@ function backdrop() {
 const GOAL = 9, CATCH = 8.95, LAND = 10, SHOW = 15, TOP = 1.5;
 // (the puppets' own clock: slow while it's slow)
 const slow = (t) => (t < 7 ? t : 7 + (min(t, 9.25) - 7) * 0.24 + max(0, t - 9.25));
-const step = (t, n = 12) => floor(t * n) / n, hump = (k) => sin(cl(k) * PI), still = () => ({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, dir: 1, mouth: 0, st: {} });
+const hump = (k) => sin(cl(k) * PI), still = () => ({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, dir: 1, mouth: 0, st: {} });
 // (squashed by k, and as much wider as it's shorter)
 const squash = (p, k) => { p.sy = 1 - k; p.sx = 1 + k * 0.72; };
 // a run: a bounce to every step, down flat on each foot and long in between
-function stride(p, t, lean, rate = 25) { const ph = t * rate; p.st.walk = ph; p.y = abs(sin(ph)) * 0.17; p.rot = lean + sin(ph) * 0.09; squash(p, 0.12 * cos(ph * 2)); }
+const PACE = 15.5, CHASE = 17.5;
+function stride(p, t, lean, rate = PACE) { const ph = t * rate; p.st.walk = ph; p.y = pow(abs(sin(ph)), 0.85) * 0.26; p.rot = lean + sin(ph) * 0.07; squash(p, 0.13 * cos(ph * 2)); }
 // shaken by a knock at `at`, and settling
 const wobble = (t, at, much, fast = 26) => (t > at ? much * Math.exp((at - t) * 3.4) * sin((t - at) * fast) : 0);
 function homeAt(t) {
   const p = still();
-  if (t < 4) { squash(p, 0.03 * sin(t * 6)); p.st.blink = t > 3.42 && t < 3.54; if (t > 3.55) { const ph = t * 17; p.st.walk = ph; p.rot = sin(ph) * 0.05; p.st.tilt = 0.1; } return p; }
+  if (t < 4) { squash(p, 0.03 * sin(t * 6)); p.st.blink = t > 3.42 && t < 3.54; if (t > 3.55) { const ph = t * 13; p.st.walk = ph; p.rot = sin(ph) * 0.05; p.st.tilt = 0.1; } return p; }
   // (a wind-up, and a whack with its tail)
   if (t < 4.5) { const w = soft(part(t, 4, 4.17)), k = out(part(t, 4.17, 4.32)), back = soft(part(t, 4.32, 4.5)); p.rot = (0.42 * w - 1.02 * k) * (1 - back) + 0.2 * back; squash(p, (0.3 * w - 0.48 * k) * (1 - back)); p.y = 0.34 * hump(part(t, 4.18, 4.44)); p.st.wag = (-0.7 * w + 1.9 * k) * (1 - back); return p; }
   if (t < 7) {
@@ -143,7 +142,7 @@ function homeAt(t) {
   if (t < 7.65) { const k = part(t, 7, 7.18), d = soft(part(t, 7.16, 7.46)); p.x = 7.95 + 0.1 * out(k); p.rot = 0.34 * (1 - k) - 0.1 * d; squash(p, 0.46 * d + (d > 0.9 ? 0.02 * sin(t * 90) : 0)); p.st.tilt = -0.16 * d; p.st.lift = -0.4 * d; return p; }
   if (t < CATCH) { const k = part(t, 7.65, CATCH), up = out(k); p.x = mix(8.05, 8.95, k); p.y = TOP * up; squash(p, -0.52 * (1 - part(k, 0.04, 0.8)) + 0.05 * k); p.rot = 0.2 * hump(k); p.st.tilt = -0.2; p.mouth = soft(part(t, 8, 8.6)); p.st.lift = 0.25 * k; p.st.walk = t * 7; return p; }
   if (t < 9.25) { const k = part(t, CATCH, 9.25); p.x = 8.95; p.y = TOP; squash(p, 0.3 * hump(k * 1.4) - 0.14 * hump((k - 0.45) * 1.8)); p.st.tilt = -0.2 + 0.26 * k; p.mouth = 1 - part(k, 0, 0.12) * 0.42; p.st.lift = 0.25 + wobble(t, CATCH, 0.9, 34); p.st.wag = wobble(t, CATCH, 0.6, 30); return p; }
-  if (t < LAND) { const k = part(t, 9.25, LAND); p.x = mix(8.95, 10, k); p.y = TOP * (1 - k * k); p.rot = 1.5 * soft(part(k, 0.05, 0.8)); squash(p, -0.2 * k); p.mouth = 0.58; p.st.lift = 0.3; p.st.walk = t * 30; return p; }
+  if (t < LAND) { const k = part(t, 9.25, LAND); p.x = mix(8.95, 10, k); p.y = TOP * (1 - k * k); p.rot = 1.5 * soft(part(k, 0.05, 0.8)); squash(p, -0.2 * k); p.mouth = 0.58; p.st.lift = 0.3; p.st.walk = t * 18; return p; }
   // (on its front, flat as a pancake, and up off it twice)
   if (t < 11.55) { const k = part(t, LAND, 10.75), a = part(t, 10.12, 10.46), b = part(t, 10.46, 10.66); p.x = 10 + 0.62 * out(k); p.rot = 1.5 + wobble(t, LAND, 0.12); p.flat = 1; p.mouth = 0.58; p.y = 0.42 * hump(a) + 0.13 * hump(b); const q = 0.52 * hump(part(t, LAND - 0.02, 10.14)) + 0.26 * hump(part(t, 10.44, 10.56)) - 0.16 * hump(a); p.sx = 1 - q; p.sy = 1 + q * 0.62; p.st.lift = wobble(t, LAND, 0.8, 30); p.st.wag = wobble(t, LAND, 0.9, 24); return p; }
   if (t < 12) { const k = part(t, 11.55, 12), c = part(k, 0, 0.3); p.x = 10.62; p.rot = 1.5 * (1 - soft(part(k, 0.2, 0.9))); p.y = 0.75 * hump(part(k, 0.22, 1)); p.flat = 1 - part(k, 0.2, 0.9); squash(p, 0.24 * hump(c) - 0.2 * hump(part(k, 0.25, 0.8))); return p; }
@@ -155,12 +154,12 @@ function homeAt(t) {
 }
 function awayAt(t) {
   const p = still(); p.x = 2.3; p.dir = -1;
-  if (t < 4.45) { squash(p, 0.03 * sin(t * 6 + 1)); p.st.blink = t > 2.62 && t < 2.74; if (t > 2.75 && t < 3.3) { p.rot = sin(t * 34) * 0.05; p.st.lift = 0.3; p.st.tilt = 0.08; } return p; }
+  if (t < 4.45) { squash(p, 0.03 * sin(t * 6 + 1)); p.st.blink = t > 2.62 && t < 2.74; if (t > 2.75 && t < 3.3) { p.rot = sin(t * 22) * 0.06; p.st.lift = 0.3; p.st.tilt = 0.08; } return p; }
   // (it goes for a tackle, all of it, and WOOPER goes over the top)
   if (t < 4.86) { stride(p, t, 0.3); p.x = 2.3 - 0.5 * part(t, 4.45, 4.86); return p; }
   if (t < 5.2) { const k = part(t, 4.86, 5.2); p.x = 1.8 - 0.7 * out(k); p.y = 0.34 * hump(k); p.rot = 1.35 * soft(k); p.flat = k; squash(p, -0.24 * hump(k)); p.st.lift = 0.5; return p; }
   if (t < 5.5) { const k = part(t, 5.2, 5.5); p.x = 1.1; p.rot = 1.35 * (1 - soft(part(k, 0.35, 1))); p.flat = 1 - part(k, 0.35, 1); p.dir = k > 0.62 ? 1 : -1; squash(p, 0.36 * hump(part(k, 0, 0.45))); p.st.lift = wobble(t, 5.2, 0.7); return p; }
-  if (t < 7) { const k = part(t, 5.5, 7); stride(p, t, 0.36, 28); p.dir = 1; p.x = mix(1.1, 6.75, k * 0.72 + k * k * 0.28); return p; }
+  if (t < 7) { const k = part(t, 5.5, 7); stride(p, t, 0.36, CHASE); p.dir = 1; p.x = mix(1.1, 6.75, k * 0.72 + k * k * 0.28); return p; }
   p.dir = 1;
   if (t < 7.85) { const d = soft(part(t, 7.35, 7.75)); p.x = 6.75 + 0.12 * out(part(t, 7, 7.3)); p.rot = 0.3 * (1 - part(t, 7, 7.3)); squash(p, 0.4 * d); p.st.lift = -0.3 * d; return p; }
   if (t < 9.35) { const k = part(t, 7.85, 9.35), s = part(t, 8.2, 8.7); p.x = mix(6.87, 8.1, soft(k)); p.y = 0.86 * 4 * k * (1 - k); p.rot = mix(-0.6, 0.95, soft(s)); squash(p, -0.34 * (1 - part(k, 0, 0.6))); p.st.lift = 0.7 * hump(s); p.st.walk = t * 9; return p; }
@@ -224,7 +223,7 @@ function works(g, w, h, t, ink) {
       for (let q = 0; q < (kind === 2 ? 5 : 3); q++) {
         const kk = out(min(1, max(0, v - q * 0.05) / 1.05)), px = x + cos(a) * r * far * kk, py = y + sin(a) * r * far * kk * (kind === 1 ? 0.55 : 0.94) + drop * (1 - q * 0.1);
         if (v > long * 0.72 && (s + floor(t * 12)) % 3 === 0) continue;
-        box(g, q === 0 && k < 0.5 ? "#fffbe8" : ink[(c + (s % 3 === 0 && kind !== 1 ? 1 : 0)) % 4], round(px / dot) * dot, round(py / dot) * dot, dot, dot);
+        box(g, q === 0 && k < 0.5 ? "#fffbe8" : ink[(c + (s % 3 === 0 && kind !== 1 ? 1 : 0)) % 4], px, py, dot, dot);
       }
     }
   }
@@ -286,6 +285,9 @@ function paint(S, T, t, art) {
   const X = (x) => midX + (x - cx) * size, seen = w / z / size / 2 + 1;
   // the pond's own hills, trees and tower, further off than the field
   const k = 1.25 * w / art.c.width, slide = part(cx, 0, 10.5) * 0.25 * w;
+  const now = { z, x: midX - midX * z + across + z * (midX - cx * size), y: drop, far: midX - midX * z + across - slide * z }, was = T.was; T.was = now; S.skyline = drop + yTop * z;
+  if (was && was.w === w && t > was.t && t - was.t < 0.2) { const more = z / was.z - 1, dy = (now.y - was.y) + (h / 2 - was.y) * more, df = (now.far - was.far) + (midX - was.far) * more; S.field = [S.field[0] + (now.x - was.x) + (midX - was.x) * more, S.field[1] + dy]; S.hills = [S.hills[0] + df, S.hills[1] + dy]; }
+  now.w = w; now.t = t;
   g.imageSmoothingEnabled = false;
   const up = yTop + h * 0.02 - art.bank * k;
   if (up > 0) g.drawImage(art.c, 0, 0, art.c.width, 1, -slide, -h * 2, art.c.width * k, up + h * 2 + 1);
@@ -362,7 +364,7 @@ function paint(S, T, t, art) {
   // running: the air going by, and dust off every step
   if (t > 4.6 && t < 7.05) { const go = part(t, 4.6, 5) * (1 - part(t, 6.9, 7.05)); for (let i = 0; i < 26; i++) { const long = size * (0.35 + rnd(i, 61) * 0.9) * go, x = X(cx + seen) - ((rnd(i, 62) * seen * 2 * size + t * size * (7 + rnd(i, 63) * 5)) % (seen * 2 * size)), y = ground - size * (0.06 + rnd(i, 64) * 1.75); box(g, `rgb(236 248 255 / ${0.22 + 0.4 * rnd(i, 65)})`, x, y, long, max(1.2 / z, size * 0.02)); } }
   const puff = (x, y, r, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(X(x), ground - y * size, r * size, 0, TAU); g.fill(); g.globalAlpha = 1; };
-  for (const [at, from, to, rate] of [[homeAt, 4.55, 7.1, 25], [awayAt, 5.5, 7.1, 28]]) for (let i = 0; i < 24; i++) { const when = PI * Math.ceil(from * rate / PI) / rate + i * PI / rate, v = (t - when) / 0.34; if (when > to || v <= 0 || v >= 1) continue; const q = at(when); if (q.y > 0.3) continue; for (const s of [0, 1]) puff(q.x - 0.24 - v * (0.2 + 0.24 * s), 0.05 + v * (0.12 + 0.16 * s), 0.05 + 0.07 * v, s ? "#c9b48a" : "#8a6d45", 0.8 * (1 - v)); }
+  for (const [at, from, to, rate] of [[homeAt, 4.55, 7.1, PACE], [awayAt, 5.5, 7.1, CHASE]]) for (let i = 0; i < 24; i++) { const when = PI * Math.ceil(from * rate / PI) / rate + i * PI / rate, v = (t - when) / 0.34; if (when > to || v <= 0 || v >= 1) continue; const q = at(when); if (q.y > 0.3) continue; for (const s of [0, 1]) puff(q.x - 0.24 - v * (0.2 + 0.24 * s), 0.05 + v * (0.12 + 0.16 * s), 0.05 + 0.07 * v, s ? "#c9b48a" : "#8a6d45", 0.8 * (1 - v)); }
   // coming down: a ring of dust along the ground, and lumps of the field going up
   for (const [at, x, n, big] of [[LAND, 10.1, 54, 1], [9.4, 8.4, 22, 0.6], [5.24, 1.1, 14, 0.45], [5.56, homeAt(5.56).x, 10, 0.4], [10.46, 10.55, 14, 0.4]]) {
     const v = t - at; if (v <= 0 || v > 1.3) continue; const k = v / 0.75;
@@ -388,47 +390,57 @@ function paint(S, T, t, art) {
     const tall = h - edge, from = min(edge, round(tall * 2.6)), strip = 2, m = T.mirror; if (m.width !== w || m.height !== from) { m.width = w; m.height = max(1, from); }
     const mg = T.mg; mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, (edge - from) * FINE, w * FINE, from * FINE, 0, 0, w, from);
     g.imageSmoothingEnabled = true;
-    for (let y = 0; y < tall; y += strip) { const q = y / tall, sy = from * (1 - pow(q, 0.92)) - strip; if (sy < 0) break; g.globalAlpha = (0.56 - 0.26 * q); const off = round(sin(y * 0.55 / px * 0.5 + step(t, 10) * 3.2) * (0.6 + q * 3.4)); g.drawImage(m, 0, sy, w, strip * 1.6, off, edge + y, w, strip); }
-    g.globalAlpha = 1; for (let i = 0; i < 26; i++) { const y = edge + tall * (0.05 + rnd(i, 7) * 0.95), long = w * (0.008 + rnd(i, 8) * 0.018) * (0.6 + (y - edge) / tall), x = ((rnd(i, 9) * w * 1.2 + step(t, 8) * 6 * (rnd(i, 3) - 0.3)) % (w * 1.1) + w * 1.1) % (w * 1.1) - w * 0.05; box(g, i % 4 ? "rgb(190 222 255 / 0.4)" : "rgb(255 244 200 / 0.55)", x, round(y), long, max(1, round(h / 450))); }
+    for (let y = 0; y < tall; y += strip) { const q = y / tall, sy = from * (1 - pow(q, 0.92)) - strip; if (sy < 0) break; g.globalAlpha = (0.56 - 0.26 * q); const off = sin(y * 0.55 / px * 0.5 + t * 3.2) * (0.6 + q * 3.4); g.drawImage(m, 0, sy, w, strip * 1.6, off, edge + y, w, strip); }
+    g.globalAlpha = 1; for (let i = 0; i < 26; i++) { const y = edge + tall * (0.05 + rnd(i, 7) * 0.95), long = w * (0.008 + rnd(i, 8) * 0.018) * (0.6 + (y - edge) / tall), x = ((rnd(i, 9) * w * 1.2 + t * 6 * (rnd(i, 3) - 0.3)) % (w * 1.1) + w * 1.1) % (w * 1.1) - w * 0.05; box(g, i % 4 ? "rgb(190 222 255 / 0.4)" : "rgb(255 244 200 / 0.55)", x, y, long, max(1, round(h / 450))); }
   }
-  { const [ox, oy, oz] = eye(t - 0.022, wide, low, top), dx = (cx - ox) * size * z, dy = -(cy - oy) * size * z, far = Math.hypot(dx, dy); if (abs(oz - z) < 1 && far > w * 0.022 && t > 2 && t !== CATCH) { const m = T.mirror, mg = T.mg; if (m.width !== w || m.height !== h) { m.width = w; m.height = h; } mg.globalCompositeOperation = "copy"; mg.drawImage(S.small, 0, 0, w, h); g.imageSmoothingEnabled = true; for (let i = 1; i < 5; i++) { g.globalAlpha = 0.42 - i * 0.05; g.drawImage(m, dx * i * 0.3, dy * i * 0.3); } g.globalAlpha = 1; } }
   if (t > 10.55 && t < 12.55) { const k = part(t, 12.25, 12.55); g.globalAlpha = 1; letters(g, "TOUCHDOWN!", w / 2, h * (wide ? 0.33 : 0.36) - into(k) * h * 0.5, min(w * 0.152, h * 0.26), t - 10.55, home.ink, home.ink2); }
 }
 
 /* ---------- What's heard ---------- */
-const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pitch = (n) => 440 * pow(2, (NOTE[n[0]] + (n[1] === "b" ? -1 : n[1] === "#" ? 1 : 0) + 12 * (+n.at(-1) + 1) - 69) / 12);
-function makeSound(home) {
-  let ac = null, k = null, gain = null;
-  const on = () => soundOn() && navigator.userActivation?.hasBeenActive !== false;
-  const wake = () => {
-    if (ac || !on()) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); gain = ac.createGain(); gain.gain.value = 0.16; const press = ac.createDynamicsCompressor(), back = ac.createGain(), room = ac.createGain(), desk = ac.createGain();
-    press.threshold.value = -16; press.ratio.value = 5; back.gain.value = 0.6; room.gain.value = 0.3; desk.connect(gain); desk.connect(room).connect(outdoors(ac)).connect(gain); gain.connect(press).connect(back).connect(ac.destination);
-    k = foley(ac, desk);
-  };
-  const whistle = (at = 0, long = 0.4) => { k.chirp(at, long, [2350, 2480, 2450], 0.16, 38); k.wind(at, long, 2600, 2600, 0.05, 4); };
-  const roar = (long, vol) => { k.wind(0, long, 520, 900, vol, 0.5, 0.25); k.wind(0, long, 1300, 1700, vol * 0.5, 0.7, 0.3); for (let i = 0; i < 9; i++) k.call(rnd(i) * long * 0.45, 0.4 + rnd(i, 1) * 0.5, [300 + rnd(i, 2) * 500, 480 + rnd(i, 2) * 600, 380 + rnd(i, 2) * 420], ["oa", "ea", "uoa"][i % 3], { size: 1 + rnd(i, 3) * 0.7, vol: vol * 0.32 }); };
-  const song = () => { const [beat, tune, low] = home.song, words = tune.split(" "); let at = 0; for (let i = 0; i < words.length; i += 2) { const f = pitch(words[i]), long = +words[i + 1] * beat; k.horn(f, at, long * 0.92, 0.3); k.horn(f * 0.75, at, long * 0.9, 0.07); at += long; } low.split(" ").forEach((n, i) => { const w = i * 2 * beat; if (w < at) { k.bass(pitch(n), w, beat * 1.7, 0.5); k.snare(0, w + beat, 0.1, 0.16); } }); };
-  const CUES = [[0.35, () => { k.thud(70, 0, 0.6); k.tap(0, 1800, 0.03, 0.5); k.pad(110, 0.02, 0.6, 0.12); }], [0.62, () => { k.thud(78, 0, 0.6); k.tap(0, 2100, 0.03, 0.5); k.pad(165, 0.02, 0.6, 0.1); }], [0.8, () => k.play("cry", "wooper")],
-    [2.7, () => k.sing(0, 0.9, [660, 640, 610], 0.05)], [3.05, () => k.wood(980, 0, 0.12, 0.2)], [3.12, () => k.wood(880, 0, 0.12, 0.2)], [3.85, () => whistle(0, 0.32)], [4.2, () => { k.wind(0, 0.6, 500, 2400, 0.4, 1.1, 0.25); k.drop(300, 0, 0.4, 0.12, 2.4); roar(2.2, 0.2); }],
-    ...Array.from({ length: 13 }, (_, i) => [4.5 + i * 0.19, () => { if (i === 3 || i === 4) return; k.drop(330 + (i % 2) * 70, 0, 0.24, 0.05, 1.5); k.thud(105, 0, 0.2, 0.07); }]), [5.04, () => { k.drop(420, 0, 0.42, 0.16, 2.6); k.wind(0, 0.4, 500, 1600, 0.2); }],
-    [7, () => k.wind(0, 2, 300, 240, 0.14, 1, 0.3)], ...[7.3, 7.42, 8, 8.12, 8.6, 8.72].map((at, i) => [at, () => k.thud(48, 0, i % 2 ? 0.4 : 0.66, 0.2)]), [7.65, () => k.pad(196, 0, 1.4, 0.18, 392)], [8.3, () => k.wind(0, 0.5, 700, 2200, 0.32, 1.2, 0.5)],
-    [CATCH, () => { k.play("bite"); k.thud(82, 0, 0.6, 0.2); k.glass(1568, 0.02, 1, 0.24); k.glass(2093, 0.08, 1.1, 0.16); }], [9.4, () => k.thud(74, 0, 0.42, 0.16)], [LAND, () => { k.thud(52, 0, 1, 0.34); k.wash(0, 0.4, 1200, 200, 0.4); k.grains(0, 0.4, 14, 900, 3200, 0.2); }],
-    [10.5, () => { whistle(0, 0.24); whistle(0.3, 0.55); roar(3, 0.5); }], [10.9, () => { for (let i = 0; i < 6; i++) k.tap(i * 0.05, 1500, 0.014, 0.3); k.tine(1046, 0.32, 0.7, 0.3); }], [11.6, () => k.drop(360, 0, 0.36, 0.1, 2.2)], [12, song],
-    ...SHELLS.map(([at, , , big]) => [at, () => { k.thud(42, 0, 0.5 * big, 0.5); k.wash(0, 0.9 * big, 700, 90, 0.26); k.grains(0.35, 0.6, 14, 2800, 7000, 0.09, 0.01); }]), [13.25, () => { k.glass(784, 0, 1.6, 0.3); k.glass(1175, 0, 1.3, 0.22); k.tap(0, 2600, 0.02, 0.6); k.thud(120, 0, 0.3, 0.08); }],
-    ...[13.38, 13.7].map((at) => [at, () => k.wood(900, 0, 0.1, 0.16)]), ...Array.from({ length: 9 }, (_, i) => [14.12 + i * 0.385, () => k.tap(0, 1300 + (i % 2) * 250, 0.03, 0.55, 0.7)])];
-  let last = -1;
+// [when, what, and whether it's the crowd changing]
+export const cues = ({ k, play, crowd, song }) => {
+  // (a foot down, every time one is: see stride)
+  const steps = (rate, from, to, vol, pitch, not) => { const all = []; for (let i = Math.ceil(from * rate / PI); i * PI / rate < to; i++) { const at = i * PI / rate; if (!(at > not[0] && at < not[1])) all.push([at, () => { play("step", vol, { rate: pitch + (i % 2) * 0.12, from: 0.08, pan: (i % 2) * 0.2 - 0.1 }); k.thud(96, 0, 0.1, 0.06); }]); } return all; };
+  const air = (vol, rate = 1) => play("throw", vol, { rate, from: 0.2 * rate }), hit = (vol, rate = 1) => play("thud", vol, { rate, from: 0.17 });
+  return [[0.01, () => crowd(0.34, 0.9), 1], [0.35, () => play("lights", 0.45, { pan: -0.5 })], [0.62, () => play("lights", 0.5, { rate: 0.92, pan: 0.5 })], [0.85, () => k.play("cry", "wooper")],
+    [2.1, () => crowd(0.5, 1.4), 1], [3.6, () => play("whistle", 0.32, { long: 0.34 })], [4.12, () => { air(0.8); crowd(0.75, 0.5); }, 1],
+    // the drums come in with the run, and stop dead as it crouches
+    [4.3, () => play("drums", 0.62, { from: 0.55 })], ...steps(PACE, 4.5, 7, 0.5, 1.05, [4.96, 5.6]), ...steps(CHASE, 5.5, 7, 0.26, 0.9, [9, 9]),
+    [4.98, () => air(0.7, 1.15)], [5.18, () => hit(0.5, 1.2)], [5.56, () => { play("step", 0.9, { rate: 0.85, from: 0.08 }); k.thud(84, 0, 0.3, 0.12); }],
+    [7, () => { crowd(0.06, 0.5, 500); play("gasp", 0.6); }, 1], ...[7.35, 7.47, 7.98, 8.1, 8.55, 8.67].map((at, i) => [at, () => k.thud(50, 0, i % 2 ? 0.26 : 0.42, 0.16)]), [7.66, () => air(0.5, 0.8)], [8.28, () => air(0.85, 1.05)],
+    [CATCH, () => { play("catch", 1, { from: 0.1 }); k.thud(74, 0, 0.5, 0.16); k.glass(1568, 0.03, 1.1, 0.16); k.glass(2093, 0.1, 1.2, 0.1); }], [9.4, () => hit(0.45, 1.12)],
+    [LAND, () => { hit(1, 0.86); k.thud(44, 0, 1, 0.4); }], [10.1, () => { play("roar", 1, { from: 0.35 }); crowd(0.5, 1.2); }, 1], [10.5, () => play("whistle", 0.5, { long: 0.3 })], [10.82, () => play("whistle", 0.6, { from: 0.05 })],
+    [11.55, song],
+    ...[0, ROUND, 2 * ROUND].flatMap((more) => SHELLS.map(([at, X, , big], i) => [at + more, () => { if (more && i < 3) return; play(i % 2 ? "boom" : "crack", (0.5 - more * 0.025) * big, { rate: 0.82 + rnd(i, 71) * 0.3, pan: X * 1.4 - 0.7 }); k.thud(40, 0, 0.34 * big, 0.4); }])),
+    [13.25, () => { k.tap(0, 3100, 0.02, 0.7); k.thud(150, 0, 0.35, 0.06); k.glass(1175, 0, 1.6, 0.34); k.glass(1760, 0.01, 1.9, 0.2); k.glass(2637, 0.02, 1.4, 0.12); }],
+    [15, () => crowd(0.3, 4), 1], [22, () => crowd(0.16, 6), 1], [30, () => crowd(0, 8), 1]];
+};
+// On from the start if the browser allows it: it does after any click or key, so when it was typed for, but not from a link
+function makeSound(tune, told) {
+  let ac = null, game = null, quiet = false, now = -1;
+  const may = () => navigator.userActivation?.hasBeenActive !== false;
+  const begin = (late) => { if (ac) { ac.close(); ac = game = null; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !may()) return told(false); ac = new AC(); game = desk(ac, ac.destination, tape, tune, cues); game.all.gain.value = quiet ? 0 : 1; if (late) game.to(now, true); ac.onstatechange = () => told(on()); told(on()); };
+  const on = () => !!ac && !quiet && ac.state !== "suspended", rest = () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); };
+  document.addEventListener("visibilitychange", rest);
   return {
-    // (everything between the last frame and this one)
-    to(t) { if (!on()) { if (gain) gain.gain.value = 0; last = t; return; } wake(); if (!ac) return; if (ac.state === "suspended") ac.resume(); gain.gain.value = 0.16; if (t > last && t - last < 0.5) for (const [at, f] of CUES) if (at > last && at <= t) f(); last = t; },
-    end() { ac?.close(); ac = null; },
+    begin, to(t) { now = t; game?.to(t); },
+    flip() { if (!ac) { quiet = false; begin(true); return; } if (ac.state === "suspended") { quiet = false; ac.resume(); } else quiet = !quiet; game.all.gain.setTargetAtTime(quiet ? 0 : 1, ac.currentTime, 0.03); told(on()); },
+    end() { document.removeEventListener("visibilitychange", rest); if (ac) { ac.onstatechange = null; ac.close(); } ac = game = null; },
   };
 }
 
 /* ---------- Playing it ---------- */
 // How fast its clock goes: slower where there's most to see (about 18 seconds in all)
-const RATE = [[0, 0.92], [4, 0.72], [7, 0.86], [9.25, 0.72], [10.5, 0.8], [13, 0.88]], rateAt = (t) => RATE.findLast((r) => t >= r[0])[1];
-let live = null;
+const RATE = [[0, 0.92], [4, 0.72], [7, 0.86], [9.25, 0.72], [10.5, 0.8], [13, 0.88]];
+export const rateAt = (t) => RATE.findLast((r) => t >= r[0])[1];
+let live = null, dressed = null;
+const style = () => dressed ||= new Promise((r) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = new URL("../css/bowl.css", import.meta.url).href; l.onload = l.onerror = r; document.head.append(l); });
+// (js/term.js: while the last letters are still being typed)
+export const ready = () => { style(); cast(); load(); };
+// Until the page has loaded and a run of frames has come on time (or it's taking too long)
+function steady(me) {
+  return new Promise((done) => { const from = performance.now(); let was = from, good = 0; const look = (now) => { good = document.readyState === "complete" && now - was < 26 ? good + 1 : 0; was = now; if (me.gone || good > 12 || now - from > 3000) done(); else requestAnimationFrame(look); }; requestAnimationFrame(look); });
+}
 export const playing = () => !!live;
 export async function play(winner = homeOf()) {
   if (live) return;
@@ -438,11 +450,12 @@ export async function play(winner = homeOf()) {
   const side = (team, n) => `<b style="--team:${team.ink}">${team.name} <span>${n}</span></b>`;
   over.innerHTML = `<div class="bowl__score" hidden>${side(home, 32)}<i><em>4TH DOWN</em><span>0:03</span></i>${side(away, 37)}</div>
     <div class="greet__hello bowl__say" style="--ink:${away.ink}"><p aria-live="polite"></p><button type="button">Skip</button></div>
-    <div class="bowl__end" style="--ink:${home.ink}" hidden><h2>${home.name} WINS</h2><p>${home.name} 38 <s></s> ${away.name} 37</p><div><button type="button" data-rematch>Replay</button><button type="button" data-pond>Back to pond</button></div></div>`;
-  const [score, say, end] = over.children, line = say.firstChild, points = score.querySelector("b span"), clock = score.querySelector("i span"), down = score.querySelector("em");
-  let S = null, sound = null, raf = 0, rested = false, art = null, T = null, t = 0, last = 0, rate = 0.92, said = -1;
+    <div class="bowl__end" style="--ink:${home.ink}" hidden><h2>${home.name} WINS</h2><p>${home.name} 38 <s></s> ${away.name} 37</p><div><button type="button" data-rematch>Replay</button><button type="button" data-pond>Back to pond</button></div></div>
+    <button class="bowl__sound" type="button">Play sound</button>`;
+  const [score, say, end, loud] = over.children, line = say.firstChild, points = score.querySelector("b span"), clock = score.querySelector("i span"), down = score.querySelector("em");
+  let S = null, sound = null, raf = 0, rested = false, covered = 0, played = false, write = null, art = null, T = null, t = 0, last = 0, rate = 0.92, said = -1;
   function leave() {
-    if (me.gone) return; me.gone = true; cancelAnimationFrame(raf); live = null;
+    if (me.gone) return; me.gone = true; cancelAnimationFrame(raf); clearTimeout(covered); live = null;
     removeEventListener("keydown", key, true); removeEventListener("resize", refit); calm.removeEventListener("change", again);
     sound?.end(); S?.end(); over.remove(); delete root.dataset.bowl;
     if (rested) document.dispatchEvent(new CustomEvent("pond-rest", { detail: false }));
@@ -457,18 +470,24 @@ export async function play(winner = homeOf()) {
   }
   say.querySelector("button").onclick = leave; end.querySelector("[data-pond]").onclick = leave; end.querySelector("[data-rematch]").onclick = () => again();
   addEventListener("keydown", key, true); over.addEventListener("wheel", (e) => e.preventDefault(), { passive: false }); over.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
-  document.body.append(over); root.dataset.bowl = ""; say.querySelector("button").focus({ preventScroll: true });
-  if (!document.querySelector('link[href*="bowl.css"]')) await new Promise((r) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = new URL("../css/bowl.css", import.meta.url).href; l.onload = l.onerror = r; document.head.append(l); });
-  const [all] = await Promise.all([cast(), ...['800 40px "JetBrains Mono"', '400 40px "Young Serif"'].map((f) => document.fonts?.load(f).catch(() => 0))]);
+  over.style.visibility = "hidden"; document.body.append(over);
+  const styled = style();
+  const [all] = await Promise.all([cast(), styled, Promise.race([load(), new Promise((r) => setTimeout(r, 2500))]), ...['800 40px "JetBrains Mono"', '400 40px "Young Serif"'].map((f) => document.fonts?.load(f).catch(() => 0))]);
   if (me.gone) return;
   document.querySelector(".greet .greet__hello button")?.click(); // (its opening, if that was still going)
   const wash = document.querySelector(".pond-wash");
   if (!hero || !wash?.width || !all) { leave(); return; }
   art = backdrop(); S = makeStage(7);
   const mirror = document.createElement("canvas");
-  T = { home, away, H: all[winner], A: all[winner === "tx" ? "mi" : "tx"], ref: all.ref, crowd: all.crowd, day: root.dataset.theme === "light", mirror, mg: mirror.getContext("2d", { willReadFrequently: true }) };
-  if (!root.dataset.side || root.dataset.side === "home") { document.dispatchEvent(new CustomEvent("pond-rest", { detail: true })); rested = true; }
-  over.prepend(S.canvas); sound = makeSound(home);
+  T = { home, away, H: all[winner], A: all[winner === "tx" ? "mi" : "tx"], ref: all.ref, crowd: all.crowd, day: root.dataset.theme === "light", mirror, mg: mirror.getContext("2d") };
+  if (!root.dataset.side || root.dataset.side === "pond") { document.dispatchEvent(new CustomEvent("pond-rest", { detail: true })); rested = true; }
+  over.prepend(S.canvas); sound = makeSound(new Promise((r) => { write = () => r(load().then(() => record(winner, tape))); }), (on) => { loud.textContent = on ? "Mute" : "Play sound"; }); loud.onclick = () => sound.flip();
+  // Everything it will need is painted once where nobody sees it, and it waits for the page to finish loading, so nothing stops it once it's going
+  for (const at of [1, 3, 4.3, 5.2, 6.5, 8.6, 9, 10.1, 11, 12.6, 13.6, 16]) { paint(S, T, at, art); S.show(); }
+  if (!calm.matches) sound.begin();
+  await steady(me); if (me.gone) return;
+  write(); over.style.visibility = ""; root.dataset.bowl = ""; say.querySelector("button").focus({ preventScroll: true });
+  covered = setTimeout(() => { root.dataset.bowl = "over"; }, 600);
   const LINES = [[0, ""], [0.5, `${away.name} WOOPER wants to battle!`], [2.3, "4TH DOWN, 0:03."], [4, `${home.name} WOOPER used AGILITY!`], [5.7, `${away.name} WOOPER is right behind!`], [7, "..."], [CATCH, "CHOMP!"], [10.5, "TOUCHDOWN!"], [11.6, "It's super effective!"], [13.25, `${home.name} WOOPER got the TROPHY!`]];
   function words() {
     const i = LINES.findLastIndex(([at]) => t >= at);
@@ -482,8 +501,8 @@ export async function play(winner = homeOf()) {
   function again() {
     cancelAnimationFrame(raf); last = 0; said = -1; me.still = calm.matches; end.querySelector("[data-rematch]").hidden = me.still;
     // (with motion turned down: the catch, held still, and how it ended)
-    if (me.still) { t = 9.02; words(); draw(); return; }
-    t = 0; me.held = null; raf = requestAnimationFrame(frame);
+    loud.hidden = me.still; if (me.still) { sound.end(); t = 9.02; words(); draw(); return; }
+    t = 0; me.held = null; T.was = null; S.field = [0, 0]; S.hills = [0, 0]; if (played) sound.begin(); played = true; raf = requestAnimationFrame(frame);
   }
   function refit() { S.fit(); draw(); }
   addEventListener("resize", refit); calm.addEventListener("change", again);
