@@ -41,7 +41,7 @@ void main(){
   vec3 ink = floor(q.rgb / q.a * 40. + .5) / 40.;
   float al = floor(q.a * 9. + .5) / 9.;
   float show = smoothstep(.2, .36, l) * (1. - smoothstep(.1, .3, g)) * .6 * bold;
-  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .82 : min(ink * 1.22 + .04, 1.), on * show) * al, al);
+  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .91 : min(ink * 1.22 + .04, 1.), on * show) * al, al);
 }`;
 let stage = null;
 function make() {
