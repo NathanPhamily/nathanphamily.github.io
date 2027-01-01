@@ -3,7 +3,7 @@
 // fetched is NOAA's space-weather reading, for the northern lights. Both pages use it.
 // (?sun=-5 sets the sun's height in degrees, ?moon=14 the moon's age in days and puts it up,
 // ?aurora=7 fakes the Kp index)
-import { annArbor } from "./weather.js";
+import { annArbor, weatherMood } from "./weather.js";
 import { town } from "./town.js";
 
 const RAD = Math.PI / 180, DAY = 864e5;
@@ -33,6 +33,8 @@ const TIMES = { dawn: 2, morning: 2, day: 40, dusk: 0, evening: 0, night: -30 };
 const ASKED = { dawn: "morning", morning: "morning", day: "day", dusk: "evening", evening: "evening", night: "night" };
 export function sunAt(now = Date.now()) {
   // (az: east of south is negative, so a faked morning is a morning sun and a faked evening an evening one)
+  const mood = weatherMood();
+  if (mood) return { alt: TIMES[mood.look], az: mood.look === "evening" ? 90 : 25 };
   if (num("sun") != null) return { alt: num("sun"), az: num("sun") < 15 && new Date(now).getHours() < 12 ? -90 : 90 };
   if (TIMES[ask.get("time")] != null) return { alt: TIMES[ask.get("time")], az: ASKED[ask.get("time")] === "morning" ? -90 : 90 };
   const d = (now - J2000) / DAY, g = (357.529 + 0.98560028 * d) * RAD, q = 280.459 + 0.98564736 * d;
@@ -46,6 +48,7 @@ export function sunAt(now = Date.now()) {
 // morning, low and setting is evening). (?time=morning in the address picks one)
 const HOUR = 3600000;
 export function timeOfDay(wx, now = Date.now()) {
+  if (weatherMood()) return weatherMood().look;
   if (ASKED[ask.get("time")]) return ASKED[ask.get("time")];
   const alt = sunAt(now).alt;
   if (alt < -6) return "night";

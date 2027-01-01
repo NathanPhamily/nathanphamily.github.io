@@ -1,8 +1,8 @@
 import {bindHints} from './previews.js?v=1256';
-import {annArbor,michiganTime,WORDS,otherTemp,against} from './weather.js';
+import {annArbor,michiganTime,weatherWords,otherTemp,against,weatherMood} from './weather.js';
 import {town,prank} from './town.js';
 const query=new URLSearchParams(location.search);
-const preview=['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));
+const preview=!!weatherMood()||['event','time','weather','wx','snow','season','sun'].some(k=>query.has(k));
 const tip=document.createElement('div');
 tip.id='pond-tip';
 tip.role='tooltip';
@@ -17,10 +17,10 @@ function details(el){
   const theme=el.hasAttribute('data-theme-toggle');
   const mode=theme?root.dataset.mode:'auto';
   const next={auto:'Day',light:'Dusk',dark:town().name+' time'};
-  const now=mode==='auto'?(preview?'Preview':town().name+' time')+' · '+michiganTime():mode==='light'?'Day · fixed light':'Dusk · fixed light';
-  const conditions=reading?reading.temp+'°F · '+WORDS[reading.kind]:'Weather unavailable';
+  const mood=weatherMood(), now=mood ? `Preview · ${town().name}` : mode==='auto'?(preview?'Preview':town().name+' time')+' · '+michiganTime():mode==='light'?'Day · fixed light':'Dusk · fixed light';
+  const conditions=reading?reading.temp+'°F · '+weatherWords(reading):'Weather unavailable';
   const age=reading?.observed?reading.source+' · '+Math.max(0,Math.round((Date.now()-reading.observed)/60000))+' min ago':'';
-  return [now,preview?'Simulated conditions':conditions, [preview?'':age,theme?'Next · '+next[mode]:''].filter(Boolean).join('\n')];
+  return [now,preview?'Simulated conditions · '+conditions:conditions, [preview?'':age,theme?'Next · '+next[mode]:''].filter(Boolean).join('\n')];
  }
  if(el.hasAttribute('data-sound'))return ['Sound · '+(on?'on':'off'),on?'Mute pond sounds':'Hear splashes and calls'];
  if(el.hasAttribute('data-talk-toggle'))return ['Pond dialogue · '+(on?'on':'off'),on?'Hide the text box':'Show the text box'];
@@ -38,7 +38,7 @@ const render=bindHints(tip,details);
 new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-mode']});
 const station=document.querySelector('[data-weather]');
 function clock(){
- if(station&&!preview)station.textContent=town().name+' · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+WORDS[reading.kind]+(gap===null?'':' · '+against(reading.temp,gap)):' · offline');
+ if(station&&!preview)station.textContent=town().name+' · '+michiganTime()+(reading?' · '+reading.temp+'°F, '+weatherWords(reading)+(gap===null?'':' · '+against(reading.temp,gap)):' · offline');
  render();
 }
 function update(wx){

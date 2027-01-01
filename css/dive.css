@@ -15,7 +15,10 @@
 .deep .pic{position:static;flex:none;width:auto;height:auto;image-rendering:pixelated}
 .dive-nav{position:absolute;top:max(env(safe-area-inset-top),.8rem);left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:.3rem;width:min(68rem,100% - 1.6rem);padding:.4rem .5rem .35rem;font-size:.84rem}
 .dive-nav a{display:flex;align-items:center;flex:none;min-height:44px;padding:0 .75rem;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit;border-radius:5px;corner-shape:notch}
-.dive-nav a:hover{background:var(--dark)}
+/* The résumé and Projects share the map's wood, with an inset edge so they're
+   visible as separate actions in both town palettes. */
+.dive-nav a:not(.back-pond){background:color-mix(in srgb,var(--dark) 65%,transparent);box-shadow:inset 0 -2px 0 var(--dark)}
+.dive-nav a:is(:hover,:focus-visible){background:var(--dark)}
 .dive-nav :focus-visible{outline:3px solid var(--sign);outline-offset:0}
 /* The map: a picture of each stop on one rail, gold as far as you've come */
 .route{--at:0;position:relative;flex:1;display:grid;grid-template-columns:repeat(7,1fr);margin:0;padding:0;list-style:none}
@@ -73,11 +76,17 @@
 @media(max-width:1000px){.deep__view:has(>.holo:not([hidden])) .deep__banner{opacity:0}}
 /* (on a phone only the place you're at has room for its name) */
 @media(max-width:700px){
+  .dive-nav:not(.is-folded){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.25rem}
+  .route{grid-column:1/-1;grid-template-columns:repeat(7,minmax(0,1fr))}
   .route button span{position:absolute;top:36px;visibility:hidden}.route button{min-height:56px}
   .route [aria-current] span{visibility:visible}
-  .route li:first-child span{left:0}.route li:last-child span{right:0}
-  .dive-nav{font-size:.8rem}.dive-nav a{padding:0 .6rem}
-  .deep .deep__hint{font-size:.86rem;padding:.8rem 2.2rem .8rem 1.05rem}
+  .route li:nth-child(-n+2) span{left:0}.route li:nth-last-child(-n+2) span{right:0}
+  .dive-nav{font-size:.8rem}.dive-nav a{padding:0 .48rem}
+  .dive-nav:not(.is-folded) .back-pond::before{margin-right:.3rem;width:20px;height:17px}
+  .deep .deep__hint{font-size:.85rem;line-height:1.4;gap:.55rem;padding:.7rem 1.9rem .7rem .7rem}
+  .deep .deep__hint>.pic{width:30px;height:auto}
+  .deep .deep__hint::after{right:.7rem}
+  .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 123px)}
   .deep .deep__banner b{font-size:1.25rem}
   .deep .deep__mark{flex-direction:row-reverse;align-items:center}
 }

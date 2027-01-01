@@ -13,7 +13,17 @@ if (links && menuButton) {
       <a href="projects.html#this-pond"><img src="assets/og.png" alt="" loading="lazy"><span>This Pond<small>Send a sonar ping</small></span></a>
     </div>`);
   // (places first, then the projects, then the way out)
-  links.prepend(links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('.quick-work'));
+  const shortcuts = [links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('[data-pelipper]')].filter(Boolean);
+  links.prepend(...shortcuts, links.querySelector('.quick-work'));
+  const page = location.pathname.split('/').pop() || 'index.html';
+  for (const link of shortcuts) {
+    link.classList.add('menu__shortcut');
+    if (link.getAttribute('href') === page) link.setAttribute('aria-current', 'page');
+  }
+  menuButton.setAttribute('aria-controls', links.id);
+  const expanded = () => menuButton.setAttribute('aria-expanded', String(links.matches(':popover-open')));
+  links.addEventListener('toggle', expanded);
+  expanded();
   links.querySelectorAll(':scope > *, .quick-work > a').forEach((el, n) => el.style.setProperty('--n', n));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && links.matches(':popover-open')) {

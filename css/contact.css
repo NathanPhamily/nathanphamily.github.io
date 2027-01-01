@@ -29,8 +29,8 @@ body:has([data-dock="evening"], [data-dock="night"], [data-under="dark"]) .nav >
 .post h1 { margin: 0; font-size: 2.9rem; line-height: 1.05; letter-spacing: -0.03em; }
 .post__lead { margin: 0.35rem 0 0.8rem; max-width: 27em; font: 400 1.04rem/1.45 var(--serif); text-wrap: pretty; }
 .mailrow { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; padding: 0.45rem 0.55rem 0.6rem 1rem; color: var(--paper-95); background: var(--navy-19); border-radius: 6px; corner-shape: notch; box-shadow: inset 0 2px 0 var(--navy-41b), inset 0 -4px 0 var(--navy-10); }
-.mailrow__to { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; font: 600 clamp(0.98rem, 4.2vw, 1.14rem) var(--mono); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.mailrow__to:hover { color: var(--maize-70); }
+.mailrow__to { display: inline-flex; align-items: center; min-height: 44px; min-width: 0; font: 600 clamp(.8rem, 3.8vw, 1.14rem) var(--mono); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.mailrow__to:hover { color: var(--maize-70); text-decoration: underline; text-underline-offset: .22em; }
 .mailrow .key { flex: none; min-height: 44px; }
 .mailrow :focus-visible { outline-color: var(--maize-70-ring); box-shadow: none; }
 /* (what happened to it is said in the menu's own line) */
@@ -43,12 +43,12 @@ body:has([data-dock="evening"], [data-dock="night"], [data-under="dark"]) .nav >
 .post .cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) li:first-child button::before { opacity: 1; }
 
 /* ---------- The letter ---------- */
-.letterbox { width: min(40rem, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; color: var(--navy-19b); background: var(--paper-92); border: 0; border-radius: 4px; box-shadow: 0 2px 0 var(--maize-73-line), 0 6px 0 #0004, 0 24px 54px var(--black-0-40a); }
+.letterbox { width: min(40rem, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; color: var(--navy-19b); background: var(--paper-92); border: 1px solid var(--maize-73-line); border-radius: 8px; box-shadow: 0 2px 0 var(--maize-73-line), 0 6px 0 #0004, 0 24px 54px var(--black-0-40a); }
 .letterbox::backdrop { background: var(--navy-7-70a); }
 .letter { position: relative; box-sizing: border-box; padding: 2.1rem 2.1rem 1.2rem; }
 .letter[hidden] { display: none; }
 .letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 9px; background: repeating-linear-gradient(115deg, var(--mail-red) 0 18px, var(--paper-92) 18px 32px, var(--mail-blue) 32px 50px, var(--paper-92) 50px 64px); }
-.letter__shut { position: absolute; z-index: 1; right: 0.4rem; top: 0.75rem; width: 44px; height: 44px; font: 500 1.6rem/1 var(--mono); color: var(--navy-19b); background: none; border: 0; cursor: pointer; }
+.letter__shut { position: absolute; z-index: 1; right: 0.4rem; top: 0.75rem; width: 44px; height: 44px; font: 500 1.6rem/1 var(--mono); color: var(--navy-19b); background: var(--paper-96); border: 1px solid var(--maize-73-line); border-radius: 5px; corner-shape: notch; cursor: pointer; }
 .letter__shut:hover { color: var(--shut-red); }
 .letter h2 { margin: 0.2rem 0 0.15rem; font: 400 2.05rem/1.1 var(--serif-display); letter-spacing: -0.02em; }
 .letter p { margin: 0; font: 500 0.86rem/1.5 var(--mono); }
@@ -102,3 +102,16 @@ body:has([data-dock="evening"], [data-dock="night"], [data-under="dark"]) .nav >
 .post :is(.plate, .cmd) { animation-fill-mode: backwards; }
 /* (with no stage to paint it on there is only the sky, and the menu still has the letter) */
 .dock:not(:has(.dock__art)) > * { display: none; }
+
+@media (max-width: 420px) {
+  .mailrow { padding-inline: .55rem .35rem; gap: .45rem; }
+  .mailrow .key { padding-inline: .55rem; font-size: .8rem; }
+  .letter h2, .letter .letter__to { max-width: calc(100% - 3rem); }
+  .letter__mark { right: .9rem; top: 3.65rem; width: 3rem; height: 3rem; }
+  .stamp { width: 2.45rem; }
+  .postmark { left: -.55rem; top: .85rem; width: 2.2rem; opacity: .55; }
+  .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+  .chips button { padding-inline: .35rem; white-space: normal; text-wrap: balance; }
+  .letter__send { gap: .35rem; }
+  .letter__send > .key { width: 100%; justify-content: center; }
+}

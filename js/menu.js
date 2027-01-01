@@ -26,10 +26,21 @@ if (menu && ask) {
   const look = () => say(at()?.dataset.say || question);
   for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) menu.addEventListener(type, () => requestAnimationFrame(look));
   menu.addEventListener("keydown", (e) => {
-    const i = items.indexOf(document.activeElement), by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
-    if (i < 0 || !by) return;
+    const i = items.indexOf(document.activeElement);
+    if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    const primary = !!items[0].closest(".cmd__project");
+    let next;
+    if (primary && i === 0) {
+      if (e.key === "ArrowDown") next = 1;
+    } else if (e.key === "ArrowDown") next = i + 2;
+    else if (e.key === "ArrowUp") next = primary && i <= 2 ? 0 : i - 2;
+    else {
+      const col = (i - Number(primary)) % 2;
+      if (e.key === "ArrowRight" && col === 0) next = i + 1;
+      else if (e.key === "ArrowLeft" && col === 1) next = i - 1;
+    }
     e.preventDefault(); e.stopPropagation();
-    if (items[i + by]) items[i + by].focus();
+    items[next]?.focus();
   });
 }
 

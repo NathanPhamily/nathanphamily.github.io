@@ -38,19 +38,22 @@
 .project__org { display: block; margin-bottom: .55rem; font: 700 .9rem/1.4 var(--mono); letter-spacing: 0; color: var(--lit); }
 .front h2 { display: flex; flex-direction: column-reverse; }
 .front .project__summary { font-size: 1.15rem; line-height: 1.45; max-width: 36rem; }
-.front__note { font: .84rem/1.45 var(--mono); color: var(--sky-86); } .front__note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
+.front__note { font: .84rem/1.5 var(--mono); color: color-mix(in srgb, var(--sky-86) 72%, white); } .front__note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
 .entry__go { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; }
 .entry__go :is(button, .play) { display: inline-flex; align-items: center; min-height: 58px; padding: .6rem 1.5rem .85rem; font: 700 1.08rem/1.2 var(--mono); text-decoration: none; border: 0; cursor: pointer; }
 .entry__go .go__more.go__more { min-height: 58px; padding-inline: 1.1rem; font-size: .95rem; color: var(--white-100); background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .42); }
 .entry__go .go__more.go__more:hover { background: rgb(255 255 255 / .24); }
 /* Your part, in the game's text box */
-.entry__mine { max-width: 36rem; padding: .7rem 1rem .75rem; line-height: 1.45; border: 3px solid var(--white-100); border-radius: 9px; box-shadow: inset 0 0 0 3px var(--tone), inset 0 0 0 5px color-mix(in srgb, var(--lit) 70%, var(--tone)); }
+.entry__mine { max-width: 36rem; padding: .8rem 1rem .85rem; line-height: 1.48; background: color-mix(in srgb, var(--lit) 6%, var(--tone)); border: 3px solid var(--white-100); border-radius: 9px; box-shadow: inset 0 0 0 3px var(--tone), inset 0 0 0 5px color-mix(in srgb, var(--lit) 70%, var(--tone)); }
 .entry__mine b { display: block; font: 700 .84rem/1.6 var(--mono); color: var(--lit); }
-.stats { display: flex; gap: .4rem 1.6rem; margin: 0; }
-.stats div { flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.stats { display: flex; gap: .65rem clamp(.75rem, 2vw, 1.4rem); margin: 0; }
+.stats div {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; justify-content: flex-end;
+  padding-top: .5rem; border-top: 2px solid color-mix(in srgb, var(--lit) 38%, var(--tone));
+}
 .stats dt { font: .8rem/1.35 var(--mono); color: var(--sky-86); }
-.stats dd { margin: 0; font: 400 2.1rem/1.1 var(--serif-display); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--lit); }
-.stats small { margin-left: .3rem; font: .84rem var(--mono); }
+.stats dd { margin: 0; font: 400 2.1rem/1.1 var(--serif-display); font-variant-numeric: tabular-nums; color: var(--lit); }
+.stats small { display: inline-block; margin-left: .3rem; font: .84rem var(--mono); }
 .path { list-style: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; padding: 0; max-width: 36rem; font: 700 .95rem/1.4 var(--mono); }
 .path li { position: relative; }
 .path small { display: block; font: .82rem/1.4 var(--mono); color: var(--sky-86); }
@@ -76,7 +79,7 @@
 }
 
 /* The row under them: an arrow each way, and all four */
-.show__bar { position: sticky; bottom: 0; z-index: 5; background: var(--navy-11); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; padding: .5rem clamp(.5rem, 1.5vw, 1.25rem); color: var(--white-100); }
+.show__bar { position: sticky; bottom: 0; z-index: 5; background: var(--navy-11); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; padding: .5rem clamp(.5rem, 1.5vw, 1.25rem) max(.5rem, env(safe-area-inset-bottom)); color: var(--white-100); border-top: 1px solid var(--navy-39); }
 .fronts__go { display: grid; place-items: center; width: 5rem; min-height: 4.75rem; padding: 0; background: var(--navy-11); border: 3px solid var(--maize-68-line); border-radius: 8px; corner-shape: notch; cursor: pointer; }
 .fronts__go svg { width: 32px; height: 32px; margin-left: 9px; fill: var(--maize-68); shape-rendering: crispEdges; }
 .fronts__go[data-by="back"] svg { scale: -1 1; margin-left: -9px; }
@@ -85,7 +88,11 @@
 .dexlist__row { position: relative; display: grid; }
 .dexlist__tab { display: grid; align-content: center; gap: .1rem; min-width: 0; min-height: 4.75rem; padding: .4rem .5rem .4rem 5rem; font: inherit; text-align: left; color: var(--white-100); background: var(--navy-19c); border: 0; border-radius: 6px; corner-shape: notch; cursor: pointer; transition: background-color .16s; }
 .dexlist__tab:hover { background: var(--navy-29b); }
-.dexlist__tab[aria-selected="true"] { color: var(--navy-11); background: var(--paper-93); }
+.dexlist__tab[aria-selected="true"] {
+  color: var(--navy-11); background: var(--paper-93);
+  box-shadow: inset 0 -3px var(--maize-56-line);
+}
+:is(.dexlist__tab, .fronts__go):focus-visible { outline: 2px solid var(--maize-68); outline-offset: 2px; }
 .dexlist .dexlist__tab::before { content: none; }
 .dexlist__no { display: none; }
 .dexlist__line { font-size: .78rem; line-height: 1.35; opacity: .86; }
@@ -99,7 +106,7 @@
 /* ---------- More on the one that's showing, further down ---------- */
 /* (a link to a project shows its front, so the browser's own jump stops at the top) */
 .is-dex .project { scroll-margin-top: 300vh; min-height: 100svh; max-width: 74rem; margin: 0 auto; padding: 1.5rem clamp(.9rem, 2.6vw, 2.5rem) 0; box-sizing: border-box; }
-.entry__pages { display: grid; padding-top: 1.5rem; font-size: 1rem; line-height: 1.5; }
+.entry__pages { display: grid; padding-top: 1.1rem; font-size: 1rem; line-height: 1.5; }
 .is-dex .entry__page { min-width: 0; margin: 0; }
 .is-dex .entry__page:not(.is-on) { display: none; }
 .entry__page:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; box-shadow: none; }
@@ -109,7 +116,10 @@
   .is-dex .entry__page.is-on.from-left { --by: -28px; }
   @keyframes dex-draw { from { opacity: 0; translate: var(--by) 0; } }
 }
-.entry__tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.entry__tabs {
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  padding-bottom: .85rem; border-bottom: 1px solid var(--rule);
+}
 .entry__tab, .roll button, .trivia button, .board__layers button, .echo__go button, .sensor-vote button {
   min-height: 44px; padding: .4rem 1rem .55rem; font: 600 .87rem/1.2 var(--mono); color: var(--text); cursor: pointer;
   background: color-mix(in srgb, var(--ui-water-mix) 20%, var(--bg)); border: 1px solid color-mix(in srgb, var(--ui-water-mix) 60%, var(--bg)); border-radius: 5px;
@@ -118,7 +128,10 @@
 :is(.entry__tab, .roll__sensors button, .board__layers button, .echo__go button, .sensor-vote button):hover { background: color-mix(in srgb, var(--ui-water-mix) 38%, var(--bg)); }
 :is(.entry__tab, .roll button, .trivia button, .board__layers button, .echo__go button, .sensor-vote button):active { box-shadow: none; translate: 0 1px; }
 :is(.entry__tab[aria-selected="true"], .board__layers button[aria-pressed="true"]) { color: var(--bg); background: var(--text); border-color: var(--text); box-shadow: none; }
-.is-dex .entry__tab { min-height: 52px; padding-inline: 1.25rem; font-size: .95rem; }
+.is-dex .entry__tab { min-height: 48px; padding-inline: 1.1rem; font-size: .9rem; }
+:is(.entry__tab, .roll button, .roll input, .board__layers button, .board__spots button, .sensor-vote button):focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 3px;
+}
 
 /* ---------- Pictures and notes ---------- */
 .dexstage { position: relative; container-type: inline-size; aspect-ratio: 1200 / 914; overflow: hidden; border: 2px solid var(--rule); border-radius: 7px; background: color-mix(in srgb, var(--ui-water-mix) 16%, var(--bg)); }
@@ -207,7 +220,12 @@
 .roll__state .is-on { color: #10233b; background: #9fd88a; }
 .roll__state .is-on:nth-child(2) { background: #ffd478; }
 .roll__state .is-on:nth-child(3) { color: #fff; background: #b3332a; }
-.roll__panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: .9rem 1.75rem; align-items: center; }
+.roll__panel {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: .9rem 1.5rem; align-items: center; padding: clamp(.75rem, 2vw, 1.15rem);
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: color-mix(in srgb, var(--ui-water-mix) 7%, var(--bg));
+}
 .roll__sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 .roll label { display: grid; gap: .1rem; font: .87rem/1.4 var(--mono); color: var(--muted); }
 .roll output { font-weight: 700; color: var(--text); }
@@ -219,7 +237,8 @@
 .roll__sensors [data-mode="2"] { color: var(--navy-15b-on); background: var(--maize-74-fill); }
 .roll .roll__go, .trivia__ask button { justify-self: start; color: var(--navy-15b-on); background: var(--maize-74-fill); border-color: transparent; box-shadow: inset 0 2px 0 var(--paper-89b), inset 0 -4px 0 var(--maize-56-line); padding: .5rem 1.15rem .7rem; }
 .roll .roll__go:hover, .trivia__ask button:hover { background: var(--maize-83b-fill); }
-.roll__say { min-height: 3em; line-height: 1.5; }
+.roll__say { min-height: 2.4rem; line-height: 1.45; color: var(--text); }
+.roll__say:not(:empty) { padding-inline-start: .7rem; border-inline-start: 2px solid var(--ui-gold); }
 
 /* ---------- Explore: the board ---------- */
 .board { display: grid; grid-template-columns: minmax(0, 25.5rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
@@ -345,7 +364,8 @@
 }
 @media (max-width: 720px) {
   .fronts { min-height: 0; }
-  .fronts .front { grid-template: minmax(13rem, 34svh) 1fr / minmax(0, 1fr); }
+  .fronts .front { grid-template: clamp(12.5rem, 30svh, 16rem) 1fr / minmax(0, 1fr); }
+  .fronts .front__pic { min-height: 0; }
   .fronts .front__text { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 1.1rem 1.1rem 1.4rem; }
   .front h2 { font-size: 2.2rem; }
   .entry__go > :is(button, .play) { flex: 1 1 100%; justify-content: center; }
@@ -357,7 +377,12 @@
   .dexlist__tab { align-content: end; min-height: 4.4rem; padding: 2.9rem .1rem .3rem; text-align: center; } .dexlist__name { font-size: .7rem; letter-spacing: -.05em; line-height: 1.15; min-height: 1.6rem; }
   .hatchling { left: calc(50% - 22px); top: .2rem; width: 44px; height: 44px; }
   .made, .made--three { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
-  .entry__tab { flex: 1 1 auto; padding-inline: .3rem; font-size: .8rem; }
+  .is-dex .entry__tab { flex: 1 1 auto; padding-inline: .6rem; font-size: .82rem; }
+  .entry__tabs:has(.entry__tab:nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roll__sliders { gap: .6rem; }
+  .roll__sensors { gap: .3rem; }
+  .roll__sensors button { font-size: .78rem; }
+  .roll .roll__go { justify-self: stretch; }
   .entry__pair, .roll__panel, .board, .echo { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
   .roll__scene canvas { height: 15rem; }
   .echo__water { height: 13rem; }
@@ -376,4 +401,27 @@
   .trivia__said { top: .7rem; column-gap: .9rem; width: calc(100% - 1.4rem); max-width: none; padding: .8rem 1rem .9rem; }
   .trivia__said .trivia__points { font-size: 2.1rem; }
 }
-@media (max-width: 370px) { .dexlist__tab { padding-left: 2.75rem; } .dexlist__name { font-size: .74rem; } .hatchling { left: 0; width: 42px; height: 42px; top: calc(50% - 23px); } }
+/* Put the full names beside their sprites when four names no longer fit across. */
+@media (max-width: 480px) {
+  .dexlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
+  .dexlist__tab { align-content: center; text-align: left; min-height: 44px; padding: .25rem .3rem .25rem 2.1rem; }
+  .dexlist__name { min-height: 0; font-size: clamp(.7rem, 2.55vw, .78rem); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .hatchling { left: .13rem; top: calc(50% - 15px); width: 30px; height: 30px; }
+  .fronts__go { width: 2.75rem; min-height: 44px; }
+  .fronts__go svg { margin: 0; }
+  .fronts__go[data-by="back"] svg { margin: 0; }
+  .fronts .front__text { padding: .95rem 1rem 1.15rem; }
+  .front h2 { overflow-wrap: anywhere; font-size: clamp(1.85rem, 8.5vw, 2.15rem); }
+  .front .project__summary { font-size: 1rem; line-height: 1.5; }
+  .entry__go { gap: .5rem; }
+  .entry__go :is(button, .play) { min-height: 50px; }
+  .entry__go .go__more.go__more { min-height: 44px; }
+  .entry__mine { padding: .65rem .75rem .7rem; }
+  .stats { gap: .6rem; }
+  .stats dt { font-size: .72rem; }
+  .stats dd { font-size: 1.45rem; }
+  .stats small { margin-left: .2rem; font-size: .72rem; }
+}
+@media (max-width: 720px) and (max-height: 500px) {
+  .fronts .front { grid-template-rows: 9rem auto; }
+}

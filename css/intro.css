@@ -65,6 +65,21 @@
 .cmd__list :is(a, button):active { background: color-mix(in srgb, var(--gold) 30%, transparent); translate: 0 2px; }
 .cmd__list :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; box-shadow: none; }
 
+/* The direct Projects link sits above the exploration controls. */
+.cmd__list .cmd__project { grid-column: 1 / -1; margin-bottom: .18rem; }
+.cmd__list .cmd__project a {
+  justify-content: space-between; gap: .5rem; padding-inline: .8rem;
+  color: var(--text); border: 1px solid var(--trim-45);
+  background: color-mix(in srgb, var(--ui-wooper) 26%, var(--bg));
+}
+.cmd__list .cmd__project a::before { display: none; }
+.cmd__list .cmd__project a span { font-size: 1.1em; }
+.cmd__list .cmd__project a:is(:hover, :focus-visible),
+.cmd__list:not(:has(:is(a, button):is(:hover, :focus-visible))) .cmd__project:first-child a {
+  background: color-mix(in srgb, var(--ui-wooper) 34%, var(--bg));
+  color: var(--text);
+}
+
 /* Folded down to the name (js/fold.js), the menu with it */
 .plate.is-folded { width: fit-content; padding: 0.4rem 1.7rem 0.5rem 1rem; }
 .hero .plate.is-folded h1 { font-size: 1.35rem; letter-spacing: -0.015em; }
@@ -92,6 +107,15 @@
   .cmd__list { margin: 0; padding: 0.1rem 0.2rem; }
   .cmd__list :is(a, button) { font-size: clamp(0.86rem, 3.9vw, 1rem); }
 }
+@media (max-width: 360px) {
+  .plate__top { gap: .45rem; }
+  .hero .plate h1 { font-size: clamp(1.3rem, 7.2vw, 1.62rem); }
+  .plate__resume { padding-inline: .5rem; font-size: .74rem; }
+  .hero .plate .townhome { max-width: 100%; white-space: normal; text-align: left; }
+  .cmd__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmd__list :is(a, button) { gap: .35rem; padding-inline: .8rem .15rem; font-size: .76rem; }
+  .cmd__list :is(a, button)::before { left: .15rem; width: 6px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .plate { animation: plate-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
   .cmd { animation: cmd-in 0.42s 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
@@ -107,13 +131,38 @@
 
 /* ---------- Meeting WOOPER and QUAGSIRE, the first time in (js/greet.js) ---------- */
 .greet { position: absolute; inset: 0; z-index: 4; cursor: pointer; touch-action: none; }
-.greet__hello { position: absolute; left: 50%; bottom: max(1.6rem, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(35rem, 100% - 1.6rem); padding: 1.1rem 6.2rem 1.1rem 1.3rem; background: var(--navy-11-95a); border-radius: 9px; corner-shape: notch; box-shadow: inset 0 4px 0 var(--ink); }
-.greet__hello p { margin: 0; font: 400 1.55rem/1.2 var(--serif-display); letter-spacing: -0.02em; color: var(--white-100); }
-.greet__hello i { display: flex; gap: 0.35rem; margin-top: 0.7rem; } .greet__hello b { width: 1.5rem; height: 5px; background: var(--navy-30c); } .greet__hello b.on { background: var(--maize-68-fill); }
-.greet__hello button { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.86rem var(--mono, "JetBrains Mono", ui-monospace, monospace); color: var(--sky-88); background: var(--navy-21); cursor: pointer; }
-.greet__hello button:hover { color: var(--white-100); background: var(--navy-36); }
-.greet__hello.is-new p { animation: greet-hello 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes greet-hello { from { opacity: 0; translate: 0.9rem 0; } to { opacity: 1; translate: 0 0; } }
+.greet__hello {
+  position: absolute; inset-inline: 0; bottom: max(1rem, env(safe-area-inset-bottom));
+  margin-inline: auto; box-sizing: border-box; width: min(33rem, 100% - 1.5rem);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: clamp(.6rem, 2.2vw, 1.15rem); row-gap: .55rem;
+  padding: .8rem .85rem .8rem 1rem;
+  color: var(--white-100); background: var(--navy-11-95a);
+  border: 1px solid color-mix(in srgb, var(--ink) 65%, #ccc);
+  border-radius: 9px; corner-shape: notch;
+  box-shadow: inset 3px 0 var(--ink), 0 6px 20px #0005;
+}
+.greet__hello[hidden] { display: none; }
+.greet__hello p {
+  grid-area: 1 / 1; margin: 0; text-wrap: pretty;
+  font: 400 clamp(1.05rem, 3.1vw, 1.45rem)/1.22 var(--serif-display);
+  letter-spacing: -.014em;
+}
+.greet__hello i { grid-area: 2 / 1; display: flex; gap: .23rem; }
+.greet__hello b { width: 1.25rem; height: 3px; background: var(--navy-36); }
+.greet__hello b.on { background: color-mix(in srgb, var(--ink) 62%, #fff); }
+.greet__hello button {
+  grid-area: 1 / 2 / span 2; min-width: 4.25rem; min-height: 44px;
+  padding-inline: .65rem; border: 1px solid #ffffff50; border-radius: 5px; corner-shape: notch;
+  color: var(--white-100); background: var(--navy-21);
+  font: 700 .83rem var(--mono); cursor: pointer;
+}
+.greet__hello button:hover { background: var(--navy-36); }
+.greet__hello button:focus-visible { outline: 2px solid var(--white-100); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .greet__hello.is-new p { animation: greet-hello .22s ease-out both; }
+  @keyframes greet-hello { from { opacity: 0; translate: 0 .35rem; } to { opacity: 1; translate: 0 0; } }
+}
 .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar) { transition: opacity 0.4s, visibility 0s; }
 :root[data-greet] .hero > :is(.intro, .textbox, .hero__foot, .side, .tag, .sonar, .legend__card) { opacity: 0; visibility: hidden; transition: none; }
 :root[data-greet] .pond { image-rendering: pixelated; }

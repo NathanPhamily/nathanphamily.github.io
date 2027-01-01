@@ -84,6 +84,11 @@ export function town(S, R, rows) {
     const k = (Math.floor(cl(y / W / 0.8 + (f - 0.5) * 0.03) * 24) / 24) * (stops.length - 1), n = Math.min(stops.length - 2, Math.floor(k));
     let c = mix(stops[n], stops[n + 1], k - n);
     if (grey) c = S.night ? mix(c, [44, 56, 88], grey * 0.4) : mix(mix(c, OVERCAST, 0.2 + 0.4 * grey), WHITE, 0.12);
+    if (S.D >= .25 && !S.wet && grey) {
+      const coldSky = mix([75, 110, 151], [177, 198, 219], cl(y / W * 1.4));
+      c = mix(c, coldSky, grey * (S.night ? .13 : .48));
+    }
+    if (S.wet) c = mix(c, mix([28, 49, 83], [112, 139, 167], cl(y / W)), .43 + S.wet * .22);
     put(x, y, c);
   }
   // Long flat clouds, lit along the underside by the low sun
@@ -153,6 +158,8 @@ export function town(S, R, rows) {
       const d = y - W, full = d / (rows - W), xs = Math.max(0, Math.min(cols - 1, Math.round(x + Math.sin(y * 0.9 + vn(x * 0.03, y * 0.2) * 5) * (0.6 + full * 3.2)))), ys = Math.max(0, Math.round(W - 1 - d * 2 - (vn(x * 0.05, y * 0.6) - 0.5) * full * 8)), k = (ys * cols + xs) * 3;
       c = mix([px[k], px[k + 1], px[k + 2]], T.lake, (dark ? 0.28 : 0.4) + full * 0.3).map((v) => v * 0.93);
       if (vn(x * 0.024 + 4, (y >> 1) * 0.8) > 0.74) c = mix(c, look === "day" ? S.C.skyB : stops[stops.length - 2], 0.3 * (1 - full * 0.5));
+      if (S.D >= .25) c = mix(c, S.night ? [17, 42, 70] : [48, 96, 129], .16 + full * .28);
+      if (S.wet) c = mix(c, [21, 42, 65], (.28 + full * .22) * S.wet);
       if (d < 2) c = mix(c, [18, 40, 52], 0.4);
       for (let a = -1; a <= 1; a++) { const g = lamps.get(x + a); if (!g) continue; const reach = (0.25 + g[1] * 0.75) * (rows - W); if (d < reach && hs(x + a, y >> 1) > 0.36 + 0.3 * full) c = mix(c, g[0], (a ? 0.16 : 0.5) * (0.5 + g[1] * 0.6) * (1 - d / reach) * (1 - fog[TOWN])); }
       if (S.mist) c = mix(c, MIST, S.mist * 0.5);

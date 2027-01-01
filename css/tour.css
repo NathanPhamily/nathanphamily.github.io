@@ -12,7 +12,7 @@
 .scene__pic { position: absolute; inset: 0 0 0 32%; overflow: hidden; background: var(--navy-13g); }
 .scene__pic :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--navy-9b) 32%, var(--navy-9-88a) 43%, var(--navy-9-44a) 58%, transparent 76%), linear-gradient(var(--navy-9-69a), transparent 20%); }
-.scene__txt { position: absolute; z-index: 1; left: clamp(1.4rem, 4vw, 2.8rem); top: 5.6rem; width: min(27rem, 46%); }
+.scene__txt { position: absolute; z-index: 1; left: clamp(1.4rem, 4vw, 2.8rem); top: 5.6rem; bottom: 5.2rem; width: min(27rem, 46%); overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .scene__txt p { margin: 0 0 1.35rem; font: 400 1.22rem/1.5 var(--serif); text-wrap: pretty; }
 .scene__txt .scene__k { margin: 0; font: 600 0.92rem/1.5 var(--mono); color: var(--gold); }
 .scene__txt h3 { margin: 0.45rem 0 0.7rem; font: 400 clamp(2.7rem, 6.3vw, 4.7rem)/1 var(--serif-display); letter-spacing: -0.03em; }
@@ -20,26 +20,29 @@
 .scene__go { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .tour__bars { position: absolute; z-index: 3; left: clamp(1.4rem, 4vw, 2.8rem); right: 4.6rem; top: 0.75rem; display: flex; gap: 6px; }
 .tour__bars button { flex: 1; height: 44px; padding: 0; background: none; border: 0; cursor: pointer; display: grid; align-items: center; }
-.tour__bars i { display: block; height: 6px; background: #ffffff45; overflow: hidden; }
+.tour__bars i { display: block; height: 5px; border-radius: 2px; background: #ffffff45; overflow: hidden; }
 .tour__bars i::before { content: ""; display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
 .tour__bars .is-done i::before { transform: none; }
 .tour__bars button:is(:hover, :focus-visible) i { height: 10px; background: var(--white-100-44a); }
 .tour :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; box-shadow: none; }
-.tour__ctl { position: absolute; z-index: 3; left: clamp(1.4rem, 4vw, 2.8rem); right: 1.4rem; bottom: 1.4rem; display: flex; align-items: center; gap: 0.6rem; }
-.tour__at { margin-left: auto; padding: 0.4rem 0.7rem; font: 600 0.85rem var(--mono); background: var(--navy-9-85a); }
+.tour__ctl { position: absolute; z-index: 3; inset-inline: 0; bottom: 0; padding: .72rem clamp(.75rem, 4vw, 2.8rem); display: flex; align-items: center; gap: .55rem; background: linear-gradient(transparent, var(--navy-9-85a) 35%); }
+.tour__at { margin-left: auto; padding: 0.4rem 0.7rem; font: 600 .78rem var(--mono); white-space: nowrap; border-radius: 4px; background: var(--navy-9-85a); }
 .tour [data-tour-play] { min-width: 6.2rem; justify-content: center; }
 .tour__x { position: absolute; z-index: 3; right: 0.9rem; top: 0.75rem; width: 44px; height: 44px; font: 400 1.6rem/1 var(--mono); color: inherit; background: var(--navy-9-69a); border: 0; border-radius: 5px; corner-shape: notch; cursor: pointer; }
 .tour__x:hover { background: var(--navy-25b); }
 @media (max-width: 720px) {
   .tour { height: min(40rem, 92dvh); }
-  .scene__pic { inset: 0 0 48% 0; }
-  .scene::after { background: linear-gradient(var(--navy-9-69a), transparent 18% 34%, var(--navy-9b) 53%); }
-  .scene__txt { top: 50%; width: auto; right: 1.4rem; }
+  .scene__pic { inset: 0 0 54% 0; }
+  .scene::after { background: linear-gradient(var(--navy-9-69a), transparent 18% 28%, var(--navy-9b) 46%); }
+  .scene__txt { top: 45%; bottom: 4.4rem; width: auto; left: 1rem; right: 1rem; }
   .scene__txt h3 { font-size: clamp(2.3rem, 11.5vw, 3.4rem); margin: 0.2rem 0 0.4rem; }
   .scene__txt p { font-size: 1.04rem; margin-bottom: 0.9rem; }
-  .tour__ctl { bottom: 0.9rem; }
+  .tour__ctl { gap: .35rem; }
+  .tour__ctl .key { min-width: 0; padding-inline: .65rem; }
+  .tour [data-tour-play] { min-width: 4.6rem; }
+  .tour__at { padding-inline: .4rem; }
 }
-@media (max-height: 560px) { .scene__txt { top: 3.8rem; } .scene__txt h3 { font-size: 2.4rem; } .scene__txt p { font-size: 1rem; margin-bottom: 0.7rem; } .tour__ctl { bottom: 0.7rem; } }
+@media (max-height: 560px) { .scene__txt { top: 3.8rem; } .scene__txt h3 { font-size: 2.4rem; } .scene__txt p { font-size: 1rem; margin-bottom: 0.7rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .tour { transition: opacity 0.2s, scale 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.12), display 0.34s allow-discrete, overlay 0.34s allow-discrete; opacity: 0; scale: 0.9; }
   .tour[open] { opacity: 1; scale: 1; }

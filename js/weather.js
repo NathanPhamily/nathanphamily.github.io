@@ -11,6 +11,43 @@ import { town, TOWNS } from "./town.js";
 const API = (T) => `https://api.open-meteo.com/v1/forecast?latitude=${T.lat}&longitude=${T.lon}&current=temperature_2m,weather_code,snow_depth,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,is_day,direct_radiation&temperature_unit=fahrenheit&daily=sunrise,sunset,temperature_2m_mean&timezone=${encodeURIComponent(T.zone)}&timeformat=unixtime&forecast_days=2&past_days=7&wind_speed_unit=mph&precipitation_unit=inch`;
 const STATION = (T) => `https://api.weather.gov/stations/${T.station}/observations/latest`;
 const KEEP = 5 * 60 * 1000, HOUR = 3600000;
+// Deterministic readings for local visual checks. Use the real forecast on hosted pages.
+const MOODS = {
+  mi: { name: "rain", look: "evening", clock: [18, 10], temp: 49, cloud: 96, rain: .62, wind: 16, gust: 22, dir: 235, vis: 20500, day: false, code: 63, sun: 0 },
+  tx: { name: "clear", look: "day", clock: [14, 5], temp: 92, cloud: 8, rain: 0, wind: 7, gust: 10, dir: 165, vis: 52800, day: true, code: 0, sun: 830 },
+};
+const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const SAMPLES = {
+  overcast: { kind: "cloudy", code: 3, cloud: 94, vis: 44000, temp: 58 },
+  drizzle: { kind: "rain", code: 53, cloud: 92, rain: .07, temp: 48, vis: 25000 },
+  showers: { kind: "rain", code: 81, cloud: 84, rain: .45, wind: 15, gust: 26, dir: 260, temp: 64, vis: 22000 },
+  freezing: { kind: "rain", code: 67, cloud: 91, rain: .19, temp: 29, vis: 21500 },
+  sleet: { kind: "rain", detail: "sleet", cloud: 91, rain: .08, temp: 30, vis: 17000 },
+  snow: { kind: "snow", code: 75, cloud: 86, snow: 2, depth: .5, temp: 27, wind: 12, dir: 340, vis: 11500 },
+  fog: { kind: "fog", code: 45, cloud: 92, vis: 3400, temp: 47 },
+  rime: { kind: "fog", code: 48, cloud: 96, vis: 4100, temp: 23 },
+  storm: { kind: "storm", code: 97, cloud: 99, rain: .85, temp: 62, wind: 24, gust: 39, dir: 235, vis: 14500 },
+  hail: { kind: "storm", code: 99, cloud: 99, rain: .58, temp: 57, wind: 19, gust: 31, dir: 280, vis: 19000 },
+  wind: { kind: "clear", code: 0, cloud: 24, wind: 26, gust: 42, dir: 315, temp: 62, vis: 50000 },
+  night: { kind: "clear", code: 0, look: "night", clock: [22, 25], day: false, cloud: 5, sun: 0, temp: 50, vis: 50000 },
+};
+const previewQuery = new URLSearchParams(location.search);
+const preview = local ? previewQuery.get("mood") : null;
+const depthParam = previewQuery.get("snowDepth");
+const depthPreview = preview === "snow" && depthParam?.trim() && Number.isFinite(+depthParam)
+  ? Math.max(0, Math.min(80, +depthParam)) : null;
+export const fixedSnowDepth = depthPreview !== null;
+export const reportedSnowInches = wx => Number.isFinite(wx?.snow) ? Math.max(0, wx.snow / .0254)
+  : null;
+export function weatherMood() {
+  if (preview === "preview") {
+    const { name: kind, ...sample } = MOODS[town().id];
+    return { kind, ...sample };
+  }
+  if (!Object.hasOwn(SAMPLES, preview)) return null;
+  return { look: "day", clock: [13, 10], day: true, ...SAMPLES[preview], ...(fixedSnowDepth && { depth: depthPreview }) };
+}
+
 export const KINDS = ["clear", "cloudy", "fog", "rain", "snow", "storm"];
 
 // WMO codes: 0-1 clear, 2-3 cloudy, 45/48 fog, 51-67 and 80-82 rain, 71-77 and 85-86 snow, 95-99 storm
@@ -23,20 +60,48 @@ function kindOf(code) {
   return "rain";
 }
 
-// The sky in a station reading: what it saw falling or hanging in the air if anything, otherwise
-// its description ("Mostly Cloudy"). null when neither says
-export function stationKind(props) {
+// Keep a broad kind for existing behavior and a finer condition for the renderer.
+function stationWords(props) {
   const seen = props && Array.isArray(props.presentWeather) ? props.presentWeather : [];
-  const s = (seen.length ? seen.map((w) => `${(w && w.weather) || ""} ${(w && w.rawString) || ""}`).join(" ") : (props && props.textDescription) || "").toLowerCase();
+  return [props?.textDescription, ...seen.map(w => w?.weather)].filter(Boolean).join(" ").toLowerCase();
+}
+
+function stationDetail(s) {
+  if (/freezing drizzle/.test(s)) return "freezingDrizzle";
+  if (/freezing rain/.test(s)) return "freezingRain";
+  if (/ice pellets|sleet|snow pellets|graupel/.test(s)) return "sleet";
+  if (/\bhail\b/.test(s)) return "hail";
+  if (/drizzle/.test(s)) return "drizzle";
+  if (/freezing fog|rime/.test(s)) return "rime";
+  if (/snow grains/.test(s)) return "snowGrains";
+  if (/rain showers?/.test(s)) return "showers";
+  return null;
+}
+
+export function stationKind(props) {
+  const s = stationWords(props), detail = stationDetail(s);
   if (/thunder/.test(s)) return "storm";
-  if (/snow|sleet|ice|graupel/.test(s)) return "snow";
+  if (detail === "rime") return "fog";
+  if (["freezingDrizzle", "freezingRain", "sleet", "hail"].includes(detail)) return "rain";
+  if (/snow|ice crystals/.test(s)) return "snow";
   if (/rain|drizzle|shower/.test(s)) return "rain";
-  if (/fog|mist|haze/.test(s)) return "fog";
+  if (/fog|mist|haze|smoke/.test(s)) return "fog";
   if (/cloud|overcast/.test(s)) return "cloudy";
   if (/clear|fair|sunny/.test(s)) return "clear";
-  // (Camp Mabry often leaves the words out, but it does say what cloud there is)
-  const deck = !s.trim() && props && Array.isArray(props.cloudLayers) ? props.cloudLayers.map((l) => l && l.amount) : [];
-  if (deck.length) return deck.some((a) => /BKN|OVC|VV/.test(a)) ? "cloudy" : "clear";
+  const deck = !s.trim() && props && Array.isArray(props.cloudLayers) ? props.cloudLayers.map(l => l?.amount) : [];
+  if (deck.length) return deck.some(a => /BKN|OVC|VV/.test(a)) ? "cloudy" : "clear";
+  return null;
+}
+
+function forecastDetail(code, kind) {
+  if (kind === "fog" && code === 48) return "rime";
+  if (kind === "snow" && code === 77) return "snowGrains";
+  if (kind === "storm" && (code === 96 || code === 99)) return "hail";
+  if (kind !== "rain") return null;
+  if (code === 56 || code === 57) return "freezingDrizzle";
+  if (code === 66 || code === 67) return "freezingRain";
+  if (code >= 51 && code <= 55) return "drizzle";
+  if (code >= 80 && code <= 82) return "showers";
   return null;
 }
 
@@ -48,8 +113,8 @@ function conv(v, unit, table, assume) {
   const f = table[String(unit || assume).toLowerCase()];
   return f === undefined ? v : v * f;
 }
-const FT = { ft: 1, m: 3.28084, km: 3280.84 }, METRES = { m: 1, ft: 0.3048, cm: 0.01 };
-const INCH = { inch: 1, in: 1, mm: 1 / 25.4, cm: 1 / 2.54 }, MPH = { mph: 1, "km/h": 0.621371, "m/s": 2.23694, kn: 1.15078 };
+const FT = { ft: 1, m: 3.28084, km: 3280.84, mi: 5280 }, METRES = { m: 1, ft: 0.3048, cm: 0.01 };
+const INCH = { inch: 1, in: 1, mm: 1 / 25.4, cm: 1 / 2.54 }, MPH = { mph: 1, "km/h": 0.621371, "km_h-1": 0.621371, "m/s": 2.23694, "m_s-1": 2.23694, kn: 1.15078 };
 const THICK = 2900; // (feet)
 const NEUTRAL = { cloud: 20, rain: 0, snow: 0, wind: 4, dir: 270, gust: 0, vis: 50000, code: 0, temp: 50, depth: 0, sun: 0, day: false, fdd: 0 };
 
@@ -98,6 +163,9 @@ function todayIndex(day) {
 // sky that was settled on
 export function settle(now, kind) {
   if (!now) return now;
+  now.detail ||= forecastDetail(now.code, kind);
+  if (kind === "fog") now.vis = Math.min(now.vis, now.detail === "rime" ? 4200 : 7000);
+  if (now.detail === "hail") now.cloud = Math.max(now.cloud, 80);
   if ((kind === "rain" || kind === "storm") && !now.rain) now.rain = 0.02;
   else if (kind === "snow" && !now.snow) now.snow = 0.1;
   else if (kind === "clear" || kind === "cloudy" || kind === "fog") { now.rain = 0; now.snow = 0; }
@@ -132,7 +200,12 @@ export function fakeNow(now, query) {
 let asked = null;
 export function annArbor(fresh = false) {
   if (asked && !fresh) return asked;
-  const T = town();
+  const T = town(), mood = weatherMood();
+  if (mood) {
+    const { kind, look, clock, ...now } = mood;
+    return (asked = Promise.resolve({ kind, temp: now.temp ?? NEUTRAL.temp, at: Date.now(),
+      source: "Local mood preview", snow: (now.depth || 0) * .0254, now: settle({ ...NEUTRAL, ...now }, kind) }));
+  }
   const ask = new URLSearchParams(location.search), fake = ask.get("weather");
   const snow = { 1: 0.05, 0: 0 }[ask.get("snow")];
   const wxAsk = ask.has("wx");
@@ -140,7 +213,7 @@ export function annArbor(fresh = false) {
   const faked = (wx) => {
     if (wxAsk) {
       const now = fakeNow(wx && wx.now, location.search);
-      wx = { ...(wx || { kind: "clear", temp: now.temp, at: Date.now() }), now };
+      wx = { ...(wx || { kind: "clear", temp: now.temp ?? NEUTRAL.temp, at: Date.now() }), now };
       if (ask.get("wx").split(",").some((p) => p.split(":")[0] === "depth")) wx.snow = now.depth * 0.0254;
     }
     return snow === undefined ? wx : { ...(wx || { kind: "clear", temp: 30, at: Date.now() }), snow };
@@ -173,12 +246,19 @@ export function annArbor(fresh = false) {
         if(wx && kind) {
           wx.observed=Date.parse(p.timestamp);
           wx.source=T.source;
+          const words = stationWords(p);
+          wx.now.detail = stationDetail(words) || forecastDetail(wx.now.code, kind);
+          const wind = conv(p.windSpeed?.value, p.windSpeed?.unitCode?.split(":").pop(), MPH, "km/h");
+          const gust = conv(p.windGust?.value, p.windGust?.unitCode?.split(":").pop(), MPH, "km/h");
+          if (wind !== null) wx.now.wind = wind;
+          if (gust !== null) wx.now.gust = gust;
+          if (num(p.windDirection?.value) !== null) wx.now.dir = p.windDirection.value;
           if(kind==='clear')wx.now.cloud=Math.min(20,wx.now.cloud);
           if(kind==='cloudy')wx.now.cloud=Math.max(65,wx.now.cloud);
           if(kind!=='storm')wx.now.code=Math.min(94,wx.now.code);
           // (how far it can see goes with what it sees: the forecast's fog doesn't hang in the station's clear air)
-          const far=p.visibility && num(p.visibility.value);
-          if(far!=null)wx.now.vis=far*FT.m;
+          const far=conv(p.visibility?.value, p.visibility?.unitCode?.split(":").pop(), FT, "m");
+          if(far!=null)wx.now.vis=far;
           else if(kind==='clear'||kind==='cloudy')wx.now.vis=NEUTRAL.vis;
         }
       }
@@ -202,16 +282,36 @@ export function sunTimes(wx, now = Date.now()) {
 
 export const WORDS = { clear: "clear", cloudy: "cloudy", fog: "fog", rain: "rain", snow: "snow", storm: "storms" };
 
+const DETAIL_WORDS = {
+  drizzle: "drizzle", freezingDrizzle: "freezing drizzle", freezingRain: "freezing rain",
+  showers: "rain showers", sleet: "sleet", rime: "freezing fog", snowGrains: "snow grains", hail: "hail",
+};
+export function weatherWords(wx) {
+  const detail = wx.now?.detail || forecastDetail(wx.now?.code, wx.kind);
+  return detail === "hail" && wx.kind === "storm" ? "thunderstorms with hail" : DETAIL_WORDS[detail] || WORDS[wx.kind];
+}
+
 // "ann arbor, michigan · 34°F, snow" wherever the page has a [data-weather] spot
 export const michiganTime=(at=Date.now())=>new Date(at).toLocaleTimeString('en-US',{timeZone:town().zone,hour:'numeric',minute:'2-digit',...(town().id==='tx'&&{timeZoneName:'short'})}); // (Austin's an hour behind, so it says whose time it is)
 let lastCheck=0;
 function show(wx) {
   lastCheck=Date.now();
   document.dispatchEvent(new CustomEvent('weatherreading',{detail:wx}));
-  const preview = new URLSearchParams(location.search).get("event");
-  for (const el of document.querySelectorAll("[data-weather]")) {
-    if (preview) { el.textContent = "Weather preview · " + (({flock:"migration",stars:"meteor shower",snow:"snowfall",storm:"thunderstorm"})[preview] || "pond"); continue; }
-    el.textContent = wx ? `${town().place} · ${wx.temp}°F, ${WORDS[wx.kind]}` : town().place;
+  const mood = weatherMood(), event = new URLSearchParams(location.search).get("event");
+  const snow = document.querySelector("[data-snow-depth]"), inches = reportedSnowInches(wx);
+  if (snow) {
+    snow.hidden = inches === null || (inches === 0 && wx?.kind !== "snow");
+    if (!snow.hidden) {
+      const depth = Number(inches.toFixed(1));
+      snow.querySelector("strong").textContent = depth + "″";
+      snow.title = `${mood ? "Preview" : "Reported"} snow on the ground: ${depth} in`;
+      snow.setAttribute("aria-label", snow.title);
+    }
+  }
+  for (const el of document.querySelectorAll("[data-weather]:not(canvas)")) {
+    if (mood) { el.textContent = `Preview · ${town().name} · ${wx.temp}°F, ${weatherWords(wx)}`; continue; }
+    if (event) { el.textContent = "Weather preview · " + (({flock:"migration",stars:"meteor shower",snow:"snowfall",storm:"thunderstorm"})[event] || "pond"); continue; }
+    el.textContent = wx ? `${town().place} · ${wx.temp}°F, ${weatherWords(wx)}` : town().place;
   }
 }
 // (an answer that comes back after the site has moved is about the wrong town)
@@ -232,7 +332,7 @@ window.addEventListener('pageshow',refresh);
 const others = {};
 export const otherTown = () => TOWNS[town().id === "tx" ? "mi" : "tx"];
 export function otherTemp() {
-  if (["weather", "wx", "snow", "event"].some((k) => new URLSearchParams(location.search).has(k))) return Promise.resolve(null);
+  if (weatherMood() || ["weather", "wx", "snow", "event"].some((k) => new URLSearchParams(location.search).has(k))) return Promise.resolve(null);
   const T = otherTown(), had = others[T.id];
   if (had && Date.now() - had.at < 4 * KEEP) return had.temp;
   const get = (url) => fetch(url, { signal: AbortSignal.timeout?.(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -249,4 +349,4 @@ export const against = (here, there) => (here === there ? `the same as ${otherTo
 
 // The hour and minute there, for the hands on Burton Tower
 const hands={};
-export const townTime=()=>(hands[town().zone]??=new Intl.DateTimeFormat('en-US',{timeZone:town().zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})).format(new Date()).split(':').map(Number);
+export const townTime=()=>weatherMood()?.clock ?? (hands[town().zone]??=new Intl.DateTimeFormat('en-US',{timeZone:town().zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})).format(new Date()).split(':').map(Number);

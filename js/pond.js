@@ -5,7 +5,7 @@ import { lakeStep } from "./lake-events.js";
 import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
-import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
+import { annArbor, sunTimes, fakeNow, townTime, weatherMood, weatherWords, reportedSnowInches, fixedSnowDepth } from "./weather.js";
 import { town, prank } from "./town.js";
 import { austinPond } from "./austin-pond.js";
 import { createShow } from "./fireworks.js";
@@ -248,8 +248,8 @@ function syncRoute() {
   }
   // (with no numbers, the calm defaults: no snow, no ice, a light sky; ?snow= still lays snow down)
   const n = (real && real.now) || fakeNow(null, location.search);
-  const groundDepth = real && typeof real.snow === "number" ? Math.round((real.snow / 0.0254) * 100) / 100 : n.depth;
-  const depth = Math.min(200, groundDepth + driftInches);
+  const groundDepth = reportedSnowInches(real) ?? n.depth;
+  const depth = Math.min(200, Math.round((groundDepth + (fixedSnowDepth ? 0 : driftInches)) * 100) / 100);
   // (the swim lanes stay open water: Quagsire's and Lapras's, or Quagsire's alone on a phone)
   const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
   const o = {
@@ -276,6 +276,7 @@ function syncRoute() {
   if (wash.width !== cols || wash.height !== rows * 2) { wash.width = cols; wash.height = rows * 2; washed = ""; }
   layWash();
   wash.style.width = cols * cw + "px"; wash.style.height = rows * ch + "px";
+  set("data-scene-snow-inches", depth);
   set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
   set("data-woop-rows", o.woopRows.toFixed(2)); set("data-open", o.open.join(","));
   set("data-far-fade", route.far.toFixed(2));
@@ -388,7 +389,7 @@ function dressRoute(r) {
 }
 // The pond's label: in Ann Arbor time, with the weather there said at the end
 function sayWeather() {
-  const v = eventPreview ? LABEL + " Weather preview." : route && real && FEELS[real.kind] ? `${LABEL} It's ${FEELS[real.kind]} in ${town().name} right now.` : LABEL;
+  const v = eventPreview || weatherMood() ? LABEL + " Weather preview." : route && real ? `${LABEL} ${town().name} weather: ${weatherWords(real)}.` : LABEL;
   if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
@@ -463,8 +464,9 @@ function waterChar(x, y, air) {
   const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
   if (route) {
     if (!d || x <= shoreX(d - 1, L.bankEnd)) return (x + d * 5) % 19 < 4 ? 45 : 32;
-    const phase = (x + 17 * d + Math.floor(5 * Math.sin(d * 54 + t))) % 43;
-    return d % 2 && phase < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
+    const wind = live() ? lean : 0;
+    const fleck = (x + 17 * d + 43 + Math.floor((6 + Math.abs(wind) * 5) * Math.sin(d * 54 + t) - wind * t % 43)) % 43;
+    return d % 2 && fleck < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
   }
   // (a gust roughens the water it crosses, and leaves it smoother behind)
   const edge = (d === 0 ? 0.4 : 0) + 0.1 * air;
@@ -475,6 +477,8 @@ function waterChar(x, y, air) {
 }
 
 function drawWater() {
+  const wetLight = !!(route && town().id === "mi" && feel.rain > .01);
+  const sunLight = !!(route && town().id === "tx" && route.sunny > 0 && phase === "day");
   const deep = Math.max(1, rows - L.waterRow), air = Array.from({ length: cols }, (_, x) => breeze(x));
   for (let y = L.waterRow; y < rows; y++) {
     // Brighter near the surface, fading into the dark further down
@@ -483,6 +487,7 @@ function drawWater() {
     const body = blend(tone.water, tone.bg, Math.min(0.55, d * 0.7));
     // (in the route, none on the land or the ice)
     const land = route ? shoreX(y - L.waterRow, L.bankEnd) : -1;
+    const gold = [255, 202, 132], clear = [204, 255, 229];
     for (let x = 0; x < cols; x++) {
       const c = waterChar(x, y, air[x]);
       if (c === 32 || x <= land) continue;
@@ -490,7 +495,13 @@ function drawWater() {
       if (route && route.ice[i]) continue;
       chars[i] = c; inks[i] = DIRECT;
       // (in the route, light ripples on the lake's own colour)
-      if (route) { const j = i * 4, w = [route.wash[j], route.wash[j + 1], route.wash[j + 2]]; rgb[i] = blend(w, [255, 255, 255], c === 126 ? 0.88 : 0.67); }
+      if (route) {
+        const j = i * 4, w = [route.wash[j], route.wash[j + 1], route.wash[j + 2]];
+        // Follow the existing reflected window colors. Rain rings interrupt their gold edges.
+        const warm = wetLight && w[0] > w[2] + 12 && !rippled(x, y);
+        rgb[i] = warm ? blend(w, gold, .64) : sunLight ? blend(w, clear, .66)
+          : blend(w, [255, 255, 255], wetLight ? .43 : c === 126 ? .88 : .67);
+      }
       else rgb[i] = c === 126 ? crest : body;
     }
   }
@@ -688,7 +699,6 @@ const wet = () => real && ["rain", "snow", "storm"].includes(real.kind);
 const snowing = () => (real ? real.kind === "snow" : season === "winter" && town().id !== "tx");
 // (snow on the ground: Ann Arbor's real snow depth, a centimetre or more; without it, winter)
 const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter" && town().id !== "tx");
-const FEELS = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "raining", snow: "snowing", storm: "storming" };
 function startRain(dur, quiet, snow = snowing()) {
   Object.assign(rain, { on: true, t: dur, snow });
   if (!quiet) say(rain.snow ? "It started to snow!" : "It started to rain!");
@@ -732,12 +742,16 @@ function setReal(wx) {
   canvas.dataset.weather = wx.kind;
   // (the numbers: the first reading as it is, later ones eased into)
   const first = !feel.want;
+  if (was?.snow != null && wx.snow != null && wx.snow > was.snow) {
+    settledSnow = Math.max(0, settledSnow - (wx.snow - was.snow) / .0254);
+    driftInches = Math.floor(settledSnow * 4) / 4;
+  }
   feel.want = wx.now || null;
   if (first || reduceMotion.matches) easeFeel(true);
   phase = phaseNow(wx);
   syncRoute();
   if (was && was.kind === wx.kind) return;
-  if (!was && !eventPreview && !new URLSearchParams(location.search).has("weather")) say(`${town().name} · ${wx.temp}°F · ${FEELS[wx.kind]}`);
+  if (!was && !eventPreview && !weatherMood() && !new URLSearchParams(location.search).has("weather")) say(`${town().name} · ${wx.temp}°F · ${weatherWords(wx)}`);
   if (wet()) {
     if (!rain.on || rain.snow !== snowing()) startRain(Infinity, !was);
     else rain.t = Infinity;
@@ -746,13 +760,25 @@ function setReal(wx) {
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
   legend.wait = Math.min(legend.wait, LEGEND_WAIT());
 }
-// Snow settles in discrete steps so the terrain cache stays useful.
-let lastDrift = -1;
+// Add an estimate on top of the last observed snow depth. Rebuild terrain only
+// when the estimate crosses a quarter-inch boundary. Open swim lanes stay clear.
+let settledSnow = 0, lastDrift = 0;
 function stepWeather() {
-  if (tick - lastDrift >= (eventPreview === "snow" ? 48 : 720) && !reduceMotion.matches) {
+  const demoSnow = eventPreview === "snow" || weatherMood()?.kind === "snow";
+  const elapsed = tick - lastDrift;
+  if (elapsed >= (demoSnow ? 54 : 720)) {
     lastDrift = tick;
-    const next = real?.kind === "snow" ? Math.min(eventPreview === "snow" ? 12 : 4, driftInches + (eventPreview === "snow" ? 2 : .25)) : Math.max(0, driftInches - .5);
-    if (next !== driftInches) { driftInches = next; syncRoute(); }
+    if (!fixedSnowDepth && running && !reduceMotion.matches && real?.now) {
+      const cold = feel.temp <= 34;
+      if (real.kind === "snow" && cold) {
+        settledSnow = Math.min(demoSnow ? 12 : 4, settledSnow + (demoSnow ? .75 : feel.snow * elapsed * TICK_MS / 3600000));
+      } else if (!cold) {
+        const thaw = .1 + Math.min(1, (feel.temp - 34) / 18) + Math.min(.5, feel.rain);
+        settledSnow = Math.max(0, settledSnow - thaw * elapsed * TICK_MS / 3600000);
+      }
+      const next = Math.floor(settledSnow * 4) / 4;
+      if (next !== driftInches) { driftInches = next; syncRoute(); }
+    }
   }
   if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); syncRoute(); annArbor().then(setReal); lookUp(); }
   if (rain.on) {
@@ -787,11 +813,11 @@ function easeFeel(snap) {
   // (the wind turns the short way round)
   const turn = ((((w.dir - feel.dir) % 360) + 540) % 360) - 180;
   feel.dir = snap ? w.dir : (feel.dir + turn / 120 + 360) % 360;
-  feel.day = w.day; feel.code = w.code;
+  feel.day = w.day; feel.code = w.code; feel.detail = w.detail || null;
 }
 // Rain, snow and hail by the rate, slanting with the wind and its gusts; the clouds by the cover;
 // thunder by the code; heat shimmer and frost by the temperature
-const WX = ["data-drops", "data-flakes", "data-clouds", "data-slant", "data-bolts", "data-bolt-ticks", "data-hail", "data-shimmer", "data-frost", "data-rays", "data-lean", "data-bits"];
+const WX = ["data-drops", "data-flakes", "data-clouds", "data-slant", "data-bolts", "data-bolt-ticks", "data-hail", "data-shimmer", "data-frost", "data-rays", "data-lean", "data-bits", "data-precipitation", "data-glaze", "data-gusting"];
 const gust = { t: 0, wait: 60 }, bolts = { n: 0, ticks: [], last: -999 };
 let slant = 0, lean = 0, leaned = 0;
 const setA = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
@@ -807,16 +833,23 @@ function weatherTick() {
   if (f.gust - f.wind > 8) { if (!go) gust.t = 0; else if (gust.t > 0) gust.t--; else if (--gust.wait <= 0) { gust.t = 12; gust.wait = rnd(48, 108); } }
   else gust.t = 0;
   slant = windX(gust.t ? f.gust : f.wind) * 1.2;
-  const drops = f.rain > 0 ? Math.max(Math.round(12 * few), Math.round(300 * few * Math.min(1, f.rain) ** 0.5)) : 0;
+  const drizzle = f.detail === "drizzle" || f.detail === "freezingDrizzle";
+  const sleet = f.detail === "sleet";
+  const glaze = f.detail === "freezingRain" || f.detail === "freezingDrizzle" || f.detail === "rime";
+  const shower = f.detail === "showers" && go ? .75 + .25 * Math.sin(tick / 54) : 1;
+  const drops = f.rain > 0 && !sleet ? Math.max(Math.round(12 * few),
+    Math.round((drizzle ? 145 : 300) * few * Math.sqrt(Math.min(1, f.rain)) * shower)) : 0;
   const flakes = Math.round(250 * few * Math.min(1, f.snow / 2) ** 0.5);
-  const hail = f.code === 96 || f.code === 99 ? Math.round(30 * few) : 0;
+  const hail = f.detail === "hail" || sleet ? Math.round((sleet ? 44 : f.code === 99 ? 52 : 32) * few) : 0;
   for (const [list, n, make] of [[L.fall, drops, () => newFall(false)], [L.flakes, flakes, () => newFall(true)], [L.hail, hail, () => newHail(false)]]) {
     while (list.length < n) list.push(make());
     if (list.length > n) list.length = n;
   }
-  // a bolt now and then in a thunderstorm (twice as often with hail), never two close together
-  const p = f.code >= 95 && f.code <= 99 ? (f.code === 97 || f.code === 99 ? 0.008 : 0.004) : 0;
-  if (p && go && !bolt.t && tick - bolts.last >= 36 && (eventPreview === "storm" ? tick >= 22 && tick - bolts.last >= 108 : Math.random() < p)) {
+  const kind = real?.kind;
+  const thunder = kind === "storm";
+  const chance = f.code >= 97 ? .008 : .004;
+  const demo = eventPreview === "storm" || weatherMood()?.kind === "storm";
+  if (thunder && go && !bolt.t && tick - bolts.last >= 72 && (demo ? tick >= 22 && tick - bolts.last >= 108 : Math.random() < chance)) {
     Object.assign(bolt, { t: 5, x: 0.2 + Math.random() * 0.75, seed: Math.random() * 1000 });
     bolts.n++; bolts.last = tick; bolts.ticks = [...bolts.ticks, tick].slice(-5);
   }
@@ -830,7 +863,9 @@ function weatherTick() {
   setA("data-drops", L.fall.length); setA("data-flakes", L.flakes.length); setA("data-clouds", liveClouds().n);
   setA("data-slant", Math.abs(s) < 0.04 ? 0 : Math.sign(s));
   setA("data-bolts", bolts.n); setA("data-bolt-ticks", bolts.ticks.join(","));
-  flagA("data-hail", hail > 0); flagA("data-shimmer", f.temp >= 85); flagA("data-frost", f.temp <= 32 && f.depth < 1);
+  setA("data-precipitation", f.detail || (kind === "snow" || kind === "rain" || kind === "storm" ? kind : "none"));
+  flagA("data-glaze", glaze); flagA("data-gusting", gust.t > 0);
+  flagA("data-hail", hail > 0 && !sleet); flagA("data-shimmer", f.temp >= 85); flagA("data-frost", f.temp <= 32 && f.depth < 1);
 }
 // (one falling thing, from anywhere it could drift into view from; new ones start at the top)
 function newFall(snow, top) {
@@ -853,28 +888,31 @@ function drawFalls() {
   const [x0, y0, x1, y1] = L.introBox, g = slant > 0.3 ? "\\" : slant < -0.3 ? "/" : "|";
   // (in a colour that reads on the wash under it: rain well toward slate blue, snow white, or a
   // grey-blue where the wash is near white; the fog doesn't hide what's falling close by)
+  const stronger = town().id === "mi" && feel.rain > .1;
+  const fine = feel.detail === "drizzle" || feel.detail === "freezingDrizzle";
   const W = route.wash, show = (d, c, snow) => {
     const x = Math.round(d.x), y = Math.round(d.y);
     d.drawn = y >= 0 && y < rows && x >= 0 && x < cols && !(x >= x0 && x <= x1 && y >= y0 && y <= y1);
     if (!d.drawn) return;
     const j = (y * cols + x) * 4;
-    putRgb(x, y, c, snow ? (W[j] + W[j + 1] + W[j + 2] > 645 ? 0x697d9e : 0xffffff) : (Math.round(W[j] * 0.4 + 27) << 16) | (Math.round(W[j + 1] * 0.4 + 39) << 8) | Math.round(W[j + 2] * 0.4 + 63));
+    const rainInk = stronger && W[j] + W[j+1] + W[j+2] < 350 ? 0x7896b5 : (Math.round(W[j] * 0.4 + 27) << 16) | (Math.round(W[j + 1] * 0.4 + 39) << 8) | Math.round(W[j + 2] * 0.4 + 63);
+    putRgb(x, y, c, snow ? (W[j] + W[j + 1] + W[j + 2] > 555 ? 0x547396 : 0xe8f6ff) : rainInk);
   };
   const go = running && !reduceMotion.matches ? 1 : 0;
   for (const d of L.fall) {
-    d.y += d.v * go; d.x += slant * go;
+    d.y += d.v * (fine ? .65 : 1) * go; d.x += slant * go;
     if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) {
       // (landing: a ring on open water, a splash on the ground in a downpour)
       const x = Math.round(d.x);
       if (d.y >= d.land && x >= 0 && x < cols) {
-        if (isWater(x, d.land) && !route.ice[d.land * cols + x]) { if (Math.random() < 0.2) L.ripples.push({ x, y: d.land, age: 2, life: 10, size: 0.5 }); }
+        if (isWater(x, d.land) && !route.ice[d.land * cols + x]) { if (Math.random() < (fine ? .12 : .25)) L.ripples.push({ x, y: d.land, age: 2, life: 10, size: fine ? .25 : .5 }); }
         else if (feel.rain >= 0.5) { const j = (d.land * cols + x) * 4; putRgb(x, d.land, "^", blend([route.wash[j], route.wash[j + 1], route.wash[j + 2]], [255, 255, 255], 0.5)); }
       }
       Object.assign(d, newFall(false, true)); continue;
     }
     const i = Math.round(d.y) * cols + Math.round(d.x);
     if (go && d.y >= 0 && d.x >= 0 && d.x < cols && route.puddle[i] && Math.random() < 0.3) { putRgb(Math.round(d.x), Math.round(d.y), "o", blend(unpack(route.rgb[i]), [255, 255, 255], 0.5)); Object.assign(d, newFall(false, true)); continue; }
-    show(d, d.y >= L.waterRow && isWater(Math.round(d.x), Math.round(d.y)) ? "," : g, false);
+    show(d, fine ? "." : d.y >= L.waterRow && isWater(Math.round(d.x), Math.round(d.y)) ? "," : g, false);
   }
   // blown bits, along with the wind
   const fall = season === "fall", bob = go ? 1 : 0;
@@ -888,13 +926,27 @@ function drawFalls() {
   for (const d of L.flakes) {
     d.y += d.v * go; d.x += (slant + Math.sin(d.y * 0.4 + d.ph) * 0.2) * go;
     if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) { Object.assign(d, newFall(true, true)); continue; }
-    show(d, Math.abs(slant) > 0.7 ? (d.v > 0.6 ? "-" : slant > 0 ? "\\" : "/") : d.v > 0.65 ? "*" : ".", true);
+    show(d, feel.detail === "snowGrains" ? "." : Math.abs(slant) > 0.7 ? (d.v > 0.6 ? "-" : slant > 0 ? "\\" : "/") : d.v > 0.65 ? "*" : ".", true);
   }
-  // hailstones: down fast, one bounce, gone
+  // Hail bounces off solid surfaces, or sends a tight ring across open water.
+  const sleet = feel.detail === "sleet";
   for (const h of L.hail) {
-    if (go) { if (h.up) h.vy += 0.35; h.y += h.vy; }
-    if (h.y >= h.land) { if (h.up) { Object.assign(h, newHail(true)); continue; } h.y = h.land; h.vy = -0.9; h.up = true; }
-    show(h, "o", true);
+    if (go) {
+      if (h.up) h.vy += .35;
+      h.y += h.vy;
+      h.x += slant * .45;
+      if (h.x < 0 || h.x >= cols) { Object.assign(h, newHail(true)); continue; }
+    }
+    if (go && h.y >= h.land) {
+      const x = Math.round(h.x);
+      if (isWater(x, h.land) && !route.ice[h.land * cols + x]) {
+        L.ripples.push({ x, y: h.land, age: 1, life: 8, size: sleet ? .23 : .45 });
+        Object.assign(h, newHail(true)); continue;
+      }
+      if (h.up) { Object.assign(h, newHail(true)); continue; }
+      h.y = h.land; h.vy = sleet ? -.45 : -1.15; h.up = true;
+    }
+    show(h, sleet ? "'" : "o", true);
   }
 }
 // The clouds by the cover: as many as today's cap allows, a few wisps among them, dark in the rain
@@ -928,7 +980,25 @@ function heatAndFrost() {
       if ((m === M.far || m === M.mid) && (mj === M.far || mj === M.mid)) { chars[i] = route.base[i - s]; rgb[i] = route.rgb[i - s]; }
     }
   }
-  if (feel.temp <= 32 && feel.depth < 1) for (let k = 0; k < route.tips.length; k++) rgb[route.tips[k]] = route.tipRgb[k];
+  const glaze = feel.detail === "freezingDrizzle" || feel.detail === "freezingRain" || feel.detail === "rime";
+  if ((glaze || feel.temp <= 32) && feel.depth < 1) {
+    for (let k = 0; k < route.tips.length; k++) {
+      const i = route.tips[k];
+      rgb[i] = glaze ? blend(unpack(route.tipRgb[k]), [169, 221, 238], .55) : route.tipRgb[k];
+    }
+  }
+  if (glaze) {
+    // Short, glassy streaks on the path and near bank. Swimmers stay in open water.
+    for (let y = Math.max(0, L.waterRow - 9); y <= Math.min(rows - 1, L.waterRow + 3); y++) {
+      for (let x = (y * 5) % 11; x <= L.bankEnd && x < cols; x += 11) {
+        const i = y * cols + x, m = route.mat[i];
+        if (m === M.path || m === M.edge || m === M.walltop) {
+          const j = i * 4;
+          putRgb(x, y, y % 2 ? "_" : ".", blend([route.wash[j], route.wash[j+1], route.wash[j+2]], [187, 222, 241], .65));
+        }
+      }
+    }
+  }
 }
 // In fog, what's drawn over the scene each tick fades by its distance too, the way the scene does
 function fadeTick() {
@@ -964,12 +1034,16 @@ function drawFogBands() {
 }
 // A jagged bolt from the top of the sky down to the water
 function drawBolt() {
-  if (bolt.t < 3) return;
+  if (bolt.t < 3 || reduceMotion.matches || !running) return;
   const r = mulberry(Math.floor(bolt.seed));
   let x = Math.round(bolt.x * cols);
+  const forkAt = Math.floor(L.waterRow * .32);
   for (let y = 0; y < L.waterRow; y++) {
+    if (y === forkAt) {
+      for (let k = 1; k < L.waterRow * .24; k++) putRgb(x - k, y + k, "/", 0x98acd9);
+    }
     const step = r() < 0.5 ? -1 : 1;
-    put(x, y, step < 0 ? "/" : "\\", INK.white);
+    putRgb(x, y, step < 0 ? "/" : "\\", 0xe2efff);
     x += step;
   }
 }
@@ -4377,7 +4451,8 @@ document.addEventListener("themechange", () => { if (!L) return; readPalette(); 
 document.addEventListener("townchange", () => {
   if (!L) return;
   if (L.entry) settleEntry();
-  real = null; early = true; driftInches = 0; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
+  real = null; early = true; driftInches = settledSnow = 0; lastDrift = tick; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
+  bolt.t = bolts.n = 0; bolts.last = -999; bolts.ticks = []; gust.t = 0;
   season = seasonNow(); phase = phaseNow(); talk.queue = [];
   L.lapras.y = L.lapras.in + (town().id === "tx" ? L.lapras.out : 0);
   readPalette(); syncRoute(); lookUp();

@@ -1,3 +1,4 @@
+import { snowRowsOf, snowLight } from "./snow-light.js";
 // The route: an original side-view Pokémon route around a small lake, worked out cell by cell
 // as a character and colour per cell, plus a soft colour wash to sit behind them. Pure: no DOM.
 // The season sets what grows, the look sets the light, and the slow weather (snow on the ground,
@@ -105,14 +106,12 @@ function quant(o) {
     sunny: Math.round(clamp01(+o.sunny || 0) * 4),
   };
 }
-// Snow to scale on a 16 in Wooper, at least a row from 1 in, drawn no deeper than 12 in
-const snowRowsOf = (depth, woopRows) => (depth >= 1 ? Math.max(1, Math.round((Math.min(depth, 12) / 16) * (woopRows || 0))) : 0);
 
 export function routeKey(o) {
   if (o.town === "tx") return austin.routeKey(o);
   const q = quant(o);
   return [o.cols, o.rows, o.waterRow, o.bankEnd, o.narrow ? 1 : 0, o.season, o.look, o.clock, JSON.stringify(o.grass || []), (o.open || []).join("-"),
-    "s" + snowRowsOf(q.depth, o.woopRows), "c" + q.cloud, "v" + q.vis + "." + q.ramp, "d" + q.depth, "f" + q.fdd,
+    "s" + snowRowsOf(q.depth, o.woopRows, o.waterRow), "c" + q.cloud, "v" + q.vis + "." + q.ramp, "d" + q.depth, "f" + q.fdd,
     ...(q.wet ? ["r" + q.wet] : []), ...(q.sunny ? ["u" + q.sunny] : [])].join("|");
 }
 
@@ -126,7 +125,7 @@ function setup(o, W, lake) {
     s, C, L, W, cols, rows: o.rows, lake, bankEnd, cloud: q.cloud / 100, D: q.depth, F: q.fdd,
     night: !!L.dim, dusk: !!L.dusk, visMi: q.vis === 7 ? Infinity : (VIS_LO * Math.pow(VIS_HI / VIS_LO, (q.vis + 0.5) / 7)) / 5280, ramp: q.ramp / 10,
     ASP: (cols * 0.55 * K) / (W / 0.6), small: o.narrow ? SMALL : GROVE,
-    snowRows: lake ? snowRowsOf(q.depth, o.woopRows) * K : 0, grass: lake ? o.grass || [] : [], open: lake ? o.open : null,
+    snowRows: lake ? snowRowsOf(q.depth, o.woopRows, o.waterRow) * K : 0, grass: lake ? o.grass || [] : [], open: lake ? o.open : null,
     season, form: FORM[o.look] || FORM.day, look: LOOK[o.look] ? o.look : "day", fold: new Int16Array(cols),
     wet: q.wet / 3, mist: [0, 0.1, 0.18, 0.25][q.wet], sunny: q.sunny / 4,
   };
@@ -136,6 +135,7 @@ function setup(o, W, lake) {
     C.mid = [126, 148, 175]; C.far = [180, 167, 197];
     C.near = [208, 183, 147]; C.deep = [165, 143, 132];
   }
+  S.snowLight = snowLight(S);
   S.narrow = o.narrow; S.reed = o.reed;
   S.fogW = grade(S, FOG, 0); S.fogG = grade(S, FOG, 1);
   // per column: where the far hills, middle hills and field start (as v), the hills' crest rows and the wall
@@ -261,8 +261,9 @@ function encounter(S, c, x, y, u, v, t) {
 function drift(S, c, x, y) {
   const n = vn(x * 0.12, y * 0.3), top = S.W - driftAt(S, x);
   c.mat = "drift"; c.dist = 0.02;
-  c.bg = snowAt(0.1 + step(n, 3) * 0.25 + (0.08 * (y - top)) / S.snowRows); c.col = mix(SHADE, DARK, 0.4);
-  c.g = y === top && n > 0.6 ? "~" : " ";
+  c.bg = S.snowLight.at(.08 + step(n, 4) * .25 + .36 * (y - top) / Math.max(1, S.snowRows));
+  c.col = mix(S.snowLight.shade, DARK, .22);
+  c.g = y === top ? (n > .58 ? "~" : n > .42 ? "." : " ") : " ";
 }
 // How far off a field cell is, in miles: 0.4 at the top of the field, 0.02 by the bank
 const fieldDist = (S, x, y, d) => (d >= 0 ? 0.02 : 0.02 + 0.38 * Math.pow(clamp01((S.W - 1 - y) / Math.max(1, S.W - 1 - (S.nearV[x] * S.W) / 0.6)), 1.5));
@@ -343,7 +344,7 @@ function snow(S, c, x, y, t) {
   if (m === "far" || m === "mid") {
     c.bg = mix(c.bg, snowAt(0.25), Math.min(0.9, 0.35 + D / 3)); if (c.col) c.col = mix(c.col, SHADE, 0.6);
   } else if ((m === "field" || m === "path") && lay) {
-    c.bg = snowAt(0.12 + S.lea(x, y) * 0.34 + (m === "path" ? 0.18 : 0) + t * 0.05); c.col = mix(SHADE, DARK, 0.4);
+    c.bg = S.snowLight.at(.06 + S.lea(x, y) * .49 + (m === "path" ? .19 : 0) + t * .05); c.col = mix(S.snowLight.shade, DARK, .25);
     c.g = h > 0.996 ? (D < 2 ? "," : ".") : " ";
     if (D < 2 && c.g === ",") c.col = mix(C.tall, BLACK, 0.2);
   } else if (m === "edge" && lay) {
