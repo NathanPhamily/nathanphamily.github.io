@@ -3,7 +3,7 @@
 // left is pressed in, with a line of characters running through it like light over a plate. Nothing ever
 // comes loose from a button. With reduced motion a press only dims for a moment
 import { sfx } from "./sound.js";
-import { bit } from "./bits.js?v=1253";
+import { bit } from "./bits.js?v=1256";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), root = document.documentElement;
 const pressed = (el) => el.getAttribute("aria-pressed") === "true";
@@ -49,7 +49,7 @@ const ruleOf = (el) => RULES.find(([sel]) => el.matches(sel)) || [];
 export const pressOf = (el) => { const [, art] = ruleOf(el); return typeof art === "function" ? art(el) : art; };
 
 // The sound of each scene, going and coming back
-const HEARD = { dex: ["dexopen", "dexshut"], mail: ["letter", "mailoff"], caleb: ["brakes"], board: ["hum"], chars: ["fizz"], quiz: ["curtain"] };
+const HEARD = { leap: ["leap", "climbout"], mail: ["letter", "mailoff"], caleb: ["brakes"], board: ["hum"], chars: ["fizz"], quiz: ["curtain"] };
 
 // Pressed in, and lit across
 function press(el, plain) {
@@ -74,7 +74,7 @@ document.addEventListener("click", (event) => {
   if (!el || el.matches(OWN) || el === following) return;
   const scene = window.sceneOf?.(el), [, , sound = "button", wait] = ruleOf(el), art = scene ? null : pressOf(el);
   const heard = scene ? HEARD[scene[0]]?.[scene[2] ? 0 : 1] : sound;
-  if (heard) sfx(heard);
+  if (heard) sfx(heard, undefined, 0, scene ? window.scenes.pace() / 1000 : 1); // (as long as its scene is)
   if (!event.isTrusted) return;
   if (calm.matches) { el.animate([{ opacity: 0.8 }, {}], { duration: 180 }); return; }
   if (!el.getBoundingClientRect().width) return;

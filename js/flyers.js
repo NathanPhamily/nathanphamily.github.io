@@ -123,7 +123,7 @@ export const EMOLGA = flyer("emolga", [21, 47, 194, 167], {
   move(st) { const f = beat(st), t = st.t ?? 0; return { armL: { r: f * 0.26, sy: 1 + 0.05 * f }, armR: { r: -f * 0.26, sy: 1 + 0.05 * f }, tail: { r: 0.13 * sin(t * 0.16) - 0.08 * beat(st, 1) } }; },
 });
 
-/* ---------- Above the mountains ---------- */
+/* ---------- Above the river ---------- */
 const CROW_WING = [[20, 48], [48, 49], [72, 56], [92, 69], [96, 77], [92, 84], [87, 92], [85, 104], [87, 113], [84, 118], [50, 112], [20, 86]];
 export const HONCHKROW = flyer("honchkrow", [20, 48, 194, 167], {
   lift: 0.07, lean: 0.12, pad: 60,

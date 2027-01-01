@@ -1,7 +1,8 @@
-// What the air over Ann Arbor is doing right now, for the mountains and the two skies: the real weather
+// What the air over Ann Arbor is doing right now, for the river and the two skies: the real weather
 // (js/weather.js) and the site's time of day as a few plain numbers, and whatever's falling through it
 import { annArbor } from "./weather.js";
 import { sfx } from "./sound.js";
+import { town } from "./town.js";
 
 const { sin, abs, min, max, round, random, floor, PI, hypot } = Math, RAD = PI / 180;
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), num = (v) => typeof v === "number" && isFinite(v);
@@ -20,14 +21,16 @@ const winter = () => season() === "winter";
 export function airNow() {
   const n = wx?.now, kind = wx?.kind || "clear", wet = kind === "rain" || kind === "storm";
   // (up here there's a little snow about all winter, even when it's gone from town)
-  const depth = max(wx && num(wx.snow) ? wx.snow : winter() ? 0.05 : 0, winter() ? 0.012 : 0);
+  // (in Austin, only when it's really there, and no petals out of season)
+  const tx = town().id === "tx";
+  const depth = tx ? (wx && num(wx.snow) ? wx.snow : 0) : max(wx && num(wx.snow) ? wx.snow : winter() ? 0.05 : 0, winter() ? 0.012 : 0);
   const cover = kind === "clear" ? min(0.2, (n?.cloud ?? 10) / 100) : kind === "cloudy" ? max(0.6, (n?.cloud ?? 75) / 100) : 0.92;
   const rate = kind === "snow" ? cl(0.3 + (n?.snow || 0.1) * 0.9) : wet ? cl(0.25 + (n?.rain || 0.05) * 2.4 + (kind === "storm" ? 0.35 : 0)) : 0;
   const wind = n?.wind ?? 4, push = cl(wind / 28) * (sin((n?.dir ?? 270) * RAD) > 0.1 ? -1 : 1);
   return {
     hour: hourNow(), season: season(), kind, cover: round(cover * 10) / 10, fall: kind === "snow" ? "snow" : wet ? "rain" : "", litter: kind === "snow" || wet ? "" : { spring: "petals", fall: "leaves" }[season()] || "", rate: round(rate * 5) / 5, storm: kind === "storm",
     lying: depth < 0.01 ? 0 : round((0.3 + 0.7 * cl((depth - 0.01) / 0.24)) * 5) / 5, fog: kind === "fog" ? 1 : kind === "snow" ? 0.3 : wet ? 0.25 : 0,
-    push: round(push * 4) / 4, cold: wx && num(wx.temp) ? wx.temp <= 40 : winter(),
+    push: round(push * 4) / 4, cold: tx ? depth >= 0.01 : wx && num(wx.temp) ? wx.temp <= 40 : winter(), ...(tx ? { tx } : {}),
     dull: { clear: 0, cloudy: 0.5 * cover, fog: 0.6, rain: 0.75, snow: 0.55, storm: 1 }[kind],
   };
 }
@@ -37,7 +40,7 @@ export const airKey = () => JSON.stringify(airNow());
 export const onAir = (f) => { ears.add(f); return () => ears.delete(f); };
 const tell = () => { const k = airKey(); if (k === was) return; was = k; for (const f of ears) f(); };
 document.addEventListener("weatherreading", (e) => { wx = e.detail || null; tell(); });
-document.addEventListener("themechange", tell);
+document.addEventListener("themechange", tell); document.addEventListener("townchange", tell);
 export const airReady = Promise.race([annArbor().then((r) => { wx = r || wx; }), new Promise((r) => setTimeout(r, 1500))]).then(() => { was = airKey(); });
 
 // Under cloud the colours go flatter, greyer and darker

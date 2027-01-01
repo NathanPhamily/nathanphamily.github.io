@@ -1,3 +1,4 @@
+import { town } from "./town.js";
 const mail = document.querySelector("[data-email]");
 const said = document.querySelector("[data-said]");
 const copy = document.querySelector("[data-copy]");
@@ -18,7 +19,7 @@ copy.addEventListener("click", async () => {
 
 // The clock up top keeps Ann Arbor's time, like the pond
 const clock = document.querySelector("[data-clock]");
-const fmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Detroit" });
-const tick = () => { clock.textContent = fmt.format(new Date()); };
+const tick = () => { clock.textContent = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: town().zone }); };
 tick();
+document.addEventListener("townchange", tick);
 setInterval(tick, 15000);

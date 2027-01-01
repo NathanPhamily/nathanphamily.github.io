@@ -1,21 +1,23 @@
-import { foldable } from "./fold.js?v=1253";
+import { foldable } from "./fold.js?v=1256";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { WATER, createScene, seabed } from "./reef.js?v=1253";
+import { waterAt, createScene, seabed } from "./reef.js?v=1256";
+import { town } from "./town.js";
+import { NAMES as SPRINGS, SHORT as SPRING } from "./spring.js?v=1256"; // (the same water in Austin)
 // An easter egg for anyone who dives in from the pond: the Projects page opens under the
 // water, and scrolling down sinks past MANTINE, HORSEA, WAILMER and CHINCHOU (its lures
 // glowing in the dark), then into the dark of the abyss, to the dome on the seabed. My projects sank along the way.
 // Arriving any other way skips it
 import { HORSEA, CHINCHOU, MANTINE, WAILMER, LANTURN, WAILORD, CLAMPERL, CORSOLA, RELICANTH, WISHIWASHI, WISHIWASHI_SCHOOL, KYOGRE, PRIMAL_KYOGRE, loadCast, makeShiny, luck } from "./cast.js";
-import { createShoals } from "./shoals.js?v=1253";
+import { createShoals } from "./shoals.js?v=1256";
 import { onBody, frontmost } from "./grab.js";
-import { createCove } from "./cove.js?v=1253";
-import { createWrecks } from "./wrecks.js?v=1253";
-import { createNest } from "./nest.js?v=1253";
+import { createCove } from "./cove.js?v=1256";
+import { createWrecks } from "./wrecks.js?v=1256";
+import { createNest } from "./nest.js?v=1256";
 import { createChest } from "./chest.js";
 import { MOVES, moveBody, createMoves } from "./moves.js";
 import { legendCard } from "./legends.js";
-import { createSecrets } from "./secrets.js?v=1253";
-import { createDoor, MSG } from "./door.js?v=1253";
+import { createSecrets } from "./secrets.js?v=1256";
+import { createDoor, MSG } from "./door.js?v=1256";
 import { MEGA, glowAt, changed } from "./mega.js";
 import { dexEntry } from "./dex.js";
 import { createGrid, SHINE, shineAt } from "./ascii.js";
@@ -23,6 +25,7 @@ import { keepApart, nudge, clear } from "./space.js";
 import { createWater } from "./water.js";
 import { createTides } from "./depth-events.js";
 import { sfx, waterDepth } from "./sound.js";
+import { framed, painted } from "./signs.js";
 import { sunAt, moonAt, lightOf } from "./sky.js";
 import { annArbor } from "./weather.js";
 
@@ -43,10 +46,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // at its own depth and wanders up and down its range, so neighbors' waters overlap
   // (CHINCHOU even goes down into the dark, lures and all)
   const swimmers = [
-    { name: "MANTINE", def: MANTINE, depth: 0.065, range: [0.045, 0.20], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
-    { name: "HORSEA", def: HORSEA, depth: 0.214, range: [0.15, 0.4], size: 0.5, speed: 0.5, bob: 16, dir: 1 },
-    { name: "WAILMER", def: WAILMER, depth: 0.36, range: [0.28, 0.56], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
-    { name: "CHINCHOU", def: CHINCHOU, depth: 0.59, range: [0.46, 0.74], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
+    { name: "MANTINE", def: MANTINE, depth: 0.06, range: [0.042, 0.183], size: 0.95, speed: 1.3, bob: 12, dir: -1 },
+    { name: "HORSEA", def: HORSEA, depth: 0.43, range: [0.41, 0.45], size: 0.5, speed: 0.5, bob: 16, dir: 1 },
+    { name: "WAILMER", def: WAILMER, depth: 0.268, range: [0.25, 0.29], size: 0.85, speed: 0.8, bob: 10, dir: -1 },
+    { name: "CHINCHOU", def: CHINCHOU, depth: 0.576, range: [0.555, 0.6], size: 0.6, speed: 0.6, bob: 14, dir: 1 },
   ];
   for (const m of swimmers) Object.assign(m, { goal: m.depth, off: 0, dash: 0, loop: 0, jet: 0, puff: 0, strobe: 0, glint: 0, emote: null, hold: null, vx: 0, vy: 0, spin: 0, away: false, gone: 0, v: null, turn: m.dir, pitch: 0 });
   let tick = 0, rafId = 0, last = 0, acc = 0, k = 1, bubbles = [], kelp = [], sparks = [];
@@ -98,10 +101,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   let sub=0, deepPair={}, deepPoints=[], whalePose=null, lanPoseOffset=null;
   const blendPose=(m,key)=>m.prev && !m.hold && Math.abs(m[key]-m.prev[key])<G.W*.45
     ? m.prev[key]+(m[key]-m.prev[key])*sub : m[key];
-  const DARK = [0.6, 0.7], LIFT = [0.95, 1]; // (where it gets dark, and light again by the seabed)
+  const DARK = [0.63, 0.735], LIFT = [0.955, 1]; // (where it gets dark, and light again by the seabed)
   const ctx = canvas.getContext("2d"), shade = document.createElement("canvas"), sg = shade.getContext("2d");
   const lan = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, on: false, aim: null, aimT: 0, met: false };
-  const whale = { depth: 0.83, x: null, dir: 1, met: false };
+  const whale = { depth: 0.735, x: null, dir: 1, met: false };
   // WAILORD: leave room for the tail and escort in the abyss
   function whaleBox(top, H) {
     const s = Math.min((0.87 * G.W) / WAILORD.w, (0.65 * G.H) / WAILORD.h), w = WAILORD.w * s, h = WAILORD.h * s;
@@ -109,7 +112,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const x = whale.from != null ? whale.from + (whale.x - whale.from) * sub : whale.x ?? 0;
     return [x+(whalePose?.x||0), whale.depth*H-top-h/2+bob+(whalePose?.y||0),w,h];
   }
-  const chest = { depth: 0.935, open: false, box: null, press: false };
+  const chest = { depth: 0.944, open: false, box: null, press: false };
   const RESUME = "assets/nathan-pham-resume.pdf";
   const band = (top, H) => ({ a0: DARK[0] * H - top, a1: DARK[1] * H - top, b0: LIFT[0] * H - top, b1: LIFT[1] * H - top });
   const lightR = () => Math.max(90, Math.min(170, G.W * 0.155)) * (1 + Math.sin(tick * 0.19) * 0.04 + (lanPoseOffset?.power||0)*.32);
@@ -193,12 +196,12 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     say("KYOGRE's Primal Reversion!", 3500); sfx("mega");
     return true;
   }
-  const kyoSize = (H) => Math.min((0.6 * G.W) / KYOGRE.w, (0.085 * H) / KYOGRE.h);
+  const kyoSize = (H) => Math.min((0.6 * G.W) / KYOGRE.w, (0.0734 * H) / KYOGRE.h);
   function stepKyogre(top, H) {
     if (!kyo.due || kyo.done || reduceMotion.matches) return;
     const w = KYOGRE.w * kyoSize(H);
     if (!kyo.on) {
-      const y = 0.905 * H - top;
+      const y = 0.893 * H - top;
       if (!lan.on || y < G.H * 0.2 || y > G.H * 0.8) return;
       Object.assign(kyo, { on: true, x: G.W + 10, v: (G.W + w + 20) / 160 });
       say("Huh? KYOGRE is passing through the deep!", 4500); sfx("cry", "kyogre"); card.show("kyogre", "KYOGRE", 70, "Lord of the sea");
@@ -214,7 +217,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     kyo.box = null;
     if (!kyo.on) return;
     const old = kyo.turn < 0 || !changed(kyo.turn) || !PRIMAL_KYOGRE.img.naturalWidth || !PRIMAL_KYOGRE.base, def = old ? KYOGRE : PRIMAL_KYOGRE;
-    const s = kyoSize(H) * (old ? 1 : (KYOGRE.w / PRIMAL_KYOGRE.w) * 1.12), h = def.h * s, y = 0.905 * H - top - h / 2 + Math.sin((tick + sub) * 0.08) * 4 * k;
+    const s = kyoSize(H) * (old ? 1 : (KYOGRE.w / PRIMAL_KYOGRE.w) * 1.12), h = def.h * s, y = 0.893 * H - top - h / 2 + Math.sin((tick + sub) * 0.08) * 4 * k;
     if (y > G.H || y + h < 0) return;
     kyo.def = def;
     kyo.box = G.actor(def, kyo.x + kyo.v * (1 - sub), y, s, { t: tick + sub }, { glow: kyo.turn >= 0 ? glowAt(kyo.turn + sub) * 0.9 : 0 });
@@ -245,10 +248,10 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const treasure=document.createElement("button"),prize=document.createElement("a"),door=document.createElement("a");
   treasure.className="treasure";
   treasure.setAttribute("aria-label","Open treasure chest");
-  treasure.innerHTML='<span class="loot" aria-hidden="true"><small>Treasure chest</small><b>What’s inside?</b><em>Open</em></span>';
+  treasure.innerHTML='<span class="loot" aria-hidden="true"><small>Treasure chest</small><b>What’s inside?</b><em>Open</em></span>';treasure.firstChild.prepend(framed("seabed"));
   const lid=createChest(treasure,()=>reduceMotion.matches);
   treasure.setAttribute("aria-expanded","false");
-  prize.className="prize loot";prize.innerHTML="<small>You found</small><b>My résumé</b><em>Read it</em>";prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
+  prize.className="prize loot";prize.innerHTML="<small>You found</small><b>My résumé</b><em>Read it</em>";prize.prepend(framed("card"));prize.href=RESUME;prize.target="_blank";prize.rel="noopener";
   const cove=createCove(section);
   // The projects that sank down here (js/wrecks.js). Swimming into one leaves the water for its entry
   const wrecks = createWrecks(view, G, { calm: () => reduceMotion.matches, light: () => isLight(), leave });
@@ -288,6 +291,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     treasure.hidden=y<42||y>G.H+8;
     prize.hidden=treasure.hidden||!chest.open;
     chest.box=null;
+    // (what's being said moves off the chest as it goes by, or keeps quiet where there's no room beside it)
+    if(hint){const w=hint.offsetWidth,top=hint.offsetTop,by=y>top-6&&y-(chest.open?25:16)*G.ch/2<top+hint.offsetHeight+6,to=Math.min(0,x-12*G.cw-(G.W+w)/2);
+      const room=(G.W-w)/2+to>10;hint.style.setProperty("--aside",(by&&room?to:0)+"px");hint.classList.toggle("is-under",by&&!room&&to<0);}
     if(cy< -10||cy>G.rows+12)return;
     treasure.style.left=prize.style.left=x+"px";
     lid.size(G.cw,G.ch);
@@ -410,9 +416,11 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   const shaft = () => (sun.az < 0 ? 0.3 : -0.3);
   // Refraction shifts the focus of each shaft as the surface rolls.
   const focusAt = (b, t) => .83 + .17 * Math.sin(b.ph * 3 + t * .065);
+  // (they reach further down through a spring)
+  const reach = () => (town().id === "tx" ? 0.5 : 0.36);
   function drawBeams(row0, floor, t, sl) {
     if (sl.s < 0.04) return;
-    const end = floor * 0.36, slope = shaft();
+    const end = floor * reach(), slope = shaft();
     for (const b of beams) for (let y = 0; y < G.rows; y++) {
       const wy = row0 + y;
       if (wy < 2 || wy > end) continue;
@@ -428,7 +436,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   // (and the shafts themselves, a soft glow behind the motes)
   function drawShafts(top, H, t, sl) {
-    const endRow = (H * 0.36) / G.ch, endY = endRow * G.ch - top;
+    const endRow = (H * reach()) / G.ch, endY = endRow * G.ch - top;
     if (sl.s < 0.04 || endY < 0) return;
     const slope = shaft(), day = isLight(), [r, g, b] = day ? [255, 251, 238] : sl.c.map(Math.round), y0 = G.ch - top;
     ctx.save();
@@ -436,7 +444,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     for (const bm of beams) {
       const sway = Math.sin(t * 0.025 + bm.ph) * 2, x0 = (bm.x + slope) * G.cw, x1 = (bm.x + slope * endRow + sway) * G.cw, w0 = bm.w * G.cw * 0.6, w1 = bm.w * G.cw * 1.6;
       const gr = ctx.createLinearGradient(0, y0, 0, endY);
-      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? .14 : .05) * sl.s * focusAt(bm, t)).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      gr.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${((day ? (town().id === "tx" ? .24 : .14) : .05) * sl.s * focusAt(bm, t)).toFixed(3)})`); gr.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gr;
       for (const width of [.55, 1.15, 2]) {
         ctx.beginPath();
@@ -566,7 +574,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   function buildReef() {
     const rows = section.offsetHeight / G.ch, size = [G.cols, G.rows, rows].join();
     if (reef?.size === size) return;
-    const r0 = Math.round(rows * 0.27), r1 = Math.round(rows * 0.66), most = G.cols * (G.W < 760 ? 0.1 : 0.13);
+    const r0 = Math.round(rows * 0.244), r1 = Math.round(rows * 0.6), most = G.cols * (G.W < 760 ? 0.1 : 0.13);
     const w = [[], []], ledges = [], kelps = [];
     for (const side of [0, 1]) {
       // (terraces: a shelf holds its width for a stretch, then the rock steps out into a
@@ -607,7 +615,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function drawKelp(row0, t, front) {
     if (!reef) return;
-    const day = isLight(), stem = day ? 0x2c705a : 0x267464, leaf = day ? 0x549e70 : 0x60b882;
+    const day = isLight(), tx = town().id === "tx", stem = tx ? (day ? 0x3f9a58 : 0x2f8058) : day ? 0x2c705a : 0x267464, leaf = tx ? (day ? 0xa8d468 : 0x86bc6c) : day ? 0x549e70 : 0x60b882;
     for (const kp of reef.kelps) {
       if (kp.front !== front) continue;
       const base = Math.round(kp.wy - row0);
@@ -620,6 +628,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       for (let j = 1, n = kp.h * 2; j <= n; j++) {
         const x = kp.x + Math.round((Math.sin(t * 0.07 + kp.ph + j * 0.15)*3 + drift) * (j/n)), Y = base * 2 - j;
         G.dot(x, Y, j > n - 5 ? leaf : stem);
+        if (tx) { if (j < n * 0.8) G.dot(x + 2, Y, j > n * 0.8 - 5 ? leaf : stem); continue; } // (wild rice: ribbons, two by two)
         // (a blade off to either side in turn, two cells and a tip)
         if (j % 8 === 4 && j < n - 4) { const s = j % 16 === 4 ? 1 : -1; G.dot(x + s, Y, leaf); G.dot(x + s * 2, Y, leaf); G.dot(x + s * 3, Y - 1, leaf); }
       }
@@ -887,7 +896,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     const b = ruin.door.box;
     if (ruinSeen || !ruin.door.seen || b[1] < 40 || b[1] + b[3] > G.H + 20) return;
     ruinSeen = true; secrets.seen();
-    banner("SUNKEN RUINS");
+    banner("Sunken Ruins");
     say(`The dots over the door read: "${MSG}". Light is coming from behind it!`, 6500);
     sfx("hatch");
   }
@@ -898,30 +907,42 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   // Route 28 nods to the class of 2028. Boundaries use the same world grid as reef.js.
   const PRESS = matchMedia("(hover: none)").matches ? "Tap" : "Click", SUNK = { 1: "this-pond", 2: "michillion", 3: "caleb", 4: "thermistordaq" };
   const habitats = [
-    [0, "Sunlit Shallows", .053, "Four of my projects sank down here. " + PRESS + " a gold diamond on the map to swim to one."],
-    [.13, "Fan Reef", .21, "This pond is a project too. It's drawn live, right in your browser."],
-    [.30, "Kelp Forest", .40, "MICHILLION: seven questions a day about U-M and Ann Arbor. Rare answers score more."],
-    [.48, "Sunken Arch", .555, "CALEB: it hears something closing in too fast, and calls the brakes."],
-    [.62, "Glow Vents", .67, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
-    [.69, "Quiet Abyss", .83, PRESS + " the glowing door. There's a cave behind it."],
-    [.92, "Seabed", .95, "Open the golden chest, then say hi in the dome."]
+    [0, "Sunlit Shallows", .053, "Four of my projects sank down here. " + PRESS + " its picture on the map to swim to one."],
+    [.12, "Fan Reef", .197, "This pond is a project too. It's drawn live, right in your browser."],
+    [.272, "Kelp Forest", .348, "MICHILLION: seven questions a day about U-M and Ann Arbor. Rare answers score more."],
+    [.424, "Sunken Arch", .5, "CALEB: it hears something closing in too fast, and calls the brakes."],
+    [.576, "Glow Vents", .652, "ThermistorDAQ: a circuit board that keeps an eye on the temperature."],
+    [.728, "Quiet Abyss", .803, PRESS + " the glowing door. There's a cave behind it."],
+    [.89, "Seabed", .95, "Open the golden chest, then say hi in the dome."]
   ];
+  // (each place's picture and paint, on its sign and beside what's said there: css/dive.css)
+  const LOOKS = ["shallows", "fans", "kelp", "arch", "vents", "abyss", "seabed"];
   const nav = document.createElement("nav");
   nav.className = "dive-nav";
   nav.setAttribute("aria-label", "Underwater route 28");
   // The way down, as a map: every stop on one line, a diamond for each project, and a marker where you are
-  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Fusion cave", 6: "Seabed" };
+  const route = document.createElement("ol"), short = { 0: "Shallows", 5: "Fusion cave", 6: "Seabed" }, REEFS = habitats.map((h) => h[1]);
+  const called = (i) => SUNK[i] ? wrecks.list.find((w) => w.id === SUNK[i]).name : (town().id === "tx" ? SPRING : short)[i];
+  const rename = () => habitats.forEach((h, i) => { h[1] = (town().id === "tx" ? SPRINGS : REEFS)[i]; });
+  rename();
   route.className = "route";
   route.append(...habitats.map(([, name], i) => {
     const li = document.createElement("li"), b = document.createElement("button"), id = SUNK[i], title = id && wrecks.list.find((w) => w.id === id).name;
     b.type = "button"; b.dataset.stop = i; if (id) b.dataset.to = id; if (i === 5) b.dataset.cave = "";
     b.setAttribute("aria-label", `Stop ${i + 1}, ${name}${title || i === 5 ? ": " + (title || short[5]) : ""}`);
-    b.innerHTML = `<i></i><span>${title || short[i]}</span>`;
+    b.innerHTML = `<span>${called(i)}</span>`; b.prepend(framed(id || (i === 5 ? "cave" : LOOKS[i])));
     b.onclick = () => { if (id) wrecks.wake(id); swimTo(i); };
     li.append(b);
     return li;
   }));
   const stops = [...route.querySelectorAll("button")];
+  document.addEventListener("townchange", () => {
+    rename(); lastGauge = "";
+    stops.forEach((b, i) => {
+      b.firstElementChild.nextElementSibling.textContent = called(i); b.setAttribute("aria-label", `Stop ${i + 1}, ${habitats[i][1]}${SUNK[i] || i === 5 ? ": " + called(i) : ""}`);
+      if (!SUNK[i] && i !== 5) b.querySelector("canvas").replaceWith(framed(LOOKS[i]));
+    });
+  });
   const projects = document.createElement("a");
   projects.href = "projects.html";
   projects.textContent = "Projects →";
@@ -939,6 +960,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   foldable(nav, "map", "fold-map", { tab: "Map", later: 7 });
   if (hint) foldable(hint, "message box", "fold-says", { tab: "Messages" });
   if (gauge) foldable(gauge, "depth meter", "fold-depth", { tab: "Depth" });
+  for (const [box, name] of [[nav, "map"], [hint, "talk"], [gauge, "tube"], [up, "lily"]]) box?.style.setProperty("--pic", painted(name));
   // How far down the middle of the view is at each stop
   const stopAt = (stop, H, height) => Math.max(0, Math.min(H-height, stop === 0 ? 0 : ((stop===5?ruin.stop(H):SUNK[stop]&&wrecks.stop(SUNK[stop],H))||habitats[stop][2])*H-height/2));
   function swimTo(stop) {
@@ -965,8 +987,9 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   let area = "", areaNext = "", areaT = 0;
   function banner(name,stop=currentStop) {
     if (!bannerEl) return;
-    bannerEl.querySelector("small").textContent = "ROUTE 28   /   " + (stop + 1) + " OF 7";
+    bannerEl.querySelector("small").textContent = "Route 28 · " + (stop + 1) + " of 7";
     bannerEl.querySelector("b").textContent = name;
+    bannerEl.dataset.look = LOOKS[stop]; bannerEl.querySelector("canvas")?.remove(); bannerEl.prepend(framed(LOOKS[stop], 3));
     bannerEl.classList.remove("is-on");
     void bannerEl.offsetWidth;
     bannerEl.classList.add("is-on");
@@ -975,7 +998,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   }
   function stepArea(top, H, p, now) {
     const f = (top + G.H / 2) / H;
-    const name = habitats[habitatAt(f)][1].toUpperCase();
+    const name = habitats[habitatAt(f)][1];
     if (name !== areaNext) { areaNext = name; areaT = 0; bannerEl?.classList.remove("is-on"); }
     if (name !== area && (now || ++areaT >= 2)) { area = name; banner(name,habitatAt(f)); }
   }
@@ -992,7 +1015,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
   /* ---------- The depth gauge: meters at the middle of the view, and which zone that is ---------- */
   const ZONES = habitats.map(([at, name]) => [name, at]);
   function meters(f, f0, f1) {
-    const at = [f0, 0.3, 0.6, 0.72, Math.max(0.73, f1)], m = [0, 200, 1000, 4000, 5000];
+    const at = [f0, 0.272, 0.576, 0.728, Math.max(0.74, f1)], m = [0, 200, 1000, 4000, 6000];
     for (let i = 1; i < at.length; i++) if (f <= at[i]) return m[i - 1] + (m[i] - m[i - 1]) * Math.max(0, (f - at[i - 1]) / (at[i] - at[i - 1]));
     return m.at(-1);
   }
@@ -1009,6 +1032,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
         say.until = 0;
       }
       currentStop = z;
+      view.dataset.look = LOOKS[z]; hint?.querySelector("canvas")?.remove(); hint?.prepend(framed(SUNK[z] || (z === 5 ? "cave" : LOOKS[z]), 3));
       stops.forEach((b, i) => { i === z ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
       if(!(say.until > performance.now())) { quiet = Math.max(quiet, performance.now() + 9000); speak(habitats[z][3], 7000); }
     }
@@ -1021,7 +1045,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     while (n < 5 && top >= at[n + 1]) n++;
     route.style.setProperty("--at", ((n + Math.max(0, Math.min(1, (top - at[n]) / Math.max(1, at[n + 1] - at[n])))) / 6).toFixed(4));
     // (the water gets bluer the deeper it goes, then lets up by the seabed)
-    const colors=isLight()?WATER.light:WATER.dark;
+    const colors=waterAt(isLight());
     view.style.background="linear-gradient("+colors+") 0 "+(-top)+"px / 100% "+H+"px no-repeat";
   }
   function placeTicks(H) {

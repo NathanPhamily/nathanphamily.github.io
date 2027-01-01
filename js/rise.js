@@ -12,7 +12,7 @@ import { createClimb } from "./climb.js";
 import { meadowControls } from "./meadow-controls.js";
 import { createSkyEvents } from "./sky-events.js";
 import { createSkyPlay } from "./sky-play.js";
-import { mix, hs } from "./flora.js?v=1253";
+import { mix, hs } from "./flora.js?v=1256";
 import { sfx } from "./sound.js";
 
 const { sin, cos, min, max, PI, random, floor, ceil, round, hypot } = Math, TAU = PI * 2;
@@ -60,7 +60,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
         turned = false;
         for (const k of kind === "day" ? ["day", "night"] : ["night", "day"]) {
           const Z = skies[k]; if (!Z?.fits) continue;
-          while (mode || sizing) await new Promise((r) => setTimeout(r, 300));
+          while (mode || sizing || "evolving" in document.documentElement.dataset) await new Promise((r) => setTimeout(r, 300));
           Z.events.end(); await Z.sky.build(A.W, A.H); Z.play.size(); if (k === kind) tone(); await puffs(k); await rest(); if (still() && at === 1 && k === kind && !mode) { scene(); draw(); }
         }
         await wall();
@@ -220,7 +220,7 @@ export function createRise(host, { ground, hide, place, say, arrived, seen, stil
   }
   function down(how = {}) {
     const Z = skies[kind], P = Z.flock.pair; want = 0;
-    if (mode === "up") return; Z.events.end();
+    if (mode === "up") return; Z.events.end(); hide(kind === "day" ? "night" : "day", []); // (come down somewhere else than you went up from: whoever left there is home again)
     if (how.now) { at = 0; hide(kind, []); Z.flock.leave(); scene(); mode = ""; stop(); run(); opened(); view.classList.remove("on"); arrived("ground", kind); return; }
     const g = ground(kind), mate = g.list.find((m) => m.key === P.key);
     P.act = P.held = P.toss = null; P.th = P.tall * A.H * (P.h / (P.tall * A.H * (P.grow || 1))); ride = { key: P.key, away: P.wild !== kind || !P.key, box: mate?.box, to: { x: P.x, y: P.y }, small: P.th / (P.tall * A.H) }; P.guided = true;

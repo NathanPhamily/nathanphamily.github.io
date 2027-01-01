@@ -1,11 +1,17 @@
+import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1256";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
 import { DIRECT } from "./shade.js";
 import { glGrid } from "./glyphs.js";
 import { SHINE, shineAt } from "./ascii.js";
-import { annArbor, sunTimes, fakeNow, townTime } from "./weather.js";
+import { annArbor, sunTimes, fakeNow, townTime, weatherMood, weatherWords, reportedSnowInches, fixedSnowDepth } from "./weather.js";
+import { town, prank } from "./town.js";
+import { austinPond } from "./austin-pond.js";
+import { createShow } from "./fireworks.js";
 import { buildRoute, routeKey, shoreX, fogFade, bladeTall, MATS } from "./route.js";
+import { burton } from "./burton.js";
+import { spireAt } from "./austin-route.js";
 import { huron } from "./river.js";
 import { sunAt, timeOfDay, moonAt, moonCells, moonLight, sunCells, aurora, spaceWeather, auroraStrength, lightOf } from "./sky.js";
 import { sfx } from "./sound.js";
@@ -14,8 +20,8 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1253";
-import { MEGA_ALTARIA, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
+import { createGreet } from "./greet.js?v=1256";
+import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
 const LABEL = canvas.getAttribute("aria-label");
@@ -117,7 +123,20 @@ function resize(grown = 0) {
   if (L.short > 1 && grown < 3) { hero.style.minHeight = Math.ceil(H + L.short) + "px"; resize(grown + 1); }
 }
 
+// Everybody's own stretch of open sky, [left, top, right], clear of the words, the links and Burton Tower:
+// SWABLU next to the words, ALTARIA between it and the tower (or over the tower, with no room for that), and
+// WINGULL going by over the top of them all
+function lanes(narrow, k, waterRow, words, wordsEnd, flyTop) {
+  const nav = document.querySelector(".nav"), T = town().id === "tx" ? spireAt(narrow, cols, waterRow * 2) : burton(narrow, cols, waterRow * 2), gap = 14 * k, x0 = (T.cx - T.hw * 1.2) * cw - gap, x1 = (T.cx + T.hw * 1.2) * cw + gap;
+  const links = nav ? nav.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : 60, top = narrow ? flyTop - 14 * k : Math.max(60, links + 8), under = top + (narrow ? 34 : 104) * k;
+  const roof = (T.b - T.tall) * ch / 2 - gap, a = narrow ? 8 : Math.max(words + gap, W * 0.36);
+  if (!narrow) { const wide = x0 - a > (ALTARIA.w * 0.42 + SWABLU.w * 0.3) * k * 1.7, mid = a + ((wide ? x0 : W) - a) * 0.4; return { gull: [words + gap, top, W], swablu: [a, under, mid, Infinity], altaria: wide ? [mid, under, x0, Infinity] : [mid, under, W - 10, roof], tower: [x0, roof, x1] }; }
+  return { gull: [0, top, W], swablu: [a, under, x0, Infinity], altaria: [x1, under, W - 10, Infinity], tower: [x0, roof, x1] };
+}
+
 /* ---------- Scene layout (actor positions in CSS pixels) ---------- */
+// How big Wooper is: as big as fits under the intro (with its hat, in Austin)
+const woopFit = (k, narrow, waterY, introBottom) => Math.max(0.28 * k, Math.min((narrow ? 0.32 : 0.5) * k, (waterY - introBottom - 14) / (WOOPER.h + (WOOPER.up || 0))));
 function buildLayout() {
   const narrow = W < 760;
   const k = narrow ? W / 420 : Math.min(1.3, Math.max(0.72, Math.min(W / 1440, H / 900)));
@@ -144,42 +163,46 @@ function buildLayout() {
   const waterRow = base + lift;
   const waterY = waterRow * ch;
   canvas.setAttribute("data-water-row", waterRow);
-  const woopS = Math.max(0.28 * k, Math.min(wantS, (waterY - introBottom - 14) / WOOPER.h));
+  const woopS = woopFit(k, narrow, waterY, introBottom);
   const bankEnd = Math.round(cols * (narrow ? 0.5 : 0.36));
   const rand = mulberry(11);
 
   // Wooper, Quagsire and Lapras all stand about as tall above the waterline
   const qs = (narrow ? 0.44 : 0.62) * k, qw = QUAGSIRE.w * qs;
   const lps = 0.58 * k, lw = LAPRAS.w * lps;
-  // (the Mountains signpost stands on the far bank at the right: nobody swims in under it)
+  // (the River signpost stands on the far bank at the right: nobody swims in under it)
   const signW = W < 520 ? 62 : narrow ? 104 : 126, swimL = bankEnd * cw - 70 * k, swimR = W - signW - 8 * k;
   // Lapras keeps to the middle of the pond, Quagsire to the right
   const qx = narrow ? W - qw - 6 - signW : Math.min(swimR - qw, Math.max(W * 0.74 - qw / 2, swimL + lw + 80 * k));
   // Lanes by depth: Quagsire at the back, Lapras a little nearer
   const below = H - waterY;
-  const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k));
+  // (in Austin it keeps further out, so TAUROS's hill and whoever's round the foot of it stay in view)
+  const lapLine = waterY + Math.max(8 * k, Math.min(16 * k, below - 24 * k)), lapOut = narrow ? 0 : Math.max(0, Math.min(104 * k, below * 0.42));
+
+  const sky = lanes(narrow, k, waterRow, ir ? ir.right - cr.left : 0, introBottom, flyTop), mid = ([a, , b], w) => (a + b - w) / 2;
 
   L = {
     narrow, k, signW, waterRow, waterY, bankEnd, introTop, short: lowest - roof,
     woopS, // (Wooper's scale before any evolving: the snow is measured on it)
     showLapras: !narrow, // no room for it on a phone
     reeds: [], pads: [],
-    introBox, flyTop,
+    introBox, flyTop, lanes: sky,
     stars: Array.from({ length: narrow ? 16 : 46 }, () => ({ x: Math.floor(rand() * cols), y: 1 + Math.floor(rand() * waterRow * 0.62), ph: rand() * 6.28, big: rand() < 0.2 })),
     drops: [],
     flies: Array.from({ length: narrow ? 16 : 36 }, () => ({ x: rand() * cols, y: 3 + rand() * waterRow * 0.85, ph: rand() * 6.28, sp: 0.03 + rand() * 0.05 })),
     wooper: { s: evolved ? (woopS * WOOPER.w) / EVOLVED.w : woopS, face: 1, x: Math.max(10, bankEnd * cw * 0.45), target: null, hop: 0, happy: 0, blink: 0, wait: 30, vx: 0, vy: 0, jy: 0, sq: 0, lean: 0 },
     quag: {
       s: qs, x: qx, x0: qx, y: waterY - QUAGSIRE.wet * qs, blink: 0, happy: 0, look: 0,
-      minX: narrow ? qx - 90 * k : bankEnd * cw + 10, maxX: narrow ? qx : swimR - qw,
+      minX: narrow ? qx - 90 * k : town().id === "tx" ? Math.min(qx, W * 0.655) : bankEnd * cw + 10, // (Austin: clear of TAUROS's hill)
+      maxX: narrow ? qx : swimR - qw,
     },
     lapras: {
-      s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps,
+      s: lps, x: swimL + 30 * k, y: lapLine - LAPRAS.wet * lps + (town().id === "tx" ? lapOut : 0), in: lapLine - LAPRAS.wet * lps, out: lapOut,
       minX: swimL, maxX: swimR - lw, face: -1, sing: 0, blink: 0,
     },
-    swablu: { s: (narrow ? 0.22 : 0.3) * k, x: W * 0.56, y: narrow ? Math.max(H * 0.48, flyTop) : H * 0.2, vx: 0, vy: 0, tx: W * 0.56, ty: H * 0.2, wander: 60, face: -1 },
-    gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: H * (narrow ? 0.52 : 0.1), vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
-    altaria: { s: (narrow ? 0.28 : 0.42) * k, x: W * 0.78, y: narrow ? Math.max(H * 0.44, flyTop) : H * 0.2, vx: -1.2 * k, vy: 0, tx: W * 0.7, ty: H * 0.2, wander: 60, face: -1, sing: 0 },
+    swablu: { s: (narrow ? 0.22 : 0.3) * k, y: sky.swablu[1] + 20 * k, vx: 0, vy: 0, ty: sky.swablu[1] + 20 * k, wander: 60, face: -1 },
+    gull: { s: (narrow ? 0.24 : 0.38) * k, x: W * 0.9, y: sky.gull[1] + 10 * k, vx: -2.6 * k, vy: 0, dir: -1, flap: 0, flee: 0 },
+    altaria: { s: (narrow ? 0.28 : 0.42) * k, y: sky.altaria[1] + 20 * k, vx: -0.4 * k, vy: 0, ty: sky.altaria[1] + 20 * k, wander: 60, face: -1, sing: 0 },
     ripples: [],
     prints: [],
     bits: [],
@@ -190,6 +213,7 @@ function buildLayout() {
     encounter: 0,
   };
 
+  L.swablu.x = L.swablu.tx = mid(sky.swablu, SWABLU.w * L.swablu.s); L.altaria.x = L.altaria.tx = mid(sky.altaria, ALTARIA.w * L.altaria.s);
   L.floor = box ? box.getBoundingClientRect().top - cr.top : H;
   sonar.ring = null;
 
@@ -224,12 +248,12 @@ function syncRoute() {
   }
   // (with no numbers, the calm defaults: no snow, no ice, a light sky; ?snow= still lays snow down)
   const n = (real && real.now) || fakeNow(null, location.search);
-  const groundDepth = real && typeof real.snow === "number" ? Math.round((real.snow / 0.0254) * 100) / 100 : n.depth;
-  const depth = Math.min(200, groundDepth + driftInches);
+  const groundDepth = reportedSnowInches(real) ?? n.depth;
+  const depth = Math.min(200, Math.round((groundDepth + (fixedSnowDepth ? 0 : driftInches)) * 100) / 100);
   // (the swim lanes stay open water: Quagsire's and Lapras's, or Quagsire's alone on a phone)
   const lanes = L.narrow ? [L.quag.minX, L.quag.maxX + QUAGSIRE.w * L.quag.s] : [L.quag.minX, L.lapras.maxX + LAPRAS.w * L.lapras.s];
   const o = {
-    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, clock: townTime(),
+    cols, rows, waterRow: L.waterRow, bankEnd: L.bankEnd, narrow: L.narrow, season, town: town().id, clock: townTime(),
     look: document.documentElement.dataset.time || (document.documentElement.dataset.theme === "light" ? "day" : "night"), grass: L.grass, reed: L.farReed,
     woopRows: (WOOPER.h * L.woopS) / ch, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis, rain: n.rain,
     // (really sunny: by day, cover at most 30%, 500 W/m2 and up, richer the stronger)
@@ -252,6 +276,7 @@ function syncRoute() {
   if (wash.width !== cols || wash.height !== rows * 2) { wash.width = cols; wash.height = rows * 2; washed = ""; }
   layWash();
   wash.style.width = cols * cw + "px"; wash.style.height = rows * ch + "px";
+  set("data-scene-snow-inches", depth);
   set("data-route", season); set("data-snow-rows", route.snowRows); set("data-ice", route.iced);
   set("data-woop-rows", o.woopRows.toFixed(2)); set("data-open", o.open.join(","));
   set("data-far-fade", route.far.toFixed(2));
@@ -287,7 +312,7 @@ function heapUp() {
   gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
   if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
   const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
-  heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.key);
+  heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.still);
   heapsRun();
 }
 // The wash from the waterline down is painted afresh each tick, for what moves over it: the lily
@@ -364,7 +389,7 @@ function dressRoute(r) {
 }
 // The pond's label: in Ann Arbor time, with the weather there said at the end
 function sayWeather() {
-  const v = eventPreview ? LABEL + " Weather preview." : route && real && FEELS[real.kind] ? `${LABEL} It's ${FEELS[real.kind]} in Ann Arbor right now.` : LABEL;
+  const v = eventPreview || weatherMood() ? LABEL + " Weather preview." : route && real ? `${LABEL} ${town().name} weather: ${weatherWords(real)}.` : LABEL;
   if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
@@ -439,8 +464,9 @@ function waterChar(x, y, air) {
   const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
   if (route) {
     if (!d || x <= shoreX(d - 1, L.bankEnd)) return (x + d * 5) % 19 < 4 ? 45 : 32;
-    const phase = (x + 17 * d + Math.floor(5 * Math.sin(d * 54 + t))) % 43;
-    return d % 2 && phase < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
+    const wind = live() ? lean : 0;
+    const fleck = (x + 17 * d + 43 + Math.floor((6 + Math.abs(wind) * 5) * Math.sin(d * 54 + t) - wind * t % 43)) % 43;
+    return d % 2 && fleck < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
   }
   // (a gust roughens the water it crosses, and leaves it smoother behind)
   const edge = (d === 0 ? 0.4 : 0) + 0.1 * air;
@@ -451,6 +477,8 @@ function waterChar(x, y, air) {
 }
 
 function drawWater() {
+  const wetLight = !!(route && town().id === "mi" && feel.rain > .01);
+  const sunLight = !!(route && town().id === "tx" && route.sunny > 0 && phase === "day");
   const deep = Math.max(1, rows - L.waterRow), air = Array.from({ length: cols }, (_, x) => breeze(x));
   for (let y = L.waterRow; y < rows; y++) {
     // Brighter near the surface, fading into the dark further down
@@ -459,6 +487,7 @@ function drawWater() {
     const body = blend(tone.water, tone.bg, Math.min(0.55, d * 0.7));
     // (in the route, none on the land or the ice)
     const land = route ? shoreX(y - L.waterRow, L.bankEnd) : -1;
+    const gold = [255, 202, 132], clear = [204, 255, 229];
     for (let x = 0; x < cols; x++) {
       const c = waterChar(x, y, air[x]);
       if (c === 32 || x <= land) continue;
@@ -466,7 +495,13 @@ function drawWater() {
       if (route && route.ice[i]) continue;
       chars[i] = c; inks[i] = DIRECT;
       // (in the route, light ripples on the lake's own colour)
-      if (route) { const j = i * 4, w = [route.wash[j], route.wash[j + 1], route.wash[j + 2]]; rgb[i] = blend(w, [255, 255, 255], c === 126 ? 0.88 : 0.67); }
+      if (route) {
+        const j = i * 4, w = [route.wash[j], route.wash[j + 1], route.wash[j + 2]];
+        // Follow the existing reflected window colors. Rain rings interrupt their gold edges.
+        const warm = wetLight && w[0] > w[2] + 12 && !rippled(x, y);
+        rgb[i] = warm ? blend(w, gold, .64) : sunLight ? blend(w, clear, .66)
+          : blend(w, [255, 255, 255], wetLight ? .43 : c === 126 ? .88 : .67);
+      }
       else rgb[i] = c === 126 ? crest : body;
     }
   }
@@ -628,7 +663,7 @@ const SEASONS = ["winter", "spring", "summer", "fall"];
 function seasonNow() {
   const asked = new URLSearchParams(location.search).get("season");
   if (SEASONS.includes(asked)) return asked;
-  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:"America/Detroit"}).format(new Date()));
+  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:town().zone}).format(new Date()));
   return SEASONS[Math.floor((month % 12) / 3)];
 }
 let season = seasonNow();
@@ -638,6 +673,13 @@ const SEASON_LINES = {
   summer: ["The pond is warm and buzzing with summer."],
   fall: ["Leaves are falling into the pond.", "WOOPER is crunching through the leaves."],
 };
+const TX_LINES = {
+  winter: ["It's winter in Austin. WOOPER is sunbathing.", "That's not snow. That's cedar pollen.", "WOOPER sneezed. It's cedar season.", "The live oaks kept all their leaves."],
+  spring: ["The bluebonnets are out!", "Everyone's sitting in the bluebonnets for a photo.", "A live oak dropped its leaves. In spring. QUAGSIRE is confused."],
+  summer: ["It's so hot the pond is thinking about leaving.", "QUAGSIRE refuses to get out of the water.", "WOOPER found the one patch of shade."],
+  fall: ["One tree turned orange. It's getting all the attention.", "The monarchs are passing through on their way south.", "It's fall. It's still shorts weather."],
+};
+const seasonLines = () => (town().id === "tx" ? TX_LINES : SEASON_LINES)[season];
 const SNOW_LINES = ["WOOPER is catching snowflakes on its tongue.", "The snow is piling up on the bank."];
 const PHASE_LINES = {
   dawn: ["The sun is coming up over the pond.", "WOOPER is still a little sleepy."],
@@ -646,7 +688,7 @@ const PHASE_LINES = {
   night: ["The fireflies are out over the pond.", "WOOPER is trying to stay up late.", "The stars are out tonight."],
 };
 const RAIN_LINES = ["WOOPER is splashing in the puddles.", "The rain is making rings all over the pond."];
-const STORM_LINES = ["Thunder rumbled somewhere over Ann Arbor.", "WOOPER flinched at the thunder."];
+const STORM_LINES = ["Thunder rumbled somewhere over town.", "WOOPER flinched at the thunder."];
 // The real weather in Ann Arbor, once it's known: rain, snow or a storm comes down for as long as
 // it lasts there, and a dry day stays dry. Made-up showers only happen if it can't be reached:
 // about one visit in six it starts raining soon after you arrive, otherwise only after a while
@@ -654,10 +696,9 @@ let real = null, early = false;
 const rain = { on: false, t: 0, amt: 0, snow: false, wait: Math.random() < 1 / 6 ? 150 + Math.floor(Math.random() * 450) : 1800 + Math.floor(Math.random() * 4200) };
 const wet = () => real && ["rain", "snow", "storm"].includes(real.kind);
 // (without the real weather, it snows in winter)
-const snowing = () => (real ? real.kind === "snow" : season === "winter");
+const snowing = () => (real ? real.kind === "snow" : season === "winter" && town().id !== "tx");
 // (snow on the ground: Ann Arbor's real snow depth, a centimetre or more; without it, winter)
-const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter");
-const FEELS = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "raining", snow: "snowing", storm: "storming" };
+const covered = () => (real && typeof real.snow === "number" ? real.snow >= 0.01 : season === "winter" && town().id !== "tx");
 function startRain(dur, quiet, snow = snowing()) {
   Object.assign(rain, { on: true, t: dur, snow });
   if (!quiet) say(rain.snow ? "It started to snow!" : "It started to rain!");
@@ -681,7 +722,7 @@ huron().then((r) => {
   if (L && !running) frame();
 });
 function tellRiver() {
-  if (!weatherSaid || !L || riverTold || !river || !RIVER_LINES[river.state]) return;
+  if (!weatherSaid || !L || riverTold || town().id === "tx" || !river || !RIVER_LINES[river.state]) return;
   riverTold = true;
   try { if (sessionStorage.getItem("huron-told")) return; sessionStorage.setItem("huron-told", "1"); } catch { /* storage blocked: once this page */ }
   say(RIVER_LINES[river.state]);
@@ -701,12 +742,16 @@ function setReal(wx) {
   canvas.dataset.weather = wx.kind;
   // (the numbers: the first reading as it is, later ones eased into)
   const first = !feel.want;
+  if (was?.snow != null && wx.snow != null && wx.snow > was.snow) {
+    settledSnow = Math.max(0, settledSnow - (wx.snow - was.snow) / .0254);
+    driftInches = Math.floor(settledSnow * 4) / 4;
+  }
   feel.want = wx.now || null;
   if (first || reduceMotion.matches) easeFeel(true);
   phase = phaseNow(wx);
   syncRoute();
   if (was && was.kind === wx.kind) return;
-  if (!was && !eventPreview && !new URLSearchParams(location.search).has("weather")) say(`Ann Arbor · ${wx.temp}°F · ${FEELS[wx.kind]}`);
+  if (!was && !eventPreview && !weatherMood() && !new URLSearchParams(location.search).has("weather")) say(`${town().name} · ${wx.temp}°F · ${weatherWords(wx)}`);
   if (wet()) {
     if (!rain.on || rain.snow !== snowing()) startRain(Infinity, !was);
     else rain.t = Infinity;
@@ -715,13 +760,25 @@ function setReal(wx) {
   if (wx.kind === "fog") say("Fog is hanging over the pond.");
   legend.wait = Math.min(legend.wait, LEGEND_WAIT());
 }
-// Snow settles in discrete steps so the terrain cache stays useful.
-let lastDrift = -1;
+// Add an estimate on top of the last observed snow depth. Rebuild terrain only
+// when the estimate crosses a quarter-inch boundary. Open swim lanes stay clear.
+let settledSnow = 0, lastDrift = 0;
 function stepWeather() {
-  if (tick - lastDrift >= (eventPreview === "snow" ? 48 : 720) && !reduceMotion.matches) {
+  const demoSnow = eventPreview === "snow" || weatherMood()?.kind === "snow";
+  const elapsed = tick - lastDrift;
+  if (elapsed >= (demoSnow ? 54 : 720)) {
     lastDrift = tick;
-    const next = real?.kind === "snow" ? Math.min(eventPreview === "snow" ? 12 : 4, driftInches + (eventPreview === "snow" ? 2 : .25)) : Math.max(0, driftInches - .5);
-    if (next !== driftInches) { driftInches = next; syncRoute(); }
+    if (!fixedSnowDepth && running && !reduceMotion.matches && real?.now) {
+      const cold = feel.temp <= 34;
+      if (real.kind === "snow" && cold) {
+        settledSnow = Math.min(demoSnow ? 12 : 4, settledSnow + (demoSnow ? .75 : feel.snow * elapsed * TICK_MS / 3600000));
+      } else if (!cold) {
+        const thaw = .1 + Math.min(1, (feel.temp - 34) / 18) + Math.min(.5, feel.rain);
+        settledSnow = Math.max(0, settledSnow - thaw * elapsed * TICK_MS / 3600000);
+      }
+      const next = Math.floor(settledSnow * 4) / 4;
+      if (next !== driftInches) { driftInches = next; syncRoute(); }
+    }
   }
   if (tick % 720 === 0) { phase = phaseNow(real); season = seasonNow(); syncRoute(); annArbor().then(setReal); lookUp(); }
   if (rain.on) {
@@ -756,11 +813,11 @@ function easeFeel(snap) {
   // (the wind turns the short way round)
   const turn = ((((w.dir - feel.dir) % 360) + 540) % 360) - 180;
   feel.dir = snap ? w.dir : (feel.dir + turn / 120 + 360) % 360;
-  feel.day = w.day; feel.code = w.code;
+  feel.day = w.day; feel.code = w.code; feel.detail = w.detail || null;
 }
 // Rain, snow and hail by the rate, slanting with the wind and its gusts; the clouds by the cover;
 // thunder by the code; heat shimmer and frost by the temperature
-const WX = ["data-drops", "data-flakes", "data-clouds", "data-slant", "data-bolts", "data-bolt-ticks", "data-hail", "data-shimmer", "data-frost", "data-rays", "data-lean", "data-bits"];
+const WX = ["data-drops", "data-flakes", "data-clouds", "data-slant", "data-bolts", "data-bolt-ticks", "data-hail", "data-shimmer", "data-frost", "data-rays", "data-lean", "data-bits", "data-precipitation", "data-glaze", "data-gusting"];
 const gust = { t: 0, wait: 60 }, bolts = { n: 0, ticks: [], last: -999 };
 let slant = 0, lean = 0, leaned = 0;
 const setA = (n, v) => { v = String(v); if (canvas.getAttribute(n) !== v) canvas.setAttribute(n, v); };
@@ -776,16 +833,23 @@ function weatherTick() {
   if (f.gust - f.wind > 8) { if (!go) gust.t = 0; else if (gust.t > 0) gust.t--; else if (--gust.wait <= 0) { gust.t = 12; gust.wait = rnd(48, 108); } }
   else gust.t = 0;
   slant = windX(gust.t ? f.gust : f.wind) * 1.2;
-  const drops = f.rain > 0 ? Math.max(Math.round(12 * few), Math.round(300 * few * Math.min(1, f.rain) ** 0.5)) : 0;
+  const drizzle = f.detail === "drizzle" || f.detail === "freezingDrizzle";
+  const sleet = f.detail === "sleet";
+  const glaze = f.detail === "freezingRain" || f.detail === "freezingDrizzle" || f.detail === "rime";
+  const shower = f.detail === "showers" && go ? .75 + .25 * Math.sin(tick / 54) : 1;
+  const drops = f.rain > 0 && !sleet ? Math.max(Math.round(12 * few),
+    Math.round((drizzle ? 145 : 300) * few * Math.sqrt(Math.min(1, f.rain)) * shower)) : 0;
   const flakes = Math.round(250 * few * Math.min(1, f.snow / 2) ** 0.5);
-  const hail = f.code === 96 || f.code === 99 ? Math.round(30 * few) : 0;
+  const hail = f.detail === "hail" || sleet ? Math.round((sleet ? 44 : f.code === 99 ? 52 : 32) * few) : 0;
   for (const [list, n, make] of [[L.fall, drops, () => newFall(false)], [L.flakes, flakes, () => newFall(true)], [L.hail, hail, () => newHail(false)]]) {
     while (list.length < n) list.push(make());
     if (list.length > n) list.length = n;
   }
-  // a bolt now and then in a thunderstorm (twice as often with hail), never two close together
-  const p = f.code >= 95 && f.code <= 99 ? (f.code === 97 || f.code === 99 ? 0.008 : 0.004) : 0;
-  if (p && go && !bolt.t && tick - bolts.last >= 36 && (eventPreview === "storm" ? tick >= 22 && tick - bolts.last >= 108 : Math.random() < p)) {
+  const kind = real?.kind;
+  const thunder = kind === "storm";
+  const chance = f.code >= 97 ? .008 : .004;
+  const demo = eventPreview === "storm" || weatherMood()?.kind === "storm";
+  if (thunder && go && !bolt.t && tick - bolts.last >= 72 && (demo ? tick >= 22 && tick - bolts.last >= 108 : Math.random() < chance)) {
     Object.assign(bolt, { t: 5, x: 0.2 + Math.random() * 0.75, seed: Math.random() * 1000 });
     bolts.n++; bolts.last = tick; bolts.ticks = [...bolts.ticks, tick].slice(-5);
   }
@@ -799,7 +863,9 @@ function weatherTick() {
   setA("data-drops", L.fall.length); setA("data-flakes", L.flakes.length); setA("data-clouds", liveClouds().n);
   setA("data-slant", Math.abs(s) < 0.04 ? 0 : Math.sign(s));
   setA("data-bolts", bolts.n); setA("data-bolt-ticks", bolts.ticks.join(","));
-  flagA("data-hail", hail > 0); flagA("data-shimmer", f.temp >= 85); flagA("data-frost", f.temp <= 32 && f.depth < 1);
+  setA("data-precipitation", f.detail || (kind === "snow" || kind === "rain" || kind === "storm" ? kind : "none"));
+  flagA("data-glaze", glaze); flagA("data-gusting", gust.t > 0);
+  flagA("data-hail", hail > 0 && !sleet); flagA("data-shimmer", f.temp >= 85); flagA("data-frost", f.temp <= 32 && f.depth < 1);
 }
 // (one falling thing, from anywhere it could drift into view from; new ones start at the top)
 function newFall(snow, top) {
@@ -822,28 +888,31 @@ function drawFalls() {
   const [x0, y0, x1, y1] = L.introBox, g = slant > 0.3 ? "\\" : slant < -0.3 ? "/" : "|";
   // (in a colour that reads on the wash under it: rain well toward slate blue, snow white, or a
   // grey-blue where the wash is near white; the fog doesn't hide what's falling close by)
+  const stronger = town().id === "mi" && feel.rain > .1;
+  const fine = feel.detail === "drizzle" || feel.detail === "freezingDrizzle";
   const W = route.wash, show = (d, c, snow) => {
     const x = Math.round(d.x), y = Math.round(d.y);
     d.drawn = y >= 0 && y < rows && x >= 0 && x < cols && !(x >= x0 && x <= x1 && y >= y0 && y <= y1);
     if (!d.drawn) return;
     const j = (y * cols + x) * 4;
-    putRgb(x, y, c, snow ? (W[j] + W[j + 1] + W[j + 2] > 645 ? 0x697d9e : 0xffffff) : (Math.round(W[j] * 0.4 + 27) << 16) | (Math.round(W[j + 1] * 0.4 + 39) << 8) | Math.round(W[j + 2] * 0.4 + 63));
+    const rainInk = stronger && W[j] + W[j+1] + W[j+2] < 350 ? 0x7896b5 : (Math.round(W[j] * 0.4 + 27) << 16) | (Math.round(W[j + 1] * 0.4 + 39) << 8) | Math.round(W[j + 2] * 0.4 + 63);
+    putRgb(x, y, c, snow ? (W[j] + W[j + 1] + W[j + 2] > 555 ? 0x547396 : 0xe8f6ff) : rainInk);
   };
   const go = running && !reduceMotion.matches ? 1 : 0;
   for (const d of L.fall) {
-    d.y += d.v * go; d.x += slant * go;
+    d.y += d.v * (fine ? .65 : 1) * go; d.x += slant * go;
     if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) {
       // (landing: a ring on open water, a splash on the ground in a downpour)
       const x = Math.round(d.x);
       if (d.y >= d.land && x >= 0 && x < cols) {
-        if (isWater(x, d.land) && !route.ice[d.land * cols + x]) { if (Math.random() < 0.2) L.ripples.push({ x, y: d.land, age: 2, life: 10, size: 0.5 }); }
+        if (isWater(x, d.land) && !route.ice[d.land * cols + x]) { if (Math.random() < (fine ? .12 : .25)) L.ripples.push({ x, y: d.land, age: 2, life: 10, size: fine ? .25 : .5 }); }
         else if (feel.rain >= 0.5) { const j = (d.land * cols + x) * 4; putRgb(x, d.land, "^", blend([route.wash[j], route.wash[j + 1], route.wash[j + 2]], [255, 255, 255], 0.5)); }
       }
       Object.assign(d, newFall(false, true)); continue;
     }
     const i = Math.round(d.y) * cols + Math.round(d.x);
     if (go && d.y >= 0 && d.x >= 0 && d.x < cols && route.puddle[i] && Math.random() < 0.3) { putRgb(Math.round(d.x), Math.round(d.y), "o", blend(unpack(route.rgb[i]), [255, 255, 255], 0.5)); Object.assign(d, newFall(false, true)); continue; }
-    show(d, d.y >= L.waterRow && isWater(Math.round(d.x), Math.round(d.y)) ? "," : g, false);
+    show(d, fine ? "." : d.y >= L.waterRow && isWater(Math.round(d.x), Math.round(d.y)) ? "," : g, false);
   }
   // blown bits, along with the wind
   const fall = season === "fall", bob = go ? 1 : 0;
@@ -857,13 +926,27 @@ function drawFalls() {
   for (const d of L.flakes) {
     d.y += d.v * go; d.x += (slant + Math.sin(d.y * 0.4 + d.ph) * 0.2) * go;
     if (d.y >= d.land || d.x < -d.pad - 4 || d.x > cols + d.pad + 4) { Object.assign(d, newFall(true, true)); continue; }
-    show(d, Math.abs(slant) > 0.7 ? (d.v > 0.6 ? "-" : slant > 0 ? "\\" : "/") : d.v > 0.65 ? "*" : ".", true);
+    show(d, feel.detail === "snowGrains" ? "." : Math.abs(slant) > 0.7 ? (d.v > 0.6 ? "-" : slant > 0 ? "\\" : "/") : d.v > 0.65 ? "*" : ".", true);
   }
-  // hailstones: down fast, one bounce, gone
+  // Hail bounces off solid surfaces, or sends a tight ring across open water.
+  const sleet = feel.detail === "sleet";
   for (const h of L.hail) {
-    if (go) { if (h.up) h.vy += 0.35; h.y += h.vy; }
-    if (h.y >= h.land) { if (h.up) { Object.assign(h, newHail(true)); continue; } h.y = h.land; h.vy = -0.9; h.up = true; }
-    show(h, "o", true);
+    if (go) {
+      if (h.up) h.vy += .35;
+      h.y += h.vy;
+      h.x += slant * .45;
+      if (h.x < 0 || h.x >= cols) { Object.assign(h, newHail(true)); continue; }
+    }
+    if (go && h.y >= h.land) {
+      const x = Math.round(h.x);
+      if (isWater(x, h.land) && !route.ice[h.land * cols + x]) {
+        L.ripples.push({ x, y: h.land, age: 1, life: 8, size: sleet ? .23 : .45 });
+        Object.assign(h, newHail(true)); continue;
+      }
+      if (h.up) { Object.assign(h, newHail(true)); continue; }
+      h.y = h.land; h.vy = sleet ? -.45 : -1.15; h.up = true;
+    }
+    show(h, sleet ? "'" : "o", true);
   }
 }
 // The clouds by the cover: as many as today's cap allows, a few wisps among them, dark in the rain
@@ -897,7 +980,25 @@ function heatAndFrost() {
       if ((m === M.far || m === M.mid) && (mj === M.far || mj === M.mid)) { chars[i] = route.base[i - s]; rgb[i] = route.rgb[i - s]; }
     }
   }
-  if (feel.temp <= 32 && feel.depth < 1) for (let k = 0; k < route.tips.length; k++) rgb[route.tips[k]] = route.tipRgb[k];
+  const glaze = feel.detail === "freezingDrizzle" || feel.detail === "freezingRain" || feel.detail === "rime";
+  if ((glaze || feel.temp <= 32) && feel.depth < 1) {
+    for (let k = 0; k < route.tips.length; k++) {
+      const i = route.tips[k];
+      rgb[i] = glaze ? blend(unpack(route.tipRgb[k]), [169, 221, 238], .55) : route.tipRgb[k];
+    }
+  }
+  if (glaze) {
+    // Short, glassy streaks on the path and near bank. Swimmers stay in open water.
+    for (let y = Math.max(0, L.waterRow - 9); y <= Math.min(rows - 1, L.waterRow + 3); y++) {
+      for (let x = (y * 5) % 11; x <= L.bankEnd && x < cols; x += 11) {
+        const i = y * cols + x, m = route.mat[i];
+        if (m === M.path || m === M.edge || m === M.walltop) {
+          const j = i * 4;
+          putRgb(x, y, y % 2 ? "_" : ".", blend([route.wash[j], route.wash[j+1], route.wash[j+2]], [187, 222, 241], .65));
+        }
+      }
+    }
+  }
 }
 // In fog, what's drawn over the scene each tick fades by its distance too, the way the scene does
 function fadeTick() {
@@ -933,12 +1034,16 @@ function drawFogBands() {
 }
 // A jagged bolt from the top of the sky down to the water
 function drawBolt() {
-  if (bolt.t < 3) return;
+  if (bolt.t < 3 || reduceMotion.matches || !running) return;
   const r = mulberry(Math.floor(bolt.seed));
   let x = Math.round(bolt.x * cols);
+  const forkAt = Math.floor(L.waterRow * .32);
   for (let y = 0; y < L.waterRow; y++) {
+    if (y === forkAt) {
+      for (let k = 1; k < L.waterRow * .24; k++) putRgb(x - k, y + k, "/", 0x98acd9);
+    }
     const step = r() < 0.5 ? -1 : 1;
-    put(x, y, step < 0 ? "/" : "\\", INK.white);
+    putRgb(x, y, step < 0 ? "/" : "\\", 0xe2efff);
     x += step;
   }
 }
@@ -1276,7 +1381,7 @@ function drawGlade() {
 function drawAurora() {
   const s = auroraStrength(sky.kp);
   if (!s || sky.sun.alt > -10) return;
-  if (!sky.told) { sky.told = true; say("The northern lights are out over Ann Arbor tonight!"); }
+  if (!sky.told) { sky.told = true; say("The northern lights are out over " + town().name + " tonight!"); }
   const horizon = L.waterRow - 2;
   // (behind the intro too: its glow keeps the words readable)
   aurora((x, y, g, c, b) => putRgb(x, y, g, blend(tone.bg, c, 0.3 + 0.7 * b)),
@@ -1308,6 +1413,9 @@ function drawRain() {
 // has its fireflies instead). Petals and leaves that reach the pond float off on it
 const drift = [];
 const DRIFT = { winter: 120, spring: 90, summer: 0, fall: 80 };
+// (in Austin the live oaks shed in spring, a few elms in fall, and what drifts in winter is cedar pollen)
+const TX_DRIFT = { winter: 34, spring: 16, summer: 0, fall: 18 };
+const drifts = () => (town().id === "tx" ? TX_DRIFT : DRIFT)[season];
 function newBit(anywhere) {
   const kind = season, top = anywhere ? Math.random() * L.waterRow : -1 - Math.random() * 4;
   const b = { kind, x: Math.random() * (cols + 20) - (kind === "spring" ? 20 : 0), y: top, ph: Math.random() * 6.28, float: 0 };
@@ -1319,7 +1427,7 @@ function newBit(anywhere) {
 }
 function drawSeason() {
   // (falling snow in winter only while it's really snowing, if the weather is known)
-  const want = Math.round(DRIFT[season] * (L.narrow ? 0.4 : 1) * (season === "winter" ? (live() || (real && real.kind !== "snow") ? 0 : 1) : 1 - rain.amt * 0.7));
+  const want = Math.round(drifts() * (L.narrow ? 0.4 : 1) * (season === "winter" && town().id !== "tx" ? (live() || (real && real.kind !== "snow") ? 0 : 1) : 1 - rain.amt * 0.7));
   for (let i = drift.length - 1; i >= 0; i--) if (drift[i].kind !== season) drift.splice(i, 1);
   // (the sky starts full; later ones come in from the top)
   const fresh = !drift.length;
@@ -1347,8 +1455,8 @@ function drawSeason() {
       continue;
     }
     if (b.y < 0 || (b.x >= x0 && b.x <= x1 && b.y >= y0 && b.y <= y1)) continue;
-    if (b.kind === "winter") put(b.x, b.y, b.vy > 0.2 ? "*" : ".", INK.white);
-    else if (b.kind === "spring") put(b.x, b.y, Math.sin(b.ph) > 0 ? "*" : "'", INK.pink);
+    if (b.kind === "winter") put(b.x, b.y, town().id === "tx" ? "." : b.vy > 0.2 ? "*" : ".", town().id === "tx" ? INK.gold : INK.white);
+    else if (b.kind === "spring") put(b.x, b.y, Math.sin(b.ph) > 0 ? "*" : "'", town().id === "tx" ? INK.leaf : INK.pink);
     else put(b.x, b.y, ["%", "*", "%", "~"][Math.floor(b.ph) % 4], INK[b.ink]);
   }
   const ground = covered() ? "snow" : "bare";
@@ -1364,6 +1472,8 @@ function drawSeason() {
   }
   for (let x = cols - (L.narrow ? 5 : 9); x < cols; x++) put(x, waterRow, x % 3 ? "=" : "-", INK.white);
 }
+
+const texan = austinPond({ actor: (...a) => actor(...a), put: (...a) => put(...a), emote: (...a) => emote(...a), dust: (x, y) => { sparkle(x, y); sparkle(x + 8 * L.k, y - 2 * L.k); } });
 
 function drawFlies() {
   if (light) return;
@@ -1423,8 +1533,7 @@ function between(b, c, a) {
   return { def: c.def, x: mix(b.x, c.x), y: mix(b.y, c.y), s: mix(b.s, c.s), st, opt };
 }
 
-function paintActor(def, x, y, s, st, opt) {
-  const g = pg;
+function paintActor(def, x, y, s, st, opt, g = pg) {
   g.save();
   g.translate(x, y);
   if (opt.rot) {
@@ -1443,32 +1552,32 @@ function paintActor(def, x, y, s, st, opt) {
   }
   g.scale(opt.flip ? -s : s, s);
   if (opt.flip) g.translate(-def.w, 0);
-  def.draw(pg, st);
+  def.draw(g, st);
   if (opt.glow) {
-    pg.save();
-    pg.globalCompositeOperation = "source-atop";
-    pg.fillStyle = `rgba(255, 255, 250, ${opt.glow})`;
-    pg.fillRect(-(def.pad || 0), -(def.pad || 0), def.w + 2 * (def.pad || 0), def.h + 2 * (def.pad || 0));
-    pg.restore();
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = `rgba(255, 255, 250, ${opt.glow})`;
+    g.fillRect(-(def.pad || 0), -(def.pad || 0), def.w + 2 * (def.pad || 0), def.h + 2 * (def.pad || 0));
+    g.restore();
   }
-  pg.restore();
+  g.restore();
   // Fading and tinting the part below its waterline
   if (opt.wet != null) {
     // (no further than the art goes: these fills were most of what someone in the water cost)
     const top = y + opt.wet * s, wide = def.w * s + 80, tall = Math.min(H, y + (def.h + (def.pad || 0)) * s + 12) - top;
-    const fadeGrad = pg.createLinearGradient(0, top, 0, top + 34 * L.k);
+    const fadeGrad = g.createLinearGradient(0, top, 0, top + 34 * L.k);
     fadeGrad.addColorStop(0, "rgba(0,0,0,0.78)");
     fadeGrad.addColorStop(1, "rgba(0,0,0,1)");
-    pg.save();
-    pg.globalCompositeOperation = "destination-out";
-    pg.fillStyle = fadeGrad;
-    pg.fillRect(x - 40, top, wide, tall);
-    pg.restore();
-    pg.save();
-    pg.globalCompositeOperation = "source-atop";
-    pg.fillStyle = light ? "rgba(150, 196, 190, 0.8)" : "rgba(40, 110, 104, 0.8)";
-    pg.fillRect(x - 40, top, wide, tall);
-    pg.restore();
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = fadeGrad;
+    g.fillRect(x - 40, top, wide, tall);
+    g.restore();
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = light ? "rgba(150, 196, 190, 0.8)" : "rgba(40, 110, 104, 0.8)";
+    g.fillRect(x - 40, top, wide, tall);
+    g.restore();
   }
 }
 
@@ -1622,17 +1731,29 @@ function doTrick(o, dir) {
   if (k.name === "loop") {
     const th = e * Math.PI * 2;
     o.x = k.lx + Math.sin(th) * k.R * dir;
-    o.y = k.ly - k.R + Math.cos(th) * k.R;
+    o.y = k.ly + (Math.cos(th) - 1) * k.R * (k.down ? -1 : 1);
     o.vx = dir * (k.R / k.dur) * 1.2; o.vy = 0;
-    out.rot = -th * dir;
+    out.rot = -th * dir * (k.down ? -1 : 1);
   }
   if (k.name === "roll") out.sy = Math.cos(e * Math.PI * 2);
   if (k.name === "spin") out.sx = Math.cos(e * Math.PI * 4);
   if (k.t >= k.dur) o.trick = null;
   return out;
 }
-// Whether there's open sky for a trick (a loop climbs 2R above and sweeps R ahead)
+// In Austin the birds stay to one side of the tower, so nobody's ever in front of its clock. One that's drifted
+// over is eased back out on the side it came from
+const spire = () => { const m = town().id !== "tx" && L && burton(L.narrow, cols, L.waterRow * 2), t = m ? { x: m.cx + 0.5, half: m.hw + 1, top: (m.b - m.tall) / 2, foot: m.b / 2 } : route?.tower; return t ? [(t.x - t.half) * cw - 8 * L.k, t.top * ch - 10 * L.k, (t.x + t.half) * cw + 8 * L.k, (t.top + (t.foot - t.top) * 0.8) * ch] : null; };
+function beside(o, w, h) {
+  const z = spire(); if (!z || o.y > z[3] || o.y + h < z[1]) return;
+  const mid = (z[0] + z[2]) / 2, roomy = W - z[2] > w + 8, s = o.x + w / 2 < mid || !roomy ? -1 : 1, edge = s < 0 ? z[0] - w : z[2], over = (edge - o.x) * s;
+  if (o.tx != null && (o.tx - edge) * s < 0) o.tx = edge + s * Math.random() * 90 * L.k;
+  if (over <= 0) return;
+  o.trick = null; o.x += s * (over > w ? over : Math.min(over, 6 * L.k)); if (o.vx * s < 0) o.vx *= 0.4;
+  if (o.dir) o.dir = s;
+}
+// Whether there's open sky for a trick (a loop climbs 2R above and sweeps R ahead, or goes under: down)
 function skyRoom(o, w, R, dir, top, left) {
+  const z = spire(); if (z && o.x + w / 2 + dir * R + R + w / 2 > z[0] && o.x + w / 2 + dir * R - R - w / 2 < z[2]) return false;
   return o.y - 2 * R > top - 10 * L.k && o.x + w / 2 + dir * R > left && o.x + w / 2 + dir * R < W - w / 2;
 }
 
@@ -1748,6 +1869,7 @@ const STEPS = [[0, 3], [3, 6], [9, 15]]; // two quick steps, a pause, one slow s
 const HELLO = { wooper: 8, quag: 20 };
 const RISE = 0.6; // how much of QUAGSIRE comes up for the catch
 function startEntry() {
+  if (town().id === "tx") return startRodeo();
   if (L.together) endTogether();
   settleEntry();
   const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, gl = L.gull, al = L.altaria;
@@ -1778,8 +1900,99 @@ function startEntry() {
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
   const e = L.entry, close = (x, h, w) => ({ x, y: L.waterY - h * 0.5, z: Math.max(1.25, Math.min(2.3, (0.4 * H) / h, (0.66 * W) / w)) });
   e.near = { wooper: close(e.stop + ww / 2, wh, ww), quag: close(e.qx + e.qw / 2, QUAGSIRE.wet * q.s, e.qw) };
-  e.cam = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
+  e.cam = greeting = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
   e.cam.go(e.near.wooper, 0);
+}
+
+/* ---------- The entrance in Austin ---------- */
+// WOOPER rides in on TAUROS: flat out along the bank, one big leap over the water and up onto TAUROS's hill, where it
+// rears and WOOPER waves its hat (the moves, and the painting of the two of them: js/rodeo.js). Then WOOPER somersaults home. It's the opening there, and how the change to Texas
+// ends. (On a phone there's no hill beside WOOPER, so they pull up on the bank and TAUROS trots off again)
+let greeting = null; // (the opening's camera, js/greet.js)
+const rideSizes = (w) => ({ waterY: L.waterY, k: L.k, def: SPRITES.wooper, wooper: { w: SPRITES.wooper.w * w.s, h: SPRITES.wooper.h * w.s, s: w.s } });
+function startRodeo() {
+  if (L.together) endTogether();
+  settleEntry();
+  const w = L.wooper, e = L.entry = { rodeo: true, t: -1, held: 0, home: Math.max(10, L.bankEnd * cw * 0.45), size: 0.7, dust: [] };
+  sizeRodeo(e);
+  Object.assign(w, { x: -e.ww * 4, face: 1, vx: 0, vy: 0, jy: 0, air: false, hop: 0, trick: null, act: null, target: null, sleep: false, happy: 0, emote: null, script: {} });
+  // (the birds keep out of the way till it's over, and on a phone QUAGSIRE's under the water)
+  const gl = L.gull, al = L.altaria, sb = L.swablu, q = L.quag;
+  e.keep = { gull: [gl.x, gl.y], altaria: [al.x, al.y], swablu: [sb.x, sb.y] };
+  gl.away = al.away = true; gl.box = al.box = null;
+  Object.assign(sb, { reeds: true, perch: false, trick: null, vx: 0, vy: 0, face: -1, x: W + 8, y: L.waterY - 160 * L.k });
+  if (L.narrow) Object.assign(q, { vx: 0, dive: null, act: null, happy: 0, shake: 0, dest: null, goTo: null, emote: null, script: { sink: (QUAGSIRE.wet + 30) * q.s, lean: 0 } });
+  texan.tauros.led = { x: -W, y: L.waterY, s: e.s, face: 1, st: {}, rot: 0 };
+  texan.load();
+  try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
+  e.cam = greeting = createGreet(canvas.closest(".hero"), ["ride"], settleEntry);
+  e.sheet = rideSheet(canvas.closest(".hero"), paintActor);
+  e.cam.go({ x: 0, y: L.waterY - e.tall * 0.5, z: e.z }, 0);
+}
+// Back they come, from the right
+function flockIn(e) {
+  const gl = L.gull, al = L.altaria, sb = L.swablu, q = L.quag, own = L.lanes, k = L.k;
+  if (al.away) Object.assign(al, { away: false, inbound: true, x: W + 10, y: own.altaria[1] + 10 * k, vx: -2.4 * k, vy: 0, face: -1, trick: null, tx: (own.altaria[0] + W - ALTARIA.w * al.s) / 2, ty: own.altaria[1] + 10 * k, wander: 150 });
+  if (gl.away) Object.assign(gl, { away: false, dir: -1, x: W + 20, y: e.keep.gull[1], vx: -5 * k, vy: 0, skim: 0, flee: 0, flap: 0, trick: null, swipe: 0 });
+  if (sb.reeds) Object.assign(sb, { reeds: false, mode: "drift", vy: 0, tx: (own.swablu[0] + own.swablu[2] - SWABLU.w * sb.s) / 2, ty: own.swablu[1] + 30 * k, wander: 140 });
+  if (q.script) Object.assign(q, { script: null, dive: 0 });
+}
+// (WOOPER's a little smaller once it has the hat on: measured again as they set off)
+function sizeRodeo(e) {
+  const w = L.wooper, ww = SPRITES.wooper.w * w.s, s = (ww * (L.narrow ? 1.35 : 1.55)) / TAUROS.w, tall = TAUROS.h * s + SPRITES.wooper.h * w.s * 0.7;
+  Object.assign(e, { ww, s, tall, z: Math.max(1.25, Math.min(2.5, (0.72 * H) / tall, (0.92 * W) / (TAUROS.w * s))) });
+}
+function stepRodeo(e) {
+  const T = texan.tauros.led, w = L.wooper, k = L.k;
+  if (e.t < 0) {
+    // (waiting for the change of town to clear, and for TAUROS)
+    if ("evolving" in document.documentElement.dataset) return;
+    const G = route && texan.hill(route, cw, ch);
+    if (!G || !texan.load()) { if (++e.held > 40) settleEntry(); return; }
+    sizeRodeo(e); T.s = e.s;
+    e.up = !L.narrow; e.from = -TAUROS.w * e.s * 0.5;
+    e.brink = e.up ? L.bankEnd * cw - TAUROS.w * e.s * 0.3 : e.home + e.ww * 0.95;
+    e.peak = e.up ? (G.walk[0] + G.walk[1]) / 2 : e.brink; e.ground = e.up ? G.top(e.peak) : L.waterY; e.far = e.up ? 0.47 * k : e.s;
+    plan(e);
+    // (it keeps a little ahead of them, and draws back as they go up)
+    e.now = () => e.t - 1 + (running ? Math.min(1, acc / TICK_MS) : 1);
+    const eye = (t) => { const { T } = ridePose(e, t, rideSizes(L.wooper)), up = e.up ? smooth(Math.max(0, Math.min(1, (t - e.a + 2) / 9))) * (1 - 0.6 * smooth(Math.max(0, Math.min(1, (t - e.b) / 6)))) : 0; return { x: T.x + 34 * k, y: T.y - e.tall * 0.5 * (T.s / e.s), z: e.z * (1 - 0.2 * up) * (e.up ? 1 + 0.32 * smooth(Math.max(0, Math.min(1, (t - e.b + 3) / 8))) : 1) }; };
+    e.cam.follow(() => eye(e.now()));
+    e.draw = () => { if (L.entry === e && e.t >= 0) e.sheet?.paint(e, e.now(), e.cam.at(), rideSizes(L.wooper)); };
+    e.cam.drawn(e.draw);
+  }
+  const t = ++e.t, before = e.pose, { T: P, R } = e.pose = ridePose(e, t, rideSizes(w)), feet = (at, dir, big, clods) => { kick(e, t, P.x + TAUROS.w * P.s * at, (P.ground ?? e.ground) - 2, dir, big, clods); };
+  Object.assign(T, { x: P.x, y: P.y, s: P.s, rot: P.rot, face: P.face, sx: P.sx, sy: P.sy, st: P.st });
+  if (t <= e.a) {
+    // (every time it comes down)
+    const beat = (p) => Math.floor(p?.T.st.step / Math.PI);
+    if (before && beat(before) !== beat(e.pose)) { sfx("hoof"); if (beat(e.pose) % 2) { feet(-0.3, -1, 1.25, 4); feet(0.2, -1, 0.9, 2); } }
+    if (t % 3 === 0) feet(-0.34, -1, 0.8);
+    if (t === 5) e.cam.hello("Yee-haw! It's WOOPER on TAUROS!", "#bf5700");
+  } else if (t <= e.b) {
+    if (t === e.a + 1) { if (e.up) { sfx("swoop"); for (let i = 0; i < 3; i++) feet(-0.3 + i * 0.16, -1, 1.5, 4); } else feet(0.35, 1, 1.3, 4); }
+    if (e.up && t === e.a + 5) L.ripples.push({ x: Math.round(P.x / cw), y: L.waterRow + 2, age: 0, life: 20, size: 1.2 });
+    if (!e.up && t < e.b) feet(0.35, 1, 1);
+    if (t === e.b) { sfx("hoof"); for (const s of [-1, 1]) for (let i = 1; i < 3; i++) kick(e, t, P.x + s * i * 30 * k, e.ground - 2, s, e.up ? 1.5 : 0.8, e.up ? 4 : 0); }
+  } else if (t <= e.c) {
+    if (t === e.b + 5) sfx("cry", "wooper");
+    if (t === e.b + 18) { sfx("hoof"); feet(0.3, 1, 1.1, 3); feet(0.2, -1, 0.8); }
+    if (t === e.c - 1) e.cam.end(1000);
+  }
+  // (the card may have grown a line since: WOOPER comes home the size that fits under it)
+  if (t === e.c) { const was = w.s; fitWooper(); e.size *= was / w.s; e.ww = SPRITES.wooper.w * w.s; }
+  if (t === e.d) { flockIn(e); for (const s of [-1, 1]) kick(e, t, R.x + s * e.ww * 0.25, L.waterY - 2, s, 0.8); }
+  if (t === e.d + 1) { e.cam.words(); if (!prank()) say("WOOPER rode in on TAUROS! Howdy, y'all!"); }
+  if (t >= e.end) settleEntry();
+}
+// WOOPER's part of it, once TAUROS has moved this tick
+function rideWooper(e, w, ww) {
+  const sc = w.script, R = e.pose?.R;
+  Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false, size: 1, hat: 0, mid: false });
+  w.vx = 0; w.target = null; w.act = null; w.face = 1;
+  if (!R) { w.x = -ww * 4; return; }
+  w.x = R.x - ww / 2; w.jy = Math.min(0, R.y - L.waterY); Object.assign(sc, { rot: R.rot, size: R.size, hat: R.st.hat || 0, mid: !!R.mid, sx: R.sx, sy: R.sy });
+  if (e.t === e.d) emote(w, "\u266a", 16);
 }
 
 // Where the intro's words end (their lines, not their boxes), on the canvas
@@ -1800,7 +2013,12 @@ function textEdge() {
 function settleEntry() {
   const e = L.entry;
   if (!e) return;
-  L.entry = null; e.cam?.end(320); e.cam?.words();
+  L.entry = null; e.sheet?.end(); e.cam?.end(320); e.cam?.words();
+  if (e.rodeo) {
+    for (const [o, at] of [[L.gull, e.keep.gull], [L.altaria, e.keep.altaria]]) if (o.away) Object.assign(o, { away: false, x: at[0], y: at[1] });
+    if (L.swablu.reeds) Object.assign(L.swablu, { reeds: false, mode: "drift", wander: 0, x: e.keep.swablu[0], y: e.keep.swablu[1] });
+    if (L.quag.script) L.quag.script = null;
+    texan.free(e.up ? e.peak : null); Object.assign(L.wooper, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 30 }); return; }
   const w = L.wooper, q = L.quag, p = L.lapras, sb = L.swablu, al = L.altaria;
   if (w.script) Object.assign(w, { script: null, x: e.home, jy: 0, vy: 0, air: false, face: 1, wait: 20 });
   if (q.script) Object.assign(q, { script: null, turn: false, act: null, x: e.keep.quag, tx: e.keep.quag, vx: 0 });
@@ -1816,6 +2034,7 @@ function settleEntry() {
 function stepEntry() {
   const e = L.entry;
   if (!e || !(e.step = running)) return;
+  if (e.rodeo) return stepRodeo(e);
   const q = L.quag, qs = q.script, mid = e.qx + e.qw / 2;
   if (e.t === 17 && e.met === undefined) { e.met = "wooper"; e.n = 0; }
   if (e.t === 21 && e.met === "") { e.met = "quag"; e.n = 0; }
@@ -1853,21 +2072,22 @@ function stepEntry() {
   }
   if (t === e.land) L.wake = Math.round((e.qx + e.qw * 0.8) / cw);
   // Arriving on the wake
-  const top = L.narrow ? L.flyTop : 60, al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu;
+  const al = L.altaria, gl = L.gull, p = L.lapras, sb = L.swablu, own = L.lanes;
   if (t === 34 && al.away) {
-    Object.assign(al, { away: false, inbound: true, x: W + 10, y: top + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
-      tx: W * (L.narrow ? 0.4 : 0.62), ty: top + 10 * L.k, wander: 150 });
+    Object.assign(al, { away: false, inbound: true, x: W + 10, y: own.altaria[1] + 10 * L.k, vx: -2.4 * L.k, vy: 0, face: -1, trick: null,
+      tx: (own.altaria[0] + W - ALTARIA.w * al.s) / 2, ty: own.altaria[1] + 10 * L.k, wander: 150 });
   }
   if (t === 38 && gl.away) {
     const glh = WINGULL.h * gl.s;
-    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - 150 * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
+    // (in Austin it comes in lower, under the tower's windows and up the far side)
+    Object.assign(gl, { away: false, dir: -1, x: W + 20, y: L.waterY - glh * 0.78 - (town().id === "tx" ? 70 : 150) * L.k, vx: -6.5 * L.k, vy: 0, skim: 1, flee: 0, flap: 0, trick: null, swipe: 0 });
   }
   if (t === 41 && p.away) {
     const to = Math.min(p.maxX, Math.max(e.keep.lapras, e.qx + e.qw + 30 * L.k));
     Object.assign(p, { away: false, x: W + 10, face: -1, glide: { t: 0, dur: 60, from: W + 10, to } });
   }
   if (t === 45 && sb.reeds) {
-    Object.assign(sb, { reeds: false, mode: "drift", vy: -3 * L.k, tx: W * (L.narrow ? 0.5 : 0.66), ty: top + 40 * L.k, wander: 140 });
+    Object.assign(sb, { reeds: false, mode: "drift", vy: -3 * L.k, tx: (own.swablu[0] + own.swablu[2] - SWABLU.w * sb.s) / 2, ty: own.swablu[1] + 30 * L.k, wander: 140 });
     emote(sb, "\u266a", 16);
   }
   if (t >= 53) { L.wooper.script = null; L.wooper.wait = 30; L.entry = null; }
@@ -1907,6 +2127,7 @@ function meetEntry(e, q, qs, mid) {
 // WOOPER's part, run once QUAGSIRE has moved this tick (it lands on QUAGSIRE's head)
 function entryWooper(w, ww) {
   const e = L.entry, t = e.t, sc = w.script, q = L.quag;
+  if (e.rodeo) return rideWooper(e, w, ww);
   Object.assign(sc, { walk: null, sx: 1, sy: 1, rot: 0, still: false });
   w.vx = 0; w.target = null; w.act = null;
   if (e.met) {
@@ -2910,6 +3131,8 @@ function paintActors() {
     if (wading) wake(q, QUAGSIRE.w * q.s, L.waterY, 0.5);
   }
 
+  if (town().id === "tx" && route) texan.herd(L, { W, H, cw, ch, t, pointer, still: !!L.entry, route, night: phase === "night", dusk: phase === "dusk", rain: rain.amt > 0.25, wind: real ? Math.min(1, (real.now?.wind || 5) / 20) : 0.3 });
+
   // Lapras roaming the pond, turning to face where it swims, humming now and then
   const p = L.lapras;
   if (L.showLapras && !p.away && !carry("lapras")) {
@@ -3093,15 +3316,15 @@ function paintActors() {
     if (sc && sc.walk != null) w.ph = sc.walk;
     const sq = Math.max(-0.1, Math.min(0.12, spring(w, "sq", w.air ? -Math.min(0.06, (Math.abs(w.vy) / L.k) * 0.008) : 0, 0.32, 0.7)));
     const breath = moving ? 0 : Math.sin(t * (w.sleep ? 0.07 : 0.12)) * (w.sleep ? 0.025 : 0.015);
-    const ws = w.s * pulse;
+    const ws = w.s * pulse * (sc?.size || 1);
     const stepping = (moving && !w.air) || (sc != null && sc.walk != null);
     const swing = stepping && !(sc && sc.still);
     const bounce = swing ? Math.abs(Math.sin(w.ph)) * (running ? 8 : 5) * L.k : 0;
     const wy = L.waterY - (SPRITES.wooper.h - 2) * ws + w.jy - bounce;
     const mood = w.happy > 0 ? "happy" : w.sleep ? "sleep" : "";
     w.box = actor(SPRITES.wooper, w.x - (SPRITES.wooper.w * (ws - w.s)) / 2, wy, ws,
-      { t, blink: (w.blink > 0 || w.sleep || (a && a.name === "yawn" && a.t > 4 && a.t < a.dur - 4)) && !glow, mood, walk: stepping ? w.ph : null, ...pose, ...(evolved && w.happy > 0 ? { up: 1, wave: 1 } : {}) },
-      { rot: (swing ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
+      { t, blink: (w.blink > 0 || w.sleep || (a && a.name === "yawn" && a.t > 4 && a.t < a.dur - 4)) && !glow, mood, walk: stepping ? w.ph : null, hat: sc?.hat || 0, ...pose, ...(evolved && w.happy > 0 ? { up: 1, wave: 1 } : {}) },
+      { rot: (swing ? Math.sin(w.ph) * (running ? 0.07 : 0.05) : wrot) + w.lean + trickRot, mid: !!trickRot || !!sc?.mid, flip: w.face < 0, glow, sy: (1 - sq + breath) * wsy, sx: (1 + sq * 0.7 - breath * 0.6) * wsx });
   }
 
   // The sky: where the birds may fly
@@ -3114,6 +3337,11 @@ function paintActors() {
   const sbw = SWABLU.w * sb.s, sbh = SWABLU.h * sb.s;
   const glw = WINGULL.w * gl.s, glh = WINGULL.h * gl.s;
   const alw = ALTARIA.w * al.s, alh = ALTARIA.h * al.s;
+
+  // (each in its own stretch of it, so nobody's in front of anybody, the words or the tower)
+  const own = L.lanes, pickIn = ([x0, y0, x1, y1], w, h, low) => [x0 + Math.random() * Math.max(0, x1 - x0 - w), y0 + Math.random() * Math.max(0, Math.min(low, y1 - h) - y0)];
+  // (over the top of the tower, on the way past it)
+  const overTower = (o, w, h) => { const [a, y, b] = own.tower; if (o.x + w > a - 30 * L.k && o.x < b + 30 * L.k && o.y + h > y && (o.x + w < a) !== (o.tx + w < a)) { o.vy -= 0.5 * L.k; o.vx *= 0.93; } };
 
   // Birds give each other room: close ones push apart
   const fliers = [[gl, glw, glh], [al, alw, alh]];
@@ -3154,15 +3382,16 @@ function paintActors() {
       if (--sb.wander <= 0) {
         const r = Math.random();
         sb.on = L.showLapras && Math.random() < 0.5 ? "lapras" : "quag";
-        sb.mode = r < 0.3 ? "follow" : r < 0.5 && seat() ? "perch" : "drift";
-        sb.tx = left + Math.random() * Math.max(10, W - left - sbw - 10);
-        sb.ty = top + Math.random() * Math.max(10, bottom - top);
+        sb.mode = r < 0.2 && !L.narrow ? "follow" : r < 0.5 && seat() ? "perch" : "drift";
+        [sb.tx, sb.ty] = pickIn(own.swablu, sbw, sbh, bottom);
         sb.wander = 170 + Math.random() * 200;
         if (sb.mode === "follow" && Math.random() < 0.5) sayIdle("SWABLU is tagging along after ALTARIA.");
       }
       if (sb.mode === "follow") {
-        sb.tx = al.x + alw / 2 - al.face * (alw * 0.55 + sbw * 0.45) - sbw / 2;
-        sb.ty = Math.max(top, Math.min(bottom, al.y + alh * 0.35));
+        sb.tx = al.x + alw / 2 - al.face * (alw * 0.68 + sbw * 0.62) - sbw / 2;
+        // (as near as its own stretch goes)
+        sb.tx = Math.max(own.swablu[0], Math.min(own.swablu[2] - sbw, sb.tx));
+        sb.ty = Math.max(own.swablu[1], Math.min(bottom, own.swablu[3] - sbh, al.y + alh * 0.35));
       } else if (sb.mode === "perch") {
         const at = seat();
         if (!at) sb.mode = "drift";
@@ -3185,7 +3414,7 @@ function paintActors() {
     if (Math.random() < 0.002) emote(sb, "♪", 22);
     if (!sb.perch && !sb.trick && sb.mode !== "perch" && Math.random() < 0.0028) {
       const R = 38 * L.k, r = Math.random();
-      if (r < 0.4 && skyRoom(sb, sbw, R, sb.face, top, left)) { startTrick(sb, "loop", 26, R); sayIdle("SWABLU did a loop-the-loop!"); }
+      if (r < 0.4 && skyRoom(sb, sbw, R, sb.face, own.swablu[1], own.swablu[0]) && sb.x + sbw / 2 + sb.face * R < own.swablu[2] - sbw / 2) { startTrick(sb, "loop", 26, R); sayIdle("SWABLU did a loop-the-loop!"); }
       else if (r >= 0.4) { startTrick(sb, r < 0.7 ? "roll" : "spin", r < 0.7 ? 16 : 20); emote(sb, "♪", 18); }
     }
     let sbT = null;
@@ -3209,11 +3438,13 @@ function paintActors() {
       const pull = sb.mode === "perch" ? 0.006 : 0.003;
       sb.vx = (sb.vx + (sb.tx - sb.x) * pull) * 0.92;
       sb.vy = (sb.vy + (0.16 - lift * (0.92 + climb * 2.6)) * L.k + (sb.mode === "perch" ? (sb.ty - sb.y) * 0.004 : 0)) * 0.9;
+      overTower(sb, sbw, sbh);
       sb.x += sb.vx; sb.y += sb.vy;
       if (L.narrow && sb.y < top - 10 * L.k) { sb.y = top - 10 * L.k; sb.vy = Math.max(0, sb.vy); }
       if (sb.mode !== "perch" && sb.y > bottom + 20 * L.k) { sb.y = bottom + 20 * L.k; sb.vy = Math.min(0, sb.vy); }
     }
     if (Math.abs(sb.vx) > 0.4 && !(sb.trick && sb.trick.name === "loop")) sb.face = sb.vx > 0 ? 1 : -1;
+    if (!sb.perch && sb.mode !== "perch") beside(sb, sbw, sbh);
     sb.box = actor(SWABLU, sb.x, sb.y, sb.s, { t, ph: sb.ph, amp: sb.amp, fold: sb.perch ? 1 : 0, blink: Math.random() < 0.02 },
       { flip: sb.face > 0, mid: true, rot: sbT && sbT.rot ? sbT.rot : sb.perch ? 0 : Math.max(-0.16, Math.min(0.16, sb.vx * 0.05 + sb.vy * 0.03 * sb.face)),
         sx: sbT ? sbT.sx : 1, sy: sbT ? sbT.sy : 1 });
@@ -3222,13 +3453,16 @@ function paintActors() {
   // Wingull riding the wind across the sky: a glide that slowly sinks, bursts of wingbeats
   // that climb, and now and then a dive to skim the water
   bottom = Math.max(top, floor - glh);
+  const high = own.gull[1], low = Math.min(bottom, high + (L.narrow ? 14 : 46) * L.k);
   if (gl.away) gl.box = null;
   else if (!carry("gull", { bottom, left, top })) {
     if (gl.flee > 0) gl.flee--;
     if (near(gl, 80) && !gl.flee) { gl.flee = 40; gl.flap = 30; gl.skim = 0; emote(gl, "!", 14); }
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.0035) {
       const R = 55 * L.k;
-      if (Math.random() < 0.55) { if (skyRoom(gl, glw, R, gl.dir, top, left) && gl.x > 0 && gl.x < W - glw) { startTrick(gl, "loop", 28, R); sayIdle("WINGULL looped the loop on the wind."); } }
+      if (Math.random() < 0.55) { // (under, not over: it's up by the links already, so only where there's nobody below)
+        const clear = [al, sb].every((o) => !o.box || o.box[0] > gl.x + glw + R + 20 || o.box[0] + o.box[2] < gl.x - R - 20) && (gl.x + glw + R < own.tower[0] || gl.x - R > own.tower[2]);
+        if (clear && !L.narrow && gl.x - R > left && gl.x + R < W - glw && gl.y + 2 * R < bottom) { startTrick(gl, "loop", 28, R); gl.trick.down = true; sayIdle("WINGULL looped the loop on the wind."); } }
       else startTrick(gl, "roll", 14);
     }
     if (!gl.skim && !gl.flee && !gl.trick && !gl.swipe && Math.random() < 0.008) {
@@ -3257,7 +3491,9 @@ function paintActors() {
         if (Math.random() < 0.4) sayIdle("WINGULL skimmed the water for a snack.");
       }
     } else if (gl.flap > 0) gl.flap--;
-    else if (Math.random() < 0.006 || gl.y > bottom - 30 * L.k) gl.flap = 10 + rnd(0, 8);
+    else if (Math.random() < 0.006 || gl.y > low - 10 * L.k) gl.flap = 10 + rnd(0, 8);
+    // (it comes about before the words)
+    if (!L.narrow && gl.dir < 0 && !gl.swipe && !gl.trick && gl.x < own.gull[0] + 16 * L.k && gl.y < L.introBox[3] * ch) gl.dir = 1;
     const speed = (gl.flee > 0 ? 7 : gl.skim || gl.swipe ? 4.2 : gl.flap > 0 ? 3.4 : 2.6) * L.k;
     const glT = gl.trick ? doTrick(gl, gl.dir) : null;
     if (gl.trick && (gl.flee || gl.skim || gl.swipe)) gl.trick = null;
@@ -3267,18 +3503,23 @@ function paintActors() {
       const glLift = beat(gl, 0.95, gl.flap > 0 || gl.flee > 0, 0.25);
       if (gl.skim) gl.vy = gl.vy * 0.88 + (skimY - gl.y) * 0.025;
       else if (!gl.swipe) gl.vy = (gl.vy + (0.07 - glLift * 0.95 - (gl.flee > 0 ? 0.3 : 0)) * L.k) * 0.93;
+      // (back up to its own height, after a dive)
+      if (!gl.skim && !gl.swipe && gl.y > low) { gl.vy -= Math.min(0.5, (gl.y - low) / (90 * L.k)) * L.k; gl.flap = Math.max(gl.flap, 3); }
       gl.x += gl.vx; gl.y += gl.vy;
     }
-    if (gl.y < top - 40 * L.k) { gl.y = top - 40 * L.k; gl.vy = Math.max(0, gl.vy); }
-    if (!gl.skim && !gl.swipe && gl.y > bottom + 40 * L.k) { gl.y = bottom + 40 * L.k; gl.vy = Math.min(0, gl.vy); }
+    if (gl.y < high && !glT?.rot) { gl.y += (high - gl.y) * 0.3; gl.vy = Math.max(0, gl.vy); }
     // Climbing over the intro text instead of flying through it
     if (!L.narrow && !gl.skim && !gl.swipe && gl.x < left && gl.y > L.introTop - glh - 10) gl.vy -= 0.6 * L.k;
-    if (gl.x < -glw - 60 || gl.x > W + 60) {
-      gl.dir = Math.random() < 0.5 ? -1 : 1;
+    // (on a phone there's less sky: it's a while till it comes by again)
+    if (L.narrow && (gl.x < -glw - 60 || gl.x > W + 60) && (gl.off = (gl.off ?? 150) - 1) > 0) { gl.x -= gl.vx; gl.vy = 0; gl.y = high; }
+    else if (gl.x < -glw - 60 || gl.x > W + 60) {
+      gl.off = 150 + Math.random() * 120;
+      gl.dir = L.narrow && Math.random() < 0.5 ? 1 : -1;
       gl.x = gl.dir < 0 ? W + 40 : -glw - 40;
-      gl.y = top + Math.random() * Math.max(10, (bottom - top) * 0.7);
+      gl.y = high + Math.random() * Math.max(4, low - high);
       gl.vx = gl.dir * 2.6 * L.k; gl.vy = 0; gl.flee = 0; gl.skim = 0; gl.trick = null; gl.swipe = 0;
     }
+    beside(gl, glw, glh);
     // Nose up as it climbs, down as it glides
     gl.box = actor(WINGULL, gl.x, gl.y, gl.s, { t, ph: gl.ph, amp: gl.amp },
       { flip: gl.dir > 0, mid: true, rot: glT && glT.rot ? glT.rot : Math.max(-0.22, Math.min(0.22, (gl.vy / Math.max(1, Math.abs(gl.vx))) * 0.4 * gl.dir)),
@@ -3298,7 +3539,7 @@ function paintActors() {
     if (!al.sing && Math.random() < 0.0012) al.sing = 50;
     // Now and then a loop or a slow roll of its own, just for fun
     if (!al.trick && !al.sing && Math.random() < 0.0018) {
-      if (Math.random() < 0.5 && skyRoom(al, alw, 60 * L.k, al.face, top, left)) startTrick(al, "loop", 34, 60 * L.k);
+      if (Math.random() < 0.5 && skyRoom(al, alw, 60 * L.k, al.face, own.altaria[1], own.altaria[0])) startTrick(al, "loop", 34, 60 * L.k);
       else startTrick(al, "roll", 24);
     }
     let alRot, alT = null;
@@ -3315,10 +3556,11 @@ function paintActors() {
     if (!alT) {
       if (al.trick) alT = doTrick(al, al.face);
       if (--al.wander <= 0) {
-        al.tx = left + Math.random() * Math.max(10, W - left - alw);
-        al.ty = top + Math.random() * Math.max(10, (bottom - top) * 0.85);
+        [al.tx, al.ty] = pickIn(own.altaria, alw, alh, bottom);
         al.wander = 150 + Math.random() * 170;
       }
+      // (on a phone it makes room for SWABLU on QUAGSIRE's head)
+      if (L.narrow && sb.mode === "perch") { al.tx = W - alw * 0.94; al.ty = own.altaria[1]; }
       // Leaning into the air: it banks gently toward where it's going
       const ax = Math.max(-0.07, Math.min(0.07, (al.tx - al.x) * 0.0016)) * L.k;
       al.vx = (al.vx + ax) * 0.975;
@@ -3326,11 +3568,15 @@ function paintActors() {
       const alLift = beat(al, 0.3, climbing || al.sing > 0, 0.1);
       al.vy = (al.vy + (0.035 - alLift * 0.9) * L.k) * 0.95;
       if (gem.n > 12 && gem.n < 36) { al.vx *= 0.6; al.vy *= 0.6; } // (it hangs there while it changes)
+      if (al.x < own.altaria[0]) al.vx += 0.12 * L.k;
+      if (al.y < own.altaria[1] && !al.trick) al.vy += 0.05 * L.k;
+      overTower(al, alw, alh);
       al.x += al.vx; al.y += al.vy;
       if (al.y > bottom) { al.y = bottom; al.vy = Math.min(0, al.vy); }
       if (al.y < top - 20 * L.k) { al.y = top - 20 * L.k; al.vy = Math.max(0, al.vy); }
       if (al.inbound) al.inbound = al.x > W - alw;
       else al.x = Math.max(left - 20, Math.min(W - alw + 20, al.x));
+      if (!al.inbound) beside(al, alw, alh);
       if (Math.abs(al.vx) > 0.25 * L.k) al.face = Math.sign(al.vx);
       alRot = Math.max(-0.14, Math.min(0.14, al.vx * 0.04 + al.vy * 0.05 * al.face));
     }
@@ -3443,7 +3689,7 @@ function stepTalk() {
   if (talk.queue.length) { talk.line = talk.queue.shift(); talk.shown = 0; talk.hold = 46; showTalk(); return; }
   if (--talk.idle <= 0) {
     const lines = (rain.on ? (rain.snow ? SNOW_LINES : real && real.kind === "storm" ? RAIN_LINES.concat(STORM_LINES) : RAIN_LINES) : PHASE_LINES[phase])
-      .concat(SEASON_LINES[season].filter((l) => (snowing() || !/snow/i.test(l)) && (covered() || !/froze/.test(l))), IDLE);
+      .concat(seasonLines().filter((l) => (town().id === "tx" || snowing() || !/snow/i.test(l)) && (covered() || !/froze/.test(l))), IDLE);
     let k;
     do k = Math.floor(Math.random() * lines.length); while (lines[k] === talk.lastIdle);
     talk.lastIdle = lines[k];
@@ -3706,6 +3952,7 @@ function update() {
   if (route) { chars.set(route.base); inks.set(route.inks); rgb.set(route.rgb); lap.data.set(laid.subarray(lapY * 2 * cols * 4)); }
   else chars.fill(32);
   stepWeather();
+  if (showWait > 0 && showNight() && !--showWait) putOnShow();
   if (live()) { heatAndFrost(); windPass(); }
   else if (route && !covered()) {
     for (const cell of route.blades) {
@@ -3723,6 +3970,9 @@ function update() {
   drawGlade();
   drawGlint();
   lakeLife();
+  if (town().id === "tx" && route && phase === "dusk" && season !== "winter" && rain.amt < 0.3) { skyOnly = true; texan.bats(L, { cols, tick, ink: light ? INK.eye : INK.line }); skyOnly = false; }
+  if (town().id === "tx" && route && phase !== "night" && rain.amt < 0.3) { skyOnly = true; texan.passing(L, { cols, tick, season, ink: light ? INK.eye : INK.line, warm: INK.gold }); skyOnly = false; }
+  if (town().id === "tx" && route && phase === "night" && !light && clearSky()) { skyOnly = true; texan.night(L, { cols, tick, season, ink: INK.white, dim: INK.line }); skyOnly = false; }
   drawFlies();
   drawPads();
   if (!route) drawBank();
@@ -3799,7 +4049,9 @@ function compose(a) {
   else { chars.set(baseChars); inks.set(baseInks); rgb.set(baseRgb); }
   people.clear();
   const before = new Map(drawnBefore.map((d) => [d.def, d]));
-  const now = drawn.map((c) => between(before.get(c.def), c, a));
+  // (close up on their way in, WOOPER and TAUROS have a sheet of their own, js/rodeo.js)
+  const near = L.entry?.sheet, now = drawn.filter((c) => !near || (c.def !== TAUROS && c.def !== SPRITES.wooper)).map((c) => between(before.get(c.def), c, a));
+  if (near && !L.entry.cam.live()) L.entry.draw?.();
   if (grip && L[grip.key].carry) {
     const d = now.find((d) => d.def === SPRITES[grip.key]);
     if (d) {
@@ -3818,6 +4070,8 @@ function compose(a) {
 
 }
 function frame() { update(); compose(1); render(); }
+// (for the tests: the light show, from any moment of it)
+export function showAt(s) { if (!show?.on) putOnShow(); if (s != null) show?.seek(s); return show ? show.at : null; }
 // (for the tests: this tick's cells at each step, and the route's, as copies)
 export function peek() {
   if (!L) return null;
@@ -3882,10 +4136,12 @@ function loop(now) {
   acc += now - last;
   last = now;
   if (acc > 500) acc = TICK_MS;
+  if (document.documentElement.dataset.evolving === "still") return; // (moved already, and covered: js/evolve-town.js)
   let stepped = false;
   while (acc >= TICK_MS) { tick++; acc -= TICK_MS; stepped = true; }
   if (stepped) { const t = performance.now(); update(); timed.up += performance.now() - t; timed.ms += performance.now() - t; }
   if (now - lastPaint < beat60()) return;
+  showTime(now);
   lastPaint = now;
   const t0 = performance.now();
   compose(acc / TICK_MS); render();
@@ -3964,7 +4220,7 @@ document.addEventListener("pond:cmd", (e) => {
   } else if (d.cmd === "rain") {
     if (rain.on) { d.reply = `it's already ${rain.snow ? "snowing" : "raining"}.`; return; }
     // (at freezing or below in Ann Arbor, it comes down as snow)
-    startRain(rnd(400, 600), false, real ? real.temp <= 32 : season === "winter");
+    startRain(rnd(400, 600), false, real ? real.temp <= 32 : season === "winter" && town().id !== "tx");
     d.reply = rain.snow ? "it started to snow." : "it started to rain.";
   } else if (d.cmd === "arrival") {
     if (reduceMotion.matches) { d.reply = "arrival: reduced motion is on, so everyone's already here."; return; }
@@ -3981,7 +4237,7 @@ document.addEventListener("pond:cmd", (e) => {
   } else if (d.cmd === "time") {
     const sun = !new URLSearchParams(location.search).has("time") && sunTimes(real);
     d.reply = [`${phase} at the pond, ${season} ` + (sun
-      ? `(in Ann Arbor the sun rises at ${sun.rise} and sets at ${sun.set})`
+      ? `(in ${town().name} the sun rises at ${sun.rise} and sets at ${sun.set})`
       : `(by your clock: ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`),
     `moon: ${sky.moon.name}, ${Math.round(sky.moon.lit * 100)}% lit, ${sky.moon.alt > 0 ? "up" : "below the horizon"}` +
       (sky.kp != null ? ` · Kp ${sky.kp.toFixed(1)}${auroraStrength(sky.kp) ? ", northern lights possible" : ""}` : "")];
@@ -3998,9 +4254,45 @@ function tapGlint(x, y) {
   }
 }
 
+// The light show on the UT Tower (js/fireworks.js): by itself once on a clear night in Austin, and again for a click on the Tower
+let show = null, showWait = 60;
+const tap = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+const SHOW_LINES = { start: "The UT Tower went dark. Is something about to happen?", star: "WOOPER: Wooo... it's a star!", over: "WOOPER thinks that's the end of the show.", wrong: "WOOPER was wrong!", end: `What a show! ${tap} the Tower to see it again.` };
+const showNight = () => town().id === "tx" && !!route?.sky2 && !!route.tower && phase === "night" && !light && rain.amt < 0.3 && !fogOn && !reduceMotion.matches && !L.entry && !("evolving" in document.documentElement.dataset);
+function putOnShow() {
+  if (!wash || !showNight() || show?.on) return false;
+  show ||= createShow(wash, { sfx, on(what, size) {
+    const w = L.wooper;
+    if (what === "burst") { if (size >= 1.15 && !w.script && !w.sleep && !w.air) w.hop = 1; return; }
+    say(SHOW_LINES[what], true);
+    if (what === "start" || what === "wrong") { if (w.sleep) w.sleepT = 1; emote(w, "!", 20); emote(texan.tauros, "!", 20); } else if (what !== "over") emote(w, "♥", 30);
+  } });
+  show.start(); return true;
+}
+function showTime(now) {
+  if (!show?.on) return;
+  if (!showNight()) { show.stop(); return; }
+  const box = document.querySelector(".intro")?.getBoundingClientRect(), at = canvas.getBoundingClientRect(), nav = document.querySelector("header, nav")?.getBoundingClientRect();
+  show.paint(now, { route, cols, rows, waterRow: L.waterRow, narrow: L.narrow, time: townTime(), wet: isWater, left: box && !L.narrow ? (box.right - at.left) / cw + 2 : 1, top: Math.max(1, (((L.narrow && box ? box : nav)?.bottom || 60) - at.top + 6) / ch) });
+}
+document.addEventListener("townchange", () => { show?.stop(); showWait = 60; });
+document.addEventListener("tower-show", putOnShow); // (js/term.js)
+
+// Five quick taps on the tower: the way into the secret without a keyboard (js/austin.js)
+let knocks = [];
+const atTower = (p) => { const t = route?.tower, x = p.x / cw, y = p.y / ch, pad = 12 / cw; return !!t && x >= t.x - t.half - pad && x <= t.x + t.half + pad && y >= t.top - 1 && y <= t.foot + 1; };
+function knock(p) {
+  if (!atTower(p)) { knocks = []; return false; }
+  const now = performance.now(); knocks = [...knocks.filter((k) => now - k < 2500), now];
+  if (knocks.length < 5) return false;
+  knocks = []; document.dispatchEvent(new CustomEvent("town-go", { detail: town().id === "tx" ? "mi" : "tx" }));
+  return true;
+}
+
 // Poking a Pokémon makes it react; poking open water casts a line (see Fishing)
 function poke(e) {
   const p = local(e);
+  if (knock(p)) return; // (a bird in front of it doesn't matter)
   // (when something's biting, a click anywhere reels it in)
   if (fish && fish.state === "bite") { tapGlint(fish.x, L.waterY); hook(); if (!running) frame(); return; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -4054,6 +4346,12 @@ function poke(e) {
     }
     if (!running) frame();
     return;
+  }
+  else if (atTower(p) && putOnShow()) { /* (the Tower's own answer) */ }
+  else if (town().id === "tx" && texan.lucky(p)) say(pick(["You saw the white squirrel! That's good luck on your next exam.", "The white squirrel looked right at you. That's an A for sure.", "It's the lucky squirrel. WOOPER still has to study."]), true);
+  else if (town().id === "tx" && texan.hit(p)) {
+    texan.poke(); sfx("hoof");
+    say(pick(["TAUROS used STOMP! It mostly hurt the grass.", "TAUROS saw somebody in Oklahoma crimson. It's pawing at the ground.", "TAUROS would like you to know this is its field."]), true);
   }
   else {
     if (running && !reduceMotion.matches) L.touch=p;
@@ -4132,17 +4430,46 @@ if (sonarBtn) {
     if (!running) frame();
   });
 }
-pauseBtn.addEventListener("click", () => setRunning(!running));
+// (paused stays paused from page to page. A refresh starts it all over, moving)
+const PAUSED = "paused", refreshed = performance.getEntriesByType("navigation")[0]?.type === "reload";
+if (refreshed) try { sessionStorage.removeItem(PAUSED); } catch { /* storage blocked */ }
+const wasPaused = () => { try { return !!sessionStorage.getItem(PAUSED); } catch { return false; } };
+pauseBtn.addEventListener("click", () => { setRunning(!running); try { running ? sessionStorage.removeItem(PAUSED) : sessionStorage.setItem(PAUSED, "1"); } catch { /* storage blocked */ } });
 reduceMotion.addEventListener("change", e => {
   if (e.matches && running) setRunning(false);
 });
 document.addEventListener("visibilitychange", () => { heapsRun(); if (document.hidden) cancelAnimationFrame(rafId); else if (running) setRunning(true); });
 window.addEventListener("resize", () => { if (!L || !canvas.offsetWidth) return; // (out of sight, over in the mountains: it fits itself when it's back)
-  resize(); sonar.aim = null; placeAim(); frame(); });
+  const again = L.entry?.rodeo && L.entry.t < 0; greeting?.cut(); greeting = null; if (L.entry) settleEntry();
+  resize(); sonar.aim = null; placeAim(); if (again) startRodeo(); frame(); });
 // (its room can change with the window the same size: a scrollbar going, the page growing. Not measured
 // again, the characters would stretch away from their colours)
 new ResizeObserver(([e]) => { if (L && e.contentRect.width && Math.abs(e.contentRect.width - W) + Math.abs(e.contentRect.height - H) > 0.6) window.dispatchEvent(new Event("resize")); }).observe(canvas);
 document.addEventListener("themechange", () => { if (!L) return; readPalette(); syncRoute(); frame(); });
+// The whole pond moves to another town (js/austin.js, behind its scene): nothing of the last one's sky
+// or ground comes along, and that town's own weather is laid over it when it answers
+document.addEventListener("townchange", () => {
+  if (!L) return;
+  if (L.entry) settleEntry();
+  real = null; early = true; driftInches = settledSnow = 0; lastDrift = tick; feel.want = null; drift.length = 0; rain.on = false; rain.amt = 0;
+  bolt.t = bolts.n = 0; bolts.last = -999; bolts.ticks = []; gust.t = 0;
+  season = seasonNow(); phase = phaseNow(); talk.queue = [];
+  L.lapras.y = L.lapras.in + (town().id === "tx" ? L.lapras.out : 0);
+  readPalette(); syncRoute(); lookUp();
+  if (town().id === "tx" && running && !reduceMotion.matches && !evolved && !L.wooper.evolve && !legend.on && "evolving" in document.documentElement.dataset && canvas.getBoundingClientRect().bottom > innerHeight * 0.5) startRodeo();
+  frame();
+});
+
+// (from the hero's top, not the canvas's: that one's moved about while the opening's close up)
+function fitWooper() {
+  const intro = document.querySelector(".intro"), was = L.woopS;
+  L.woopS = woopFit(L.k, L.narrow, L.waterY, intro ? Math.max(0, intro.getBoundingClientRect().bottom - hero.getBoundingClientRect().top - canvas.offsetTop) : 0);
+  L.wooper.s *= L.woopS / was;
+}
+document.addEventListener("coatchange", () => {
+  if (!L) return;
+  fitWooper(); syncRoute(); frame();
+});
 
 // Starting once the mono font is ready, so the grid lines up
 Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadCast(), Promise.race([huron(), new Promise((r) => setTimeout(r, 600))]), Promise.race([annArbor(), new Promise((r) => setTimeout(r, 600))])]).then(([, , , wx]) => {
@@ -4152,7 +4479,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   if (SHINY === "lapras" && !L.showLapras) SHINY = "quag"; // (Lapras stays home on phones)
   if (SHINY) { makeShiny(SPRITES[SHINY]); SPRITES[SHINY].shiny = true; }
   tick = 1;
-  setRunning(!reduceMotion.matches);
+  setRunning(!reduceMotion.matches && !wasPaused());
   say(SHINY === "wooper" ? "A wild WOOPER appeared! It's shiny!" : "A wild WOOPER appeared!", true);
   if (SHINY && SHINY !== "wooper") say(`Huh? A shiny ${STATS[SHINY][0]} is here!`);
   // (still shiny from the secret code earlier this visit)
@@ -4176,7 +4503,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   const how = performance.getEntriesByType("navigation")[0]?.type;
   let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
   try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
-  if (!arrived && running && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
+  if (!arrived && running && !/^#(mountains|sky|stars)$/.test(location.hash) && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
   document.documentElement.dataset.met = ""; // (the opening's either playing by now or isn't going to, for js/ride.js)
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }

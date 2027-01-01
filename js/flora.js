@@ -1,4 +1,4 @@
-// What grows round the pond, drawn by the mountains' rules (js/vale.js): each shape whole and
+// What grows round the pond, drawn by the river's rules (js/vale.js): each shape whole and
 // outlined, in a few stepped tones from its shade to its lit side, with little marked inside.
 // plant() works out the cells each thing covers, back to front, before js/route.js lights them
 export const hs = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -117,52 +117,29 @@ export function plant(S, shoreX) {
     }
   };
 
-  // The woods: along the middle hills in haze, then along the top of the field, in stands
-  const stand = (u, k) => vn(u * 8 + k, 3 + k), campus = (u) => S.lake && Math.abs(u - (S.narrow ? 0.63 : 0.74)) < (S.narrow ? 0.12 : 0.13);
+  // The woods (round Home's lake they're js/town.js's): along the middle hills in haze, then along the top of the field, in stands
+  const stand = (u, k) => vn(u * 8 + k, 3 + k);
   const kind = (seed) => winter || hs(seed, 41) > 0.72, wide = Math.max(0.6, cols / 256);
-  for (let i = -1, n = Math.round(cols / 4.2); i <= n; i++) {
-    const x = (i / n) * cols + (hs(i, 1) - 0.5) * 3, u = x / cols, s = stand(u, 0); if (s < 0.4) continue;
-    const q = Math.max(0, Math.min(cols - 1, Math.round(x))), base = S.hedge[q] + 4, R = (2 + hs(i, 2) * 1.6 + s * 2) * Math.min(1.3, wide) * (campus(u) ? 0.7 : 1);
-    if (kind(i)) pine(x, base, R * 4, 0, i); else oak(x, base, R, 0, i);
-  }
-  for (let i = 0, n = Math.round(cols / 8); i <= n; i++) {
-    const x = (i / n) * cols + (hs(i, 11) - 0.5) * 5, u = x / cols, s = stand(u, 7); if (s < (S.narrow ? 0.28 : 0.42)) continue;
-    const q = Math.max(0, Math.min(cols - 1, Math.round(x))), base = Math.round((S.nearV[q] * W) / 0.6) + 2 + Math.round(hs(i, 12) * 3), R = (3.4 + hs(i, 13) * 2.4 + s * 2.6) * Math.min(1.35, wide) * (campus(u) ? 0.55 : 1);
-    if (kind(i + 300)) pine(x, base, R * 4.2, 1, i + 300); else oak(x, base, R, 1, i + 300);
-  }
-  for (let i = 0, n = Math.round(cols / 7); i <= n; i++) {
-    const x = (i / n) * cols + (hs(i, 21) - 0.5) * 6, q = Math.max(0, Math.min(cols - 1, Math.round(x))); if (hs(i, 22) < 0.3) continue;
-    bush(x, Math.round((S.nearV[q] * W) / 0.6) + 4 + Math.round(hs(i, 23) * 4), (2 + hs(i, 24) * 2.6) * Math.min(1.3, wide), 1, i + 70);
-  }
-  for (const [u, v, r] of S.small) { const R = r * cols * 1.1, base = Math.min(W - 4, Math.round(((v + r * S.ASP + 0.012) * W) / 0.6)); if (winter) pine(u * cols, base, R * 3.8, 2, Math.floor(u * 90)); else oak(u * cols, base, R, 2, Math.floor(u * 90)); }
-  if (!S.lake) return { over, shade };
-
-  // The far shore: bushes, reeds and stones along the waterline
-  const end = S.bankEnd;
-  for (let i = 0, n = Math.round((cols - end) / 13); i <= n; i++) {
-    const x = end + 6 + ((cols - end - 6) * (i + hs(i, 31) * 0.7)) / n, k = hs(i, 32);
-    if (k < 0.3) bush(x, W, (2.4 + hs(i, 33) * 2.4) * Math.min(1.3, wide), 2, i + 140);
-    else if (k < 0.55) tuft(x, W - 1, 2 + Math.round(hs(i, 33) * 2)); else if (k < 0.8) stone(x, W, 1.8 + hs(i, 33) * 2.4);
-  }
-  // The big tree: rooted in the shore, forking into its crown
-  const T = S.tree, tx = Math.round(T.u * cols), R = T.crown * cols * 1.16, cy = (T.trunkTop * W) / 0.6 - R * A * 0.12;
-  if (winter) pine(T.pineU * cols, W, ((0.6 - T.pineTop) * W) / 0.6, 2, 4);
-  else {
-    const top = Math.round(cy - R * A * 0.2), h = W - top, w0 = Math.max(1.6, R * 0.13);
-    const mid = (y) => tx + Math.sin(((y - top) / h) * 2.4) * w0 * 0.5, half = (y) => { const k = (y - top) / h; return w0 * (0.62 + 0.4 * k + 1.5 * Math.pow(Math.max(0, k - 0.8) / 0.2, 2)); };
-    foot(tx, W - 1, R * 0.8);
-    for (let y = top; y < W; y++) for (let x = Math.floor(mid(y) - half(y)); x <= mid(y) + half(y); x++) {
-      const k = (x - mid(y)) / half(y), grain = vn(x * 0.9 + 3, y * 0.09); if (Math.abs(k) > 1) continue;
-      const w = BARK[Math.max(0, (k > 0.45 ? 3 : k > -0.1 ? 2 : k > -0.6 ? 1 : 0) - (grain > 0.68 ? 1 : 0))];
-      set(x, y, "trunk", w, k < -0.8 ? "(" : k > 0.8 ? ")" : " ", mix(w, INK, 0.42), 0.25);
+  if (!S.lake) {
+    for (let i = -1, n = Math.round(cols / 4.2); i <= n; i++) {
+      const x = (i / n) * cols + (hs(i, 1) - 0.5) * 3, u = x / cols, s = stand(u, 0); if (s < 0.4) continue;
+      const q = Math.max(0, Math.min(cols - 1, Math.round(x))), base = S.hedge[q] + 4, R = (2 + hs(i, 2) * 1.6 + s * 2) * Math.min(1.3, wide);
+      if (kind(i)) pine(x, base, R * 4, 0, i); else oak(x, base, R, 0, i);
     }
-    const limb = (dir, from, long, rise) => { for (let i = 0; i < long; i++) { const x = Math.round(tx + dir * (w0 * 0.6 + i)), y = Math.round(from - (i / long) ** 1.3 * rise); for (let q = 0; q < 4; q++) set(x, y + q, "trunk", BARK[q > 1 ? 0 : dir > 0 ? 3 : 1], " ", null, 0.25); } };
-    crown(tx, cy, R, 2, 17);
-    limb(-1, cy + R * A * 1.02, R * 0.42, R * A * 0.34); limb(1, cy + R * A * 1.08, R * 0.46, R * A * 0.36);
-    for (const [a, b, r] of [[-0.44, 0.62, 0.24], [0.5, 0.66, 0.24]]) { const x = tx + a * R; bush(x, Math.round(cy + (b + r) * R * A), r * R, 2, Math.floor(x)); }
+    for (let i = 0, n = Math.round(cols / 8); i <= n; i++) {
+      const x = (i / n) * cols + (hs(i, 11) - 0.5) * 5, u = x / cols, s = stand(u, 7); if (s < (S.narrow ? 0.28 : 0.42)) continue;
+      const q = Math.max(0, Math.min(cols - 1, Math.round(x))), base = Math.round((S.nearV[q] * W) / 0.6) + 2 + Math.round(hs(i, 12) * 3), R = (3.4 + hs(i, 13) * 2.4 + s * 2.6) * Math.min(1.35, wide);
+      if (kind(i + 300)) pine(x, base, R * 4.2, 1, i + 300); else oak(x, base, R, 1, i + 300);
+    }
+    for (let i = 0, n = Math.round(cols / 7); i <= n; i++) {
+      const x = (i / n) * cols + (hs(i, 21) - 0.5) * 6, q = Math.max(0, Math.min(cols - 1, Math.round(x))); if (hs(i, 22) < 0.3) continue;
+      bush(x, Math.round((S.nearV[q] * W) / 0.6) + 4 + Math.round(hs(i, 23) * 4), (2 + hs(i, 24) * 2.6) * Math.min(1.3, wide), 1, i + 70);
+    }
+    for (const [u, v, r] of S.small) { const R = r * cols * 1.1, base = Math.min(W - 4, Math.round(((v + r * S.ASP + 0.012) * W) / 0.6)); if (winter) pine(u * cols, base, R * 3.8, 2, Math.floor(u * 90)); else oak(u * cols, base, R, 2, Math.floor(u * 90)); }
+    return { over, shade };
   }
-  tuft(tx - R * 0.42, W - 1, 3); tuft(tx + R * 0.36, W - 1, 4);
 
+  const end = S.bankEnd;
   // The near bank: tufts, stones and reeds down the water's edge, thicker toward you
   const deep = Math.max(1, rows - W);
   for (let i = 0, n = Math.round(deep * 0.55); i < n; i++) {

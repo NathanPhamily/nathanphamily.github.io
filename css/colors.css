@@ -1,0 +1,55 @@
+/* Every colour the pages' own furniture wears, by family and lightness (-fill sits behind lettering, -line is a border
+   or shadow, -ring marks focus, -on is lettering on a gold fill). Austin swaps the values in css/austin.css; the pond's own inks are in css/style.css */
+:root {
+  --black-0-40a: #0006;
+  --chip-fill: #f0dfb4; --chip-text: #17324a;
+  --game-lit: #f59ac4; --game-lit-2: #7fb0ff;
+  --glow-7: #0a1619; --glow-12: #14262b; --glow-71: #7fdcec; --glow-78: #8fe8ff; --glow-79: #9fe4f6; --glow-79-34a: #becfd456; --glow-81: #9df6ff; --glow-87: #d5e6e8;
+  --glow-88: #cfeef0; --glow-90: #d9f1f3; --glow-95: #e6fdff; --glow-96: #eafcff;
+  --lit-caleb: #ffb85c; --lit-michillion: #ffd34d; --lit-pond: #7fd6f5; --lit-thermistordaq: #ffb3a6;
+  --mail-blue: #2b5f97; --mail-red: #c8453b;
+  --sign: #ffd45e; --sign-hi: #ffe28f; --sign-top: #fff1c0; --sign-low: #d49b2e; --sign-ink: #2b1c00; --sign-soft: #ffe6a6; /* (gold on painted wood: css/dive.css) */
+  --maize-24: #7a5200; --maize-34-line: #7d6230; --maize-46-line: #c08d2c; --maize-47-line: #a08c50; --maize-51-line: #d49b2e; --maize-56-line: #d9a544;
+  --maize-60-fill: #b9a878; --maize-65: #ffc94f; --maize-65-14a-fill: #ffbe4a24; --maize-65-24a-fill: #ffbe4a3d; --maize-65-7a-fill: #ffbe4a12; --maize-65-ring: #ffd34d;
+  --maize-65b: #ffda4a; --maize-65c: #ffd34d; --maize-67-fill: #d0bc84; --maize-67-line: #d3bb84; --maize-68: #ffd45e; --maize-68-fill: #ffd45e; --maize-68-line: #ffd45e;
+  --maize-68-ring: #ffd45e; --maize-68b-fill: #f0cf6a; --maize-70: #f9d26d; --maize-70-fill: #f9d26d; --maize-70-ring: #f9d26d; --maize-72: #ffda72; --maize-73-line: #d9c69a;
+  --maize-74: #ffe27a; --maize-74-fill: #ffd478; --maize-74-note: #ffd478; --maize-74-ring: #ffd478; --maize-75: #ffde7e; --maize-75-0a-line: #ffde7e00;
+  --maize-75-80a-line: #ffde7ecc; --maize-75-line: #d8cba4; --maize-77-fill: #ffe08c; --maize-77-line: #ffd98a; --maize-77b-fill: #ffdf88; --maize-78: #ffe08f;
+  --maize-78-fill: #ffe28f; --maize-80: #ffe39a; --maize-80-fill: #ffe79a; --maize-82: #ffeba4; --maize-83: #ffe6a6; --maize-83-fill: #ffe9a8; --maize-83b-fill: #ffe4a7;
+  --navy-6: #050a18; --navy-6-25a: #00151e40; --navy-6-50a: #00131f80; --navy-6b: #030b1c; --navy-7-70a: #04121fb3; --navy-7-86a: #04121fdb; --navy-8: #0a1420;
+  --navy-8-14a: #00182924; --navy-8-20a: #04182733; --navy-9: #06192a; --navy-9-44a: #06172670; --navy-9-69a: #061726b0; --navy-9-78a: rgb(8 20 40 / .78);
+  --navy-9-85a: #061726d9; --navy-9-88a: #061726e0; --navy-9-95a: rgb(8 20 40 / .95); --navy-9b: #061726; --navy-10: #081c2d; --navy-10b: #071b2b; --navy-10c: #0f1b23;
+  --navy-10d: #0d1b26; --navy-11: #0b1b2f; --navy-11-92a: #09192eeb; --navy-11-93a: #0b1b2fee; --navy-11-95a: #0b1b2ff2; --navy-11-on: #0b1b2f; --navy-11b: #0d112a;
+  --navy-11c: #131926; --navy-12: #0b1a33; --navy-12-20a: #0c263333; --navy-12-85a: #051f37d9; --navy-12-90a: rgba(5,33,55,.9); --navy-12b: #10222c; --navy-12c: #0d1c30;
+  --navy-13: #0b2338; --navy-13-85a: #0b2338d9; --navy-13b: #0e1d33; --navy-13c: #0c2038; --navy-13d: #06223c; --navy-13e: #0b2036; --navy-13f: #12242f;
+  --navy-13g: #0a2236; --navy-14: #052a44; --navy-14-96a: #052a44f5; --navy-14b: #102539; --navy-15: #12203a; --navy-15-on: #0a2c41; --navy-15b: #0a2c43;
+  --navy-15b-on: #10233b; --navy-15c: #0b2c43; --navy-15d: #062b46; --navy-15e: #12243b; --navy-15f: #182833; --navy-15g: #15293a; --navy-15h: #1a2230;
+  --navy-16: #13263f; --navy-16-on: #122a40; --navy-16b: #14223c; --navy-17: #06304f; --navy-17b: #0b2f4a; --navy-18: #0f2f4b; --navy-19: #123450; --navy-19b: #17324a;
+  --navy-19c: #16304d; --navy-20: #103954; --navy-21: #1b3150; --navy-22: #14405a; --navy-22b: #0f3d62; --navy-22c: #133e5e; --navy-22d: #0a2566; --navy-23: #1b3a5c;
+  --navy-25: #0b4a72; --navy-25b: #1d4461; --navy-26: #1d4766; --navy-26b: #14506f; --navy-28: #1b4f74; --navy-29: #1f4a75; --navy-29b: #234a73; --navy-30: #1d587a;
+  --navy-30b: #2a4a6e; --navy-30c: #2c4a6e; --navy-31: #0f3391; --navy-34: #40596d; --navy-34b: #123a9c; --navy-35: #1d5f93; --navy-36: #2a5a8c; --navy-38: #2b5f97;
+  --navy-39: #457083; --navy-40: #2f7f9c; --navy-40b: #2a6ea3; --navy-41: #44658c; --navy-41b: #3e6d92; --navy-41c: #5b6b76; --navy-41d: #1746b8; --navy-43: #2f86ab;
+  --navy-44: #54718a; --navy-45: #55708f;
+  --paper-87: #f7e9c4; --paper-88: #fff1c0; --paper-89: #fff3c9; --paper-89b: #fff1c9; --paper-89c: #f6e8d2; --paper-90: #f4ead6; --paper-91: #fff4d1; --paper-92: #fff4d8;
+  --paper-93: #fff6dc; --paper-93b: #fff3dc; --paper-93c: #f4f1e4; --paper-94: #f7f3e6; --paper-95: #fff8e7; --paper-95b: #fff9e7; --paper-95c: #fff6e6;
+  --paper-96: #fffaec; --paper-97: #fffdee;
+  --pic-thermistordaq: #2a060d;
+  --shut-red: #a3302a;
+  --sky-48: #4d83a9; --sky-53: #6d86a0; --sky-54: #4d8fc4; --sky-58: #4aa3dc; --sky-60: #7f9cb5; --sky-60b: #4a78e8; --sky-61: #5d9fd8; --sky-71: #7fc0ea;
+  --sky-71-18a: #74cef42e; --sky-71b: #74cef4; --sky-73: #7fd6f5; --sky-76: #a9c9dc; --sky-78: #8fb1ff; --sky-79: #b5cbdd; --sky-81: #9ddfff; --sky-84: #b4e1f6;
+  --sky-85: #c2e3ef; --sky-86: #d5dbe3; --sky-88: #cfe6f2; --sky-88b: #c3d3ff; --sky-88c: #d5deea; --sky-89: #dde3ea; --sky-90: #dbe8f1; --sky-90-90a: rgb(219 232 241 / 0.9);
+  --sky-93: #d9e4ff; --sky-97: #eefaff; --sky-98: #f3fbff; --sky-98b: #f7fafc;
+  --soil-8-on: #2b1c00;
+  --tide-18-fill: color-mix(in srgb, var(--ink-water) 18%, transparent); --tide-22-fill: color-mix(in srgb, var(--ink-water) 22%, transparent); --tide-32-fill: color-mix(in srgb, var(--ink-water) 32%, transparent);
+  --tide-45: color-mix(in srgb, var(--ink-water) 45%, transparent);
+  --tone-caleb: #20262c; --tone-michillion: #160c36; --tone-pond: #0b2f4a; --tone-thermistordaq: #3d0b14;
+  --trim-16-fill: color-mix(in srgb, var(--ink-wooper) 16%, transparent); --trim-22-fill: color-mix(in srgb,var(--ink-wooper) 22%,transparent); --trim-26-fill: color-mix(in srgb,var(--ink-wooper) 26%,transparent);
+  --trim-45: color-mix(in oklab, var(--ink-wooper) 45%, transparent); --trim-45b: color-mix(in oklab,var(--ink-wooper) 45%,transparent); --trim-70: color-mix(in oklab, var(--ink-wooper) 70%, transparent);
+  --trim-70b: color-mix(in oklab,var(--ink-wooper) 70%,transparent);
+  --trivia-scene: #0c0824;
+  --ui-cream: var(--ink-cream); --ui-firefly: var(--ink-firefly); --ui-foam: var(--ink-foam); --ui-gold: var(--ink-gold); --ui-mud: var(--ink-mud); --ui-orange: var(--ink-orange);
+  --ui-red: var(--ink-red); --ui-select: var(--ink-wooper); --ui-sky-foam: var(--ink-sky-foam); --ui-water-mix: var(--ink-water); --ui-wooper: var(--ink-wooper);
+  --ui-wooper-mix: var(--ink-wooper);
+  --water-lit: #7fd9d3;
+  --white-100: #fff; --white-100-44a: #ffffff70;
+}

@@ -1,0 +1,81 @@
+/* The secret (js/austin.js): what every colour in css/colors.css turns into in Austin, and the way home.
+   UT's own: burnt orange #bf5700, white, charcoal #333f48, light orange #f8971f, limestone #d6d2c4. Burnt orange is for
+   buttons, borders and big lettering; small lettering on charcoal is white, limestone or light orange */
+:root[data-town="tx"] {
+  --chip-fill: #e4e1d6; --chip-text: #333f48; --game-lit: #f8971f; --game-lit-2: #d6d2c4; --glow-7: #141a1e; --glow-12: #20272d; --glow-71: #f8971f; --glow-78: #f8971f; --glow-79: #f8971f;
+  --glow-79-34a: #f8971f56; --glow-81: #f8971f; --glow-87: #f1efe8; --glow-88: #f1efe8; --glow-90: #f1efe8; --glow-95: #ffffff; --glow-96: #ffffff; --lit-caleb: #f8971f;
+  --lit-michillion: #f8971f; --lit-pond: #f8971f; --lit-thermistordaq: #f8971f; --mail-blue: #333f48; --mail-red: #bf5700; --maize-24: #bf5700; --maize-34-line: #a39e8c;
+  --maize-46-line: #8a3f00; --maize-47-line: #a39e8c; --maize-51-line: #8a3f00; --maize-56-line: #8a3f00; --maize-60-fill: #d6d2c4; --maize-65: #f8971f; --maize-65-14a-fill: #bf570024;
+  --maize-65-24a-fill: #bf57003d; --maize-65-7a-fill: #bf570012; --maize-65-ring: #f8971f; --maize-65b: #f8971f; --maize-65c: #f8971f; --maize-67-fill: #e4e1d6; --maize-67-line: #a39e8c;
+  --maize-68: #f8971f; --maize-68-fill: #bf5700; --maize-68-line: #f8971f; --maize-68-ring: #f8971f; --maize-68b-fill: #bf5700; --maize-70: #f8971f; --maize-70-fill: #bf5700;
+  --maize-70-ring: #f8971f; --maize-72: #f8971f; --maize-73-line: #a39e8c; --maize-74: #f8971f; --maize-74-fill: #bf5700; --maize-74-note: #f8971f; --maize-74-ring: #f8971f;
+  --maize-75: #f8971f; --maize-75-0a-line: #f8971f00; --maize-75-80a-line: #f8971fcc; --maize-75-line: #a39e8c; --maize-77-fill: #a34a00; --maize-77-line: #f8971f;
+  --maize-77b-fill: #a34a00; --maize-78: #f8971f; --maize-78-fill: #a34a00; --maize-80: #f8971f; --maize-80-fill: #a34a00; --maize-82: #f8971f; --maize-83: #f8971f;
+  --maize-83-fill: #a34a00; --maize-83b-fill: #a34a00; --navy-6: #12171b; --navy-6-25a: #12171b40; --navy-6-50a: #12171b80; --navy-6b: #12171b; --navy-7-70a: #141a1eb3;
+  --navy-7-86a: #141a1edb; --navy-8: #171c21; --navy-8-14a: #171c2124; --navy-8-20a: #171c2133; --navy-9: #191f24; --navy-9-44a: #191f2470; --navy-9-69a: #191f24b0; --navy-9-78a: #191f24c7;
+  --navy-9-85a: #191f24d9; --navy-9-88a: #191f24e0; --navy-9-95a: #191f24f2; --navy-9b: #191f24; --navy-10: #1b2227; --navy-10b: #1b2227; --navy-10c: #1b2227; --navy-10d: #1b2227;
+  --navy-11: #1e242a; --navy-11-92a: #1e242aeb; --navy-11-93a: #1e242aee; --navy-11-95a: #1e242af2; --navy-11-on: #ffffff; --navy-11b: #1e242a; --navy-11c: #1e242a; --navy-12: #20272d;
+  --navy-12-20a: #20272d33; --navy-12-85a: #20272dd9; --navy-12-90a: #20272de6; --navy-12b: #20272d; --navy-12c: #20272d; --navy-13: #232b31; --navy-13-85a: #232b31d9; --navy-13b: #232b31;
+  --navy-13c: #232b31; --navy-13d: #232b31; --navy-13e: #232b31; --navy-13f: #232b31; --navy-13g: #232b31; --navy-14: #262f36; --navy-14-96a: #262f36f5; --navy-14b: #262f36;
+  --navy-15: #29333a; --navy-15-on: #ffffff; --navy-15b: #29333a; --navy-15b-on: #ffffff; --navy-15c: #29333a; --navy-15d: #29333a; --navy-15e: #29333a; --navy-15f: #29333a;
+  --navy-15g: #29333a; --navy-15h: #29333a; --navy-16: #2b353c; --navy-16-on: #ffffff; --navy-16b: #2b353c; --navy-17: #2c373f; --navy-17b: #2c373f; --navy-18: #2e3941; --navy-19: #303b43;
+  --navy-19b: #303b43; --navy-19c: #303b43; --navy-20: #313d46; --navy-21: #333f48; --navy-22: #333f48; --navy-22b: #35414a; --navy-22c: #35414a; --navy-22d: #29333a; --navy-23: #37434c;
+  --navy-25: #333f48; --navy-25b: #3b4751; --navy-26: #3d4953; --navy-26b: #3d4953; --navy-28: #404e57; --navy-29: #425059; --navy-29b: #425059; --navy-30: #4a5862; --navy-30b: #44525c;
+  --navy-30c: #44525c; --navy-31: #20272d; --navy-34: #4c5a64; --navy-34b: #333f48; --navy-35: #4f5d67; --navy-36: #4a5862; --navy-38: #56646e; --navy-39: #586670; --navy-40: #5a6973;
+  --navy-40b: #5a6973; --navy-41: #5d6b75; --navy-41b: #5d6b75; --navy-41c: #5d6b75; --navy-41d: #4a5862; --navy-43: #61707a; --navy-44: #64737d; --navy-45: #66757f; --paper-87: #f1efe8;
+  --paper-88: #f1efe8; --paper-89: #f1efe8; --paper-89b: #f1efe8; --paper-89c: #f1efe8; --paper-90: #f1efe8; --paper-91: #ffffff; --paper-92: #ffffff; --paper-93: #ffffff;
+  --paper-93b: #ffffff; --paper-93c: #ffffff; --paper-94: #ffffff; --paper-95: #ffffff; --paper-95b: #ffffff; --paper-95c: #ffffff; --paper-96: #ffffff; --paper-97: #ffffff;
+  --pic-thermistordaq: #191f24; --shut-red: #a34a00; --sky-48: #9cadb7; --sky-53: #9cadb7; --sky-54: #9cadb7; --sky-58: #b9c3ca; --sky-60: #b9c3ca; --sky-60b: #b9c3ca; --sky-61: #b9c3ca;
+  --sky-71: #b9c3ca; --sky-71-18a: #b9c3ca2e; --sky-71b: #b9c3ca; --sky-73: #b9c3ca; --sky-76: #d6d2c4; --sky-78: #d6d2c4; --sky-79: #d6d2c4; --sky-81: #d6d2c4; --sky-84: #d6d2c4;
+  --sky-85: #d6d2c4; --sky-86: #d6d2c4; --sky-88: #d6d2c4; --sky-88b: #d6d2c4; --sky-88c: #d6d2c4; --sky-89: #d6d2c4; --sky-90: #d6d2c4; --sky-90-90a: #d6d2c4e6; --sky-93: #ffffff;
+  --sky-97: #ffffff; --sky-98: #ffffff; --sky-98b: #ffffff; --soil-8-on: #ffffff; --tone-caleb: #29333a; --tone-michillion: #20272d; --tone-pond: #333f48; --tone-thermistordaq: #20272d;
+  --trivia-scene: #191f24; --water-lit: #d6d2c4; --dye-gold: #5c2a00 #a34a00 #bf5700 #f8971f #ffffff; --dye-navy: #12171b #191f24 #29333a #333f48 #4a5862;
+  --dye-paper: #5b564a #a39e8c #d6d2c4 #ffffff; --dye-glow: #29333a #f8971f #ffffff;
+}
+/* (said three times to win over the page's own colour for each season and time of day) */
+:root[data-town="tx"][data-town][data-town]:not([data-theme="light"]) {
+  --bg: #1a2025; --text: #ffffff; --muted: #d6d2c4; --rule: #4a5862; --link: #f8971f; --focus: #f8971f; --gold: #f8971f; --ui-gold: #f8971f; --ui-wooper: #f8971f; --ui-wooper-mix: #f8971f;
+  --ui-firefly: #f8971f; --ui-orange: #f8971f; --ui-foam: #9cadb7; --ui-sky-foam: #9cadb7; --ui-cream: #d6d2c4; --ui-water-mix: #bf5700; --ui-mud: #9cadb7; --ui-select: #bf5700;
+  --ui-red: #f8971f; --tide-18-fill: color-mix(in srgb, #9cadb7 18%, transparent); --tide-22-fill: color-mix(in srgb, #9cadb7 22%, transparent);
+  --tide-32-fill: color-mix(in srgb, #9cadb7 32%, transparent); --tide-45: color-mix(in srgb, #9cadb7 45%, transparent); --trim-16-fill: color-mix(in srgb, #f8971f 16%, transparent);
+  --trim-22-fill: color-mix(in srgb,#f8971f 22%,transparent); --trim-26-fill: color-mix(in srgb,#f8971f 26%,transparent); --trim-45: color-mix(in oklab, #f8971f 45%, transparent);
+  --trim-45b: color-mix(in oklab,#f8971f 45%,transparent); --trim-70: color-mix(in oklab, #f8971f 70%, transparent); --trim-70b: color-mix(in oklab,#f8971f 70%,transparent);
+}
+:root[data-town="tx"][data-town][data-town][data-theme="light"] {
+  --bg: #f6f4ee; --text: #242d34; --muted: #4a5862; --rule: #c9c4b3; --link: #a34a00; --focus: #bf5700; --gold: #a34a00; --ui-gold: #bf5700; --ui-wooper: #bf5700; --ui-wooper-mix: #bf5700;
+  --ui-firefly: #bf5700; --ui-orange: #bf5700; --ui-foam: #333f48; --ui-sky-foam: #333f48; --ui-cream: #5b564a; --ui-water-mix: #d9803a; --ui-mud: #333f48; --ui-select: #bf5700;
+  --ui-red: #bf5700; --tide-18-fill: color-mix(in srgb, #8a8574 18%, transparent); --tide-22-fill: color-mix(in srgb, #8a8574 22%, transparent);
+  --tide-32-fill: color-mix(in srgb, #8a8574 32%, transparent); --tide-45: color-mix(in srgb, #8a8574 45%, transparent); --trim-16-fill: color-mix(in srgb, #bf5700 16%, transparent);
+  --trim-22-fill: color-mix(in srgb,#bf5700 22%,transparent); --trim-26-fill: color-mix(in srgb,#bf5700 26%,transparent); --trim-45: color-mix(in oklab, #bf5700 45%, transparent);
+  --trim-45b: color-mix(in oklab,#bf5700 45%,transparent); --trim-70: color-mix(in oklab, #bf5700 70%, transparent); --trim-70b: color-mix(in oklab,#bf5700 70%,transparent);
+}
+/* (where a box sets its gold for itself) */
+:root[data-town="tx"] :is(.hero .intro, #links, .post__who, .tour, .tcard) { --gold: var(--maize-68); }
+:root[data-town="tx"][data-theme="light"] :is(.hero .intro, #links, .post__who) { --gold: #a34a00; } /* (small orange words on white: a shade darker, to read) */
+:root[data-town="tx"] [fill="#f2c14e"] { fill: #f8971f; }
+/* Painted wood in burnt orange, lettered in white: the place names, and everything in the water (css/dive.css) */
+:root[data-town="tx"] { --sign: #ffffff; --sign-hi: #ffe9d6; --sign-top: #ffffff; --sign-low: #d6b79c; --sign-ink: #7a3600; --sign-soft: #ffe9d6; }
+:root[data-town="tx"] :is(.place, .hero .plate .place, .place.place--peaks, .deep__view, .deep__banner, [data-look]) { --paint: #b04f00; --dark: #803900; --lite: #cf6a14; }
+:root[data-town="tx"] .place.place--cloud, :root[data-town="tx"] .place.place--star, :root[data-town="tx"] [data-look="abyss"], :root[data-town="tx"] [data-look="arch"] { --paint: #333f48; --dark: #232b31; --lite: #4a5862; }
+/* The buttons that matter most, solid: the page you're on, and the résumé */
+:root[data-town="tx"] .nav .nav__pages a[aria-current="page"] { color: #fff; }
+:root[data-town="tx"] .nav .nav__pages a[aria-current="page"]::before { background: #b04f00; box-shadow: inset 0 2px 0 #803900; }
+:root[data-town="tx"] .plate__resume { color: #fff; background: #b04f00; box-shadow: inset 0 0 0 1px #803900, inset 0 2px 0 #d97a2c, inset 0 -4px 0 #803900; }
+:root[data-town="tx"] .plate__resume:is(:hover, :focus-visible) { background-color: #c55f0a; }
+/* The way home, and what's on at UT today */
+.townhome { display: block; width: fit-content; min-height: 28px; margin: 0.1rem 0 0.2rem; padding: 0.25rem 0; border: 0; background: none; color: var(--gold, inherit); font: 500 0.74rem/1.4 var(--mono); text-align: left; cursor: pointer; }
+.townhome u { text-underline-offset: 3px; } .townhome:hover u { text-decoration-thickness: 2px; }
+.townhome:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.nav + .townhome { width: 100%; min-height: 44px; margin: 0; text-align: center; color: #fff; background: #a34a00; }
+.cmd .townhome { margin: 0; padding: 0.35rem 0.75rem; }
+.lost .townhome { margin: 0 auto 1.5rem; }
+p.campus.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 var(--mono); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.campus b { font-weight: 700; color: var(--gold); } .campus a { color: inherit; }
+/* (the line about both cities is a long one, so the message box sits above it for longer) */
+@media (max-width: 1640px) { :root[data-town="tx"] .hero .textbox { bottom: 3.6rem; } }
+:root[data-town="tx"][data-theme="light"] .term__prompt { color: #a34a00; }
+/* (on a phone: one line each, and room for the tower's clock under the boxes) */
+@media (max-width: 700px) {
+  .plate .townhome { font-size: 0.68rem; white-space: nowrap; }
+  .plate:has(.townhome) .campus { display: none; }
+}

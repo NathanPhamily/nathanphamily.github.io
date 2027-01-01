@@ -87,7 +87,7 @@ function setup(band) {
   // from changes: the layout, the season, the light, the slow weather)
   function horizonRows(n) {
     const depth = wx && typeof wx.snow === "number" ? Math.round((wx.snow / 0.0254) * 100) / 100 : n.depth;
-    const o = { cols: G.cols, rows: hr, narrow: G.W < 700, season: root.dataset.season || "summer", look: root.dataset.time, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis };
+    const o = { town: root.dataset.town, cols: G.cols, rows: hr, narrow: G.W < 700, season: root.dataset.season || "summer", look: root.dataset.time, depth, fdd: n.fdd, cloud: n.cloud, vis: n.vis };
     const key = routeKey(o);
     if (key !== hzKey) {
       hz = horizon(o); hzKey = key;

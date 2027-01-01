@@ -28,7 +28,7 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
   let H = 1, k = 1, tick = 0, top = 0;
   const gate = { n: wants("regi") != null ? 0 : -1, relicanth: false, wailord: false, seen: false, told: false, box: null, x: 0, y: 0 };
   const balls = ITEMS.map((item) => ({ item, x: 0, wy: 0, n: -1, done: false, box: null }));
-  const pool = { n: -1, wait: wants("legend") === "lugia" ? 0 : 500 + Math.random() * 900, depth: 0.53, box: null, body: null, asked: false };
+  const pool = { n: -1, wait: wants("legend") === "lugia" ? 0 : 500 + Math.random() * 900, depth: 0.478, box: null, body: null, asked: false };
 
   function layout(height, scale, ledges) {
     H = height; k = Math.max(0.82, scale);
@@ -39,7 +39,7 @@ export function createSecrets(G, { moves, say, sfx, card, burst, light, redraw, 
       if (l) { l.coral = null; const c = (l.from + l.to) / 2; b.x = Math.round(l.side ? G.cols - c : c); b.wy = l.wy - 1; }
       // (or on a shelf of its own, out from the rock)
       b.shelf = l ? 0 : i % 2 ? 1 : -1;
-      if (!l) { b.wy = Math.round((0.315 + 0.075 * i) * H / G.ch); const c = wall(b.wy, i % 2) + 6; b.x = Math.round(i % 2 ? G.cols - 1 - c : c); }
+      if (!l) { b.wy = Math.round((0.285 + 0.067 * i) * H / G.ch); const c = wall(b.wy, i % 2) + 6; b.x = Math.round(i % 2 ? G.cols - 1 - c : c); }
     });
   }
 

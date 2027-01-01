@@ -21,7 +21,7 @@ if (canvas) {
     const box = G.actor(WOOPER, x, ground - h, s, { t: tick, blink: blink > 0 }, { flip: face < 0, rot: Math.sin(tick * 0.2) * 0.05 });
     G.sample();
     // "?" in a little bubble over its head
-    const bx = Math.round((box[0] + box[2] * (face > 0 ? 0.62 : 0.38)) / G.cw) - 2, by = Math.max(0, Math.round(box[1] / G.ch) - 4);
+    const bx = Math.round((box[0] + box[2] * (face > 0 ? 0.62 : 0.38)) / G.cw) - 2, by = Math.max(0, Math.round((box[1] - (WOOPER.up || 0) * s) / G.ch) - 4);
     G.text(bx, by, ".---.", G.INK.white); G.text(bx, by + 1, "| ? |", G.INK.white); G.text(bx, by + 2, "'-.-'", G.INK.white);
     G.render();
   }

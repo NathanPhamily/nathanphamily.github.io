@@ -23,17 +23,19 @@
     // by the same rule as timeOfDay in js/sky.js: night once the sun is 6° down there, then the
     // sunrise and sunset kept this visit, or the sun's height alone (low and rising is morning)
     try {
+      const ut = new URLSearchParams(location.search).has("ut"), tx = ut || sessionStorage.getItem("town") === "tx";
+      if (tx) { document.documentElement.dataset.town = "tx"; if (ut || sessionStorage.getItem("prank")) document.documentElement.dataset.prank = ""; }
       const ask = new URLSearchParams(location.search), saved = ask.get("theme") || localStorage.getItem("theme");
       const picked = saved === "light" || saved === "dark", now = Date.now(), H = 36e5, root = document.documentElement;
       let time = { dawn: "morning", morning: "morning", day: "day", dusk: "evening", evening: "evening", night: "night" }[ask.get("time")];
-      const wx = picked || time ? null : JSON.parse(sessionStorage.getItem("weather"));
+      const wx = picked || time ? null : JSON.parse(sessionStorage.getItem(tx ? "weather-tx" : "weather"));
       const pair = wx && Array.isArray(wx.sun) && wx.sun.find(([r, s]) => now >= r - 6 * H && now < s + 6 * H);
       const R = Math.PI / 180, fake = parseFloat(ask.get("sun"));
       const alt = (t) => {
         if (isFinite(fake)) return fake;
         const d = (t - 946728e6) / 864e5, g = (357.529 + 0.98560028 * d) * R, l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
         const e = (23.439 - 3.6e-7 * d) * R, ra = Math.atan2(Math.sin(l) * Math.cos(e), Math.cos(l)), de = Math.asin(Math.sin(e) * Math.sin(l));
-        const ha = (280.46061837 + 360.98564736629 * d - 83.74) * R - ra, la = 42.28 * R;
+        const ha = (280.46061837 + 360.98564736629 * d - (tx ? 97.739 : 83.74)) * R - ra, la = (tx ? 30.286 : 42.28) * R;
         return Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(ha)) / R;
       };
       const a = picked || time ? 0 : alt(now);
@@ -78,19 +80,23 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1253">
-  <link rel="stylesheet" href="css/intro.css?v=1253">
-  <link rel="stylesheet" href="css/card.css?v=1253">
-  <link rel="stylesheet" href="css/tour.css?v=1253">
-  <link rel="stylesheet" href="css/details.css?v=1253">
-  <script src="js/scene.js?v=1253"></script>
-  <script src="js/scenes.js?v=1253"></script>
-  <script src="js/ways.js?v=1253"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1253">
-  <link rel="stylesheet" href="css/battle.css?v=1253">
-  <link rel="stylesheet" href="css/menu.css?v=1253">
-  <link rel="stylesheet" href="css/side.css?v=1253">
-  <link rel="stylesheet" href="css/ride.css?v=1253">
+  <link rel="stylesheet" href="css/colors.css?v=1256">
+  <link rel="stylesheet" href="css/style.css?v=1256">
+  <link rel="stylesheet" href="css/intro.css?v=1256">
+  <link rel="stylesheet" href="css/card.css?v=1256">
+  <link rel="stylesheet" href="css/tour.css?v=1256">
+  <link rel="stylesheet" href="css/details.css?v=1256">
+  <link rel="stylesheet" href="css/austin.css?v=1256">
+  <link rel="stylesheet" href="css/evolve.css?v=1256">
+  <script src="js/dye.js?v=1256"></script>
+  <script src="js/scene.js?v=1256"></script>
+  <script src="js/scenes.js?v=1256"></script>
+  <script src="js/ways.js?v=1256"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1256">
+  <link rel="stylesheet" href="css/battle.css?v=1256">
+  <link rel="stylesheet" href="css/menu.css?v=1256">
+  <link rel="stylesheet" href="css/side.css?v=1256">
+  <link rel="stylesheet" href="css/ride.css?v=1256">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -137,6 +143,7 @@
 
     <main id="main" class="intro">
       <div class="plate">
+        <p class="place place--lily" data-place="lily"><span>Wooper Pond</span></p>
         <div class="plate__top">
           <h1>Nathan Pham</h1>
           <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
@@ -147,7 +154,8 @@
       <nav class="cmd" aria-label="What will you do?">
         <p class="cmd__ask" aria-hidden="true" data-ask>What will you do?</p>
         <ul class="cmd__list">
-          <li><button type="button" data-ride data-say="A minute’s ride: mountains, stars, projects, cave.">Pond tour</button></li>
+          <li class="cmd__project"><a href="projects.html" data-say="See the projects I’ve built.">View projects <span aria-hidden="true">→</span></a></li>
+          <li><button type="button" data-ride data-say="A minute’s ride: river, stars, projects, cave.">Pond tour</button></li>
           <li><button class="tour-open" type="button" aria-haspopup="dialog" aria-controls="tour" data-say="My work in half a minute.">30s tour</button></li>
           <li><button type="button" data-card-open aria-haspopup="dialog" data-say="Who I am, badges and all.">Trainer card</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny.">Shiny</button></li>
@@ -191,7 +199,7 @@
           <div class="scene__txt">
             <p class="scene__k">This Pond, the site you’re on</p>
             <h3><span data-count>41</span> Pokémon</h3>
-            <p>live here, in a pond, a valley and a deep dive. Every one is drawn in typed characters. My favorite is Wooper!</p>
+            <p>live here, in a pond, a river and a deep dive. Every one is drawn in typed characters. My favorite is Wooper!</p>
             <a class="key key--gold" href="projects.html?dive=combined">Dive in <span aria-hidden="true">→</span></a>
           </div>
         </li>
@@ -287,18 +295,20 @@
         <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
       </button>
       <span data-weather>ann arbor, michigan</span>
+      <span class="pond-snow" data-snow-depth role="img" hidden><span aria-hidden="true">Snow</span> <strong aria-hidden="true"></strong></span>
       <a class="hero__dive" href="projects.html?dive=combined" data-tide data-dive><span class="dive--scroll">scroll down to dive in</span><span class="dive--swipe">swipe up to dive in</span> &darr;</a>
     </div>
   </div>
 
   <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/austin.js"></script>
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/menu.js?v=1253"></script>
-  <script type="module" src="js/ride.js?v=1253"></script>
-  <script type="module" src="js/tour.js?v=1253"></script>
-  <script type="module" src="js/card.js?v=1253"></script>
-<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1253"></script><script type="module" src="js/buttons.js?v=1253"></script></body>
+  <script type="module" src="js/menu.js?v=1256"></script>
+  <script type="module" src="js/ride.js?v=1256"></script>
+  <script type="module" src="js/tour.js?v=1256"></script>
+  <script type="module" src="js/card.js?v=1256"></script>
+<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1256"></script><script type="module" src="js/buttons.js?v=1256"></script></body>
 </html>

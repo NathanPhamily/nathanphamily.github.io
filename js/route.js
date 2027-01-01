@@ -1,3 +1,4 @@
+import { snowRowsOf, snowLight } from "./snow-light.js";
 // The route: an original side-view Pokémon route around a small lake, worked out cell by cell
 // as a character and colour per cell, plus a soft colour wash to sit behind them. Pure: no DOM.
 // The season sets what grows, the look sets the light, and the slow weather (snow on the ground,
@@ -5,9 +6,11 @@
 // (the drawing rules come from the route-lake and weather mockups, where the waterline sits at
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
-import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1253";
+import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1256";
+import * as austin from "./austin-route.js"; // (the same, for the Forty Acres)
+import { town, bankSees, driftAt } from "./burton.js";
 
-// (worked out two cells to a character's height, as the skies and the mountains are; see `whole` below)
+// (worked out two cells to a character's height, as the skies and the river are; see `whole` below)
 const K = 2, shore = (d, bankEnd) => Math.round(shoreX(d / K, bankEnd));
 const sm = (t) => t * t * (3 - 2 * t);
 const fbm = (x, y) => vn(x, y) * 0.55 + vn(x * 2.03, y * 2.03) * 0.3 + vn(x * 4.1, y * 4.1) * 0.15;
@@ -70,8 +73,8 @@ const FORM = {
   evening: [[255, 196, 132], [58, 34, 66]], night: [[122, 156, 214], [3, 9, 24]],
 };
 // ...and how far each material goes toward it
-const DEPTH = { far: 0.2, mid: 0.22, field: 0.26, tall: 0.14, path: 0.16, lake: 0.16, campus: 0.16, trunk: 0.3, edge: 0.3 };
-// The big tree on the right (a clump of lit blobs) and the small trees in the distance
+const DEPTH = { far: 0.2, mid: 0.22, field: 0.26, tall: 0.14, path: 0.16, trunk: 0.3, edge: 0.3 };
+// The small trees in the distance
 const GROVE = [
   [0.015, 0.51, 0.033], [0.056, 0.514, 0.023], [0.095, 0.519, 0.015],
   [0.36, 0.5, 0.012], [0.382, 0.502, 0.009], [0.56, 0.49, 0.014],
@@ -79,13 +82,6 @@ const GROVE = [
   [0.78, 0.518, 0.017], [0.982, 0.53, 0.033],
 ];
 const SMALL = [[0.14, 0.515, 0.025], [0.6, 0.485, 0.015]];
-const WIDE = { u: 0.902, pineU: 0.902, pineTop: 0.29, bot: 0.5, half: 0.064, lit: 4, crown: 0.061, low: 0.48 };
-const NARROW = { u: 0.875, pineU: 0.88, pineTop: 0.405, bot: 0.521, half: 0.105, lit: 2.8, crown: 0.081, low: 0.505 };
-const CROWN = [[0, 0, 1], [0.55, -0.35, 0.7], [-0.55, -0.25, 0.72], [0.3, -0.7, 0.6], [-0.25, -0.65, 0.58], [0.8, 0.2, 0.55], [-0.75, 0.25, 0.55]];
-function bigTree(narrow, ASP) {
-  const N = narrow ? NARROW : WIDE, R = N.crown, vc = N.low - 0.9 * R * ASP;
-  return { ...N, blobs: CROWN.map(([du, dv, k]) => [N.u + du * R, vc + dv * R * ASP, k * R]), trunkTop: vc };
-}
 
 // The last land column d rows below the waterline: the old 5-row slope, then a curved bank
 // sweeping down to the bottom-left
@@ -110,13 +106,12 @@ function quant(o) {
     sunny: Math.round(clamp01(+o.sunny || 0) * 4),
   };
 }
-// Snow to scale on a 16 in Wooper, at least a row from 1 in, drawn no deeper than 12 in
-const snowRowsOf = (depth, woopRows) => (depth >= 1 ? Math.max(1, Math.round((Math.min(depth, 12) / 16) * (woopRows || 0))) : 0);
 
 export function routeKey(o) {
+  if (o.town === "tx") return austin.routeKey(o);
   const q = quant(o);
   return [o.cols, o.rows, o.waterRow, o.bankEnd, o.narrow ? 1 : 0, o.season, o.look, o.clock, JSON.stringify(o.grass || []), (o.open || []).join("-"),
-    "s" + snowRowsOf(q.depth, o.woopRows), "c" + q.cloud, "v" + q.vis + "." + q.ramp, "d" + q.depth, "f" + q.fdd,
+    "s" + snowRowsOf(q.depth, o.woopRows, o.waterRow), "c" + q.cloud, "v" + q.vis + "." + q.ramp, "d" + q.depth, "f" + q.fdd,
     ...(q.wet ? ["r" + q.wet] : []), ...(q.sunny ? ["u" + q.sunny] : [])].join("|");
 }
 
@@ -130,8 +125,8 @@ function setup(o, W, lake) {
     s, C, L, W, cols, rows: o.rows, lake, bankEnd, cloud: q.cloud / 100, D: q.depth, F: q.fdd,
     night: !!L.dim, dusk: !!L.dusk, visMi: q.vis === 7 ? Infinity : (VIS_LO * Math.pow(VIS_HI / VIS_LO, (q.vis + 0.5) / 7)) / 5280, ramp: q.ramp / 10,
     ASP: (cols * 0.55 * K) / (W / 0.6), small: o.narrow ? SMALL : GROVE,
-    snowRows: lake ? snowRowsOf(q.depth, o.woopRows) * K : 0, grass: lake ? o.grass || [] : [], open: lake ? o.open : null,
-    form: FORM[o.look] || FORM.day, look: LOOK[o.look] ? o.look : "day", fold: new Int16Array(cols),
+    snowRows: lake ? snowRowsOf(q.depth, o.woopRows, o.waterRow) * K : 0, grass: lake ? o.grass || [] : [], open: lake ? o.open : null,
+    season, form: FORM[o.look] || FORM.day, look: LOOK[o.look] ? o.look : "day", fold: new Int16Array(cols),
     wet: q.wet / 3, mist: [0, 0.1, 0.18, 0.25][q.wet], sunny: q.sunny / 4,
   };
   if (season === "summer") {
@@ -140,11 +135,8 @@ function setup(o, W, lake) {
     C.mid = [126, 148, 175]; C.far = [180, 167, 197];
     C.near = [208, 183, 147]; C.deep = [165, 143, 132];
   }
+  S.snowLight = snowLight(S);
   S.narrow = o.narrow; S.reed = o.reed;
-  const [hour, minute] = o.clock || [12, 0];
-  S.hands = [(hour + minute / 60) / 12, minute / 60].map(turn =>
-    [Math.sin(turn * 2 * Math.PI), -Math.cos(turn * 2 * Math.PI)]);
-  S.tree = bigTree(o.narrow, S.ASP);
   S.fogW = grade(S, FOG, 0); S.fogG = grade(S, FOG, 1);
   // per column: where the far hills, middle hills and field start (as v), the hills' crest rows and the wall
   S.farV = new Float32Array(cols); S.midV = new Float32Array(cols); S.nearV = new Float32Array(cols);
@@ -161,18 +153,17 @@ function setup(o, W, lake) {
     if (lake && u < 0.3) S.wall[x] = W - 1;
   }
   const mids = [Math.floor(Math.min(...S.farRow)) - 1, Math.ceil(0.6 * W / 0.6) + 1], bottom = Math.max(o.rows, W) + 1;
-  S.face = patches(cols, mids[0], mids[1], 3, (x, y) => vn((x * 0.5 + y * 0.95) * 0.1 + (y * K >= S.fold[Math.min(cols - 1, x)] ? 30 : 0), y * 0.05 - x * 0.012) * 1.5 - 0.25);
-  S.plot = patches(cols, mids[0], mids[1], 3, (x, y) => vn(x * 0.021 + 20 - y * 0.03, y * 0.2) * 1.5 - 0.25);
-  S.grove = patches(cols, mids[0], mids[1], 1, (x, y) => vn(x * 0.036 + 9, y * 0.17) - 0.17);
+  if (!lake) S.face = patches(cols, mids[0], mids[1], 3, (x, y) => vn((x * 0.5 + y * 0.95) * 0.1 + (y * K >= S.fold[Math.min(cols - 1, x)] ? 30 : 0), y * 0.05 - x * 0.012) * 1.5 - 0.25);
+  if (!lake) S.plot = patches(cols, mids[0], mids[1], 3, (x, y) => vn(x * 0.021 + 20 - y * 0.03, y * 0.2) * 1.5 - 0.25);
+  if (!lake) S.grove = patches(cols, mids[0], mids[1], 1, (x, y) => vn(x * 0.036 + 9, y * 0.17) - 0.17);
   S.lea = patches(cols, mids[0], bottom, 4, (x, y) => vn(x * 0.019 + 7, y * 0.17 + 5) * 1.5 - 0.25);
-  S.wave = patches(cols, W, bottom, 3, (x, y) => vn(x * 0.013 + y * 0.06, y * 0.42) * 1.5 - 0.25);
-  S.bank = patches(cols, 0, mids[1], 2, (x, y) => { const v = (y * K * 0.6) / W; return S.cloud > 0.5 || v < 0.1 ? 0 : (vn(x * 0.013 + 4, y * 0.3 + 2) * 0.75 + vn(x * 0.04, y * 0.5) * 0.25) * 1.9 * sm(clamp01((v - 0.1) / 0.1)) * (1 - 0.35 * sm(clamp01((v - 0.33) / 0.07))) - 0.78; });
+  if (!lake) S.bank = patches(cols, 0, mids[1], 2, (x, y) => { const v = (y * K * 0.6) / W; return S.cloud > 0.5 || v < 0.1 ? 0 : (vn(x * 0.013 + 4, y * 0.3 + 2) * 0.75 + vn(x * 0.04, y * 0.5) * 0.25) * 1.9 * sm(clamp01((v - 0.1) / 0.1)) * (1 - 0.35 * sm(clamp01((v - 0.33) / 0.07))) - 0.78; });
   // the signpost stands right of the path, two rows above the bank (a band has neither)
   const [pc, pw] = pathAt(S, W - 2 * K, -2);
   S.signX = lake ? Math.round(pc + pw + 3) : -99;
   // ice spreads from the near bank and the far shore: how far the farthest open water is
   S.iceF = q.fdd >= 40 ? 1 : q.fdd / 40;
-  S.maxD = 1; S.glass = lake ? Math.min(o.rows - W, W * 0.42) : 0;
+  S.maxD = 1;
   if (lake) for (let d = 0; W + d < o.rows; d++) S.maxD = Math.max(S.maxD, Math.min(cols - 1 - shore(d, bankEnd), d + 1));
   Object.assign(S, plant(S, shore));
   return S;
@@ -268,10 +259,11 @@ function encounter(S, c, x, y, u, v, t) {
 }
 // The snow in front of Wooper's feet: snowRows rows up from the waterline, over the bank top
 function drift(S, c, x, y) {
-  const n = vn(x * 0.12, y * 0.3), top = S.W - S.snowRows;
+  const n = vn(x * 0.12, y * 0.3), top = S.W - driftAt(S, x);
   c.mat = "drift"; c.dist = 0.02;
-  c.bg = snowAt(0.1 + step(n, 3) * 0.25 + (0.08 * (y - top)) / S.snowRows); c.col = mix(SHADE, DARK, 0.4);
-  c.g = y === top && n > 0.6 ? "~" : " ";
+  c.bg = S.snowLight.at(.08 + step(n, 4) * .25 + .36 * (y - top) / Math.max(1, S.snowRows));
+  c.col = mix(S.snowLight.shade, DARK, .22);
+  c.g = y === top ? (n > .58 ? "~" : n > .42 ? "." : " ") : " ";
 }
 // How far off a field cell is, in miles: 0.4 at the top of the field, 0.02 by the bank
 const fieldDist = (S, x, y, d) => (d >= 0 ? 0.02 : 0.02 + 0.38 * Math.pow(clamp01((S.W - 1 - y) / Math.max(1, S.W - 1 - (S.nearV[x] * S.W) / 0.6)), 1.5));
@@ -318,21 +310,11 @@ function field(S, c, x, y, u, v, t, d) {
     if (S.lea(x, y) > S.lea(x, y - 1) && t > 0.1 && vn(x * 0.09, y * 0.6) > 0.66) { c.g = x % 2 ? "v" : "w"; c.col = mix(meadow, [250, 246, 170], S.night ? 0.14 : 0.42); }
   }
 }
-// The lake: left empty for the pond's water, washed blue (deeper down, paler by the far shore);
-// iced from the shores as the cold adds up, never in the swim lanes
+// The lake: only where it is, since what lies in it is painted with the town (js/town.js); iced from
+// the shores as the cold adds up, never in the swim lanes
 function lake(S, c, x, y, d) {
-  const C = S.C, far = Math.max(0, 1 - d / (0.233 * S.W)), full = d / Math.max(1, S.rows - 1 - S.W), deep = step(full + (S.wave(x, y) - 0.5) * 0.07, 10);
-  const win = S.s.pine, u = x / S.cols;
-  const body = mix(win ? [135, 134, 188] : [44, 181, 195], win ? [87, 98, 155] : [38, 139, 172], Math.pow(deep, 0.78));
-  const sky = win && S.L === LOOK.evening ? [255, 194, 156] : mix(C.skyB, [182, 247, 218], 0.65);
-  let col = mix(body, sky, far * far * far * 0.78);
-  // (ripples a shade lighter or darker, and the low sun or the moon broken up down the middle)
-  c.sh = (S.wave(x, y) - 0.5) * (0.35 + 0.65 * full);
-  if (S.cloud <= 0.6 && (S.look === "morning" || S.night)) {
-    const wide = 0.02 + 0.075 * full, off = Math.abs(u - (S.night ? 0.62 : 0.46) + (vn(3, (y >> 1) * 0.9) - 0.5) * 0.05) / wide;
-    if (off < 1 && y & 2 && vn(x * 0.09 + (y >> 1) * 3, (y >> 1) * 1.7) > 0.34 + off * 0.3) c.beam = (1 - full * 0.72) * (off < 0.5 ? 1 : 0.6);
-  }
-  c.mat = "lake"; c.bg = col; c.dist = 0.02 + 0.3 * Math.pow(1 - deep, 1.5);
+  const C = S.C;
+  c.mat = "lake"; c.bg = C.water;
   if (!iced(S, x, y, d)) return false;
   c.mat = "ice"; c.bg = mix(mix(C.water, WHITE, 0.5), SHADE, 0.3); c.col = mix(c.bg, DARK, 0.35);
   c.g = " "; if ((x + y * 2 + Math.round(vn(x * 0.1, y * 0.2) * 9)) % 31 === 0) c.bg = mix(c.bg, WHITE, 0.45);
@@ -340,9 +322,11 @@ function lake(S, c, x, y, d) {
   return true;
 }
 function iced(S, x, y, d) {
-  if (!S.F || (S.open && x >= S.open[0] && x <= S.open[1])) return false;
+  // (the open water's edge winds, always outside the lanes)
+  const wind = S.open ? 12 * vn(y * 0.09, 3) + 3 * vn(y * 0.4, 5) : 0, a = S.open && S.open[0] - wind, b = S.open && S.open[1] + 12 * vn(y * 0.08, 9);
+  if (!S.F || (S.open && x >= a && x <= b)) return false;
   // (a ragged edge beside the open water)
-  if (S.open && Math.min(Math.abs(x - S.open[0]), Math.abs(x - S.open[1])) < 3 && hs(x * 0.7, y >> 1) < 0.5) return false;
+  if (S.open && Math.min(Math.abs(x - a), Math.abs(x - b)) < 2 && hs(x * 0.7, y >> 1) < 0.5) return false;
   if (S.iceF >= 1) return true;
   const dist = Math.min(x - shore(d, S.bankEnd), d + 1);
   return dist + (fbm(x * 0.15, y * 0.25) - 0.5) * 4 < S.iceF * (S.maxD + 2);
@@ -360,7 +344,7 @@ function snow(S, c, x, y, t) {
   if (m === "far" || m === "mid") {
     c.bg = mix(c.bg, snowAt(0.25), Math.min(0.9, 0.35 + D / 3)); if (c.col) c.col = mix(c.col, SHADE, 0.6);
   } else if ((m === "field" || m === "path") && lay) {
-    c.bg = snowAt(0.12 + S.lea(x, y) * 0.34 + (m === "path" ? 0.18 : 0) + t * 0.05); c.col = mix(SHADE, DARK, 0.4);
+    c.bg = S.snowLight.at(.06 + S.lea(x, y) * .49 + (m === "path" ? .19 : 0) + t * .05); c.col = mix(S.snowLight.shade, DARK, .25);
     c.g = h > 0.996 ? (D < 2 ? "," : ".") : " ";
     if (D < 2 && c.g === ",") c.col = mix(C.tall, BLACK, 0.2);
   } else if (m === "edge" && lay) {
@@ -388,63 +372,6 @@ function overcast(S, c, x, y, v) {
   const a = (cl - 0.5) * 0.5, grey = (q) => { const L = q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11; return mix(mix(q, [L, L, L], a), BLACK, 0.06 * k); };
   if (c.bg) c.bg = grey(c.bg);
   if (c.col) c.col = grey(c.col);
-}
-
-// Burton Tower and campus roofs on the ridge. Painted once with the terrain,
-// behind the trees, so the same fog, snow and passing clouds frame the skyline.
-function campus(S, c, x, y) {
-  const dx = x - Math.round(S.cols * (S.narrow ? .63 : .74));
-  const center = x - dx;
-  const a = Math.abs(dx);
-  if (a > (S.narrow ? 34 : 62)) return;
-  const block = Math.floor((dx + 64) / 13);
-  const base = Math.min(S.cols - 1, Math.max(0, center + block * 13 - 58));
-  const h = Math.floor((S.hedge[base] - y) / K);
-  const tower = a <= 7;
-  let lit = false, edge = false, g = " ";
-  if (tower) {
-    const row = (y - S.hedge[center]) / K + (S.narrow ? 19 : 32), at = Math.floor(row);
-    if (row < 0 || (row < 5 && a > row + 1)) return;
-    if (row < 5) {
-      edge = a > row;
-      g = edge ? (dx < 0 ? "/" : "\\") : " ";
-    } else if ([5, 10, 16].includes(at)) {
-      edge = true;
-    } else if (row < 10) {
-      lit = a % 3 === 0;
-    } else if (row < 16) {
-      const r = Math.hypot(dx / 2, row - 13);
-      lit = r < 2.45;
-      // The glyphs are about twice as tall as they are wide.
-      const hand = S.hands.some(([sx, sy], i) => {
-        const along = dx / 2 * sx + (row - 13) * sy;
-        const across = dx / 2 * sy - (row - 13) * sx;
-        return along >= 0 && along <= 1.35 + i && Math.abs(across) < .3;
-      });
-      g = hand ? "+" : lit ? "." : " ";
-    } else {
-      lit = a === 3 && at % 4 < 2;
-    }
-  } else {
-    const roof = 3 + Math.floor(8 * hs(block, 5));
-    if (h > roof || (dx + 64) % 13 === 0) return;
-    edge = h === roof;
-    lit = !edge && h % 2 === 0 && a % 3 !== 0 && hs(Math.floor(a / 3), h) > (S.night ? .3 : .42);
-  }
-  c.mat = "campus"; c.dist = 1.6; c.g = g;
-  c.bg = tower ? (dx < 0 ? [161, 146, 136] : [193, 177, 155]) : [112, 118, 149];
-  if (!tower) c.bg = mix(c.bg, hs(block, 3) < 0.5 ? [146, 124, 140] : [96, 108, 142], 0.45);
-  c.sh = tower ? (a === 7 ? -0.9 : a % 3 === 1 ? 0.35 : 0) : (dx + 64) % 13 === 1 ? 0.8 : (dx + 64) % 13 > 10 ? -0.8 : h % 4 === 1 ? -0.3 : 0;
-  c.col = edge ? [244, 214, 165] : [86, 87, 109];
-  // (windows a shade darker by day, ledges and roofs a shade lighter)
-  if (edge) c.bg = mix(c.bg, [255, 236, 206], tower ? 0.42 : 0.3); else if (lit) c.bg = g === "." ? [246, 214, 138] : mix(c.bg, [52, 58, 84], tower ? 0.34 : 0.3);
-  if (g === "+" || g === ".") c.g = " ";
-  if (g === "+") c.bg = [32, 41, 62];
-  else if (lit && (S.night || S.L === LOOK.evening || tower && g === ".")) {
-    c.bg = tower ? [255, 202, 112] : [242, 172, 111];
-    c.col = [255, 240, 177];
-    c.lamp = true;
-  }
 }
 
 /* ---------- The scene ---------- */
@@ -478,26 +405,27 @@ const MAT = Object.fromEntries(MATS.map((m, i) => [m, i]));
 function paint(S, y0, n) {
   const { cols, W } = S, total = cols * n;
   const out = { chars: new Uint16Array(total), rgb: new Int32Array(total), wash: new Uint8ClampedArray(total * 4), ice: new Uint8Array(total), sky: new Uint8Array(total), snow: new Uint8Array(total), mat: new Uint8Array(total), fade: new Float32Array(total), puddle: new Uint8Array(total) };
-  const c = {}, lit = new Uint8Array(cols * (y0 + n));
+  const c = {};
   for (let yo = 0; yo < n; yo++) {
     const y = y0 + yo, v = (y * 0.6) / W, t = Math.max(0, (v - 0.5) / 0.5), d = y - W;
     for (let x = 0; x < cols; x++) {
       const u = x / cols;
-      c.lamp = false; c.g = " "; c.col = null; c.bg = null; c.mat = ""; c.lit = 0; c.dist = 0; c.sh = 0; c.bank = 0; c.beam = 0;
+      c.g = " "; c.col = null; c.bg = null; c.mat = ""; c.lit = 0; c.dist = 0; c.sh = 0; c.bank = 0;
+      if (S.lake && d < 0 && !bankSees(S, x, y)) continue; // (the town's: painted over all this after)
       const stood = S.over.get(y * cols + x);
       if (stood && (d >= 0 || y < W - 3 * K || x > S.bankEnd) && !(S.wall[x] + 1 - y >= 0 && S.wall[x] + 1 - y < 4)) Object.assign(c, stood);
       else if (S.lake && d >= 0 && x > shore(d, S.bankEnd)) { if (lake(S, c, x, y, d)) out.ice[yo * cols + x] = 1; }
       else if (S.lake && encounter(S, c, x, y, u, v, t)) { /* the bank's tall grass, out of any drift */ }
       else if (wall(S, c, x, y, d)) { /* the wall, standing out of any drift */ }
-      else if (S.lake && d < 0 && d >= -S.snowRows && x <= S.bankEnd) drift(S, c, x, y);
+      else if (S.lake && d < 0 && d >= -driftAt(S, x)) drift(S, c, x, y);
       else if (sign(S, c, x, y)) { /* drawn */ }
+      else if (S.lake) field(S, c, x, y, u, v, t, d);
       else if (v < S.farV[x]) sky(S, c, x, y, v);
       else if (v < S.midV[x]) farHills(S, c, x, y, v);
       else if (v < S.nearV[x]) midHills(S, c, x, y, v);
       else field(S, c, x, y, u, v, t, d);
-      if (S.lake && (c.mat === "sky" || c.mat === "far")) campus(S, c, x, y);
       if (S.shade[y * cols + x] && !stood && c.mat !== "sky" && c.mat !== "lake") c.bg = mix(c.bg, [14, 40, 40], S.shade[y * cols + x]);
-      if (c.mat !== "campus") snow(S, c, x, y, t);
+      snow(S, c, x, y, t);
       overcast(S, c, x, y, v);
       const wet = weatherLook(S, c, x, y);
       // the light, then fog by distance over it
@@ -511,11 +439,11 @@ function paint(S, y0, n) {
           const haze = mix([65, 104, 167], [215, 127, 137], glow * .78);
           w = mix([10, 24, 51], haze, horizon * .94);
           w = mix(w, c.bg, .045 + S.cloud * .11 * fbm(u * 8, v * 35));
-        } else if (c.mat === "campus") w = mix(w, [28, 44, 87], .62);
-        else if (c.mat === "far") w = mix(w, [92, 98, 160], .56);
+        } else if (c.mat === "far") w = mix(w, [92, 98, 160], .56);
         else if (c.mat === "mid") w = mix(w, [38, 66, 112], .68);
         else if (c.mat === "tree") { w = mix(mix([9, 24, 38], [70, 106, 128], step(c.lit * 1.1 - 0.12, 5)), w, 0.24); if (c.dist > 0.5) w = mix(w, [40, 62, 100], 0.4); if (col) col = mix(w, c.lit > 0.6 ? [150, 184, 214] : [2, 8, 18], 0.4); }
-        else if (c.mat === "lake") w = mix(w, [13, 48, 92], .56);
+        // (snow keeps what light there is, the same as across the water)
+        else if (S.D >= 1 && c.bg && c.bg[0] > 180 && c.bg[2] > c.bg[0]) w = mix([58, 82, 128], [138, 164, 204], step((c.bg[0] - 186) / 56, 5));
         else w = mix(w, [20, 46, 66], .5);
       }
       // The last of the sun: it's left the ground, so the grass and trees go dark, the hills
@@ -524,14 +452,9 @@ function paint(S, y0, n) {
         const r = hs(x, y);
         if (c.mat === "far") { const k = (v - S.farV[x]) / Math.max(0.01, S.midV[x] - S.farV[x]); w = mix(mix([255, 186, 130], [230, 170, 166], step(k * 1.8, 6)), w, 0.12); if (col) col = mix(w, [150, 84, 104], 0.5); }
         else if (c.mat === "mid") { const k = (v - S.midV[x]) / Math.max(0.01, S.nearV[x] - S.midV[x]); w = mix(mix([212, 160, 160], [104, 98, 96], step(k * 1.35 - 0.18, 6)), w, 0.14); if (col) col = mix(w, [70, 48, 70], 0.45); }
-        else if (c.mat === "campus") { if (!c.lamp) w = mix(w, [92, 62, 92], 0.55); }
         else if (c.mat === "tree") { w = mix([20, 34, 30], [148, 112, 60], step(c.lit * 1.1 - 0.14, 6)); w = mix(w, c.bg, 0.22); if (c.dist > 0.5) w = mix(w, [96, 78, 88], 0.4); if (col) col = mix(w, [214, 170, 96], 0.12 + 0.2 * c.lit); }
         else if (c.mat === "trunk") { w = mix(w, [40, 28, 32], 0.72); if (col) col = mix(w, [20, 14, 18], 0.4); }
-        else if (c.mat === "lake") {
-          const dd = clamp01(d / (S.rows - W)), glow = Math.exp(-Math.pow((u - 0.6 + (S.wave(x, y) - 0.5) * 0.06) / (0.16 + 0.2 * dd), 2));
-          w = mix(mix([226, 172, 152], [126, 128, 150], step(dd * 2.2, 8)), [44, 58, 84], step(dd * 1.15 - 0.1, 10));
-          w = mix(w, [255, 158, 92], step(glow * (0.95 - 0.6 * dd) * (0.55 + 0.6 * S.wave(x, y)), 5) * 0.95); if (col) col = mix(w, [255, 226, 196], 0.4);
-        } else if (c.mat !== "sky") {
+        else if (c.mat !== "sky") {
           w = mix(w, c.mat === "path" ? [120, 92, 84] : c.mat === "tall" ? [16, 28, 20] : mix([98, 100, 58], [24, 38, 26], step(t * 1.7, 7)), c.mat === "path" ? 0.72 : 0.86); if (col) col = mix(w, [176, 166, 86], 0.16 + r * 0.18);
         }
       }
@@ -541,14 +464,6 @@ function paint(S, y0, n) {
         w = mix(w, S.form[k > 0 ? 0 : 1], a); if (col) col = mix(col, S.form[k > 0 ? 0 : 1], a * 0.6);
       }
       if (c.bank) w = mix(w, S.night ? [104, 118, 172] : S.look === "evening" ? [255, 226, 200] : S.look === "morning" ? [255, 246, 226] : WHITE, c.bank * (S.night ? 0.11 : 0.2));
-      if (c.beam) w = mix(w, S.night ? [186, 208, 240] : [255, 232, 176], c.beam * (S.night ? 0.32 : 0.5));
-      if (c.lamp) { w = c.bg; col = c.col; lit[y * cols + x] = 1; }
-      // What stands over the lake lies in it upside down, in long steps that waver and thin out toward you
-      if (c.mat === "lake" && d < S.glass) {
-        const ys = W - 4 - Math.floor(d * 1.5), xs = Math.max(0, Math.min(cols - 1, x + Math.round(Math.sin(y * 0.55) * 1.4 + Math.sin(y * 0.21)))), j = ((ys - y0) * cols + xs) * 4;
-        if (ys >= y0) w = mix(w, [out.wash[j], out.wash[j + 1], out.wash[j + 2]], 0.58 * (1 - d / S.glass) * (lit[ys * cols + xs] ? 0.12 : 1));
-      }
-      if (c.mat === "lake" && S.over.get((y - 1) * cols + x) && S.over.get((y - 1) * cols + x).mat !== "lake" || c.mat === "lake" && x - shore(d, S.bankEnd) < 4) w = mix(w, [16, 44, 56], x - shore(d, S.bankEnd) < 2 ? 0.42 : 0.24);
       const i = yo * cols + x, j = i * 4;
       if (S.visMi < Infinity && S.ramp) {
         const k = (1 - Math.exp((-1.2 * c.dist) / S.visMi)) * S.ramp;
@@ -557,7 +472,7 @@ function paint(S, y0, n) {
         if (k > 0.9) c.g = " ";
         out.fade[i] = k;
       }
-      out.mat[i] = c.mat === "campus" ? MAT.far : MAT[c.mat] || 0;
+      out.mat[i] = MAT[c.mat] || 0;
       if (wet) out.puddle[i] = 1;
       if (c.mat === "sky") out.sky[i] = 1;
       else if (c.mat === "drift") out.snow[i] = 1;
@@ -570,7 +485,7 @@ function paint(S, y0, n) {
 
 // The scene as the pond uses it, a character at a time (`wash2` and `sky2` keep every cell)
 function whole(S, y0, n) {
-  const H = paint(S, y0 * K, n * K), { cols } = S, m = cols * n, out = { wash2: H.wash, sky2: H.sky, wash: new Uint8ClampedArray(m * 4), chars: new Uint16Array(m), rgb: new Int32Array(m) };
+  const H = paint(S, y0 * K, n * K), { cols } = S, m = cols * n, out = { wash2: H.wash, sky2: H.sky, lake2: H.mat.map((v) => (v === MAT.lake ? 1 : 0)), wash: new Uint8ClampedArray(m * 4), chars: new Uint16Array(m), rgb: new Int32Array(m) };
   const low = (i) => (((i / cols) | 0) * K + 1) * cols + i % cols;
   for (const k of ["ice", "sky", "snow", "mat", "fade", "puddle"]) { const a = out[k] = new H[k].constructor(m); for (let i = 0; i < m; i++) a[i] = H[k][low(i)]; }
   for (let i = 0; i < m; i++) {
@@ -589,20 +504,30 @@ export function fogFade(o, dist = 2) {
   return (1 - Math.exp((-1.2 * dist) / visMi)) * (q.ramp / 10);
 }
 
-// The route for Home: the whole scene with the lake below the waterline
+// The route for Home: the whole scene with the lake below the waterline, and Ann Arbor across it
+// (the last one's kept: a minute going by only moves the hands on the tower's clock)
+let kept = null;
 export function buildRoute(o) {
-  const S = setup({ ...o, rows: o.rows * K }, o.waterRow * K, true), out = whole(S, 0, o.rows);
-  out.snowRows = S.snowRows / K;
-  // (the fog's own colours, for what the pond draws over the scene each tick)
-  out.fogG = pack(S.fogG); out.fogW = pack(S.fogW);
-  out.mist = S.mist; out.sunny = S.sunny; out.puddles = out.puddle.reduce((s, v) => s + v, 0);
-  out.key = routeKey(o);
+  if (o.town === "tx") return austin.buildRoute(o);
+  const still = routeKey({ ...o, clock: 0 }), time = o.clock || [12, 0];
+  if (!kept || kept.still !== still) {
+    const S = setup({ ...o, rows: o.rows * K }, o.waterRow * K, true), out = whole(S, 0, o.rows);
+    kept = { still, out, hands: town(S, out, o.rows * K) };
+    out.snowRows = S.snowRows / K;
+    // (the fog's own colours, for what the pond draws over the scene each tick)
+    out.fogG = pack(S.fogG); out.fogW = pack(S.fogW);
+    out.mist = S.mist; out.sunny = S.sunny; out.puddles = out.puddle.reduce((s, v) => s + v, 0);
+    delete out.lake2;
+  }
+  const out = { ...kept.out, wash: kept.out.wash.slice(), wash2: kept.out.wash2.slice(), still, key: routeKey(o) };
+  kept.hands(out, time);
   return out;
 }
 
 // The same scene for a band with no lake: o.rows rows ending in the hills, small trees
 // and grass line (no big tree, to keep clear of the page's text). A short band is cut from a taller scene, so the hills keep a few rows each
 export function horizon(o) {
+  if (o.town === "tx") return austin.horizon(o);
   const W = Math.max(1, Math.min(Math.round((o.rows - 2) / 0.33), Math.max(o.rows, 18)));
   const { chars, rgb, wash2 } = whole(setup({ ...o, rows: o.rows * K }, W * K, false), W - o.rows, o.rows);
   return { chars, rgb, wash: wash2 };

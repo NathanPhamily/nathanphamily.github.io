@@ -1,10 +1,11 @@
-// The pond tour: a minute's ride round everything. In close on WOOPER, over to the mountains, up to the stars,
+// The pond tour: a minute's ride round everything. In close on WOOPER, over to the river, up to the stars,
 // across to the clouds, down into the water, past the four projects and into the cave. It goes by the site's own
 // ways of getting about (js/side.js, js/tide.js, js/deep.js, js/door.js), so what you see is the real thing.
 // It moves on by itself, and Back, Next, Pause and the arrow keys work throughout; a scroll pauses it. The dive is
 // another page, so where it's got to goes along in the address (?tour=5). With reduced motion it waits for Next
 import { sfx } from "./sound.js";
 import { WOOPER, loadCast } from "./cast.js";
+import { town, prank } from "./town.js";
 
 const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)"), hero = document.querySelector(".hero"), deep = document.querySelector("[data-deep]"), opener = document.querySelector("[data-ride]");
 const { min, max, round, floor, sin, abs, PI } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, k) => a + (b - a) * k;
@@ -14,10 +15,10 @@ const send = (type, detail) => document.dispatchEvent(new CustomEvent(type, { de
 // ms: how long it has, getting there included (a minute in all, with the page change). at: where it is, over the water [x, y] or
 // under it, which stop of the dive
 const STOPS = [
-  { mark: "pond", ink: "#8fdcf0", ms: 5600, at: [0, 0], name: "Hi, I’m Nathan", line: "I study computer engineering at Michigan. My favorite Pokémon is Wooper, and this is Wooper’s pond." },
-  { mark: "peaks", ink: "#ffc78f", ms: 5900, at: [1, 0], name: "Last Light Valley", line: "Next door to the pond. The sky here follows the real weather in Ann Arbor.", show: "valley" },
-  { mark: "star", ink: "#ffe27a", ms: 7000, at: [1, 1], name: "Starlight Summit", line: "Straight up from the mountains. Keep an eye on those stars.", show: "stars" },
-  { mark: "cloud", ink: "#d6ecff", ms: 6200, at: [0, 1], name: "Cloudtop", line: "Away from the computer I like swimming and soccer. I’ve refereed over 700 youth matches.", show: "clouds" },
+  { mark: "pond", ink: "#8fdcf0", ms: 5600, at: [0, 0], name: "Hi, I’m Nathan", get line() { return `I study computer engineering at ${prank() ? "Texas" : town().id === "tx" ? "Michigan, whatever this pond says" : "Michigan"}. My favorite Pokémon is Wooper, and this is Wooper’s pond.`; } },
+  { mark: "peaks", ink: "#ffc78f", ms: 5900, at: [1, 0], get name() { return town().id === "tx" ? "Enchanted Rock" : "Huron Bend"; }, get line() { return `${town().id === "tx" ? "Next door to the pond" : "The river next door to the pond"}. The sky here follows the real weather in ${town().name}.`; }, show: "valley" },
+  { mark: "star", ink: "#ffe27a", ms: 7000, at: [1, 1], get name() { return town().id === "tx" ? "McDonald Observatory" : "Observatory Hill"; }, get line() { return town().id === "tx" ? "UT’s telescopes, way out in West Texas. Keep an eye on those stars." : "Straight up from the river. Keep an eye on those stars."; }, show: "stars" },
+  { mark: "cloud", ink: "#d6ecff", ms: 6200, at: [0, 1], get name() { return town().id === "tx" ? "Over Austin" : "Bell Tower Heights"; }, line: "Away from the computer I like swimming and soccer. I’ve refereed over 700 youth matches.", show: "clouds" },
   { mark: "drop", ink: "#7fd6f5", ms: 3900, at: [0, 0], name: "Hold your breath!", line: "Back down, and straight into the water.", leaves: true },
   { mark: "drop", ink: "#7fe6d8", ms: 3300, stop: 0, name: "Under the pond", line: "Four of my projects sank down here. Let’s go find them." },
   { mark: "gem", ink: "#ffd45e", ms: 4600, stop: 1, name: "This Pond", line: "The site you’re on, typed out in characters and drawn live in your browser." },
@@ -30,7 +31,7 @@ const ALL = STOPS.reduce((n, s) => n + s.ms, 0), before = (i) => STOPS.slice(0, 
 
 /* ---------- The box: where it is, the trail with WOOPER walking along it, and the keys ---------- */
 const MARKS = {
-  pond: ["..www..", ".wwwww.", "wwowwww", ".wwwww."], peaks: ["...w...", "..www..", ".wwwwo.", "wwwwwoo"], star: ["...w...", ".wwwww.", "..www..", ".w...w."], cloud: ["..ww...", ".wwwww.", "wwwwwww", "......."],
+  pond: ["..www..", ".wwwww.", "wwowwww", ".wwwww."], peaks: ["wwww...", "..wwww.", ".wwww..", "wwww..."], star: ["...w...", ".wwwww.", "..www..", ".w...w."], cloud: ["..ww...", ".wwwww.", "wwwwwww", "......."],
   drop: ["...w...", "..www..", ".wwwww.", "..www.."], gem: ["..www..", ".wwwww.", "..www..", "...w..."], door: [".wwwww.", "ww...ww", "ww.o.ww", "ww.o.ww"],
 };
 const svg = (rows) => `<svg viewBox="0 0 7 4" aria-hidden="true">${rows.map((r, y) => [...r].map((c, x) => (c === "." ? "" : `<path${c === "o" ? ' class="o"' : ""} d="M${x} ${y}h1v1h-1z"/>`)).join("")).join("")}</svg>`;
@@ -53,13 +54,13 @@ function make() {
 // WOOPER, as small as it reads
 function face() {
   if (!WOOPER.base || !walker) return;
-  const h = 42, d = min(3, max(2, devicePixelRatio || 1)), k = h / WOOPER.h, w = round(WOOPER.w * k); walker.width = w * d; walker.height = h * d; walker.style.width = w + "px"; walker.style.height = h + "px";
-  const g = walker.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(k * d, k * d); WOOPER.draw(g, { t: 0, blink: false });
+  const h = 42, d = min(3, max(2, devicePixelRatio || 1)), up = WOOPER.up || 0, k = h / (WOOPER.h + up), side = WOOPER.side || 0, w = round((WOOPER.w + side * 2) * k); walker.width = w * d; walker.height = h * d; walker.style.width = w + "px"; walker.style.height = h + "px";
+  const g = walker.getContext("2d"); g.imageSmoothingQuality = "high"; g.scale(k * d, k * d); g.translate(side, up); WOOPER.draw(g, { t: 0, blink: false });
 }
-document.addEventListener("shinychange", face);
+document.addEventListener("shinychange", face); document.addEventListener("coatchange", face);
 
 function tell(s) {
-  clearInterval(typing); name.textContent = s.name; box.style.setProperty("--ink", s.ink); said.textContent = `${s.name}. ${s.line}`;
+  clearInterval(typing); name.textContent = s.name; box.style.setProperty("--ink", town().id === "tx" ? "#f8971f" : s.ink); said.textContent = `${s.name}. ${s.line}`;
   let k = calm.matches ? s.line.length : 0; const put = () => { typed.textContent = s.line.slice(0, k); rest.textContent = s.line.slice(k); }; put();
   words.classList.remove("is-new"); void words.offsetWidth; words.classList.add("is-new");
   if (k < s.line.length) typing = setInterval(() => { k += 2; put(); if (k % 4 === 0) sfx("text"); if (k >= s.line.length) clearInterval(typing); }, 30);

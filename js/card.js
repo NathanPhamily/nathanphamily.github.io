@@ -4,7 +4,7 @@ import { WOOPER, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { countUp } from "./count.js";
 import { sfx } from "./sound.js";
-import { onStage } from "./bits.js?v=1253";
+import { onStage } from "./bits.js?v=1256";
 
 const card = document.querySelector("[data-card]"), opener = document.querySelector("[data-card-open]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -25,7 +25,7 @@ if (card?.showModal && opener) {
       G.put(x, ground, h % 2 ? "," : "_", G.INK.mud);
       if ((x + Math.floor(tick / 6)) % 9 < 5) G.put(x, ground + 2, "~", G.INK.foam);
     }
-    const s = (G.H * 0.68) / WOOPER.h, w = WOOPER.w * s, h = WOOPER.h * s;
+    const s = Math.min((G.H * 0.68) / WOOPER.h, WOOPER.side ? (G.W * 0.96) / (WOOPER.w + WOOPER.side * 2) : 9), w = WOOPER.w * s, h = WOOPER.h * s;
     const breathe = reduceMotion.matches ? 0 : Math.sin(tick * 0.15) * 0.015;
     G.actor(WOOPER, (G.W - w) / 2, ground * G.ch - h + HOP[hop] * (G.H / 130), s, { t: tick, blink: blink > 0, startle: hop > 0 && hop < 5 }, { sy: 1 + breathe, sx: 1 - breathe * 0.5 });
     G.sample();

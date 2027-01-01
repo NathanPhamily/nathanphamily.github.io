@@ -6,6 +6,9 @@
 // way overworld models in the games idle, walk and wave.
 
 import { turner } from "./shiny.js";
+import { town } from "./town.js";
+import { hooked, hide } from "./coats.js";
+import { hat, horns, TALL, SPAN } from "./hat.js";
 
 const sin = Math.sin;
 
@@ -117,7 +120,7 @@ function drawBlinks(def, c, partName, st) {
   if (!st.blink || !def.skin.length) return;
   def.eyes.forEach(([x, y, r, part], k) => {
     if ((part || null) !== partName) return;
-    c.fillStyle = (def.shiny && def.shinySkin ? def.shinySkin : def.skin)[k];
+    c.fillStyle = (def.coatSkin || (def.shiny && def.shinySkin ? def.shinySkin : def.skin))[k];
     c.beginPath();
     c.ellipse(x, y, r * 1.15, r * 1.25, 0, 0, Math.PI * 2);
     c.fill();
@@ -160,13 +163,14 @@ export const WOOPER = sprite("wooper.png", [22, 47, 452, 426], {
     if (happy) { flap = sin(t * 1.5) * 0.26; tail = sin(t * 1.1) * 0.24; }
     if (sleep) { gill = 0; flap = -0.1 + sin(t * 0.08) * 0.03; tail = 0; }
     if (st.shake) { flap = sin(t * 2.6) * 0.3; tail = sin(t * 2.6) * 0.3; }
-    flap += st.lift || 0;
+    flap += st.lift || 0; tail += st.tail || 0;
     return {
       gillL: { r: gill + flap },
       gillR: { r: gill - flap },
       tail: { r: tail },
-      footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0 },
-      footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0 },
+      footL: { dy: ph != null ? -Math.max(0, sin(ph)) * 24 : 0, r: st.kick || 0 },
+      footR: { dy: ph != null ? -Math.max(0, -sin(ph)) * 24 : 0, r: -(st.kick || 0) },
+      hat: { dy: -(st.hat || 0) * 74, r: (st.hat || 0) * sin(t * 1.3) * 0.34 }, // (waved, in Austin)
       head: { r: (st.tilt || 0) + (sleep ? 0 : sin(t * 0.04) * 0.03), dy: (sleep ? 8 + sin(t * 0.08) * 2 : sin(t * 0.12) * 1.5) + (st.headDy || 0) },
     };
   },
@@ -211,6 +215,47 @@ export const LAPRAS = sprite("lapras.png", [22, 30, 453, 445], {
     return {
       head: { r: st.sing ? sin(t * 0.35) * 0.12 : sin(t * 0.04) * 0.05 },
       bend: { y: 220, amt: sin(t * (st.sing ? 0.2 : 0.06)) * (st.sing ? 14 : 8) },
+    };
+  },
+});
+
+/* ---------- Tauros, only ever seen in Austin: three tails that never stop, and four legs that do the walking ---------- */
+// st: step (how far through a stride, 2π to one), go (0 standing to 1 at a run), paw (0 to 1, the ground getting it),
+// low (0 to 1, its head down to graze or to charge), gal (0 a trot, 1 a gallop: front legs together, then back),
+// whip (how hard its tails fly), nod (its head)
+const leg = (name, z, hip, top, knee, shin, patch) => [part(name, z, hip, top, patch ? { patch } : {}), part(name + "2", z, knee, shin.map(([x, y], i) => (i < 2 ? [x, y - 9] : [x, y])), { parent: name, cut: shin })];
+export const TAUROS = sprite("tauros.png", [22, 39, 453, 435], {
+  pad: 90,
+  eyes: [[69, 219, 6, "head"]],
+  parts: [
+    part("tailA", "back", [314, 172], [[262, 28], [330, 66], [334, 108], [324, 128], [318, 150], [314, 182], [304, 178], [308, 150], [316, 110], [306, 80], [262, 72], [250, 50]]),
+    part("tipA", "back", [252, 55], [[190, 25], [258, 25], [256, 80], [190, 80]], { parent: "tailA" }),
+    part("tailB", "back", [318, 168], [[318, 170], [318, 150], [325, 126], [334, 106], [392, 48], [402, 62], [350, 114], [331, 140]]),
+    part("tipB", "back", [397, 57], [[390, -5], [436, -5], [436, 66], [400, 64], [392, 48]], { parent: "tailB" }),
+    part("tailC", "back", [318, 174], [[312, 184], [318, 162], [336, 134], [362, 116], [431, 112], [431, 180], [390, 218], [380, 208], [408, 178], [405, 140], [370, 134], [342, 148], [324, 176]]),
+    part("tipC", "back", [384, 213], [[346, 262], [348, 196], [376, 200], [390, 216], [384, 262]], { parent: "tailC" }),
+    ...leg("farF", "back", [116, 294], [[97, 275], [106, 284], [120, 302], [136, 316], [112, 326], [100, 338], [76, 330], [76, 314], [94, 296]], [92, 326], [[74, 324], [106, 328], [102, 345], [118, 366], [114, 392], [82, 392], [82, 360]],
+      [[[98, 274], [110, 282], [138, 314], [112, 318], [96, 300]], [104, 312]]),
+    ...leg("farB", "back", [262, 280], [[234, 279], [256, 281], [276, 268], [290, 305], [268, 322], [250, 314]], [268, 312], [[250, 308], [288, 303], [264, 338], [260, 368], [228, 368], [230, 346]],
+      [[[236, 272], [276, 264], [282, 288], [264, 300], [244, 292]], [262, 296]]),
+    ...leg("nearB", "front", [318, 264], [[291, 263], [331, 262], [346, 285], [352, 318], [328, 322], [318, 300], [304, 284]], [338, 314], [[324, 318], [350, 312], [364, 352], [366, 384], [326, 384], [332, 355], [334, 335]],
+      [[[284, 236], [328, 236], [341, 270], [340, 290], [314, 292], [294, 272]], [314, 236]]),
+    ...leg("nearF", "front", [196, 276], [[178, 262], [217, 262], [218, 300], [208, 330], [176, 330], [172, 314], [170, 296], [172, 280]], [190, 324], [[174, 328], [206, 320], [206, 400], [162, 400], [162, 378], [174, 368]],
+      [[[176, 250], [220, 256], [220, 284], [200, 300], [172, 296]], [206, 262]]),
+    part("head", "front", [118, 214], [[-2, 130], [32, 130], [32, 160], [62, 158], [92, 158], [100, 174], [118, 166], [118, 134], [132, 134], [146, 165], [142, 190], [125, 204], [108, 208], [114, 224], [82, 250], [74, 270], [40, 272], [22, 260], [24, 240], [30, 205], [-2, 185]],
+      { patch: [[[60, 166], [92, 144], [112, 128], [136, 128], [152, 165], [148, 194], [128, 230], [92, 260], [76, 250], [62, 205]], [150, 152]] }),
+  ],
+  pose(st) {
+    const t = st.t, go = st.go || 0, ph = st.step || 0, paw = st.paw || 0, low = st.low || 0;
+    const gal = st.gal || 0, wild = st.whip || 0, stride = 0.2 + go * 0.26 + gal * 0.2, on = Math.min(1, go * 3), hoof = (p) => [sin(p) * stride * on, -Math.max(0, Math.cos(p)) * (0.5 + go * 0.55) * on];
+    const [a, a2] = hoof(ph), [b, b2] = hoof(ph + Math.PI + (0.5 - Math.PI) * gal), late = 0.35 * go + (Math.PI - 0.35 * go) * gal; // (across from each other, as a trot goes)
+    const [c, c2] = hoof(ph + late), [d, d2] = hoof(ph + Math.PI + late + (0.5 - Math.PI) * gal), scrape = paw && Math.max(0, sin(t * 0.9)) * paw;
+    const whip = (k, n) => sin(t * (0.1 + go * 0.16) + n) * (0.09 + go * 0.05) + sin(ph * 2 + n) * 0.2 * wild + Math.max(0, sin(t * 0.045 + n * 2.1) - 0.86) * k;
+    return {
+      nearF: { r: a + scrape * 0.42 }, nearF2: { r: a2 - scrape * 0.95 }, farB: { r: c }, farB2: { r: c2 * 0.8 },
+      farF: { r: b }, farF2: { r: b2 }, nearB: { r: d }, nearB2: { r: d2 * 0.8 },
+      tailA: { r: whip(2, 0) }, tipA: { r: whip(-3, -1.2) * 2 }, tailB: { r: whip(-2, 1.9) }, tipB: { r: whip(3, 0.7) * 2 }, tailC: { r: whip(1.6, 3.6) }, tipC: { r: whip(-3, 2.4) * 2 },
+      head: { r: -low * 0.34 + sin(t * 0.06) * 0.02 - Math.abs(sin(ph)) * 0.05 * on + scrape * 0.03 + (st.nod || 0), dy: low * 14 + sin(t * 0.09) * 1.5 },
     };
   },
 });
@@ -366,7 +411,7 @@ export const WISHIWASHI_SCHOOL = sprite("wishiwashi-school.png", [33, 109, 442, 
 export const KYOGRE = sprite("kyogre.png", [22, 139, 453, 336], { marks: [[62, 37], [87, 58], [212, 62], [187, 12], [87, 137], [162, 137], [237, 112], [262, 137], [287, 155], [312, 125]] });
 // Up on the pond: SUICUNE running across it, PELIPPER bringing the mail
 export const SUICUNE = sprite("suicune.png", [22, 30, 453, 444]);
-// The one at the mountain river, in the dusk: it bows its head to drink
+// The one at the river, in the dusk: it bows its head to drink
 export const RIVER_SUICUNE = sprite("suicune.png", [22, 30, 453, 444], { art: true, pad: 40, dusk: "rgba(70, 50, 100, 0.1)",
   eyes: [[69, 191, 6, "head"]],
   parts: [
@@ -558,7 +603,7 @@ function rig(d) {
     fg.fillRect(0, 0, d.w, d.h);
     fg.globalCompositeOperation = "source-over";
   }
-  // (in another light: the mountains' dusk, see js/vale.js)
+  // (in another light: the river's dusk, see js/vale.js)
   if (d.dusk) {
     fg.globalCompositeOperation = "source-atop";
     fg.fillStyle = d.dusk;
@@ -571,6 +616,7 @@ function rig(d) {
   });
 
   d.parts.forEach((p, i) => {
+    if (p.worn) return; // (a hat: it was never in the artwork)
     const xs = p.poly.map((v) => v[0]), ys = p.poly.map((v) => v[1]);
     p.bx = Math.max(0, Math.floor(Math.min(...xs)));
     p.by = Math.max(0, Math.floor(Math.min(...ys)));
@@ -642,6 +688,20 @@ export function makeShiny(d) {
 export function recoat(d, turn) {
   d.coat = turn ? shinyCopy(d.base, turn) : null;
   for (const p of d.parts) if (p.canvas) p.coat = turn ? shinyCopy(p.canvas, turn) : null;
+}
+// (WOOPER as Bevo and TAUROS as a longhorn: js/coats.js. WOOPER has the horns and a hat too, js/hat.js)
+export const longhorn = () => recoat(TAUROS, hide);
+export async function coatWooper() {
+  const tx = town().id === "tx";
+  if (tx === !!WOOPER.coat) return;
+  if (tx && !WOOPER.base) await loadCast([WOOPER]);
+  if (tx !== (town().id === "tx")) return;
+  WOOPER.parts = WOOPER.parts.filter((p) => !p.worn);
+  recoat(WOOPER, tx ? hooked : undefined);
+  if (tx) WOOPER.parts.push(horns(), hat());
+  WOOPER.pad = tx ? TALL + 16 : 0; WOOPER.up = tx ? TALL : 0; WOOPER.side = tx ? SPAN : 0; // (up, side: how much taller it stands, and wider)
+  WOOPER.coatSkin = tx ? WOOPER.skin.map((c) => `rgb(${hooked(...c.match(/\d+/g).map(Number)).map(Math.round).join(",")})`) : null;
+  document.dispatchEvent(new CustomEvent("coatchange"));
 }
 // Whether this one's shiny, decided as it arrives. The pond's own six are decided there (`tamed`), and
 // the secret code or the terminal makes it everybody (`luck.all`)

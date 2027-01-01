@@ -7,7 +7,7 @@ const S = window.scenes, TAU = 6.2832, INK = "#17324a", CREAM = "#fff6da";
 if (S) {
   const { cl, part, mix, soft, out, into, rnd, box, poly, fade, disc, tunnel, CARDS } = S.kit, hump = (t) => Math.sin(cl(t) * Math.PI);
   // (small things, so in finer characters)
-  const alone = { cut: 1, page: null, cell: 4, bold: 0.5 };
+  const alone = { cut: 1, page: null, cell: 5, bold: 0.9 };
   const larger = (sc) => ({ ...sc, paint(g, w, h, T, run, day, at) { sc.paint(g, w, h, T, run, day, { ...at, k: at.k * (innerWidth < 760 ? 1.1 : 1.3) }); } });
   const line = (g, pts, w, ink) => { g.lineCap = g.lineJoin = "round"; g.lineWidth = w; g.strokeStyle = ink; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   // (as much of a path as has been drawn by `t`)
@@ -16,9 +16,10 @@ if (S) {
   /* ---------- Paper ---------- */
   // A sheet, its middle at 0,0, bending as it moves: drawn in rows, each a little across from the last
   const sheets = {};
+  document.addEventListener("townchange", () => { for (const k in sheets) delete sheets[k]; });
   function sheet(kind) {
     if (sheets[kind]) return sheets[kind];
-    const c = document.createElement("canvas"), g = c.getContext("2d"), w = kind === "vcard" ? 120 : 96, h = kind === "vcard" ? 74 : 124; c.width = w * 3; c.height = h * 3; g.scale(3, 3);
+    const c = document.createElement("canvas"), g = window.dye(c.getContext("2d")), w = kind === "vcard" ? 120 : 96, h = kind === "vcard" ? 74 : 124; c.width = w * 3; c.height = h * 3; g.scale(3, 3);
     g.fillStyle = INK; g.fillRect(0, 0, w, h); g.fillStyle = fade(g, 0, 0, w, h, ["#fffdf4", "#fff3d2", "#f1dda8"]); g.fillRect(3, 3, w - 6, h - 6);
     if (kind === "vcard") { g.fillStyle = "#2f7fb6"; g.fillRect(3, 3, w - 6, 12); g.fillStyle = "#8fd0e6"; g.fillRect(12, 24, 28, 34); g.fillStyle = INK; disc(g, 26, 37, 7); g.fill(); g.beginPath(); g.ellipse(26, 58, 12, 11, 0, Math.PI, TAU); g.fill(); for (const [y, l] of [[26, 52], [37, 60], [48, 42]]) g.fillRect(48, y, l, 5); }
     else if (kind === "plan") { g.fillStyle = "#123f66"; g.fillRect(3, 3, w - 6, h - 6); g.fillStyle = "#bfe9f2"; g.fillRect(34, 40, 28, 34); g.fillStyle = "#123f66"; g.fillRect(37, 43, 22, 28); for (let i = 0; i < 4; i++) for (const s of [0, 1]) { line(g, s ? [[62, 45 + i * 8], [74, 45 + i * 8], [74, 22 + i * 26], [86, 22 + i * 26]] : [[34, 45 + i * 8], [22, 45 + i * 8], [22, 22 + i * 26], [10, 22 + i * 26]], 2.4, i % 2 ? "#ffd977" : "#8ff0dc"); g.fillStyle = "#fff"; disc(g, s ? 86 : 10, 22 + i * 26, 3.4); g.fill(); } }
@@ -155,7 +156,7 @@ if (S) {
   const PAGE = { w: 300, h: 260 };
   function page() {
     if (sheets.page) return sheets.page;
-    const c = document.createElement("canvas"), g = c.getContext("2d"), { w, h } = PAGE; c.width = w * 2; c.height = h * 2; g.scale(2, 2);
+    const c = document.createElement("canvas"), g = window.dye(c.getContext("2d")), { w, h } = PAGE; c.width = w * 2; c.height = h * 2; g.scale(2, 2);
     g.fillStyle = "#fff4d8"; g.fillRect(0, 0, w, h); for (let i = -1; i < 20; i++) { g.fillStyle = i % 2 ? "#c8453b" : "#2b5f97"; poly(g, [[i * 17, 0], [i * 17 + 9, 0], [i * 17 + 7, 5], [i * 17 - 2, 5]]); g.fill(); }
     g.fillStyle = "#17324a"; g.fillRect(18, 20, 92, 9); g.fillStyle = "#8a9aa3"; g.fillRect(18, 36, 70, 4); g.fillRect(18, 44, 58, 4);
     g.strokeStyle = "#2b5f97"; g.lineWidth = 2; disc(g, 222, 38, 17); g.stroke(); disc(g, 222, 38, 11); g.stroke(); g.fillStyle = "#ffe9b0"; g.fillRect(246, 15, 38, 43); g.fillStyle = "#254872"; g.fillRect(249, 18, 32, 37); g.fillStyle = "#ffcf67"; disc(g, 271, 28, 5); g.fill(); g.fillStyle = "#87c1cc"; g.fillRect(249, 42, 32, 6);
@@ -217,15 +218,15 @@ export function onStage(d, name, show, { from, sounds = [] } = {}) {
       d.classList.toggle("by-scene", !!can());
       if (!can()) { show(); return; }
       busy = true;
-      sfx(sounds[0]);
       if (!S.play(name, 0, 1, over, { at: where(), mid: show })) { busy = false; d.classList.remove("by-scene"); show(); }
+      sfx(sounds[0], undefined, 0, S.pace() / 1000);
     },
     shut() {
       if (!d.open || busy) return;
       if (!can()) { d.classList.remove("by-scene"); d.close(); return; }
       busy = true; d.classList.add("by-scene");
-      sfx(sounds[1]);
       if (!S.play(name, 1, 0, over, { at: where(), mid: () => d.close() })) { busy = false; d.close(); }
+      sfx(sounds[1], undefined, 0, S.pace() / 1000);
     },
     // (Escape, a click beside it, and its own Close all go the same way)
     listen() {
