@@ -9,14 +9,16 @@
 .bowl [hidden] { display: none; }
 .bowl canvas[data-face] { display: block; flex: none; object-fit: contain; }
 
-.bowl :is(.bowl__score, .bowl__say, .bowl__end, .bowl__sound) { position: absolute; box-sizing: border-box; background: #0b1b2ff5; border-radius: 9px; corner-shape: notch; }
+.bowl :is(.bowl__score, .bowl__say, .bowl__end, .bowl__sound) { position: absolute; box-sizing: border-box; background: #0b1b2ff5; }
+/* (Home's own frame, with the inner line in the team's colour) */
+.bowl :is(.bowl__score, .bowl__say, .bowl__end) { border: 3px solid #fff6e6; border-radius: 11px; }
 
 /* The score */
 .bowl__score { left: 50%; translate: -50% 0; top: max(1rem, env(safe-area-inset-top)); display: grid; grid-auto-flow: column; align-items: stretch; gap: 3px; padding: 5px; }
-.bowl__side { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.5rem 0.2rem 0.55rem; background: color-mix(in srgb, var(--team) 20%, #0f2440); border-radius: 5px; corner-shape: notch; }
+.bowl__side { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0.5rem 0.2rem 0.55rem; background: color-mix(in srgb, var(--team) 20%, #0f2440); border-radius: 5px; }
 .bowl__side canvas { width: 46px; height: 36px; }
 .bowl__side b { font-size: 0.98rem; font-weight: 800; }
-.bowl__side span { min-width: 2.1ch; margin-left: 0.3rem; padding: 0.05rem 0.45rem; text-align: center; font: 400 1.75rem/1.25 var(--serif-display); font-variant-numeric: tabular-nums; color: #0b1b2f; background: var(--team); border-radius: 4px; corner-shape: notch; }
+.bowl__side span { min-width: 2.1ch; margin-left: 0.3rem; padding: 0.05rem 0.45rem; text-align: center; font: 400 1.75rem/1.25 var(--serif-display); font-variant-numeric: tabular-nums; color: #0b1b2f; background: var(--team); border-radius: 4px; }
 .bowl__score.is-up .bowl__side:first-child span { animation: bowl-up 0.6s ease-out; }
 @keyframes bowl-up { 30% { scale: 1.35; } }
 .bowl__down { display: flex; align-items: center; justify-content: center; gap: 0.9rem; min-width: 11.5rem; margin: 0; padding: 0 0.9rem; }
@@ -24,7 +26,8 @@
 .bowl__down span { font-size: 1.25rem; font-weight: 800; color: #ffd45e; font-variant-numeric: tabular-nums; }
 
 /* What's said: whose turn it is, and their line typed out */
-.bowl__say { left: 50%; translate: -50% 0; bottom: max(1.4rem, env(safe-area-inset-bottom)); width: min(46rem, 100% - 1.6rem); min-height: 6.2rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: 0.8rem 1rem; box-shadow: inset 0 0 0 3px #0b1b2f, inset 0 0 0 5px var(--ink); transition: box-shadow 0.2s; }
+.bowl__say { left: 50%; translate: -50% 0; bottom: max(1.4rem, env(safe-area-inset-bottom)); width: min(46rem, 100% - 1.6rem); min-height: 6.2rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: 0.8rem 1.1rem; box-shadow: inset 0 0 0 3px #0b1b2f, inset 0 0 0 5px var(--ink); transition: box-shadow 0.2s; animation: bowl-say 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes bowl-say { from { opacity: 0; translate: -50% 16px; } }
 .bowl__say canvas { width: 88px; height: 68px; }
 .bowl__say p { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.35; text-wrap: balance; }
 .bowl__say p i { opacity: 0; font-style: normal; }
@@ -32,7 +35,7 @@
 .bowl__say.is-said p > span:last-child::after { opacity: 1; animation: bowl-next 0.7s steps(2, jump-none) infinite alternate; }
 @keyframes bowl-next { to { translate: 0 4px; } }
 
-.bowl button { min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.9rem var(--mono); color: #cfe6f2; background: #1b3150; cursor: pointer; }
+.bowl button { min-height: 44px; padding: 0 1.1rem; border: 0; border-radius: 6px; corner-shape: notch; font: 700 0.9rem var(--mono); color: #cfe6f2; background: #1b3150; box-shadow: inset 0 2px 0 #3d6a94, inset 0 -4px 0 #0a1728; padding-bottom: 2px; cursor: pointer; }
 .bowl button:hover { color: #fff; background: #2a5a8c; }
 .bowl button:active { translate: 0 2px; }
 .bowl button:focus-visible { outline: 3px solid #ffd45e; outline-offset: 2px; }
@@ -49,12 +52,12 @@
 .bowl__end tbody th { text-align: left; padding-left: 0; color: var(--team); }
 .bowl__end tbody tr { border-top: 2px solid #1f3c60; }
 .bowl__end td:last-child { font-size: 1.25rem; font-weight: 800; color: #fff; }
-.bowl__mvp { display: flex; align-items: center; gap: 0.9rem; margin: 0.9rem 0 1.1rem; padding: 0.6rem 0.8rem; background: #1b3150; border-radius: 6px; corner-shape: notch; }
+.bowl__mvp { display: flex; align-items: center; gap: 0.9rem; margin: 0.9rem 0 1.1rem; padding: 0.6rem 0.8rem; background: #1b3150; border-radius: 6px; }
 .bowl__mvp canvas { width: 72px; height: 56px; }
 .bowl__mvp p { margin: 0; font-size: 0.86rem; font-weight: 500; line-height: 1.45; color: #dcebf5; }
 .bowl__mvp b { display: block; font-weight: 800; color: #fff; }
 .bowl__go { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.6rem; }
-.bowl [data-rematch] { color: #0b1b2f; background: var(--ink); }
+.bowl [data-rematch] { color: #0b1b2f; background: var(--ink); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--ink) 45%, #fff), inset 0 -4px 0 color-mix(in srgb, var(--ink) 62%, #000); }
 .bowl [data-rematch]:hover { color: #0b1b2f; background: color-mix(in srgb, var(--ink) 75%, #fff); }
 
 @media (max-width: 760px) {
@@ -64,7 +67,7 @@
   .bowl__side b { flex: 1; font-size: clamp(0.72rem, 3.4vw, 0.9rem); }
   .bowl__side span { margin-left: 0; padding-inline: 0.3rem; font-size: 1.4rem; }
   .bowl__down { grid-column: 1 / -1; min-height: 1.9rem; justify-content: flex-start; padding-inline: 0.5rem; }
-  .bowl .bowl__sound { top: calc(max(1rem, env(safe-area-inset-top)) + 2.55rem); right: 0.8rem; background: none; }
+  .bowl .bowl__sound { top: calc(max(1rem, env(safe-area-inset-top)) + 2.55rem); right: 0.8rem; background: none; box-shadow: none; }
   .bowl__end:not([hidden]) ~ .bowl__sound { top: max(0.8rem, env(safe-area-inset-top)); background: #0b1b2ff5; }
   .bowl__say { grid-template-columns: auto 1fr; gap: 0.5rem 0.8rem; min-height: 7rem; padding: 0.8rem; }
   .bowl__say canvas { width: 66px; height: 51px; }
@@ -75,4 +78,4 @@
   .bowl__mvp { margin: 0.6rem 0 0.8rem; }
   @keyframes bowl-end { from { opacity: 0; translate: 0 1rem; } }
 }
-@media (prefers-reduced-motion: reduce) { .bowl :is(.bowl__stage, .bowl__end, .bowl__side span, .bowl__say p > span:last-child)::after, .bowl :is(.bowl__stage, .bowl__end, .bowl__side span) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .bowl :is(.bowl__stage, .bowl__end, .bowl__side span, .bowl__say p > span:last-child)::after, .bowl :is(.bowl__stage, .bowl__say, .bowl__end, .bowl__side span) { animation: none !important; } }

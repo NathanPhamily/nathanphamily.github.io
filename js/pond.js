@@ -1,4 +1,4 @@
-import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1257";
+import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1258";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
@@ -20,7 +20,7 @@ import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1257";
+import { createGreet } from "./greet.js?v=1258";
 import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -1900,7 +1900,7 @@ function startEntry() {
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
   const e = L.entry, close = (x, h, w) => ({ x, y: L.waterY - h * 0.5, z: Math.max(1.25, Math.min(2.3, (0.4 * H) / h, (0.66 * W) / w)) });
   e.near = { wooper: close(e.stop + ww / 2, wh, ww), quag: close(e.qx + e.qw / 2, QUAGSIRE.wet * q.s, e.qw) };
-  e.cam = greeting = createGreet(canvas.closest(".hero"), ["wooper", "quag"], settleEntry);
+  e.cam = greeting = createGreet(canvas.closest(".hero"), settleEntry);
   e.cam.go(e.near.wooper, 0);
 }
 
@@ -1925,7 +1925,7 @@ function startRodeo() {
   texan.tauros.led = { x: -W, y: L.waterY, s: e.s, face: 1, st: {}, rot: 0 };
   texan.load();
   try { sessionStorage.setItem("arrived", "1"); } catch { /* storage blocked */ }
-  e.cam = greeting = createGreet(canvas.closest(".hero"), ["ride"], settleEntry);
+  e.cam = greeting = createGreet(canvas.closest(".hero"), settleEntry);
   e.sheet = rideSheet(canvas.closest(".hero"), paintActor);
   e.cam.go({ x: 0, y: L.waterY - e.tall * 0.5, z: e.z }, 0);
 }
@@ -1968,7 +1968,7 @@ function stepRodeo(e) {
     const beat = (p) => Math.floor(p?.T.st.step / Math.PI);
     if (before && beat(before) !== beat(e.pose)) { sfx("hoof"); if (beat(e.pose) % 2) { feet(-0.3, -1, 1.25, 4); feet(0.2, -1, 0.9, 2); } }
     if (t % 3 === 0) feet(-0.34, -1, 0.8);
-    if (t === 5) e.cam.hello("Yee-haw! It's WOOPER on TAUROS!", "#bf5700");
+    if (t === 5) e.cam.hello("Yee-haw! It's WOOPER on TAUROS!");
   } else if (t <= e.b) {
     if (t === e.a + 1) { if (e.up) { sfx("swoop"); for (let i = 0; i < 3; i++) feet(-0.3 + i * 0.16, -1, 1.5, 4); } else feet(0.35, 1, 1.3, 4); }
     if (e.up && t === e.a + 5) L.ripples.push({ x: Math.round(P.x / cw), y: L.waterRow + 2, age: 0, life: 20, size: 1.2 });
@@ -2098,7 +2098,7 @@ function stepEntry() {
 function meetEntry(e, q, qs, mid) {
   const n = e.n++, k = L.k;
   if (e.met === "wooper") {
-    if (n === 0) { e.cam.hello("A wild WOOPER appeared!", "#5db5e8"); sfx("cry", "wooper"); emote(L.wooper, "\u266a", 14); }
+    if (n === 0) { e.cam.hello("A wild WOOPER appeared!"); sfx("cry", "wooper"); emote(L.wooper, "\u266a", 14); }
     if (n >= HELLO.wooper) e.met = "";
     return;
   }
@@ -2115,7 +2115,7 @@ function meetEntry(e, q, qs, mid) {
     qs.sink = hidden * (1 - u) ** 2 - 0.1 * QUAGSIRE.wet * q.s * Math.sin(Math.PI * u);
     if (n === OUT) { splash(mid, 16); sfx("cry", "quag"); L.wake = Math.round(mid / cw); q.byV = -2.6 * k; L.wooper.sqV = (L.wooper.sqV || 0) - 0.12; emote(L.wooper, "!", 12); }
     if (n < OUT + 3) for (let i = 0; i < 12; i++) { const d = i % 2 ? 1 : -1, r = Math.random(); drop(mid + d * e.qw * (0.2 + 0.25 * r), L.waterY, d * (1 + 3.4 * r) * k, -(4 + 5.5 * Math.random()) * k); }
-    if (n === OUT + 2) e.cam.hello("A wild QUAGSIRE appeared!", "#4a93b8");
+    if (n === OUT + 2) e.cam.hello("A wild QUAGSIRE appeared!");
   } else {
     if (n === OUT + 5) { quagAct(q, "wave", 14); L.ripples.push({ x: Math.round(mid / cw), y: L.waterRow + 1, age: 0, life: 24, size: 1.8 }); }
     const down = HELLO.quag - 5;

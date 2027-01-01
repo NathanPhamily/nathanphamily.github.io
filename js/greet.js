@@ -3,13 +3,13 @@
 const { min, max } = Math, cl = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, k) => a + (b - a) * k;
 const AIM = 0.47;
 
-export function createGreet(hero, names, stop) {
+export function createGreet(hero, stop) {
   const root = document.documentElement, over = document.createElement("div"), scene = [...hero.querySelectorAll(":scope > :is(canvas, .clouds, .pond-gloom)")];
   over.className = "greet";
-  over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"></p><i aria-hidden="true">${names.map(() => "<b></b>").join("")}</i><button type="button">Skip</button></div>`;
+  over.innerHTML = `<div class="greet__hello" hidden><p aria-hidden="true"><span></span><i></i></p><button class="key" type="button">Skip</button></div>`;
   hero.querySelector(".nav").before(over);
-  const hello = over.firstChild, [line, pips] = hello.children;
-  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, met = 0, chase = null, shown = null, live = true;
+  const hello = over.firstChild, [typed, rest] = hello.firstChild.children;
+  let view = { x: 0, y: 0, z: 1 }, from = view, to = view, n = 0, ms = 0, last = 0, raf = 0, over_ = false, done = null, words = "", letters = 0, chase = null, shown = null, live = true;
 
   function place() {
     const W = hero.clientWidth, H = hero.clientHeight, { x, y, z } = view;
@@ -21,6 +21,7 @@ export function createGreet(hero, names, stop) {
     raf = requestAnimationFrame(frame);
     const dt = last ? min(40, now - last) : 0; last = now;
     if (root.dataset.still != null) return; // (the page is still opening)
+    if (letters < words.length) { say(letters + dt / 26); hello.hidden = false; }
     if (chase) { const v = chase(), k = 1 - Math.exp(-dt / 130); view = { x: lerp(view.x, v.x, k), y: lerp(view.y, v.y, k), z: lerp(view.z, v.z, k) }; place(); return; }
     n += dt; const k = cl(n / (ms || 1)), e = ease(k);
     // (it never quite stops: once it's there it keeps easing in a little)
@@ -28,6 +29,8 @@ export function createGreet(hero, names, stop) {
     place();
     if (k >= 1 && done) { const f = done; done = null; f(); }
   }
+  // (the whole line's there from the start, unseen, so the box never changes size as it's typed)
+  function say(to) { letters = min(to, words.length); const k = Math.floor(letters); typed.textContent = words.slice(0, k); rest.textContent = words.slice(k); hello.classList.toggle("is-said", k === words.length); }
   const go = (t, d) => { chase = null; from = view; to = t; ms = d; n = 0; if (!d) view = t; place(); };
   const key = (e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key) && !(["Enter", " "].includes(e.key) && e.target.closest?.("a, button"))) stop(); };
   const wheel = (e) => { e.preventDefault(); stop(); };
@@ -38,14 +41,11 @@ export function createGreet(hero, names, stop) {
     go,
     // Staying with whoever's on the move: at() says where they are, asked every frame
     follow(at) { chase = at; },
-    hello(text, ink) {
-      line.textContent = text; pips.children[met++]?.classList.add("on"); hello.style.setProperty("--ink", ink);
-      hello.hidden = false; hello.classList.remove("is-new"); void hello.offsetWidth; hello.classList.add("is-new");
-    },
+    hello(text) { if (text !== words) { words = text; say(0); } },
     // Back to the whole pond; what's written on it comes back once WOOPER's down from there
     end(d) {
       if (over_) return; over_ = true;
-      hello.remove();
+      hello.classList.add("is-gone"); setTimeout(() => hello.remove(), 240);
       done = () => { cancelAnimationFrame(raf); view.z = 1; place(); live = false; };
       go({ x: hero.clientWidth / 2, y: hero.clientHeight * AIM, z: 1 }, d);
     },

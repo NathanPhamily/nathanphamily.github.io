@@ -6,7 +6,7 @@ import { snowRowsOf, snowLight } from "./snow-light.js";
 // (the drawing rules come from the route-lake and weather mockups, where the waterline sits at
 // 0.6 of the height: here rows are scaled from the waterline, so v = 0.6 at waterRow)
 
-import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1257";
+import { plant, hs, vn, clamp01, mix } from "./flora.js?v=1258";
 import * as austin from "./austin-route.js"; // (the same, for the Forty Acres)
 import { town, bankSees, driftAt } from "./burton.js";
 
