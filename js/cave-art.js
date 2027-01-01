@@ -1,7 +1,7 @@
 // The hidden cave behind the sunken door: its rock, pool and crystals, drawn once onto a sheet of cells the
 // way the two skies are (js/heights.js), and the fusion machine, drawn with shapes like the sunken projects
-import { sheet } from "./heights.js?v=1258";
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1258";
+import { sheet } from "./heights.js?v=1259";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1259";
 import { poly, disc, box, path, blend } from "./wreck-art.js";
 
 const { sin, cos, abs, max, min, round, floor, ceil, hypot, PI } = Math, TAU = PI * 2;

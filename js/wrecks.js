@@ -5,7 +5,7 @@
 import { framed } from "./signs.js";
 import { ART, SENSORS } from "./wreck-art.js";
 import { show } from "./holo-art.js";
-import { seats } from "./reef.js?v=1258";
+import { seats } from "./reef.js?v=1259";
 import { createGrid } from "./ascii.js";
 import { WOOPER, loadCast } from "./cast.js";
 import { sfx } from "./sound.js";

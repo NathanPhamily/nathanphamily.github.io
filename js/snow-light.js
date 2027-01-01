@@ -1,4 +1,4 @@
-import { clamp01, mix } from "./flora.js?v=1258";
+import { clamp01, mix } from "./flora.js?v=1259";
 
 // Match depth to the existing sixteen-inch Wooper scale. Limit extreme drifts
 // to the usable bank so the contact area and the controls stay visible.

@@ -66,7 +66,7 @@ if (story) {
 
   function measure() {
     story.style.setProperty("--full", document.documentElement.clientWidth + "px");
-    const title = story.closest("[id]")?.querySelector(".entry__name"); // (the words line up with the project's name)
+    const title = story.closest(".project")?.querySelector(".entry__name"); // (the words line up with the project's name)
     story.style.setProperty("--edge", (title?.offsetWidth ? title : story.parentElement).getBoundingClientRect().left + "px");
     w = pane.clientWidth; h = pane.clientHeight; sw = strip.clientWidth; sh = strip.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2);
     if (!w) return;

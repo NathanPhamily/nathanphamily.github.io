@@ -1,7 +1,7 @@
 // Observatory Hill, up under the stars: the old Detroit Observatory with its dome open, Burton Tower with the time on
 // it, the Law Quad and the Union, the woods behind. Clean flat shapes, two cells to a character's height, for each
 // light and season
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1258";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1259";
 import { LIGHT, crowns, tower } from "./burton.js";
 import { AIR, leaves } from "./cloudtop.js";
 
