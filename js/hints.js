@@ -1,4 +1,4 @@
-import {bindHints} from './previews.js?v=1259';
+import {bindHints} from './previews.js?v=1260';
 import {annArbor,michiganTime,weatherWords,otherTemp,against,weatherMood} from './weather.js';
 import {town,prank} from './town.js';
 const query=new URLSearchParams(location.search);

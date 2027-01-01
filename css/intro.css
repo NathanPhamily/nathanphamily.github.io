@@ -36,6 +36,10 @@
 .hero .plate .affiliation { margin: 0 0 0.35rem; font: 600 0.8rem/1.5 var(--mono); color: var(--text); }
 .plate .affiliation i { font-style: normal; }
 .plate .affiliation span { color: var(--gold); }
+/* (what I'm looking for: a green light, and the way to write to me) */
+.hero .plate .openTo { margin: 0 0 0.45rem; font: 700 0.8rem/1.5 var(--mono); color: var(--text); }
+.openTo a { padding-block: 0.5rem; color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.2em; } .openTo a:hover { text-decoration-color: currentColor; }
+.openTo i, .greet__name .openTo i { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.5rem; background: #3fae5a; box-shadow: 0 0 0 2px #3fae5a44; }
 .hero .plate .workline { font: 400 1rem/1.45 var(--serif); color: var(--text); }
 .hero .plate .sofar { margin-top: 0.4rem; padding-top: 0.45rem; font: 400 0.94rem/1.45 var(--serif); color: var(--text); border-top: 2px solid var(--trim-45); }
 .hero .sofar b { font: 700 0.8rem var(--mono); color: var(--gold); }
@@ -83,7 +87,7 @@
 /* Folded down to the name (js/fold.js), the menu with it */
 .plate.is-folded { width: fit-content; padding: 0.4rem 1.7rem 0.5rem 1rem; }
 .hero .plate.is-folded h1 { font-size: 1.35rem; letter-spacing: -0.015em; }
-.plate.is-folded :is(.place, .plate__resume, .affiliation, .workline, .sofar), .plate.is-folded + .cmd { display: none; }
+.plate.is-folded :is(.place, .plate__resume, .affiliation, .openTo, .workline, .sofar), .plate.is-folded + .cmd { display: none; }
 .vale__intro .fold { --fold: var(--navy-13f); --fold-on: var(--navy-35); }
 :root[data-vale="night"] .vale__intro .fold { --fold: var(--paper-95c); --fold-on: var(--maize-68b-fill); }
 

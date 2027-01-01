@@ -1,11 +1,14 @@
-// The trainer card on Home: a dialog with two sides. WOOPER is drawn in as the partner (it blinks and
-// breathes while the card is open, and hops when clicked), and the card leans toward the pointer
+// The trainer card on Home: a dialog with two sides. Its picture is the pond as it is right now, with WOOPER on a
+// lily pad (it blinks and breathes while the card is open, and hops when clicked), and the card leans toward the pointer
 import { WOOPER, loadCast } from "./cast.js";
 import { createGrid } from "./ascii.js";
 import { countUp } from "./count.js";
 import { sfx } from "./sound.js";
-import { onStage } from "./bits.js?v=1259";
+import { onStage } from "./bits.js?v=1260";
+import { badge } from "./badges.js?v=1260";
+import { burton } from "./burton.js";
 
+window.pins = badge; // (the scene that opens the card draws them too: js/scenes.js)
 const card = document.querySelector("[data-card]"), opener = document.querySelector("[data-card-open]");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const HOP = [0, -4, -7, -8, -8, -7, -4, 0];
@@ -13,21 +16,47 @@ const HOP = [0, -4, -7, -8, -8, -7, -4, 0];
 if (card?.showModal && opener) {
   const canvas = card.querySelector(".tcard__partner canvas"), turn = card.querySelector("[data-turn]"), flip = card.querySelector("[data-flip]");
   const [front, back] = card.querySelectorAll("[data-face]"), line = card.querySelector("[data-earned-line]");
-  const G = createGrid(canvas, ["text", "mud", "grass", "line", "foam"], { fontSize: (w) => (w < 150 ? 3 : 4) });
+  const G = createGrid(canvas, ["line"], { gl: true, fine: true, flat: true, fontSize: (w) => (w < 380 ? 4 : 5), scene: () => hour() });
+  const scene = card.querySelector(".tcard__scene"), who = scene.parentElement, root = document.documentElement;
+  const hour = () => root.dataset.time || (root.dataset.theme === "light" ? "day" : "night");
+  let pad = { x: 0, y: 0, w: 0 }; // (the lily pad, in the partner's own box)
   let ready = null, rafId = 0, last = 0, tick = 0, blink = 0, hop = 0, over = false;
 
+  // The picture: Burton Tower and the water in front of it, copied from the pond behind the card, a lily pad laid on
+  // it (css/card.css fades it out before the words)
+  function paint() {
+    const from = document.querySelector(".pond-wash"), pond = document.querySelector("[data-pond]"), g = scene.getContext("2d");
+    const box = { x: canvas.parentElement.offsetLeft, y: canvas.parentElement.offsetTop, w: canvas.offsetWidth, h: canvas.offsetHeight }, W = who.offsetWidth, H = who.offsetHeight, wide = box.x > 20;
+    const cols = from?.width, water = pond?.dataset.waterRow * 2; if (!cols || !water || !W) return;
+    const narrow = innerWidth < 700, T = burton(narrow, cols, water);
+    const high = wide ? H : box.y + box.h, tx = box.x + box.w * (wide ? 0.32 : narrow ? 0.39 : 0.28), shore = box.y + box.h * (wide ? 0.79 : 0.83);
+    // (k: how many pixels of the card to one of the pond's)
+    // (on a phone the field between the tower and the shore is left out: there isn't the height for it)
+    const cut = narrow ? Math.round(water * 0.09) : 0, k = (shore - box.y - 12) / (T.tall + water * 0.1 - cut);
+    const nx = Math.ceil(W / k), ny = Math.ceil(high / k), sx = Math.max(narrow ? 0 : -Infinity, Math.round(T.cx - tx / k)), sy = Math.round(water - shore / k);
+    scene.width = nx; scene.height = ny; scene.style.width = nx * k + "px"; scene.style.height = ny * k + "px";
+    g.imageSmoothingEnabled = false;
+    const below = sy + ny - from.height; if (below > 0) g.drawImage(from, sx, from.height - 1, nx, 1, 0, ny - below, nx, below); // (the water carries on)
+    g.drawImage(from, sx, sy, nx, ny, 0, 0, nx, ny);
+    if (cut) g.drawImage(from, sx, sy - cut, nx, Math.round(water - sy) - 2, 0, 0, nx, Math.round(water - sy) - 2);
+    const over = sx + nx - cols; if (over > 0) { g.save(); g.scale(-1, 1); g.drawImage(scene, nx - over * 2, 0, over, ny, -nx, 0, over, ny); g.restore(); const air = Math.round(water * 0.6) - sy + cut; g.drawImage(scene, nx - over - 1, 0, 1, air, nx - over, 0, over, air); } // (past the pond's own edge: its trees again, turned round, and more sky)
+    // the lily pad, in the light there is
+    const px = (box.x + box.w * (wide ? 0.69 : narrow ? 0.75 : 0.68)) / k, py = (shore + (high - shore) * (wide ? 0.42 : 0.4)) / k, rx = Math.min(box.w * 0.3, 92) / k, ry = rx * 0.24, dusk = { night: 0.5, evening: 0.26 }[hour()] || 0;
+    const ink = (c) => "rgb(" + [1, 3, 5].map((i, q) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - dusk) + [34, 48, 92][q] * dusk)).join(" ") + ")";
+    const oval = (ox, oy, a, b, c, skip) => { g.fillStyle = c; for (let y = -Math.ceil(b); y <= b; y++) for (let x = -Math.ceil(a); x <= a; x++) if ((x / a) ** 2 + (y / b) ** 2 <= 1 && !skip?.(x, y)) g.fillRect(Math.round(ox) + x, Math.round(oy) + y, 1, 1); };
+    const notch = (x, y) => y > 0 && Math.abs(x - rx * 0.5 - y * 1.1) < y * 0.9;
+    g.globalAlpha = 0.34; oval(px, py + 2, rx * 1.2, ry * 1.5, "#d6f2f8", (x, y) => (x / (rx * 1.13)) ** 2 + (y / (ry * 1.36)) ** 2 < 1 || (x * 7 + y * 3 + 400) % 11 < 3); g.globalAlpha = 0.3; oval(px, py + 3, rx * 1.03, ry * 1.12, "#06192a"); g.globalAlpha = 1;
+    oval(px, py + 1.5, rx, ry, ink("#2f6b45"), notch); oval(px, py, rx, ry, ink("#6fb757"), notch); oval(px - 1, py - 1, rx * 0.86, ry * 0.7, ink("#8ecb66"), notch);
+    g.fillStyle = ink("#b5e084"); for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; for (let d = 0.25; d < 0.82; d += 1 / rx) { const x = Math.cos(a) * rx * d, y = Math.sin(a) * ry * d; if (!notch(x, y)) g.fillRect(Math.round(px + x), Math.round(py + y), 1, 1); } }
+    // (and its flower)
+    const fx = Math.round(px + rx * 1.02), fy = Math.round(py + ry * 0.3); [["..p.p..", 4], [".pwpwp.", 3], ["ppwywpp", 2], [".ppppp.", 1]].forEach(([row, up]) => [...row].forEach((c, i) => { if (c === ".") return; g.fillStyle = ink({ p: "#f79dba", w: "#ffe3ec", y: "#ffd76a" }[c]); g.fillRect(fx + i - 3, fy - up, 1, 1); }));
+    pad = { x: px * k - box.x, y: py * k - box.y, w: rx * 2 * k };
+  }
   function draw() {
     G.clear();
-    const ground = Math.round(G.rows * 0.8);
-    for (let x = 1; x < G.cols - 1; x++) {
-      const h = (x * 37 + 11) % 13;
-      if (h < 6) G.put(x, ground - 1 - (h < 2), "\\|/"[x % 3], G.INK.grass);
-      G.put(x, ground, h % 2 ? "," : "_", G.INK.mud);
-      if ((x + Math.floor(tick / 6)) % 9 < 5) G.put(x, ground + 2, "~", G.INK.foam);
-    }
-    const s = Math.min((G.H * 0.68) / WOOPER.h, WOOPER.side ? (G.W * 0.96) / (WOOPER.w + WOOPER.side * 2) : 9), w = WOOPER.w * s, h = WOOPER.h * s;
+    const s = Math.min((pad.w * 1.16) / WOOPER.w, (pad.y * (innerWidth < 700 ? 0.86 : 0.94)) / (WOOPER.h + (WOOPER.up || 0))), w = WOOPER.w * s, h = WOOPER.h * s;
     const breathe = reduceMotion.matches ? 0 : Math.sin(tick * 0.15) * 0.015;
-    G.actor(WOOPER, (G.W - w) / 2, ground * G.ch - h + HOP[hop] * (G.H / 130), s, { t: tick, blink: blink > 0, startle: hop > 0 && hop < 5 }, { sy: 1 + breathe, sx: 1 - breathe * 0.5 });
+    G.actor(WOOPER, pad.x - w / 2, pad.y - h + HOP[hop] * (G.H / 130), s, { t: tick, blink: blink > 0, startle: hop > 0 && hop < 5 }, { sy: 1 + breathe, sx: 1 - breathe * 0.5 });
     G.sample();
     G.render();
   }
@@ -54,9 +83,9 @@ if (card?.showModal && opener) {
     card.showModal();
     ready ||= Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), (WOOPER.base ? null : loadCast([WOOPER]))]); // (the pond has usually loaded it already)
     await ready;
-    G.readPalette(); size(); draw();
+    G.readPalette(); size(); paint(); draw();
     if (!reduceMotion.matches) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); }
-  }, { sounds: ["rise", "sink"] }).listen();
+  }, { sounds: ["rise", "sink"], face: ".tcard__turn" }).listen();
   opener.addEventListener("click", () => { side(false, false); stage.open(); });
   // (measured by its layout box: while the card is turning, how it looks is narrower)
   function size() {
@@ -65,17 +94,21 @@ if (card?.showModal && opener) {
     G.resize();
     canvas.getBoundingClientRect = look;
   }
-  addEventListener("resize", () => { if (card.open && ready) { size(); draw(); } });
+  addEventListener("resize", () => { if (card.open && ready) { size(); paint(); draw(); } });
   flip.addEventListener("click", () => side(!over));
   canvas.addEventListener("click", () => { hop = 1; sfx("cry", "wooper"); if (reduceMotion.matches) draw(); });
 
-  const badges = [...card.querySelectorAll(".badge")];
+  const badges = [...card.querySelectorAll(".badge")], link = card.querySelector("[data-earned-link]");
+  const NAMES = { caleb: "CALEB", thermistordaq: "ThermistorDAQ" };
   for (const b of badges) {
+    b.prepend(badge(b.dataset.pin));
     b.setAttribute("aria-pressed", "false");
     b.addEventListener("click", () => {
       badges.forEach((o) => o.setAttribute("aria-pressed", o === b));
       line.textContent = b.dataset.earned;
-      if (b.matches(":not(.badge--none)")) sfx("stamp");
+      link.hidden = !b.dataset.to;
+      if (b.dataset.to) { link.href = "projects.html#" + b.dataset.to; link.textContent = "See " + NAMES[b.dataset.to]; }
+      if (b.dataset.pin !== "none") sfx("stamp");
     });
   }
 
@@ -97,5 +130,5 @@ if (card?.showModal && opener) {
     if (e.target === card && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) stage.shut();
   });
   card.addEventListener("close", () => cancelAnimationFrame(rafId));
-  document.addEventListener("themechange", () => { if (card.open) { G.readPalette(); draw(); } });
+  document.addEventListener("themechange", () => { if (card.open) setTimeout(() => { G.readPalette(); paint(); draw(); }, 60); /* (once the pond has changed) */ });
 }

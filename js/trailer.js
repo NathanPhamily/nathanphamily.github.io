@@ -1,5 +1,5 @@
 // MICHILLION's trailer, in a box of its own over the page. Nothing of it is fetched until somebody asks for it
-import { onStage } from "./bits.js?v=1259";
+import { onStage } from "./bits.js?v=1260";
 
 const box = document.querySelector("#trailer"), opener = document.querySelector("[data-trailer]");
 if (box?.showModal && opener) {

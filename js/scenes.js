@@ -264,21 +264,38 @@ const mail = {
 };
 
 /* ---------- The trainer card: up out of the water, once round, and down where it stays ---------- */
-const CARD = { w: 184, h: 156 };
-const cardFront = () => face("cardFront", CARD.w, CARD.h, 3, (g, w, h) => {
-  g.fillStyle = "#0b2338"; box(g, 0, 0, w, h, 7); g.fill(); g.fillStyle = fade(g, 0, 0, w, h, ["#fff6da", "#ffeebb", "#f3d489"]); box(g, 3, 3, w - 6, h - 6, 5); g.fill();
-  g.fillStyle = fade(g, 0, 0, w, 0, ["#0f4a72", "#2476a4"]); g.fillRect(3, 6, w - 6, 20); g.fillStyle = "#fff8e7"; g.fillRect(11, 13, 58, 5); g.fillRect(142, 14, 30, 3);
-  g.fillStyle = "#17324a"; g.fillRect(11, 33, 62, 6); g.fillStyle = "#ffffff"; for (let i = 0; i < 4; i++) { g.fillStyle = "#fffdf4"; g.fillRect(11, 44 + i * 12, 98, 9.6); g.fillStyle = "#2476a4"; g.fillRect(14, 47 + i * 12, 16, 3.4); g.fillStyle = "#5d7283"; g.fillRect(36, 47 + i * 12, [66, 54, 60, 48][i], 3.4); }
-  g.fillStyle = "#0b2338"; g.fillRect(115, 32, 60, 62); g.fillStyle = fade(g, 0, 34, 0, 92, ["#fff3c9", "#f8d58d", "#d9a45c"]); g.fillRect(117, 34, 56, 58); const im = pic("wooper"); if (im) g.drawImage(im, 118, 36, 54, 54);
-  ["#4b8fe0", "#ef7d3a", "#e8679c", "#f2c230", "#ffcf3f", "#a99fd0", "#62bd52", "#c9b98e"].forEach((c, i) => { const x = 20 + i * 20.6; g.fillStyle = "#0b2338"; disc(g, x, 111, 8); g.fill(); g.fillStyle = c; disc(g, x, 111, 6.6); g.fill(); g.fillStyle = "#fff"; disc(g, x - 2, 108.6, 1.7); g.fill(); });
-  g.fillStyle = "#133e5e"; g.fillRect(8, 129, w - 16, 15); g.fillStyle = "#cfe6ef"; g.fillRect(36, 135, 112, 3.4);
+const CARD = { w: 184, h: 136 }, TALL = { w: 120, h: 258 }, sized = () => (innerWidth < 700 ? TALL : CARD); // (on a phone the picture's on top, and the words are under it)
+const cardFrame = (g, w, h) => { g.fillStyle = "#0b2338"; box(g, 0, 0, w, h, 4); g.fill(); g.fillStyle = "#fff8e7"; box(g, 0.6, 0.6, w - 1.2, h - 1.2, 3.6); g.fill(); g.fillStyle = "#0b2338"; box(g, 1.8, 1.8, w - 3.6, h - 3.6, 2.6); g.fill(); g.fillStyle = "#06192a"; g.fillRect(2.4, 2.4, w - 4.8, 9); g.fillStyle = "#fff8e7"; g.fillRect(8, 6, 26, 2); g.fillStyle = "#f9d26d"; g.fillRect(w - 32, 6, 24, 2); };
+// (the pond as it is, as the card's own picture has it: js/card.js)
+function cardPond(g, x0, y0, wide, tall, from) {
+  const wash = document.querySelector(".pond-wash"), water = document.querySelector("[data-pond]")?.dataset.waterRow * 2;
+  g.fillStyle = "#284a78"; g.fillRect(x0, y0, wide, tall);
+  if (wash?.width && water) { const sh = Math.min(water * 0.84, (wash.width * tall) / wide), sw = (wide / tall) * sh; g.imageSmoothingEnabled = false; g.drawImage(wash, Math.max(0, Math.min(wash.width - sw, from * wash.width - sw * 0.36)), from < 0.5 ? water * 1.06 - sh : water * 0.33, sw, sh, x0, y0, wide, tall); g.imageSmoothingEnabled = true; }
+}
+const cardFront = () => face(["cardFront", innerWidth < 700, document.documentElement.dataset.time || document.documentElement.dataset.theme, document.querySelector("[data-pond]")?.dataset.waterRow, !!window.pins].join(), sized().w, sized().h, 3, (g, w, h) => {
+  const tall = w < h, im = pic("wooper"), pins = ["python", "java", "cpp", "arduino", "stm32", "logic", "altium", "none"], line = (x, y, wide, c = "#fff8e7", t = 2.4) => { g.fillStyle = c; g.fillRect(x, y, wide, t); };
+  cardFrame(g, w, h);
+  if (tall) {
+    line(2.4, 11.4, w - 4.8, "#06192a", 6); cardPond(g, 2.4, 17.4, w - 4.8, 62.8, 0.49);
+    g.fillStyle = "#5f9f52"; g.beginPath(); g.ellipse(86, 74, 29, 5.4, 0, 0, TAU); g.fill(); if (im) g.drawImage(im, 58, 23, 53, 53);
+    g.fillStyle = "#0b2338"; g.fillRect(2.4, 80.2, w - 4.8, 97.6); line(8, 85.4, 90, "#fff8e7", 9.6);
+    for (let i = 0; i < 5; i++) { const y = 99 + i * 16.6; line(8, y, 103, "#2b4459", 0.4); line(8, y + 4.4, 15, "#b5cbdd", 2); line(32, y + 4.2, [75, 55, 58, 52, 77][i]); if (i < 4) line(32, y + 10.6, [38, 25, 42, 47][i]); }
+    line(2.4, 177.6, w - 4.8, "#06192a", h - 180); line(2.4, 177.2, w - 4.8, "#5f93b4", 0.5); line(9, 246.4, 91);
+    g.imageSmoothingEnabled = false; pins.forEach((n, i) => { const x = 19.5 + (i % 4) * 27.1, y = i < 4 ? 181.6 : 211.4; if (window.pins) g.drawImage(window.pins(n), x - 6.8, y, 13.6, 13.6); line(x - 7.6, y + 16.6, 15.2, "#fff8e7", 2); }); g.imageSmoothingEnabled = true; return;
+  }
+  cardPond(g, 98, 11.4, w - 100.4, 83.6, 0.742);
+  g.fillStyle = "#5f9f52"; g.beginPath(); g.ellipse(153, 88, 21, 4.6, 0, 0, TAU); g.fill(); if (im) g.drawImage(im, 131, 43, 46, 46);
+  g.fillStyle = fade(g, 98, 0, 128, 0, ["#0b2338", "#0b233800"]); g.fillRect(98, 11.4, 30, 83.8);
+  line(8, 24, 72, "#fff8e7", 7.5); for (let i = 0; i < 5; i++) { line(8, 38.4 + i * 9.2, 88, "#2b4459", 0.4); line(8, 42.4 + i * 9.2, 12, "#b5cbdd", 2); line(28, 42.2 + i * 9.2, [60, 42, 54, 52, 40][i]); }
+  line(2.4, 95, w - 4.8, "#06192a", h - 97.4); line(2.4, 94.6, w - 4.8, "#5f93b4", 0.5); g.imageSmoothingEnabled = false;
+  pins.forEach((n, i) => { const x = 16.6 + i * 21.5; if (window.pins) g.drawImage(window.pins(n), x - 6.5, 100, 13, 13); line(x - 6, 115, 12, "#fff8e7", 2); });
+  line(8, 127, 62); g.imageSmoothingEnabled = true;
 });
-const cardBack = () => face("cardBack", CARD.w, CARD.h, 3, (g, w, h) => {
-  g.fillStyle = "#fff0c0"; box(g, 0, 0, w, h, 7); g.fill(); g.fillStyle = fade(g, 0, 0, w, h, ["#1d6d98", "#0f4a72", "#0b2f50"]); box(g, 4, 4, w - 8, h - 8, 5); g.fill();
-  g.strokeStyle = "#f9d26d"; g.lineWidth = 2; box(g, 10, 10, w - 20, h - 20, 4); g.stroke();
+const cardBack = () => face("cardBack" + (innerWidth < 700), sized().w, sized().h, 3, (g, w, h) => {
+  cardFrame(g, w, h);
   // (a lily pad, and the rings round it)
-  g.strokeStyle = "#57b4d2"; g.lineWidth = 2.4; for (const r of [36, 49, 62]) { g.beginPath(); g.ellipse(w / 2, h / 2, r * 1.2, r * 0.92, 0, 0, TAU); g.stroke(); }
-  g.fillStyle = "#4da35a"; g.beginPath(); g.moveTo(w / 2, h / 2); g.arc(w / 2, h / 2, 27, -0.5, -1.2 + TAU); g.fill(); g.fillStyle = "#7fd07c"; g.beginPath(); g.moveTo(w / 2, h / 2); g.arc(w / 2, h / 2, 21, -0.5, -1.2 + TAU); g.fill(); g.fillStyle = "#f6a9c4"; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(w / 2 + Math.cos(i * 1.05) * 6, h / 2 + Math.sin(i * 1.05) * 6, 6, 3.4, i * 1.05, 0, TAU); g.fill(); } g.fillStyle = "#ffe48a"; disc(g, w / 2, h / 2, 3.6); g.fill();
+  const y = h / 2 + 4; g.strokeStyle = "#5f93b4"; g.lineWidth = 1.4; for (const r of [34, 45, 56]) { const k = w < h ? 0.9 : 1.25; g.beginPath(); g.ellipse(w / 2, y, r * k, r * 0.9, 0, 0, TAU); g.stroke(); }
+  g.fillStyle = "#4da35a"; g.beginPath(); g.moveTo(w / 2, y); g.arc(w / 2, y, 25, -0.5, -1.2 + TAU); g.fill(); g.fillStyle = "#7fd07c"; g.beginPath(); g.moveTo(w / 2, y); g.arc(w / 2, y, 19, -0.5, -1.2 + TAU); g.fill(); g.fillStyle = "#f6a9c4"; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(w / 2 + Math.cos(i * 1.05) * 6, y + Math.sin(i * 1.05) * 6, 6, 3.4, i * 1.05, 0, TAU); g.fill(); } g.fillStyle = "#ffe48a"; disc(g, w / 2, y, 3.6); g.fill();
 });
 function drops(g, x, y, unit, t, n, reach, sea, key) {
   for (let i = 0; i < n; i++) {

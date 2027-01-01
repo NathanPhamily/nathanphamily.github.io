@@ -1,7 +1,7 @@
 // The three places past the pond's signposts, while the site's in Austin. The valley's the Hill Country, with
 // Enchanted Rock over a cypress river (js/vale.js); the sky over the pond has downtown coming up through the cloud,
 // and the one over the hills has the McDonald Observatory, out in the Davis Mountains (both js/heights.js)
-import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1259";
+import { hs, vn, mix, clamp01 as cl } from "./flora.js?v=1260";
 import { balloon } from "./austin-sky.js";
 import { utTower, handsAt } from "./towers.js";
 

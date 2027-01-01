@@ -206,15 +206,18 @@ export function bit(name, el, more) {
 }
 
 // A dialog that comes and goes by a scene. `show` opens it, and it's shut by `shut`, however it's asked to
-export function onStage(d, name, show, { from, sounds = [] } = {}) {
+export function onStage(d, name, show, { from, sounds = [], face } = {}) {
   const can = () => S?.has(name) && !calm.matches && !document.hidden;
-  let busy = false;
-  const size = () => { const was = d.style.cssText; d.style.cssText += ";display:block;position:fixed;inset:0;visibility:hidden;transition:none;translate:none;rotate:none"; const r = spot(d); d.style.cssText = was; return r; };
-  const where = () => ({ ...(d.open ? spot(d) : size()), from: from && spot(from()) });
-  const over = () => { busy = false; S.stop(); };
-  return {
+  let busy = false, asked = null; // (asked: to open or shut, while it was still doing the other. It does, once it's done)
+  // (`face`: the part of it the scene draws, if that isn't all of it. Unless it runs past the dialog, on a phone)
+  const it = () => { const all = spot(d), one = face && spot(d.querySelector(face)); return one && one.height <= all.height ? one : all; };
+  const size = () => { const was = d.style.cssText; d.style.cssText += ";display:block;position:fixed;inset:0;visibility:hidden;transition:none;translate:none;rotate:none"; const r = it(); d.style.cssText = was; return r; };
+  const where = () => ({ ...(d.open ? it() : size()), from: from && spot(from()) });
+  const over = () => { busy = false; S.stop(); const next = asked; asked = null; if (next) stage[next](); };
+  const stage = {
     open() {
-      if (d.open || busy) return;
+      if (busy) { asked = d.open ? null : "open"; return; }
+      if (d.open) return;
       d.classList.toggle("by-scene", !!can());
       if (!can()) { show(); return; }
       busy = true;
@@ -222,7 +225,8 @@ export function onStage(d, name, show, { from, sounds = [] } = {}) {
       sfx(sounds[0], undefined, 0, S.pace() / 1000);
     },
     shut() {
-      if (!d.open || busy) return;
+      if (!d.open) return;
+      if (busy) { asked = "shut"; return; }
       if (!can()) { d.classList.remove("by-scene"); d.close(); return; }
       busy = true; d.classList.add("by-scene");
       if (!S.play(name, 1, 0, over, { at: where(), mid: () => d.close() })) { busy = false; d.close(); }
@@ -235,4 +239,5 @@ export function onStage(d, name, show, { from, sounds = [] } = {}) {
       return this;
     },
   };
+  return stage;
 }

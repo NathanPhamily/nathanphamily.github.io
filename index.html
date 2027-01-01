@@ -80,23 +80,23 @@
       }, n === 1 ? 150 : 600);
     }, true);
   </script>
-  <link rel="stylesheet" href="css/colors.css?v=1259">
-  <link rel="stylesheet" href="css/style.css?v=1259">
-  <link rel="stylesheet" href="css/intro.css?v=1259">
-  <link rel="stylesheet" href="css/card.css?v=1259">
-  <link rel="stylesheet" href="css/tour.css?v=1259">
-  <link rel="stylesheet" href="css/details.css?v=1259">
-  <link rel="stylesheet" href="css/austin.css?v=1259">
-  <link rel="stylesheet" href="css/evolve.css?v=1259">
-  <script src="js/dye.js?v=1259"></script>
-  <script src="js/scene.js?v=1259"></script>
-  <script src="js/scenes.js?v=1259"></script>
-  <script src="js/ways.js?v=1259"></script>
-  <link rel="stylesheet" href="css/buttons.css?v=1259">
-  <link rel="stylesheet" href="css/battle.css?v=1259">
-  <link rel="stylesheet" href="css/menu.css?v=1259">
-  <link rel="stylesheet" href="css/side.css?v=1259">
-  <link rel="stylesheet" href="css/ride.css?v=1259">
+  <link rel="stylesheet" href="css/colors.css?v=1260">
+  <link rel="stylesheet" href="css/style.css?v=1260">
+  <link rel="stylesheet" href="css/intro.css?v=1260">
+  <link rel="stylesheet" href="css/card.css?v=1260">
+  <link rel="stylesheet" href="css/tour.css?v=1260">
+  <link rel="stylesheet" href="css/details.css?v=1260">
+  <link rel="stylesheet" href="css/austin.css?v=1260">
+  <link rel="stylesheet" href="css/evolve.css?v=1260">
+  <script src="js/dye.js?v=1260"></script>
+  <script src="js/scene.js?v=1260"></script>
+  <script src="js/scenes.js?v=1260"></script>
+  <script src="js/ways.js?v=1260"></script>
+  <link rel="stylesheet" href="css/buttons.css?v=1260">
+  <link rel="stylesheet" href="css/battle.css?v=1260">
+  <link rel="stylesheet" href="css/menu.css?v=1260">
+  <link rel="stylesheet" href="css/side.css?v=1260">
+  <link rel="stylesheet" href="css/ride.css?v=1260">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -150,6 +150,7 @@
           <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
         </div>
         <p class="affiliation">Computer Engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
+        <p class="openTo"><a href="contact.html"><i aria-hidden="true"></i>Open to summer 2027 internships</a></p>
         <p class="workline">I like taking things apart in my head until I know why they work, then making my own.</p>
         <p class="sofar"><b>So far:</b> <a href="projects.html#michillion">a live trivia game</a>, <a href="projects.html#caleb">a braking prototype</a> and <a href="projects.html#thermistordaq">a circuit board</a>.</p>
       </div>
@@ -247,7 +248,8 @@
         <section class="tcard__face" data-face="front">
           <header><h2 id="card-title" tabindex="-1" autofocus>Trainer card</h2><span>Class of 2028</span></header>
           <div class="tcard__who">
-            <div>
+            <canvas class="tcard__scene" aria-hidden="true"></canvas>
+            <div class="tcard__about">
               <h3>Nathan Pham</h3>
               <dl class="card__info">
                 <div><dt>School</dt><dd>University of Michigan, College of Engineering</dd></div>
@@ -260,16 +262,16 @@
             <figure class="tcard__partner"><canvas aria-hidden="true"></canvas><figcaption>Partner: Wooper</figcaption></figure>
           </div>
           <ul class="tcard__case" aria-label="Badges">
-            <li><button type="button" class="badge badge--octagon" style="--t:#4b8fe0" data-earned="One of the languages I write.">Python</button></li>
-            <li><button type="button" class="badge badge--diamond" style="--t:#ef7d3a" data-earned="One of the languages I write.">Java</button></li>
-            <li><button type="button" class="badge badge--hexagon" style="--t:#e8679c" data-earned="From ENGR 101 at Michigan.">C++<small>coursework</small></button></li>
-            <li><button type="button" class="badge badge--circle" style="--t:#f2c230" data-earned="It runs the distance math in CALEB.">Arduino</button></li>
-            <li><button type="button" class="badge badge--bolt" style="--t:#ffcf3f" data-earned="The chip on my temperature board.">STM32</button></li>
-            <li><button type="button" class="badge badge--star" style="--t:#a99fd0" data-earned="The two-of-three sensor vote I designed for CALEB.">Logic</button></li>
-            <li><button type="button" class="badge badge--leaf" style="--t:#62bd52" data-earned="I laid out a two-layer circuit board in it.">Altium<small>learning</small></button></li>
-            <li><button type="button" class="badge badge--none" data-earned="Not earned yet.">Next?</button></li>
+            <li><button type="button" class="badge" data-pin="python" data-earned="One of the languages I write.">Python</button></li>
+            <li><button type="button" class="badge" data-pin="java" data-earned="One of the languages I write.">Java</button></li>
+            <li><button type="button" class="badge" data-pin="cpp" data-earned="From ENGR 101 at Michigan.">C++<small>coursework</small></button></li>
+            <li><button type="button" class="badge" data-pin="arduino" data-earned="It runs the distance math in CALEB." data-to="caleb">Arduino</button></li>
+            <li><button type="button" class="badge" data-pin="stm32" data-earned="The chip on my temperature board." data-to="thermistordaq">STM32</button></li>
+            <li><button type="button" class="badge" data-pin="logic" data-earned="The two-of-three sensor vote I designed for CALEB." data-to="caleb">Logic</button></li>
+            <li><button type="button" class="badge" data-pin="altium" data-earned="I laid out a two-layer circuit board in it." data-to="thermistordaq">Altium<small>learning</small></button></li>
+            <li><button type="button" class="badge" data-pin="none" data-earned="Not earned yet.">Next?</button></li>
           </ul>
-          <p class="tcard__earned" role="status" data-earned-line>Press a badge to see where I earned it.</p>
+          <p class="tcard__earned"><span role="status" data-earned-line>Press a badge to see where I earned it.</span> <a data-earned-link hidden></a></p>
         </section>
         <section class="tcard__face tcard__face--back" data-face="back" aria-labelledby="card-back" inert>
           <header><h2 id="card-back" tabindex="-1">Trainer record</h2><span>Nathan Pham</span></header>
@@ -280,10 +282,10 @@
           </dl>
           <h3 class="tcard__sub">My party</h3>
           <ul class="tcard__party">
-            <li><a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy">MICHILLION</a></li>
-            <li><a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy">CALEB</a></li>
-            <li><a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy">ThermistorDAQ</a></li>
-            <li><a href="projects.html#this-pond"><img src="assets/pond/campus.webp" alt="" loading="lazy">This Pond</a></li>
+            <li><a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy"><b>MICHILLION</b></a></li>
+            <li><a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><b>CALEB</b></a></li>
+            <li><a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><b>ThermistorDAQ</b></a></li>
+            <li><a href="projects.html#this-pond"><img src="assets/pond/campus.webp" alt="" loading="lazy"><b>This Pond</b></a></li>
           </ul>
         </section>
       </div>
@@ -317,9 +319,9 @@
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/menu.js?v=1259"></script>
-  <script type="module" src="js/ride.js?v=1259"></script>
-  <script type="module" src="js/tour.js?v=1259"></script>
-  <script type="module" src="js/card.js?v=1259"></script>
-<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1259"></script><script type="module" src="js/buttons.js?v=1259"></script></body>
+  <script type="module" src="js/menu.js?v=1260"></script>
+  <script type="module" src="js/ride.js?v=1260"></script>
+  <script type="module" src="js/tour.js?v=1260"></script>
+  <script type="module" src="js/card.js?v=1260"></script>
+<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1260"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

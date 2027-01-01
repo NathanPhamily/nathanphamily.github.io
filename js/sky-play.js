@@ -2,7 +2,7 @@
 // apart again after a while
 import { luck } from "./cast.js";
 import { SHAPES, puffed } from "./puffs.js";
-import { mix, hs } from "./flora.js?v=1259";
+import { mix, hs } from "./flora.js?v=1260";
 import { sfx } from "./sound.js";
 
 const { sin, cos, abs, min, max, round, hypot, random, PI } = Math, TAU = PI * 2;
