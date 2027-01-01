@@ -165,15 +165,28 @@
         <ul class="cmd__list" data-page="tours" data-asks="Which tour?" hidden>
           <li><button type="button" data-ride data-say="A minute’s ride: river, stars, projects, cave.">Pond tour</button></li>
           <li><button class="tour-open" type="button" aria-haspopup="dialog" aria-controls="tour" data-say="My work in half a minute.">30s tour</button></li>
+          <li class="cmd__jump"><button type="button" data-scenes-open aria-haspopup="dialog" aria-controls="scene-picker" data-say="Go straight to a scene or copy its link.">Jump to a stop</button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
         <ul class="cmd__list" data-page="play" data-asks="What do you want to play?" hidden>
           <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
-          <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny.">Shiny</button></li>
+          <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny."><span data-shiny-label>Shiny Off</span></button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
       </nav>
     </main>
+
+    <dialog class="scene-picker" id="scene-picker" aria-labelledby="scene-picker-title">
+      <h2 id="scene-picker-title" class="place" tabindex="-1" autofocus>Jump to a stop</h2>
+      <ul>
+        <li><a href="index.html#mountains" data-stop-art="peaks"><img class="stop-thumb" src="assets/pond/big-vale.webp" alt="" loading="lazy"><span><b>River</b><small>Last Light Valley</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to River">Copy link</button></li>
+        <li><a href="index.html#sky" data-stop-art="cloud"><img class="stop-thumb" src="assets/stops/cloudtop.webp" alt="" loading="lazy"><span><b>Bell Tower Heights</b><small>Above the pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Bell Tower Heights">Copy link</button></li>
+        <li><a href="index.html#stars" data-stop-art="star"><img class="stop-thumb" src="assets/stops/summit.webp" alt="" loading="lazy"><span><b>Observatory Hill</b><small>Above the mountains</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Observatory Hill">Copy link</button></li>
+        <li><a href="projects.html?dive=combined" data-stop-art="shallows"><img class="stop-thumb" src="assets/pond/big-reef.webp" alt="" loading="lazy"><span><b>Dive</b><small>Under Wooper Pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Dive">Copy link</button></li>
+        <li><a href="projects.html?dive=combined&amp;cave=tour" data-stop-art="cave"><img class="stop-thumb" src="assets/pond/big-cave.webp" alt="" loading="lazy"><span><b>Fusion Cave</b><small>Beyond the sunken ruins</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Fusion Cave">Copy link</button></li>
+      </ul>
+      <footer><span role="status" data-copy-status></span><form method="dialog"><button type="submit">Close</button></form></footer>
+    </dialog>
 
     <!-- The 30s tour (js/tour.js): six scenes, five seconds each -->
     <dialog id="tour" class="tour" aria-labelledby="tour-title">

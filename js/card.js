@@ -99,6 +99,10 @@ if (card?.showModal && opener) {
   canvas.addEventListener("click", () => { hop = 1; sfx("cry", "wooper"); if (reduceMotion.matches) draw(); });
 
   const badges = [...card.querySelectorAll(".badge")], link = card.querySelector("[data-earned-link]");
+  const DEMOS = {
+    logic: ["caleb/how", "Try sensor vote"],
+    stm32: ["thermistordaq/explore", "Explore board"],
+  };
   const NAMES = { caleb: "CALEB", thermistordaq: "ThermistorDAQ" };
   for (const b of badges) {
     b.prepend(badge(b.dataset.pin));
@@ -107,7 +111,11 @@ if (card?.showModal && opener) {
       badges.forEach((o) => o.setAttribute("aria-pressed", o === b));
       line.textContent = b.dataset.earned;
       link.hidden = !b.dataset.to;
-      if (b.dataset.to) { link.href = "projects.html#" + b.dataset.to; link.textContent = "See " + NAMES[b.dataset.to]; }
+      if (b.dataset.to) {
+        const [route, label] = DEMOS[b.dataset.pin] || [b.dataset.to, "See " + NAMES[b.dataset.to]];
+        link.href = "projects.html#" + route;
+        link.textContent = label;
+      }
       if (b.dataset.pin !== "none") sfx("stamp");
     });
   }

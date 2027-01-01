@@ -2,6 +2,7 @@
 // move between the choices the way they do in a battle
 import { foldable } from "./fold.js";
 import "./kickoff.js";
+import { framed } from "./signs.js";
 
 const menu = document.querySelector(".cmd"), ask = menu?.querySelector("[data-ask]");
 if (menu && ask) {
@@ -30,10 +31,20 @@ if (menu && ask) {
   menu.addEventListener("keydown", (e) => {
     const i = items.indexOf(document.activeElement);
     if (i < 0 || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-    // (two to a row, and Back along the whole of the last one)
-    const row = i >> 1, next = e.key === "ArrowRight" ? (i % 2 ? i : i + 1) : e.key === "ArrowLeft" ? (i % 2 ? i - 1 : i) : e.key === "ArrowUp" ? (row ? i - 2 : i) : Math.min(i + 2, items.length - 1);
+    const current = items[i].getBoundingClientRect();
+    const axis = e.key === "ArrowUp" || e.key === "ArrowDown";
+    const sign = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+    let next, nearest = Infinity;
+    for (const item of items) {
+      const box = item.getBoundingClientRect();
+      const dy = box.top - current.top;
+      const dx = box.left - current.left;
+      if (axis ? dy * sign < 1 : Math.abs(dy) > 1 || dx * sign < 1) continue;
+      const distance = axis ? Math.abs(dy) * 10 + Math.abs(dx) : Math.abs(dx);
+      if (distance < nearest) { next = item; nearest = distance; }
+    }
     e.preventDefault(); e.stopPropagation();
-    items[next]?.focus();
+    next?.focus();
   });
   // Tours and Play open onto a menu of their own in the same box. Back and Escape come back out, to the one it was opened from
   function turn(to) {
@@ -46,9 +57,35 @@ if (menu && ask) {
 }
 
 // Shiny: everyone at once, here, in the skies and under the water, for the rest of the visit (js/pond.js)
+const picker = document.querySelector("#scene-picker");
+const openPicker = document.querySelector("[data-scenes-open]");
+if (picker && openPicker) {
+  const status = picker.querySelector("[data-copy-status]");
+  picker.querySelector("h2").prepend(framed("map", 2));
+  for (const image of picker.querySelectorAll(".stop-thumb")) {
+    const fallback = () => image.replaceWith(framed(image.parentElement.dataset.stopArt, 3));
+    if (image.complete && !image.naturalWidth) fallback();
+    else image.addEventListener("error", fallback, { once: true });
+  }
+  openPicker.addEventListener("click", () => { status.textContent = ""; picker.showModal(); });
+  picker.addEventListener("close", () => openPicker.focus());
+  picker.addEventListener("click", async (e) => {
+    if (e.target.closest("a")) { picker.close(); return; }
+    const button = e.target.closest("[data-copy-stop]");
+    if (!button) return;
+    const link = button.closest("li").querySelector("a");
+    try {
+      await navigator.clipboard.writeText(link.href);
+      status.textContent = `${link.querySelector("b").textContent} link copied.`;
+    } catch {
+      status.textContent = link.href;
+    }
+  });
+}
+
 const shiny = document.querySelector("[data-shiny]");
 if (shiny) {
-  const show = (on) => { shiny.setAttribute("aria-pressed", String(on)); shiny.dataset.say = on ? "Put everyone back." : "Turn everyone shiny."; };
+  const show = (on) => { shiny.setAttribute("aria-pressed", String(on)); shiny.querySelector("[data-shiny-label]").textContent = on ? "Shiny On" : "Shiny Off"; shiny.dataset.say = on ? "Put everyone back." : "Turn everyone shiny."; };
   let on = false; try { on = !!sessionStorage.getItem("shiny"); } catch { /* storage blocked */ }
   show(on);
   document.addEventListener("shinychange", (e) => { show(e.detail); if (shiny.matches(":hover, :focus-visible")) shiny.dispatchEvent(new Event("focusin", { bubbles: true })); });
