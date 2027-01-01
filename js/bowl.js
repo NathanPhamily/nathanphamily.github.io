@@ -66,7 +66,7 @@ void main(){
   float on = texture2D(set, vec2((n + f.x) / ${GLYPHS.length}., f.y)).a;
   // (the picture stays sharp and bright. The characters lie softly over it: none in the dark, and none on an outline)
   float show = smoothstep(.2, .36, l) * (1. - smoothstep(.1, .3, g)) * .6;
-  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .82 : min(ink * 1.22 + .04, 1.), on * show), 1.);
+  gl_FragColor = vec4(mix(ink, l > .62 ? ink * .91 : min(ink * 1.22 + .04, 1.), on * show), 1.);
 }`;
 function makeStage(cellCss) {
   const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
