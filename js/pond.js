@@ -1,3 +1,4 @@
+import { registerPondTargets } from "./pond-help.js";
 import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1260";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
@@ -2729,14 +2730,26 @@ const CARRIED = {
 };
 let press = null, grip = null; // a press that may turn into a drag, and what's being carried
 
-function whoAt(p) {
-  for (const key of ["wooper", "altaria", "gull", "swablu", "lapras", "quag"]) {
-    if (key === "lapras" && !L.showLapras) continue;
-    if (key === "wooper" && L.wooper.evolve) continue;
-    if (hit(L[key].box, p)) return key;
-  }
-  return null;
+function interactiveActors() {
+  return ["wooper", "altaria", "gull", "swablu", "lapras", "quag"].filter(key =>
+    (key !== "lapras" || L.showLapras) && (key !== "wooper" || !L.wooper.evolve) && L[key].box);
 }
+
+function whoAt(p) {
+  return interactiveActors().find(key => hit(L[key].box, p)) || null;
+}
+
+registerPondTargets(() => {
+  if (!L || L.entry) return [];
+  const rect = canvas.getBoundingClientRect();
+  const targets = interactiveActors().map(key => L[key].box);
+  if (legend.on && legend.box) targets.push(legend.box);
+  return targets.map(([x, y, w, h]) => {
+    const left = x + rect.left, top = y + rect.top;
+    return { left, top, width: w, height: h, element: canvas };
+  });
+});
+
 // Below the waterline it's drawn wet (only over the pond, not the bank)
 function wetAt(x, y, def, s) {
   return x + (def.w * s) / 2 > L.bankEnd * cw ? (L.waterY - y) / s : null;

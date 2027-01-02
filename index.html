@@ -98,6 +98,7 @@
   <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
   <link rel="stylesheet" href="css/pond-ui.css?v=1271">
+  <link rel="stylesheet" href="css/pond-play.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -126,6 +127,7 @@
           <svg class="icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="8.5" cy="10.75" r="0.6" fill="currentColor"/><circle cx="12" cy="10.75" r="0.6" fill="currentColor"/><circle cx="15.5" cy="10.75" r="0.6" fill="currentColor"/></svg>
           <svg class="icon-hush" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m9.5 8.5 5 4.5M14.5 8.5l-5 4.5"/></svg>
         </button>
+        <button class="icon-btn" type="button" data-pond-help aria-label="Pond controls and shortcuts" aria-controls="pond-help" aria-expanded="false">?</button>
       </div>
       <nav class="nav__pages" aria-label="Pages">
         <a href="index.html" aria-current="page">Home</a>
@@ -335,12 +337,26 @@
     </div>
   </div>
 
+  <aside id="pond-help" class="pond-help" popover="manual">
+    <div class="pond-help__marks" aria-hidden="true"></div>
+    <div class="pond-help__keys">
+      <strong>Pond shortcuts</strong>
+      <ul>
+        <li><kbd>Tab</kbd> / <kbd>Enter</kbd> Move or select</li>
+        <li><kbd>/</kbd> Terminal</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> Follow the shore</li>
+        <li><kbd>↑</kbd> <kbd>↓</kbd> Fly up or down</li>
+        <li><kbd>Esc</kbd> Close help</li>
+      </ul>
+    </div>
+  </aside>
+
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/austin.js"></script>
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/pond.js"></script>
+  <script type="module" src="js/pond.js?v=play1"></script>
   <script type="module" src="js/menu.js?v=1260"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>
