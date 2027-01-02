@@ -627,9 +627,16 @@ dialog.by-scene, dialog.by-scene[open], dialog.by-scene::backdrop { transition: 
 .pdf{gap:0;overflow:hidden}
 .pdf a{padding:.85rem;color:inherit;text-decoration:none}
 .pdf a+a{border-left:1px solid var(--rule)}
-@media(max-width:720px){.nav .nav__social{grid-column:auto;justify-self:end}.nav:has(.menuKey){display:flex;justify-content:space-between;flex-wrap:wrap;gap:.65rem;padding:1rem}.nav .nav__pages{gap:.8rem}.menuKey{padding:.65rem}}
+@media(max-width:720px){.nav .nav__social{grid-column:auto;justify-self:end}.nav:has(.menuKey){display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:.28rem .45rem;padding:.5rem .95rem .4rem}.nav .nav__pages{gap:.8rem}.menuKey{padding:.55rem .7rem}}
 @media(prefers-reduced-motion:no-preference){.delivery:not([hidden]){animation:revealLink .16s ease-out}@keyframes revealLink{from{opacity:0;transform:translateY(-5px)}}}
-@media(max-width:720px){.nav:has(.menuKey) .nav__social{margin-left:auto}.nav:has(.menuKey) .nav__pages{display:none}.nav:has(.menuKey){flex-wrap:nowrap}.nav:has(.menuKey) .menuKey{white-space:nowrap}}
+@media(max-width:720px){
+  .nav:has(.menuKey) .nav__social{margin-left:auto}
+  .nav:has(.menuKey){flex-wrap:wrap}
+  .nav:has(.menuKey) .menuKey{white-space:nowrap}
+  .nav:has(.menuKey) .nav__pages{display:flex;order:3;flex:1 0 100%;justify-content:stretch;align-items:stretch;gap:.2rem;padding:.12rem .2rem .08rem}
+  .nav:has(.menuKey) .nav__pages a{flex:1 1 0;justify-content:center;min-height:44px;margin-inline:0;padding-inline:.55rem}
+  .nav:has(.menuKey) .nav__pages a:is([href="index.html"],[href="contact.html"],[href="/"],[href="/contact.html"]){display:none}
+}
 canvas.pond{filter:saturate(1.13) contrast(1.025)}
 .deep__view>canvas{filter:saturate(1.16) brightness(1.07)}
 
@@ -639,6 +646,7 @@ body:has(.projects) .sky-band{height:18rem;opacity:.46}
 .entry__go :is(button,.play):hover{background:var(--maize-83b-fill)}
 .nav__pages a{display:inline-flex;align-items:center;min-height:44px}
 .nav__pages a:nth-child(3)::after{content:"[=]" / "";color:var(--ui-gold);--react:react-show .5s steps(2,jump-start) both}
+.nav__pages a:nth-child(4)::after{content:"PDF" / "";color:var(--ui-gold);--react:react-stamp .3s ease-out both}
 
 .menuKey kbd{font:inherit;font-size:.75rem;color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:.13rem .35rem;margin-left:.25rem}
 @media(max-width:720px){.menuKey kbd{display:none}}

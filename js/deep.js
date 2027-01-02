@@ -674,7 +674,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
       const as = Math.sin(a), ac = Math.cos(a), bs = Math.sin(b), bc = Math.cos(b), cs = Math.sin(c), cn = Math.cos(c);
       for (let x = 0; x < G.cols; x++) {
         const q = sb[x] * ac + cb[x] * as + sa[x] * bc + ca[x] * bs + sc[x] * cn + cc[x] * cs;
-        if (q < 1.3) continue;
+        if (q < 1.18) continue;
         const p = G.peek(x, y);
         if (!p || p.c === 32) continue;
         G.putRgb(x, y, String.fromCharCode(p.c), mix(unpack(p.n), lit, Math.min(0.65, (q - 1.3) * 0.7) * fade));
@@ -1500,7 +1500,7 @@ if (section && document.documentElement.classList.contains("deep-in")) {
     }
     bubbles = bubbles.filter((b) => b.life !== 0 && b.y > -2);
     const rows = section.offsetHeight / G.ch;
-    while (bubbles.length < Math.round(G.cols / 6)) bubbles.push({ x: Math.random() * G.cols, y: rows - Math.random() * 10, v: 0.15 + Math.random() * 0.35 });
+    while (bubbles.length < Math.round(G.cols / 5)) bubbles.push({ x: Math.random() * G.cols, y: rows - Math.random() * 10, v: 0.18 + Math.random() * 0.4 });
   }
 
   // Partners in a scene swim right up to each other, but round and not through: the smaller one is

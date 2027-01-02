@@ -3,17 +3,17 @@
 import { annArbor } from "./weather.js";
 import { sfx } from "./sound.js";
 import { town } from "./town.js";
+import { seasonNow as season } from "./season.js";
 
 const { sin, abs, min, max, round, random, floor, PI, hypot } = Math, RAD = PI / 180;
 const cl = (t) => (t < 0 ? 0 : t > 1 ? 1 : t), num = (v) => typeof v === "number" && isFinite(v);
-const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)"), ask = new URLSearchParams(location.search);
+const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
 let wx = null;
 
 // morning, day, evening or night; on a fixed theme, that theme's
 export const hourNow = () => (["morning", "day", "evening", "night"].includes(root.dataset.time) ? root.dataset.time : root.dataset.theme === "light" ? "day" : "night");
-const SEASONS = ["winter", "spring", "summer", "fall"];
-// (by the date, as the pond has it: winter from December, spring from March, and so on; ?season=fall picks one)
-export const season = () => (SEASONS.includes(ask.get("season")) ? ask.get("season") : SEASONS[floor(((new Date().getMonth() + 1) % 12) / 3)]);
+// (by the date, as the pond has it: winter from December, spring from March, and so on; ?season=fall or the pond control picks one)
+export { season };
 const winter = () => season() === "winter";
 
 // cover: how much of the sky is cloud. fall: "snow", "rain" or "". rate: how hard. lying: the snow on the
@@ -40,7 +40,7 @@ export const airKey = () => JSON.stringify(airNow());
 export const onAir = (f) => { ears.add(f); return () => ears.delete(f); };
 const tell = () => { const k = airKey(); if (k === was) return; was = k; for (const f of ears) f(); };
 document.addEventListener("weatherreading", (e) => { wx = e.detail || null; tell(); });
-document.addEventListener("themechange", tell); document.addEventListener("townchange", tell);
+document.addEventListener("themechange", tell); document.addEventListener("townchange", tell); document.addEventListener("seasonchange", tell);
 export const airReady = Promise.race([annArbor().then((r) => { wx = r || wx; }), new Promise((r) => setTimeout(r, 1500))]).then(() => { was = airKey(); });
 
 // Under cloud the colours go flatter, greyer and darker

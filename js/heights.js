@@ -370,7 +370,7 @@ export async function createHeights(kind, rest = () => {}) {
     get cell() { return [cw, ch]; }, get high() { return H; },
     // the clouds underfoot rise and fall, and give when they're landed on
     float(t, dt) {
-      for (const I of islands) { I.vs += (-I.sink * 0.22 - I.vs * 0.24) * dt; I.sink += I.vs * dt; I.dy = sin(t * 0.045 + I.ph) * H * 0.006 + I.sink; I.c.style.transform = `translate3d(0,${I.dy.toFixed(2)}px,0) scale(${(1 + I.sink * 0.0022).toFixed(4)},${(1 - I.sink * 0.0045).toFixed(4)})`; }
+      for (const I of islands) { I.vs += (-I.sink * 0.22 - I.vs * 0.24) * dt; I.sink += I.vs * dt; I.dy = sin(t * 0.052 + I.ph) * H * 0.009 + sin(t * 0.021 + I.ph * 1.7) * H * 0.003 + I.sink; I.c.style.transform = `translate3d(${(sin(t * 0.018 + I.ph) * 4).toFixed(2)}px,${I.dy.toFixed(2)}px,0) scale(${(1 + I.sink * 0.0022).toFixed(4)},${(1 - I.sink * 0.0045).toFixed(4)})`; }
     },
     shine,
     get top() { return top(); }, get pal() { return pal; }, get ink() { return ink; }, get dark() { return dark(); }, get air() { return air; }, strike: fall.strike,

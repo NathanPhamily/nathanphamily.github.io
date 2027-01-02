@@ -18,9 +18,10 @@ import { sfx } from "./sound.js";
 import { dexEntry } from "./dex.js";
 import { createTag, hurt } from "./tag.js";
 import { airNow } from "./air.js";
+import { seasonNow, bindSeasonControl, markSeason } from "./season.js";
 import { createLegends, VISITS } from "./legends.js";
 import { megaPaint, megaPose, megaTrail, hint, LIGHT, MEGA, WANE, REACH } from "./mega.js";
-import { createGreet } from "./greet.js?v=1260";
+import { createGreet } from "./greet.js?v=1261";
 import { MEGA_ALTARIA, TAUROS, WOOPER, QUAGSIRE, EVOLVED, LAPRAS, SWABLU, WINGULL, ALTARIA, ARTICUNO, LUGIA, SUICUNE, PELIPPER, MAGIKARP, REMORAID, FEEBAS, CHINCHOU, stroke, loadCast, makeShiny, roll, luck } from "./cast.js";
 
 let canvas = document.querySelector("[data-pond]");
@@ -135,8 +136,8 @@ function lanes(narrow, k, waterRow, words, wordsEnd, flyTop) {
 }
 
 /* ---------- Scene layout (actor positions in CSS pixels) ---------- */
-// How big Wooper is: as big as fits under the intro (with its hat, in Austin)
-const woopFit = (k, narrow, waterY, introBottom) => Math.max(0.28 * k, Math.min((narrow ? 0.32 : 0.5) * k, (waterY - introBottom - 14) / (WOOPER.h + (WOOPER.up || 0))));
+// How big Wooper is: as big as the body fits under the intro. The Austin hat rides above that, so Bevo stays the same size as the others
+const woopFit = (k, narrow, waterY, introBottom) => Math.max(0.28 * k, Math.min((narrow ? 0.32 : 0.5) * k, (waterY - introBottom - 14) / WOOPER.h));
 function buildLayout() {
   const narrow = W < 760;
   const k = narrow ? W / 420 : Math.min(1.3, Math.max(0.72, Math.min(W / 1440, H / 900)));
@@ -346,7 +347,7 @@ function daub2(x, y, c, a = 1) {
 function drawBlades() {
   const wind = live() ? lean * 0.3 : 0;
   for (const b of blades) {
-    const sway = b.lean + wind + 0.13 * Math.sin(tick * 0.09 + b.ph * 0.35 + b.x * 0.03) + 0.2 * breeze(b.x);
+    const sway = b.lean + wind + 0.18 * Math.sin(tick * 0.11 + b.ph * 0.35 + b.x * 0.03) + 0.26 * breeze(b.x);
     for (let j = 0; j < b.tall; j += 0.5) {
       const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round((b.y - j) * 2), ear = b.ear && f > 0.84;
       const s = (Math.round(f * 3) / 3) * 0.55, c = ear ? [b.t[0] * 0.95 + 12, b.t[1] * 0.78, b.t[2] * 0.6] : b.c.map((v, q) => v + (b.t[q] - v) * s);
@@ -461,12 +462,13 @@ function breeze(x) {
 function waterChar(x, y, air) {
   const t = tick * 0.09 * FLOW;
   const d = y - L.waterRow;
-  const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8;
+  const v = Math.sin(x * 0.17 + t + d * 1.7) + Math.sin(x * 0.047 - t * 0.6 + d * 2.3) * 0.8 + Math.sin(x * 0.31 + t * 1.15 - d * 0.9) * 0.28;
   if (route) {
     if (!d || x <= shoreX(d - 1, L.bankEnd)) return (x + d * 5) % 19 < 4 ? 45 : 32;
     const wind = live() ? lean : 0;
     const fleck = (x + 17 * d + 43 + Math.floor((6 + Math.abs(wind) * 5) * Math.sin(d * 54 + t) - wind * t % 43)) % 43;
-    return d % 2 && fleck < (d % 3 === 0 ? 6 : 2) + 2 * air ? 45 : 32;
+    const wash = Math.sin(x * 0.11 + t * 0.85 + d * 0.7);
+    return d % 2 && fleck < (d % 3 === 0 ? 6 : 2) + 2 * air + (wash > 0.72 ? 2 : 0) ? 45 : 32;
   }
   // (a gust roughens the water it crosses, and leaves it smoother behind)
   const edge = (d === 0 ? 0.4 : 0) + 0.1 * air;
@@ -515,8 +517,8 @@ function drawWater() {
     if (lap > .3 && !(route && route.ice[y * cols + x + 1])) put(x + 1, y, ".", INK.foam);
   }
   // Glints drifting on the surface
-  for (let k = 0; k < (L.narrow ? 6 : 11); k++) {
-    const ph = (tick + k * 5) % 30;
+  for (let k = 0; k < (L.narrow ? 8 : 14); k++) {
+    const ph = (tick + k * 5) % 28;
     // Move a glint one cell during its flash and relocate it while dark.
     const drift = Math.floor((tick + k * 5) / 30) * 13 + Math.floor(ph / 5);
     const x = (k * 37 + drift) % cols, y = L.waterRow + 1 + ((k * 7) % Math.max(1, Math.min(14, rows - L.waterRow - 1)));
@@ -658,15 +660,18 @@ function drawPads() {
 const PHASES = { morning: "dawn", day: "day", evening: "dusk", night: "night" };
 const phaseNow = (wx) => PHASES[timeOfDay(wx)];
 let phase = phaseNow();
-// winter Dec-Feb, spring Mar-May, summer Jun-Aug, fall Sep-Nov (?season=fall picks one)
-const SEASONS = ["winter", "spring", "summer", "fall"];
-function seasonNow() {
-  const asked = new URLSearchParams(location.search).get("season");
-  if (SEASONS.includes(asked)) return asked;
-  const month = Number(new Intl.DateTimeFormat("en-US",{month:"numeric",timeZone:town().zone}).format(new Date()));
-  return SEASONS[Math.floor((month % 12) / 3)];
-}
+// winter Dec-Feb, spring Mar-May, summer Jun-Aug, fall Sep-Nov (?season=fall or the pond control picks one)
 let season = seasonNow();
+markSeason();
+bindSeasonControl();
+document.addEventListener("seasonchange", () => {
+  if (!L) { season = seasonNow(); return; }
+  season = seasonNow();
+  drift.length = 0;
+  talk.queue = [];
+  syncRoute();
+  frame();
+});
 const SEASON_LINES = {
   winter: ["Snow is falling on the pond.", "WOOPER is trying to catch snowflakes.", "The edge of the pond froze over."],
   spring: ["Cherry petals are drifting over the pond.", "A petal landed on QUAGSIRE's head. It hasn't noticed."],
@@ -1246,7 +1251,7 @@ function drawClouds() {
     if (c.x > cols + 2) Object.assign(c, newCloud(c.wisp, want.heavy, false), { fade: 1 });
     const [top, under] = colors[c.heavy ? 1 : 0];
     for (const [dx, dy, g, part] of c.cells) {
-      const x = Math.round(c.x + dx), y = c.y + dy;
+      const x = Math.round(c.x + dx), y = c.y + dy + Math.round(Math.sin(tick * 0.045 + c.x * 0.03) * (c.wisp ? 0.4 : 0.7));
       if (x < 0 || x >= cols || y < 0 || y >= L.waterRow - 1) continue;
       const i2 = y * cols + x;
       // (over the route they're filled in, lit or shaded from its own sky, like the banks lower down)
@@ -2364,9 +2369,9 @@ function endLegend() {
 }
 // The ice ARTICUNO leaves on the pond until it melts
 /* ---------- PELIPPER brings the resume ---------- */
-// Clicking Resume on this page sends PELIPPER over the pond with it: it drops a letter on the
-// bank, and clicking the letter opens the resume in a new tab. Another Resume click while it's
-// on its way, or while the letter waits, just opens the resume
+// Clicking Resume on this page opens the PDF in a new tab, and sends PELIPPER over the pond
+// with it: it drops a letter on the bank, and clicking the letter opens the resume again.
+// Another Resume click while it's on its way, or while the letter waits, just opens the resume
 const RESUME = "assets/nathan-pham-resume.pdf";
 const mail = { fly: null, drop: null, btn: null, from: null };
 const mailState = (s) => { document.documentElement.dataset.pelipper = s; };
@@ -2476,9 +2481,8 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[data-pelipper]");
   if (!a || !L || !document.documentElement.dataset.pelipper) return;
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
+  // (the link itself opens the PDF; PELIPPER is only the delivery)
   if (document.documentElement.dataset.pelipper === "ready") callPelipper(a);
-  else openResume();
 });
 
 /* ---------- Fishing ---------- */

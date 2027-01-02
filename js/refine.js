@@ -1,3 +1,23 @@
+const WORK = [
+  ["projects.html#michillion", "assets/michillion-home.webp", "MICHILLION", "Play today's game"],
+  ["projects.html#caleb", "assets/caleb-photo.webp", "CALEB", "Roll a pencil at it"],
+  ["projects.html#thermistordaq", "assets/thermistordaq-top.webp", "ThermistorDAQ", "Trace a signal across two layers"],
+  ["projects.html#this-pond", "assets/pond/campus.webp", "This Pond", "Meet 41 Pokémon made of letters"],
+];
+for (const nav of document.querySelectorAll(".nav__pages")) {
+  const projects = [...nav.querySelectorAll("a")].find((a) => /projects\.html$/.test(a.getAttribute("href") || ""));
+  if (!projects || projects.closest(".nav__work")) continue;
+  const wrap = document.createElement("div");
+  wrap.className = "nav__work";
+  projects.replaceWith(wrap);
+  wrap.append(projects);
+  const list = document.createElement("div");
+  list.className = "nav__work-list";
+  list.setAttribute("aria-label", "Projects");
+  const prefix = (projects.getAttribute("href") || "").startsWith("/") ? "/" : "";
+  list.innerHTML = WORK.map(([href, src, name, line]) => `<a href="${prefix}${href}"><img src="${prefix}${src}" alt="" loading="lazy"><span>${name}<small>${line}</small></span></a>`).join("");
+  wrap.append(list);
+}
 const links=document.querySelector('#links');
 const menuButton = document.querySelector('.menuKey');
 if (links && menuButton) {
@@ -13,7 +33,8 @@ if (links && menuButton) {
       <a href="projects.html#this-pond"><img src="assets/og.png?v=2" alt="" loading="lazy"><span>This Pond<small>Meet 41 Pokémon made of letters</small></span></a>
     </div>`);
   // (places first, then the projects, then the way out)
-  const shortcuts = [links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), links.querySelector('[data-pelipper]')].filter(Boolean);
+  const resume = [...links.querySelectorAll('a[href$="nathan-pham-resume.pdf"]')].find((a) => !a.hasAttribute("download"));
+  const shortcuts = [links.querySelector('[href="index.html"]'), projects, links.querySelector('[href="contact.html"]'), resume].filter(Boolean);
   links.prepend(...shortcuts, links.querySelector('.quick-work'));
   const page = location.pathname.split('/').pop() || 'index.html';
   for (const link of shortcuts) {
@@ -62,5 +83,6 @@ function update(){
 }
 new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-pelipper']});
 update();
-import './hints.js?v=1260';
+import './hints.js?v=1261';
 import './press.js?v=1260';
+import './scene-keys.js';

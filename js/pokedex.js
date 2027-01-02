@@ -37,12 +37,13 @@ function read() {
     const h2 = li.querySelector("h2"), pages = [...li.querySelectorAll(":scope > .entry__page")], front = li.querySelector(":scope > .front");
     if (!li.id || !h2 || !front || !pages.length) throw new Error("an entry is missing its id, name or pages");
     const name = h2.firstChild.textContent.trim(), tab = tabOf("dexlist__tab", "tab-" + li.id, li.id);
+    const line = (li.dataset.line || h2.querySelector(".project__org")?.textContent || "").trim();
     tab.append(el("span", "dexlist__no", li.querySelector(".project__no").textContent.trim()), label(name),
-      el("span", "dexlist__line", h2.querySelector(".project__org").textContent.trim()));
+      el("span", "dexlist__line", line));
     const row = el("div", "dexlist__row");
     row.setAttribute("role", "presentation");
     row.append(tab);
-    return { li, front, key: li.id, name, tab, row, at: 0, pages: pages.map((page) => {
+    return { li, front, key: li.id, name, tab, row, kind: li.dataset.kind || "", at: 0, pages: pages.map((page) => {
       const key = page.dataset.key || slug(page.dataset.page), id = `${li.id}-${key}`;
       return { page, key, id, tab: tabOf("entry__tab", "tab-" + id, id, page.dataset.page) };
     }) };
@@ -117,7 +118,11 @@ function build() {
       // (they stay at the top of the screen with its name while you read, and the way to the next one's at both ends)
       const name = el("b", "entry__name", i.name), next = link("entry__next", after), up = nextUp(after);
       next.append(el("span", "", "Next: " + after.name), arrowhead());
-      bar.append(name, tabs, next);
+      const back = el("a", "back-projects", "Back to projects");
+      back.href = "projects.html";
+      back.dataset.backProjects = "";
+      back.hidden = true;
+      bar.append(back, name, tabs, next);
       li.append(bar, stack, up);
       stack.append(...i.pages.map((p) => p.page));
       undo.push(() => { li.append(...i.pages.map((p) => p.page)); bar.remove(); stack.remove(); up.remove(); });
@@ -134,7 +139,9 @@ function build() {
   return items;
 }
 
-let items = [], current = null, undoSetup = null, fronts = null;
+let items = [], current = null, undoSetup = null, fronts = null, filter = "all";
+const shown = () => items.filter((i) => filter === "all" || i.kind === filter);
+const shownAt = (item) => Math.max(0, shown().indexOf(item));
 function teardown(undo) {
   for (const u of undo.reverse()) { try { u(); } catch { /* keep undoing */ } }
 }
@@ -158,6 +165,7 @@ function turn(item, at, { chosen = false, focus = false, hash = true } = {}) {
   page.dispatchEvent(new CustomEvent("dex:page", { bubbles: true, detail: { chosen } }));
   if (focus) tab.focus();
   if (hash) history.replaceState(null, "", address(item));
+  syncBack();
 }
 
 // Choosing an entry. "chosen" means someone picked it (a click, Enter, or a link to it),
@@ -180,14 +188,45 @@ function select(item, { chosen = false, focus = false, slide = true, hash = true
   }
   turn(item, Math.max(0, item.pages.findIndex((p) => p.key === page)), { chosen: chosen && !!page, hash });
   if (focus) item.tab.focus({ preventScroll: true });
-  if (slide) fronts.scrollTo({ left: items.indexOf(item) * fronts.clientWidth, behavior: quiet || !prev || reduceMotion.matches ? "auto" : "smooth" });
+  if (slide) fronts.scrollTo({ left: shownAt(item) * fronts.clientWidth, behavior: quiet || !prev || reduceMotion.matches ? "auto" : "smooth" });
+  syncBack();
 }
 
 // The one before or after, round to the other end
 function step(by) {
-  const n = items.length;
+  const vis = shown(), n = vis.length;
+  if (!n) return;
   sfx("swoop", 0, by * 0.5);
-  select(items[(items.indexOf(current) + by + n) % n], { chosen: true });
+  select(vis[(vis.indexOf(current) + by + n) % n], { chosen: true });
+}
+
+function projectOpen() {
+  let id = "";
+  try { id = decodeURIComponent(location.hash.slice(1)).split("/")[0]; } catch { /* a mangled link names nothing */ }
+  return !!(id && items.find((i) => i.key === id));
+}
+
+function syncBack() {
+  const on = projectOpen();
+  for (const a of document.querySelectorAll("[data-back-projects]")) a.hidden = !on;
+}
+
+function applyFilter(kind) {
+  filter = kind || "all";
+  const vis = shown();
+  for (const i of items) {
+    const on = vis.includes(i);
+    i.row.hidden = !on;
+    i.front.hidden = !on;
+    i.front.style.display = on ? "" : "none";
+  }
+  const chips = document.querySelector("[data-filters]");
+  if (chips) {
+    for (const b of chips.querySelectorAll("[data-filter]")) b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+    chips.dataset.showing = String(vis.length);
+  }
+  if (current && !vis.includes(current) && vis[0]) select(vis[0], { chosen: true, slide: false, hash: !!location.hash });
+  else if (current) fronts.scrollTo({ left: shownAt(current) * fronts.clientWidth, behavior: "instant" });
 }
 
 // Another page of it, from further down: back to where its pages start
@@ -198,6 +237,7 @@ const calmly = () => (reduceMotion.matches ? "auto" : "smooth");
 function open(item, key, focus) {
   turn(item, Math.max(0, item.pages.findIndex((p) => p.key === key)), { chosen: true });
   history.replaceState(null, "", `#${item.key}/${key}`);
+  syncBack();
   if (focus) item.pages[item.at].tab.focus({ preventScroll: true });
   down(item, calmly());
 }
@@ -207,7 +247,9 @@ function fromHash(quiet = false) {
   let id = "", page = "";
   try { [id, page] = decodeURIComponent(location.hash.slice(1)).split("/"); } catch { /* a mangled link names nothing */ }
   const item = id && items.find((i) => i.key === id);
+  if (item && filter !== "all" && item.kind !== filter) applyFilter("all");
   if (item) select(item, { chosen: true, hash: false, quiet, page });
+  else syncBack();
   if (item && !page && !quiet) scrollTo({ top: 0, behavior: window.scenes?.on() ? "instant" : calmly() }); // (at once, where a scene's covering it)
   if (item && page) {
     if (document.readyState !== "complete") addEventListener("load", () => down(item, "instant"), { once: true });
@@ -219,13 +261,14 @@ function fromHash(quiet = false) {
 // Arrow keys, Home and End along a row of tabs
 function keys(row, tabs, sideways, go) {
   row.addEventListener("keydown", (e) => {
-    const at = tabs.indexOf(document.activeElement), n = tabs.length;
+    const live = tabs.filter((t) => !t.closest("[hidden]"));
+    const at = live.indexOf(document.activeElement), n = live.length;
     if (at < 0) return;
     const [next, previous] = sideways() ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];
     const to = { [next]: (at + 1) % n, [previous]: (at - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    go(to);
+    go(tabs.indexOf(live[to]));
   });
 }
 
@@ -235,7 +278,7 @@ if (list) {
     for (const i of items) {
       i.tab.addEventListener("click", () => select(i, { chosen: true }));
       // (somebody arriving from the dive is there at once)
-      i.li.addEventListener("dex:choose", () => { select(i, { chosen: true, slide: false }); fronts.scrollTo({ left: items.indexOf(i) * fronts.clientWidth, behavior: "instant" }); });
+      i.li.addEventListener("dex:choose", () => { if (filter !== "all" && i.kind !== filter) applyFilter("all"); select(i, { chosen: true, slide: false }); fronts.scrollTo({ left: shownAt(i) * fronts.clientWidth, behavior: "instant" }); });
       i.pages.forEach((p, n) => p.tab.addEventListener("click", () => { p.page.classList.toggle("from-left", n < i.at); turn(i, n, { chosen: true }); atTop(i); }));
       keys(i.pages[0].tab.parentNode, i.pages.map((p) => p.tab), () => true, (n) => { turn(i, n, { focus: true }); atTop(i); });
       // (the buttons on its front go down to the page they name)
@@ -245,6 +288,16 @@ if (list) {
     const held = new IntersectionObserver((seen) => { for (const e of seen) e.target.classList.toggle("is-held", e.intersectionRatio < 1 && e.boundingClientRect.top < 1); }, { rootMargin: "-1px 0px 0px", threshold: [0, 1] });
     for (const i of items) held.observe(i.li.querySelector(".entry__bar"));
     keys(items[0].tab.closest("[role=tablist]"), items.map((i) => i.tab), () => true, (n) => select(items[n], { focus: true }));
+    const chips = document.querySelector("[data-filters]");
+    chips?.addEventListener("click", (e) => { const b = e.target.closest("[data-filter]"); if (b) applyFilter(b.dataset.filter); });
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-back-projects]");
+      if (!a) return;
+      e.preventDefault();
+      history.replaceState(null, "", location.pathname + location.search);
+      syncBack();
+      scrollTo({ top: 0, behavior: calmly() });
+    });
     // The big pictures nobody can see yet wait until the way in has finished, then come one at a time
     // (all at once, they made it stutter). Anybody sliding there sooner gets them straight away
     const waiting = () => items.filter((i) => i.front.classList.contains("is-waiting"));
@@ -259,9 +312,9 @@ if (list) {
     let rest = 0;
     fronts.addEventListener("scroll", () => {
       clearTimeout(rest);
-      rest = setTimeout(() => { const at = items[Math.round(fronts.scrollLeft / fronts.clientWidth)]; if (at && at !== current) select(at, { chosen: true, slide: false }); }, 140);
+      rest = setTimeout(() => { const vis = shown(), at = vis[Math.round(fronts.scrollLeft / fronts.clientWidth)]; if (at && at !== current) select(at, { chosen: true, slide: false }); }, 140);
     }, { passive: true });
-    new ResizeObserver(() => { if (current) fronts.scrollTo({ left: items.indexOf(current) * fronts.clientWidth, behavior: "instant" }); }).observe(fronts);
+    new ResizeObserver(() => { if (current) fronts.scrollTo({ left: shownAt(current) * fronts.clientWidth, behavior: "instant" }); }).observe(fronts);
     addEventListener("keydown", (e) => {
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!by || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector("[data-deep]:not([hidden])") || document.querySelector("dialog[open], :popover-open")) return;
@@ -271,7 +324,7 @@ if (list) {
     // The first entry is shown at once, and announced once the other scripts (the babies and the
     // demos) are listening, so a link straight to a project still hatches its egg
     const linked = fromHash(true);
-    if (!linked) select(items[0], { hash: false, quiet: true });
+    if (!linked) { select(items[0], { hash: false, quiet: true }); syncBack(); }
     // (a reload or a step back isn't a choice, so the address an earlier visit left doesn't hatch anything)
     const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
     const arrived = linked && (!nav || nav.type === "navigate");
@@ -288,5 +341,13 @@ if (list) {
     if (undoSetup) teardown(undoSetup);
     stopPond();
     items = []; current = null;
+    const chips = document.querySelector("[data-filters]");
+    chips?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-filter]");
+      if (!b) return;
+      const kind = b.dataset.filter;
+      for (const chip of chips.querySelectorAll("[data-filter]")) chip.setAttribute("aria-pressed", String(chip === b));
+      for (const li of list.querySelectorAll(":scope > li.project")) li.hidden = kind !== "all" && li.dataset.kind !== kind;
+    });
   }
 }

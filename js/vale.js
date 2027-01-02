@@ -369,7 +369,7 @@ export async function createVale(canvas, washCanvas, rest) {
     // the hills in the water waver with it
     const { wash, wet, hot } = S.hi;
     for (let y = Math.floor(rows * 2 * RIVER); y < rows * 2; y++) {
-      const sh = Math.round(Math.sin(y * 0.45 + t * 0.07) * 1.5 + Math.sin(y * 0.18 - t * 0.04));
+      const sh = Math.round(Math.sin(y * 0.45 + t * 0.09) * 1.8 + Math.sin(y * 0.18 - t * 0.055) + Math.sin(y * 0.31 + t * 0.12) * 0.6);
       if (sh) for (let x = 0; x < cols; x++) { const i = y * cols + x, j = i + sh; if (wet[i] && x + sh >= 0 && x + sh < cols && wet[j] && (hot[i] || hot[j])) for (let k = 0; k < 3; k++) d[i * 4 + k] = wash[j * 4 + k]; }
     }
     for (let i = 0; i < S.chars.length; i++) if (S.chars[i] !== 32) G.putRgb(i % cols, (i / cols) | 0, String.fromCharCode(S.chars[i]), S.rgb[i]);
@@ -389,8 +389,8 @@ export async function createVale(canvas, washCanvas, rest) {
     // the river slipping by, in short dashes
     for (let y = Math.floor(rows * SPRING) + 1; y < rows; y++) for (let x = 0; x < cols; x++) {
       const i = y * cols + x; if (!S.wet[i]) continue;
-      const xx = x + Math.floor(t * (0.1 + 0.16 * (y / rows - RIVER))) * 1, a = Math.floor(xx / 7), k = hs(a, y);
-      if (k > 0.045 || xx % 7 >= 3 + k * 60) continue;
+      const xx = x + Math.floor(t * (0.14 + 0.2 * (y / rows - RIVER))) * 1, a = Math.floor(xx / 7), k = hs(a, y);
+      if (k > 0.058 || xx % 7 >= 3 + k * 60) continue;
       G.putRgb(x, y, k < 0.024 ? "-" : "_", pack(mix(washAt(i), L.glint, k < 0.024 ? 0.6 : 0.35)));
     }
     for (const r of rings) {
@@ -432,7 +432,7 @@ export async function createVale(canvas, washCanvas, rest) {
     for (const b of blades) {
       const away = b.x - ptr.x, near = ptr.y > b.y - b.tall - 6 ? Math.max(0, 1 - Math.abs(away) / 13) * ptr.on : 0;
       b.bend += ((away < 0 ? -1 : 1) * near * 0.85 - b.bend) * 0.2;
-      const sway = b.lean + b.bend + 0.12 * Math.sin(t * 0.045 + b.ph * 0.35 + b.x * 0.03) + 0.07 * Math.sin(t * 0.13 + b.ph) - gust(b.x) * 0.42;
+      const sway = b.lean + b.bend + 0.16 * Math.sin(t * 0.055 + b.ph * 0.35 + b.x * 0.03) + 0.1 * Math.sin(t * 0.15 + b.ph) - gust(b.x) * 0.5;
       for (let j = 0; j < b.tall; j += 0.5) {
         const f = j / b.tall, x = b.x + sway * f * f * b.tall * 0.95, y = Math.round((b.y - j) * 2), ear = b.seed && f > 0.86;
         const c = b.snow && f > 0.62 ? L.snow[f > 0.8 ? 2 : 1] : mix(b.c, ear ? earC : tipC, (Math.round(f * 3) / 3) * 0.5);

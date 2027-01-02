@@ -48,7 +48,8 @@ function tidy() {
   going = false;
   window.scenes?.stop();
   root.classList.remove("way-in");
-  if (root.dataset.still) { delete root.dataset.still; document.dispatchEvent(new CustomEvent("pond-rest", { detail: false })); }
+  // (arrive() marks the rest with an empty value: "" is still a rest, and the pond stays frozen until it's gone)
+  if ("still" in root.dataset) { delete root.dataset.still; document.dispatchEvent(new CustomEvent("pond-rest", { detail: false })); }
   document.querySelectorAll("canvas.way").forEach((c) => c.remove());
 }
 const rect = (el) => { const { left, top, width, height } = el.getBoundingClientRect(); return { left, top, width, height }; };
@@ -115,7 +116,7 @@ const arrive = (tries = 0) => {
   if (!from && !tide && ready && tries < 6) { requestAnimationFrame(() => arrive(tries + 1)); return; }
   const [name, , to, at, long] = from || [];
   // (the pond's drawn, but only starts moving once it's all in view)
-  if (name) { root.dataset.still = ""; document.dispatchEvent(new CustomEvent("pond-rest", { detail: true })); }
+  if (name && !tide) { root.dataset.still = ""; document.dispatchEvent(new CustomEvent("pond-rest", { detail: true })); }
   if (tide) { root.classList.add("tide-in"); root.classList.remove("way-in"); return; }
   // (it waits, covered, until the page has loaded and settled, so none of it is missed)
   let calm = 0, was = 0;

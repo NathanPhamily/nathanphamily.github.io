@@ -68,12 +68,17 @@
 }
 
 /* The valley's name, in the same box as the pond's (css/intro.css): small, up in the corner off the woods */
+.hero > .nav { anchor-name: --hero-nav; }
 .vale__intro {
   display: none; box-sizing: border-box; position: absolute; z-index: 4; pointer-events: none;
-  top: clamp(5.9rem, 11.6vh, 7rem); left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, calc(100% - 2.5rem));
+  /* (the river card lives in .vale, which is transformed, so it can't anchor to the header) */
+  top: 7.55rem; left: clamp(1rem, 5vw, 4.5rem); width: min(20.5rem, calc(100% - 2.5rem));
   padding: 0 1.1rem 0.8rem; --box: var(--paper-90); --in: var(--navy-40b); color: var(--navy-13f); background: var(--box);
   border: 3px solid currentColor; border-radius: 11px;
   box-shadow: inset 0 0 0 3px var(--box), inset 0 0 0 5px color-mix(in oklab, var(--in) 70%, transparent);
+}
+@supports (top: anchor(bottom)) {
+  .sky__intro { position-anchor: --hero-nav; top: calc(anchor(bottom) + 1.5rem); }
 }
 :root[data-side="vale"] .vale__intro:not(.sky__intro) { display: block; }
 /* (between its links, the bar across the top lets a click through to what's under it) */
@@ -90,11 +95,21 @@
 .vale__intro.is-folded .fold { right: -18px; }
 .vale__intro.is-folded p { display: none; }
 :root[data-vale="night"] .vale__intro { --box: var(--navy-12c); --in: var(--sky-58); color: var(--paper-95c); }
+@media (max-width: 760px) {
+  .vale__intro { top: 10.4rem; }
+  @supports (top: anchor(bottom)) {
+    .sky__intro { top: calc(anchor(bottom) + 1.5rem); }
+  }
+}
 @media (max-width: 600px) {
-  .vale__intro { top: 5.5rem; left: 1rem; }
-  .vale__intro:not(.is-folded) { padding: 0 .85rem .65rem; }
+  .vale__intro { left: 1rem; width: min(20.5rem, calc(100% - 2rem)); }
+  .vale__intro:not(.is-folded) { padding: 0 .8rem .55rem; }
   .vale__intro .place { font-size: clamp(1rem, 5vw, 1.18rem); min-height: 34px; }
-  .vale__intro p { font-size: .92rem; line-height: 1.4; }
+  .vale__intro p { margin-top: .45rem; font-size: .9rem; line-height: 1.35; }
+}
+@media (max-height: 500px) {
+  .vale__intro:not(.is-folded) { padding-bottom: .45rem; }
+  .vale__intro p { margin-top: .35rem; font-size: .86rem; line-height: 1.3; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-side="vale"] .vale__intro { animation: vale-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }

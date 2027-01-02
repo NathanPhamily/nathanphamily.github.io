@@ -172,7 +172,7 @@ a.key--gold:hover { color: var(--navy-15-on); }
 }
 /* Keep dialogue from covering the weather and dive controls on wide views. */
 @media (min-width: 1251px) {
-  .hero > .hero__foot { max-width: calc(50% - clamp(1.25rem, 5vw, 4.5rem) - 1.35rem); }
+  .hero > .hero__foot { max-width: min(46rem, calc(100% - clamp(1.25rem, 5vw, 4.5rem) - 1.35rem)); }
   .hero > .hero__foot > span[data-weather] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hero > .hero__foot > :is(button, .hero__dive, .pond-snow) { flex-shrink: 0; }
   .hero > .textbox { box-sizing: border-box; max-width: calc(50% - clamp(1.25rem, 5vw, 4.5rem) - .75rem); }

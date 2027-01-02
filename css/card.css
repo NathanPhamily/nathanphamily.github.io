@@ -52,7 +52,8 @@
 .tcard__party a { position: relative; z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; height: 100%; overflow: hidden; font-size: 0.88rem; font-weight: 700; text-decoration: none; color: var(--cream); background: var(--navy-22); border: 2px solid var(--trim-70); border-radius: 6px; }
 .tcard__party img { display: block; flex: 1; width: 100%; min-height: 11rem; height: 0; object-fit: cover; }
 [href$="#this-pond"] img { object-position: 84% 50%; }
-.tcard__party b { position: relative; padding: 0.6rem 0.75rem 0.65rem; background: var(--navy-22); }
+.tcard__party b { position: relative; padding: 0.55rem 0.75rem 0.1rem; background: var(--navy-22); }
+.tcard__party small { display: block; padding: 0 0.75rem 0.65rem; font: 400 0.74rem/1.35 var(--mono); font-weight: 400; color: color-mix(in srgb, var(--cream) 78%, transparent); background: var(--navy-22); }
 .tcard__party a:is(:hover, :focus-visible) { color: var(--gold); border-color: var(--gold); }
 
 .tcard__foot { position: sticky; z-index: 5; bottom: 0; display: flex; justify-content: center; gap: .5rem; width: fit-content; margin: .65rem auto .1rem; padding: .36rem; background: var(--ink); border: 1px solid color-mix(in srgb, var(--cream) 70%, transparent); border-radius: 7px; corner-shape: notch; box-shadow: 0 5px 15px #0005; }
@@ -87,6 +88,7 @@
   .tcard__sub { margin-inline: 1.1rem; padding: 0.6rem 0 0.4rem; }
   .tcard__party { grid-template-columns: 1fr 1fr; gap: 0.7rem; padding: 0 1.1rem 1.2rem; }
   .tcard__party img { min-height: 7rem; }
+  .tcard__party small { font-size: 0.7rem; padding-inline: 0.55rem; }
   /* (on a short phone the card slides under these, so nothing shows round them) */
   .tcard__foot { bottom: -0.4rem; width: auto; margin: 0.4rem 0 -0.4rem; padding: 0.4rem; border: 0; border-radius: 0; box-shadow: none; }
 }

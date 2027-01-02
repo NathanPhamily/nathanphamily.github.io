@@ -38,7 +38,7 @@
     } catch { document.documentElement.dataset.theme = "dark"; }
     // (the season, by the same rule as seasonNow in js/pond.js: winter Dec-Feb, spring Mar-May,
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
-    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
+    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season") || sessionStorage.getItem("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
   </script>
   <script>
     // (arriving by a page's own way in: covered until js/ways.js clears it)
@@ -66,13 +66,14 @@
     }, true);
   </script>
   <link rel="stylesheet" href="/css/colors.css?v=1260">
-  <link rel="stylesheet" href="/css/style.css?v=1260">
+  <link rel="stylesheet" href="/css/style.css?v=1261">
   <script src="/js/dye.js?v=1260"></script>
   <script src="/js/scene.js?v=1260"></script>
   <script src="/js/scenes.js?v=1260"></script>
   <script src="/js/ways.js?v=1260"></script>
   <link rel="stylesheet" href="/css/buttons.css?v=1260">
-  <link rel="stylesheet" href="/css/austin.css?v=1260">
+  <link rel="stylesheet" href="/css/austin.css?v=1261">
+  <link rel="stylesheet" href="/css/pond-ui.css?v=1268">
   <link rel="stylesheet" href="/css/evolve.css?v=1260">
 </head>
 <body>
@@ -92,6 +93,7 @@
     <nav class="nav__pages" aria-label="Pages">
       <a href="/" data-tide>Home</a>
       <a href="/projects.html">Projects</a>
+      <a href="/assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a>
     </nav>
     <div class="nav__social">
       <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
@@ -113,6 +115,7 @@
   <script type="module" src="/js/lost.js"></script>
   <script type="module" src="/js/skyband.js"></script>
   <script type="module" src="/js/tide.js"></script>
+<script type="module" src="/js/refine.js?v=1263"></script>
 <script type="module" src="/js/press.js?v=1260"></script>
 <script type="module" src="/js/buttons.js?v=1260"></script></body>
 </html>

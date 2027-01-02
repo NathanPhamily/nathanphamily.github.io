@@ -48,7 +48,7 @@
     } catch { document.documentElement.dataset.theme = "dark"; }
     // (the season, by the same rule as seasonNow in js/pond.js: winter Dec-Feb, spring Mar-May,
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
-    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
+    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season") || sessionStorage.getItem("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
     // (the daycare moved to the seabed: an old link to it goes there)
     if (location.hash === "#daycare") location.replace(location.pathname + "?dive=combined&depth=1");
     // (arriving through the water: the page starts deep under it, see js/tide.js and js/deep.js)
@@ -80,11 +80,11 @@
     }, true);
   </script>
   <link rel="stylesheet" href="css/colors.css?v=1260">
-  <link rel="stylesheet" href="css/style.css?v=1260">
-  <link rel="stylesheet" href="css/dive.css?v=1260">
+  <link rel="stylesheet" href="css/style.css?v=1261">
+  <link rel="stylesheet" href="css/dive.css?v=1261">
   <link rel="stylesheet" href="css/details.css?v=1260">
-  <link rel="stylesheet" href="css/pokedex.css?v=1260">
-  <link rel="stylesheet" href="css/austin.css?v=1260">
+  <link rel="stylesheet" href="css/pokedex.css?v=1263">
+  <link rel="stylesheet" href="css/austin.css?v=1261">
   <link rel="stylesheet" href="css/evolve.css?v=1260">
   <script src="js/dye.js?v=1260"></script>
   <script src="js/scene.js?v=1260"></script>
@@ -95,6 +95,7 @@
   <link rel="stylesheet" href="css/cave.css?v=1260">
   <link rel="stylesheet" href="css/menu.css?v=1260">
   <link rel="stylesheet" href="css/ride.css?v=1260">
+  <link rel="stylesheet" href="css/pond-ui.css?v=1268">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -131,6 +132,7 @@
       <a href="index.html" data-surface>Home</a>
       <a href="projects.html" aria-current="page">Projects</a>
       <a href="contact.html">Contact</a>
+      <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a>
     </nav>
     <div class="nav__social"><button class="menuKey" popovertarget="links">Menu ≡</button>
  <nav id="links" popover aria-label="Portfolio links"><a href="index.html" data-tide>Pond</a>
@@ -146,12 +148,20 @@
   <main id="main" class="page">
     <h1 class="sr-only" id="projects">Projects</h1>
 
+    <div class="filters" data-filters role="toolbar" aria-label="Filter projects">
+      <button type="button" data-filter="all" aria-pressed="true">All <span>4</span></button>
+      <button type="button" data-filter="software" aria-pressed="false">Software <span>1</span></button>
+      <button type="button" data-filter="hardware" aria-pressed="false">Hardware <span>2</span></button>
+      <button type="button" data-filter="site" aria-pressed="false">This site <span>1</span></button>
+    </div>
+    <p class="back-row"><a class="back-projects" href="projects.html" data-back-projects hidden>Back to projects</a></p>
+
     <!-- Adding a project: copy one <li class="project"> below, give it a new id, number and
          baby (data-hatchling: pichu, togepi, azurill or cleffa). Its .front fills the screen, and each
          <section class="entry__page"> becomes a tab underneath, named by its data-page. Linking to
          #its-id goes to its front, and #its-id/its-tab (or data-key) opens it at that tab. -->
     <ul class="projects">
-      <li class="project" id="michillion">
+      <li class="project" id="michillion" data-kind="software" data-line="Daily U-M trivia game">
         <span class="project__no">No.001</span>
         <section class="front">
           <div class="front__pic">
@@ -161,15 +171,16 @@
             <div class="front__what">
               <h2>MICHILLION <span class="project__org">Daily U-M trivia game</span></h2>
               <p class="project__summary">Everyone gets the same seven questions about U-M and Ann Arbor each day. The rarer your answer, the farther your squirrel runs toward the Big House.</p>
+              <p class="front__fact"><b>14,700+</b> answers</p>
               <div class="entry__go"><a class="play" href="https://michillion.com" target="_blank" rel="noopener">Play today&rsquo;s game ↗</a><button type="button" class="go__more" data-trailer hidden>Watch the trailer</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
-              <p class="front__note">Live now. An unofficial student project, not run by U-M.</p>
+              <p class="front__note">Live now. Unofficial, not run by U-M. Shared leaderboard.</p>
             </div>
             <div class="front__more">
-              <p class="entry__mine"><b>My part</b> The idea, the design and the game itself.</p>
+              <p class="entry__mine"><b>My part</b> I had the idea, designed five looks, and built the game. Live database, 198 passing tests.</p>
               <dl class="stats">
                 <div><dt>Questions ready</dt><dd>147</dd></div>
-                <div><dt>Answers accepted</dt><dd>40,000<small>+</small></dd></div>
-                <div><dt>Looks tried</dt><dd>5</dd></div>
+                <div><dt>Answers accepted</dt><dd>14,700<small>+</small></dd></div>
+                <div><dt>Players</dt><dd>100<small>+</small></dd></div>
               </dl>
             </div>
           </div>
@@ -218,7 +229,7 @@
           <noscript><p class="entry__note">The sample question needs JavaScript.</p></noscript>
         </section>
       </li>
-      <li class="project" id="caleb">
+      <li class="project" id="caleb" data-kind="hardware" data-line="Automatic braking prototype">
         <span class="project__no">No.002</span>
         <section class="front">
           <div class="front__pic">
@@ -231,15 +242,16 @@
             <div class="front__what">
               <h2>CALEB <span class="project__org">Automatic braking prototype</span></h2>
               <p class="project__summary">What if one sensor is wrong? CALEB only signals the brakes when two of its three sensors agree. It&rsquo;s a tabletop prototype for older cars without automatic braking.</p>
-              <div class="entry__go"><button type="button" data-open="how">Try the vote</button><button type="button" class="go__more" data-open="play">Roll the pencil</button></div>
-              <p class="front__note">Finished. ENGR 100, Fall 2026. About $75 in parts.</p>
+              <p class="front__fact"><b>39 of 40</b> pencil rolls</p>
+              <div class="entry__go"><button type="button" data-open="play">Roll the pencil</button><button type="button" class="go__more" data-open="how">Try the vote</button></div>
+              <p class="front__note">Finished. ENGR 100, Fall 2026. Team of four. About $75. 97.5% of rolls, beat the 90% target. Shown at U-M Design Expo.</p>
             </div>
             <div class="front__more">
-              <p class="entry__mine"><b>My part</b> I designed the two-of-three sensor vote, so one bad sensor can&rsquo;t slam the brakes. I also worked on the state machine, the Arduino code and the testing with my team of four.</p>
+              <p class="entry__mine"><b>My part</b> I designed the two-of-three vote and the idle, monitoring and braking state machine, with a team of four. We tested 256 logic cases.</p>
               <dl class="stats">
-                <div><dt>Pencil rolls detected</dt><dd>39<small>of 40</small></dd></div>
-                <div><dt>Average detection distance at 0.5 s</dt><dd>31<small>cm</small></dd></div>
-                <div><dt>Logic cases tested</dt><dd>256</dd></div>
+                <div><dt>97.5% · beat 90%</dt><dd>39<small>of 40</small></dd></div>
+                <div><dt>0.1 s · 15.09 cm</dt><dd>19<small>/20</small></dd></div>
+                <div><dt>0.5 s · 31.18 cm</dt><dd>20<small>/20</small></dd></div>
               </dl>
             </div>
           </div>
@@ -372,7 +384,7 @@
           </div>
         </section>
       </li>
-      <li class="project" id="thermistordaq">
+      <li class="project" id="thermistordaq" data-kind="hardware" data-line="Temperature board">
         <span class="project__no">No.003</span>
         <section class="front">
           <div class="front__pic">
@@ -380,13 +392,19 @@
           </div>
           <div class="front__text">
             <div class="front__what">
-              <h2>ThermistorDAQ <span class="project__org">Temperature sensor board</span></h2>
-              <p class="project__summary">A small circuit board for Michigan Supermileage. It reads a temperature sensor and sends the reading out over the CAN bus.</p>
+              <h2>ThermistorDAQ <span class="project__org">Temperature board</span></h2>
+              <p class="project__summary">A two-layer 1.5 × 1.5 inch board. The STM32 reads a thermistor and sends the temperature out over the CAN bus.</p>
+              <p class="front__fact"><b>2</b> layers</p>
               <div class="entry__go"><button type="button" data-open="explore">Explore the board</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
-              <p class="front__note">Board layout done, firmware in progress. Michigan Supermileage, since September 2026</p>
+              <p class="front__note">Michigan Supermileage. Layout done. Firmware in progress.</p>
             </div>
             <div class="front__more">
-              <p class="entry__mine"><b>My part</b> I laid out the two-layer board in Altium Designer, from placing the parts to routing the traces, and revised it after team feedback. I&rsquo;m working on its firmware now.</p>
+              <p class="entry__mine"><b>My part</b> I laid out the two-layer 1.5 × 1.5 inch PCB in Altium, from placing the parts to routing the traces, and revised it after team feedback. Firmware is in progress. Since September 2026.</p>
+              <dl class="stats">
+                <div><dt>Copper layers</dt><dd>2</dd></div>
+                <div><dt>Board size</dt><dd>1.5<small>in</small></dd></div>
+                <div><dt>Sends on</dt><dd>CAN</dd></div>
+              </dl>
               <ol class="path" aria-label="How a reading travels"><li>Thermistor<small>feels the heat</small></li><li>STM32<small>reads it</small></li><li>CAN bus<small>sends it</small></li></ol>
             </div>
           </div>
@@ -398,17 +416,17 @@
         <section class="entry__page" data-page="How I made it" data-key="made">
           <ol class="made made--three">
             <li>
-              <div class="made__pic made__pic--car"><img src="assets/thermistordaq-top.webp" alt="A drawing of the Supermileage car along the bottom of the board." loading="lazy" width="760" height="760"></div>
+              <figure class="made__figure"><div class="made__pic made__pic--car"><img src="assets/thermistordaq-top.webp" alt="A drawing of the Supermileage car along the bottom of the board." loading="lazy" width="760" height="760"></div><figcaption>The Supermileage car drawn along the bottom of the board.</figcaption></figure>
               <h3>The problem</h3>
               <p>The Supermileage team needed a small board that could read a temperature and send it out over the CAN bus.</p>
             </li>
             <li>
-              <div class="made__pic made__pic--board"><img src="assets/thermistordaq-top.webp" alt="The board&rsquo;s top copper layer, full of parts and traces." loading="lazy" width="760" height="760"></div>
+              <figure class="made__figure"><div class="made__pic made__pic--board"><img src="assets/thermistordaq-top.webp" alt="The board&rsquo;s top copper layer, full of parts and traces." loading="lazy" width="760" height="760"></div><figcaption>The board&rsquo;s top copper layer, full of parts and traces.</figcaption></figure>
               <h3>What I tried</h3>
               <p>I placed every part, routed the traces between them, and took the layout to the team for feedback.</p>
             </li>
             <li>
-              <div class="made__pic made__pic--board"><img src="assets/thermistordaq-bottom.webp" alt="The board&rsquo;s bottom copper layer, mostly one solid ground pour." loading="lazy" width="760" height="760"></div>
+              <figure class="made__figure"><div class="made__pic made__pic--board"><img src="assets/thermistordaq-bottom.webp" alt="The board&rsquo;s bottom copper layer, mostly one solid ground pour." loading="lazy" width="760" height="760"></div><figcaption>The board&rsquo;s bottom copper layer, mostly one solid ground pour.</figcaption></figure>
               <h3>What worked</h3>
               <p>I revised the ground pours, the thermal vias and the connector routing. Now I&rsquo;m working on its firmware.</p>
             </li>
@@ -420,7 +438,7 @@
           <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
             <h3 id="board-title" class="sr-only">Explore the board</h3>
             <div class="board__view">
-              <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async">
+              <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async" data-caption="Top copper layer of the ThermistorDAQ board.">
               <span class="board__frame" hidden></span>
               <button class="board__mark" type="button" data-spot="power" data-on="top" style="left: 29.6%; top: 5.9%" tabindex="-1" aria-hidden="true">1</button>
               <button class="board__mark" type="button" data-spot="u2" data-on="top" style="left: 17.1%; top: 50%" tabindex="-1" aria-hidden="true">2</button>
@@ -443,7 +461,7 @@
           <noscript><p class="entry__note">Exploring the board needs JavaScript.</p></noscript>
         </section>
       </li>
-      <li class="project" id="this-pond">
+      <li class="project" id="this-pond" data-kind="site" data-line="The site itself">
         <span class="project__no">No.004</span>
         <section class="front">
           <div class="front__pic">
@@ -456,18 +474,19 @@
           </div>
           <div class="front__text">
             <div class="front__what">
-              <h2>This Pond <span class="project__org">The website you&rsquo;re on</span></h2>
-              <p class="project__summary">A pond, a river and a dive to 6,000 m, all full of Pokémon made of typed characters and drawn live in your browser.</p>
-              <div class="entry__go"><button type="button" data-open="tour">Take the tour</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <h2>This Pond <span class="project__org">The site itself</span></h2>
+              <p class="project__summary">A pond, a river and a dive to 6,000 m, drawn live as ASCII characters in the browser.</p>
+              <p class="front__fact"><b>6</b> tour scenes</p>
+              <div class="entry__go"><a class="play" href="projects.html?dive=combined" data-tide>Dive in</a><button type="button" class="go__more" data-open="tour">Take the tour</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
               <p class="front__note"><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></p>
             </div>
             <div class="front__more">
-              <p class="entry__mine"><b>My part</b> The design and development, in plain HTML, CSS and JavaScript.</p>
+              <p class="entry__mine"><b>My part</b> The design and development, in plain HTML, CSS and JavaScript, with an ASCII renderer and 0 frameworks.</p>
               <dl class="stats">
+                <div><dt>Tour scenes</dt><dd>6</dd></div>
+                <div><dt>Meeting scenes</dt><dd>54</dd></div>
+                <div><dt>Dive stops</dt><dd>7</dd></div>
                 <div><dt>Pokémon living here</dt><dd>41</dd></div>
-                <div><dt>Scenes where two of them meet</dt><dd>54</dd></div>
-                <div><dt>Stops on the way down</dt><dd>7</dd></div>
-                <div><dt>Frameworks</dt><dd>0</dd></div>
               </dl>
             </div>
           </div>
@@ -556,22 +575,19 @@
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/deep.js?v=1260"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
-  <dialog class="trailer" id="trailer" aria-label="MICHILLION trailer">
-    <video controls playsinline preload="none" width="1280" height="720" poster="assets/michillion-home.webp" data-src="assets/michillion-trailer.mp4"></video>
-    <form method="dialog"><button class="tour__x" aria-label="Close the trailer">×</button></form>
-  </dialog>
-  <script type="module" src="js/trailer.js?v=1260"></script>
-  <script type="module" src="js/pokedex.js?v=1260"></script>
+  <script type="module" src="js/trailer.js?v=1261"></script>
+  <script type="module" src="js/lightbox.js?v=1260"></script>
+  <script type="module" src="js/pokedex.js?v=1261"></script>
   <script type="module" src="js/hatchery.js?v=1260"></script>
   <script type="module" src="js/sensor-vote.js?v=1260"></script>
   <script type="module" src="js/story.js?v=1260"></script>
-  <script type="module" src="js/pond-tour.js?v=1260"></script>
+  <script type="module" src="js/pond-tour.js?v=1261"></script>
   <script type="module" src="js/echo-replay.js?v=1260"></script>
-  <script type="module" src="js/board.js?v=1260"></script>
+  <script type="module" src="js/board.js?v=1261"></script>
   <script type="module" src="js/pencil-roll.js?v=1260"></script>
   <script type="module" src="js/trivia.js?v=1260"></script>
   <script type="module" src="js/weather.js"></script>
   <script type="module" src="js/skyband.js"></script>
-<script type="module" src="js/refine.js?v=1260"></script>
+<script type="module" src="js/refine.js?v=1263"></script>
 <script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

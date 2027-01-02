@@ -12,7 +12,12 @@ export function createGreet(hero, stop) {
   if (plate?.offsetWidth) {
     const a = plate.getBoundingClientRect(), b = hero.getBoundingClientRect();
     tag.className = "greet__name"; tag.style.cssText = `left:${a.left - b.left}px;top:${a.top - b.top}px;width:${a.width}px`;
-    for (const q of ["h1", ".affiliation", ".openTo", ".sofar"]) { const was = plate.querySelector(q), p = document.createElement("p"); if (!was) continue; if (q === ".openTo") p.className = "openTo"; p.innerHTML = was.innerHTML.replace(/<\/?a\b[^>]*>/g, ""); const s = getComputedStyle(was); p.style.cssText = `font:${s.font};letter-spacing:${s.letterSpacing}`; tag.append(p); }
+    const top = document.createElement("div"), name = plate.querySelector("h1"), resume = plate.querySelector(".plate__resume");
+    top.className = "plate__top";
+    if (name) { const p = document.createElement("p"); p.innerHTML = name.innerHTML; const s = getComputedStyle(name); p.style.cssText = `font:${s.font};letter-spacing:${s.letterSpacing}`; top.append(p); }
+    if (resume) { const a = resume.cloneNode(true); a.removeAttribute("data-pelipper"); a.setAttribute("aria-label", "Résumé PDF"); top.append(a); }
+    tag.append(top);
+    for (const q of [".affiliation", ".openTo", ".sofar"]) { const was = plate.querySelector(q), p = document.createElement("p"); if (!was) continue; if (q === ".openTo") p.className = "openTo"; p.innerHTML = was.innerHTML.replace(/<\/?a\b[^>]*>/g, ""); const s = getComputedStyle(was); p.style.cssText = `font:${s.font};letter-spacing:${s.letterSpacing}`; tag.append(p); }
     tag.style.padding = getComputedStyle(plate).padding;
     hero.append(tag);
     // (whoever's being met, up to 0.4 of the height, stands clear of its bottom edge)

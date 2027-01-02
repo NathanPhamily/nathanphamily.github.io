@@ -1,0 +1,110 @@
+/* Scene keys, the pond season control, and the Projects flyout. Same plates as the rest of the chrome. */
+.scene-keys {
+  position: fixed; left: 50%; bottom: max(4.6rem, env(safe-area-inset-bottom) + 3.4rem); z-index: 6;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 0.7rem;
+  max-width: min(36rem, calc(100vw - 1.4rem)); padding: 0.4rem 0.7rem;
+  translate: -50% 0; pointer-events: none;
+  font: 600 0.74rem/1.2 var(--mono); color: var(--text);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 2px solid var(--text); border-radius: 8px; corner-shape: notch;
+  box-shadow: inset 0 0 0 2px var(--bg), 0 8px 22px var(--black-0-40a, #0006);
+}
+.scene-keys[hidden] { display: none; }
+.scene-keys kbd {
+  display: inline-block; min-width: 1.3em; margin-right: 0.2em; padding: 0.08em 0.35em;
+  font: inherit; color: var(--bg); background: var(--text); border-radius: 4px; corner-shape: notch;
+}
+:root[data-touring] .scene-keys, :root[data-greet] .scene-keys { display: none; }
+
+.hero__foot { flex-wrap: wrap; align-items: center; }
+.hero__foot > [data-weather] {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pond-season {
+  display: inline-flex; align-items: stretch; gap: 0; flex: none;
+  border: 1px solid var(--rule); border-radius: 5px; corner-shape: notch; overflow: hidden;
+}
+.pond-season button {
+  min-height: 32px; padding: 0 0.42rem; font: 700 0.68rem/1 var(--mono); color: var(--muted);
+  background: none; border: 0; cursor: pointer;
+}
+.pond-season button + button { border-left: 1px solid var(--rule); }
+.pond-season button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--ui-wooper) 34%, var(--bg)); }
+.pond-season button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+:root:is([data-side="vale"], [data-side="moving"], [data-high="sky"], [data-high="moving"]) .pond-season { display: none; }
+
+/* Keep the weather line, season keys, and dialogue from sharing the same pixels. */
+@media (min-width: 1251px) {
+  .hero > .hero__foot {
+    max-width: calc(50% - clamp(1.25rem, 5vw, 4.5rem) - 1.15rem);
+  }
+  .hero > .textbox {
+    max-width: calc(50% - clamp(1.25rem, 5vw, 4.5rem) - 1.15rem);
+  }
+}
+@media (max-width: 1250px) {
+  .hero > .hero__foot {
+    right: clamp(1rem, 4vw, 1.5rem);
+    max-width: calc(100% - clamp(1.25rem, 5vw, 4.5rem) - clamp(1rem, 4vw, 1.5rem));
+  }
+}
+/* One footer row still clears the dialogue. A taller bar would grow the hero and hide the seasons. */
+@media (max-width: 1250px) and (min-width: 761px) {
+  .hero > .hero__foot { flex-wrap: nowrap; }
+  .hero__foot > [data-weather] { flex: 1 1 auto; }
+  .pond-season button { padding: 0 0.34rem; }
+}
+@media (max-width: 760px) {
+  .hero__foot > [data-pause] { order: 0; }
+  .hero__foot > span[data-weather] {
+    display: inline; order: 1; flex: 1 1 calc(100% - 3.2rem); min-width: 0;
+    font-size: 0.7rem;
+  }
+  .pond-season { order: 2; }
+  .hero__dive { order: 3; }
+  .hero__foot > .pond-snow { display: none; }
+  .hero > .hero__foot {
+    left: 0.85rem; right: 0.85rem; width: auto; max-width: none;
+    gap: 0.35rem 0.5rem;
+  }
+  .hero > .textbox { bottom: 8.8rem; }
+}
+
+.nav__work { position: relative; display: inline-flex; align-items: center; }
+.nav__work > a { display: inline-flex; align-items: center; }
+.nav__pages .nav__work { min-height: 44px; }
+@media (max-width: 720px) {
+  .nav:has(.menuKey) .nav__pages .nav__work { flex: 1 1 0; justify-content: center; }
+  .nav:has(.menuKey) .nav__pages .nav__work > a { flex: 1 1 0; justify-content: center; min-height: 44px; }
+}
+.nav__work-list {
+  position: absolute; top: calc(100% + 2.7rem); left: 0; z-index: 8;
+  display: none; width: min(20.5rem, calc(100vw - 1.6rem)); padding: 0.4rem;
+  translate: 0 0; color: var(--text);
+  background: var(--bg); border: 3px solid var(--text); border-radius: 11px;
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 5px var(--trim-70), 0 18px 44px var(--black-0-40a, #0006);
+}
+.nav__work:is(:hover, :focus-within) .nav__work-list { display: grid; gap: 0.15rem; }
+.nav__pages, .nav__work { overflow: visible; }
+.nav__work-list a {
+  display: flex; align-items: center; gap: 0.7rem; min-height: 48px; padding: 0.2rem 0.45rem;
+  color: var(--text); text-decoration: none; border-radius: 5px; corner-shape: notch;
+}
+.nav__work-list a:is(:hover, :focus-visible) { color: var(--gold, var(--ui-gold)); background: var(--trim-16-fill); }
+.nav__work-list img {
+  flex: none; width: 56px; height: 40px; object-fit: cover;
+  border: 2px solid var(--text); border-radius: 4px; corner-shape: notch;
+}
+.nav__work-list small { display: block; font: 400 0.74rem/1.35 var(--mono); color: var(--muted); }
+@media (max-width: 720px) {
+  .nav__work-list { display: none !important; }
+  .pond-season button { min-height: 36px; padding: 0 0.32rem; font-size: 0.62rem; }
+  .scene-keys { bottom: max(11.6rem, env(safe-area-inset-bottom) + 10.4rem); font-size: 0.7rem; }
+}
+@media (max-width: 699px) {
+  .tcard { padding-bottom: 4.8rem; }
+  .tcard__face { padding-bottom: 0.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav__work-list { transition: none; }
+}

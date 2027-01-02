@@ -73,6 +73,7 @@ p.campus.campus { overflow: hidden; margin: 0.35rem 0 0; font: 500 0.74rem/1.5 v
 .campus b { font-weight: 700; color: var(--gold); } .campus a { color: inherit; }
 /* (the line about both cities is a long one, so the message box sits above it for longer) */
 @media (max-width: 1640px) { :root[data-town="tx"] .hero .textbox { bottom: 3.6rem; } }
+@media (max-width: 760px) { :root[data-town="tx"] .hero .textbox { bottom: 8.8rem; } }
 :root[data-town="tx"][data-theme="light"] .term__prompt { color: #a34a00; }
 /* (on a phone: one line each, and room for the tower's clock under the boxes) */
 @media (max-width: 700px) {

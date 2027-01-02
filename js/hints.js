@@ -28,9 +28,9 @@ function details(el){
  if(el.hasAttribute('data-term-open'))return ['Pond terminal','Press / to open commands'];
  if(el.hasAttribute('data-card-open'))return ['Trainer card','Education, tools and badges'];
  if(el.hasAttribute('data-pelipper')){
-  if(root.dataset.pelipper==='letter')return ['Open résumé','Your letter has arrived'];
-  if(root.dataset.pelipper==='flying')return ['Open résumé now','Skip the delivery'];
-  return ['Résumé delivery','Click again to skip the flight'];
+  if(root.dataset.pelipper==='letter')return ['Open résumé PDF','Your letter has arrived'];
+  if(root.dataset.pelipper==='flying')return ['Open résumé PDF now','Skip the delivery'];
+  return ['Résumé PDF','Opens in a new tab. Pelipper also brings a letter'];
  }
  if(el.matches('.menuKey'))return ['Menu','Projects, contact and links'];
 }

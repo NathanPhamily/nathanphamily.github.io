@@ -86,7 +86,7 @@ if (card?.showModal && opener) {
     G.readPalette(); size(); paint(); draw();
     if (!reduceMotion.matches) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); }
   }, { sounds: ["rise", "sink"], face: ".tcard__turn" }).listen();
-  opener.addEventListener("click", () => { side(false, false); stage.open(); });
+  opener.addEventListener("click", () => { side(false, false); stage.open(); const tip = document.getElementById("pond-tip"); if (tip) tip.hidden = true; });
   // (measured by its layout box: while the card is turning, how it looks is narrower)
   function size() {
     const look = canvas.getBoundingClientRect;
@@ -101,21 +101,28 @@ if (card?.showModal && opener) {
   const badges = [...card.querySelectorAll(".badge")], link = card.querySelector("[data-earned-link]");
   const DEMOS = {
     logic: ["caleb/how", "Try sensor vote"],
+    arduino: ["caleb/play", "Roll the pencil"],
     stm32: ["thermistordaq/explore", "Explore board"],
+    altium: ["thermistordaq/explore", "Explore board"],
   };
-  const NAMES = { caleb: "CALEB", thermistordaq: "ThermistorDAQ" };
   for (const b of badges) {
     b.prepend(badge(b.dataset.pin));
     b.setAttribute("aria-pressed", "false");
     b.addEventListener("click", () => {
       badges.forEach((o) => o.setAttribute("aria-pressed", o === b));
       line.textContent = b.dataset.earned;
-      link.hidden = !b.dataset.to;
-      if (b.dataset.to) {
-        const [route, label] = DEMOS[b.dataset.pin] || [b.dataset.to, "See " + NAMES[b.dataset.to]];
-        link.href = "projects.html#" + route;
-        link.textContent = label;
+      const demo = DEMOS[b.dataset.pin];
+      const projects = ["python", "java", "cpp"].includes(b.dataset.pin);
+      link.hidden = !demo && !projects;
+      if (demo) {
+        link.href = "projects.html#" + demo[0];
+        link.textContent = demo[1];
+      } else if (projects) {
+        link.href = "projects.html";
+        link.textContent = "See projects";
       }
+      if (!link.hidden) card.scrollTo({ top: card.scrollHeight });
+      const tip = document.getElementById("pond-tip"); if (tip) tip.hidden = true;
       if (b.dataset.pin !== "none") sfx("stamp");
     });
   }

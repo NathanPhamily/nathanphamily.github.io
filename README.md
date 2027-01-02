@@ -1,26 +1,26 @@
-# Nathan Pham · Engineering portfolio
+# Wooper Pond
 
-I'm a University of Michigan engineering student interested in embedded systems, digital logic, and interactive software. This portfolio brings together my project writeups and the demos I built to explain them.
+Nathan Pham’s engineering portfolio: an ASCII Pokémon pond with project writeups, a 30-second tour, and a résumé a recruiter can open from the first screen.
 
-[Live portfolio](https://nathanphamily.github.io/) · [Projects](https://nathanphamily.github.io/projects.html) · [Interactive mountain scene](https://nathanphamily.github.io/#mountains)
+Live site: [nathanphamily.github.io](https://nathanphamily.github.io/) · [Projects](https://nathanphamily.github.io/projects.html)
 
 ## Featured work
 
 | Project | What you can explore |
 | --- | --- |
-| [CALEB](https://nathanphamily.github.io/projects.html#caleb) | Try the two-of-three sensor vote on our team's collision-detection prototype and see the tabletop test setup. |
-| [ThermistorDAQ](https://nathanphamily.github.io/projects.html#thermistordaq) | Trace a temperature reading from a thermistor through an STM32 to the CAN bus on a board for Michigan Supermileage. |
-| [MICHILLION](https://nathanphamily.github.io/projects.html#michillion) | A daily trivia game about U-M and Ann Arbor. [Play today's game](https://michillion.com). |
-| [Wooper Pond](https://nathanphamily.github.io/#mountains) | Explore an ASCII landscape with animated water, rotating visitors, and mouse, touch, and keyboard interactions. |
+| [MICHILLION](https://nathanphamily.github.io/projects.html#michillion) | Daily U-M trivia. Live at [michillion.com](https://michillion.com). |
+| [CALEB](https://nathanphamily.github.io/projects.html#caleb) | Two-of-three sensor vote on a tabletop braking prototype. |
+| [ThermistorDAQ](https://nathanphamily.github.io/projects.html#thermistordaq) | 1.5 × 1.5 inch STM32 board that sends thermistor readings over CAN. |
+| [This Pond](https://nathanphamily.github.io/projects.html#this-pond) | The site itself: ASCII renderer, river, dive, and Fusion Cave. |
 
 ## Run locally
 
-Serve the repository from its root with Python 3.
+Serve the repository from its root:
 
 ```sh
-python -m http.server 8000
+python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000/) for the pond, or [open the valley directly](http://localhost:8000/#mountains).
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/) for the pond, [Projects](http://127.0.0.1:8765/projects.html), or the [river](http://127.0.0.1:8765/#mountains).
 
-The site uses HTML, CSS, and JavaScript modules. The shared character renderer lives in [js/ascii.js](js/ascii.js), with a WebGL glyph atlas and Canvas fallback. Valley behavior and input live in [js/meadow.js](js/meadow.js) and [js/meadow-controls.js](js/meadow-controls.js). GitHub Pages hosts the site from this repository.
+The site is plain HTML, CSS, and JavaScript. The ASCII renderer is in [js/ascii.js](js/ascii.js).

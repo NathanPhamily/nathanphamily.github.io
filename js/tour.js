@@ -20,6 +20,7 @@ if (tour?.showModal && opener) {
     return b;
   });
   let now = -1, held = false;
+  const keepPoster = (v) => { v.pause(); v.removeAttribute("src"); v.load(); };
 
   function run() {
     const over = now === scenes.length - 1, still = held || document.hidden;
@@ -31,7 +32,8 @@ if (tour?.showModal && opener) {
       if (!v) return;
       if (i !== now || still || !tour.open) { v.pause(); return; }
       if (!v.src) v.src = v.dataset.src;
-      v.play().catch(() => {}); // (its poster stays up)
+      v.play().catch((err) => { if (err?.name !== "AbortError") keepPoster(v); }); // (its poster stays up)
+
     });
   }
   function show(i, asked = false) {
@@ -58,6 +60,7 @@ if (tour?.showModal && opener) {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (by) { e.preventDefault(); show(now + by, true); }
   });
+  for (const v of tour.querySelectorAll("video")) v.addEventListener("error", () => keepPoster(v));
   document.addEventListener("visibilitychange", () => { if (tour.open) run(); });
   opener.hidden = false;
   const stage = onStage(tour, "tour", () => {

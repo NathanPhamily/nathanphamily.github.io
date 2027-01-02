@@ -193,6 +193,7 @@ function setup(band) {
     reduceMotion.addEventListener("change", play);
     window.addEventListener("resize", () => { layout(); draw(); });
     document.addEventListener("themechange", () => { readColors(); layout(); play(); });
+    document.addEventListener("seasonchange", () => { layout(); play(); });
   });
 }
 

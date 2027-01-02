@@ -109,7 +109,7 @@ export function bindHints(tip,details){
  }
  function start(el,wait=260){
   // (a plain link in a menu says where it goes already, and a tip there would cover the next one)
-  if(!el||el.disabled||!scene(el)||el.matches('#links a:not([data-pelipper]),.cmd__list a:not([data-pelipper])'))return stop();
+  if(!el||el.disabled||!scene(el)||el.closest('#scene-picker')||el.matches('#links a:not([data-pelipper]),.cmd__list a:not([data-pelipper])'))return stop();
   stop();active=el;
   owner=el.matches('.sensor-vote__inputs label')?el.querySelector('input'):el;
   original=owner.getAttribute('aria-describedby');

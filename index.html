@@ -49,7 +49,7 @@
     } catch { document.documentElement.dataset.theme = "dark"; }
     // (the season, by the same rule as seasonNow in js/pond.js: winter Dec-Feb, spring Mar-May,
     // summer Jun-Aug, fall Sep-Nov; ?season=fall picks one)
-    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
+    try { const S = ["winter", "spring", "summer", "fall"], s = new URLSearchParams(location.search).get("season") || sessionStorage.getItem("season"); document.documentElement.dataset.season = S.includes(s) ? s : S[Math.floor(((new Date().getMonth() + 1) % 12) / 3)]; } catch {}
     // (the text box can be put away, see js/pond.js)
     try { if (localStorage.getItem("talk") === "off") document.documentElement.dataset.talk = "off"; } catch {}
     // (arriving through the water: the page starts under it, see js/tide.js)
@@ -81,12 +81,12 @@
     }, true);
   </script>
   <link rel="stylesheet" href="css/colors.css?v=1260">
-  <link rel="stylesheet" href="css/style.css?v=1260">
-  <link rel="stylesheet" href="css/intro.css?v=1260">
-  <link rel="stylesheet" href="css/card.css?v=1260">
-  <link rel="stylesheet" href="css/tour.css?v=1260">
+  <link rel="stylesheet" href="css/style.css?v=1261">
+  <link rel="stylesheet" href="css/intro.css?v=1262">
+  <link rel="stylesheet" href="css/card.css?v=1261">
+  <link rel="stylesheet" href="css/tour.css?v=1261">
   <link rel="stylesheet" href="css/details.css?v=1260">
-  <link rel="stylesheet" href="css/austin.css?v=1260">
+  <link rel="stylesheet" href="css/austin.css?v=1261">
   <link rel="stylesheet" href="css/evolve.css?v=1260">
   <script src="js/dye.js?v=1260"></script>
   <script src="js/scene.js?v=1260"></script>
@@ -95,8 +95,9 @@
   <link rel="stylesheet" href="css/buttons.css?v=1260">
   <link rel="stylesheet" href="css/battle.css?v=1260">
   <link rel="stylesheet" href="css/menu.css?v=1260">
-  <link rel="stylesheet" href="css/side.css?v=1260">
+  <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
+  <link rel="stylesheet" href="css/pond-ui.css?v=1268">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -130,13 +131,14 @@
         <a href="index.html" aria-current="page">Home</a>
         <a href="projects.html">Projects</a>
       <a href="contact.html">Contact</a>
+      <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a>
     </nav>
       <div class="nav__social"><button class="menuKey" popovertarget="links">Menu ≡</button>
  <nav id="links" popover aria-label="Portfolio links"><a href="index.html">Pond</a>
  <a href="projects.html">Projects</a>
         <a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">GitHub</a>
         <a href="https://www.linkedin.com/in/nathan-pham-517514344/" target="_blank" rel="noopener">LinkedIn</a>
-        <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé</a>
+        <a href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé</a>
         <a href="contact.html">Contact</a>
         <a href="index.html?bowl" data-bowl>Football</a>
       <a download href="assets/nathan-pham-resume.pdf">Download PDF ↓</a></nav></div>
@@ -147,12 +149,12 @@
         <p class="place place--lily" data-place="lily"><span>Wooper Pond</span></p>
         <div class="plate__top">
           <h1>Nathan Pham</h1>
-          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper>Résumé <span aria-hidden="true">↗</span></a>
+          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper aria-label="Résumé PDF. Opens in a new tab. Pelipper also brings a letter.">Résumé PDF <span aria-hidden="true">↗</span></a>
         </div>
         <p class="affiliation">Computer Engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
         <p class="openTo"><a href="contact.html"><i aria-hidden="true"></i>Open to summer 2027 internships</a></p>
         <p class="workline">I like taking things apart in my head until I know why they work, then making my own.</p>
-        <p class="sofar"><b>So far:</b> <a href="projects.html#michillion">a live trivia game</a>, <a href="projects.html#caleb">a braking prototype</a> and <a href="projects.html#thermistordaq">a circuit board</a>.</p>
+        <p class="sofar"><b>So far:</b> <a href="projects.html#michillion">a live trivia game</a>, <a href="projects.html#caleb">a 2-of-3 braking prototype</a> and <a href="projects.html#thermistordaq">a CAN temperature board</a>.</p>
       </div>
       <nav class="cmd" aria-label="What will you do?">
         <p class="cmd__ask" aria-hidden="true" data-ask>What will you do?</p>
@@ -179,11 +181,11 @@
     <dialog class="scene-picker" id="scene-picker" aria-labelledby="scene-picker-title">
       <h2 id="scene-picker-title" class="place" tabindex="-1" autofocus>Jump to a stop</h2>
       <ul>
-        <li><a href="index.html#mountains" data-stop-art="peaks"><img class="stop-thumb" src="assets/pond/big-vale.webp" alt="" loading="lazy"><span><b>River</b><small>Last Light Valley</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to River">Copy link</button></li>
-        <li><a href="index.html#sky" data-stop-art="cloud"><img class="stop-thumb" src="assets/stops/cloudtop.webp" alt="" loading="lazy"><span><b>Bell Tower Heights</b><small>Above the pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Bell Tower Heights">Copy link</button></li>
-        <li><a href="index.html#stars" data-stop-art="star"><img class="stop-thumb" src="assets/stops/summit.webp" alt="" loading="lazy"><span><b>Observatory Hill</b><small>Above the mountains</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Observatory Hill">Copy link</button></li>
-        <li><a href="projects.html?dive=combined" data-stop-art="shallows"><img class="stop-thumb" src="assets/pond/big-reef.webp" alt="" loading="lazy"><span><b>Dive</b><small>Under Wooper Pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Dive">Copy link</button></li>
-        <li><a href="projects.html?dive=combined&amp;cave=tour" data-stop-art="cave"><img class="stop-thumb" src="assets/pond/big-cave.webp" alt="" loading="lazy"><span><b>Fusion Cave</b><small>Beyond the sunken ruins</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Fusion Cave">Copy link</button></li>
+        <li><a href="index.html#mountains" data-stop-art="peaks"><img class="stop-thumb" src="assets/pond/big-vale.webp" alt="" loading="lazy"><span><b>River</b><small>Last Light Valley</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to River"><span class="scene-picker__copy-wide" aria-hidden="true">Copy link</span><span class="scene-picker__copy-narrow" aria-hidden="true">Copy</span></button></li>
+        <li><a href="index.html#sky" data-stop-art="cloud"><img class="stop-thumb" src="assets/stops/cloudtop.webp" alt="" loading="lazy"><span><b>Bell Tower Heights</b><small>Above the pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Bell Tower Heights"><span class="scene-picker__copy-wide" aria-hidden="true">Copy link</span><span class="scene-picker__copy-narrow" aria-hidden="true">Copy</span></button></li>
+        <li><a href="index.html#stars" data-stop-art="star"><img class="stop-thumb" src="assets/stops/summit.webp" alt="" loading="lazy"><span><b>Observatory Hill</b><small>Above the mountains</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Observatory Hill"><span class="scene-picker__copy-wide" aria-hidden="true">Copy link</span><span class="scene-picker__copy-narrow" aria-hidden="true">Copy</span></button></li>
+        <li><a href="projects.html?dive=combined" data-stop-art="shallows"><img class="stop-thumb" src="assets/pond/big-reef.webp" alt="" loading="lazy"><span><b>Dive</b><small>Under Wooper Pond</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Dive"><span class="scene-picker__copy-wide" aria-hidden="true">Copy link</span><span class="scene-picker__copy-narrow" aria-hidden="true">Copy</span></button></li>
+        <li><a href="projects.html?dive=combined&amp;cave=tour" data-stop-art="cave"><img class="stop-thumb" src="assets/pond/big-cave.webp" alt="" loading="lazy"><span><b>Fusion Cave</b><small>Beyond the sunken ruins</small></span><span class="scene-picker__arrow" aria-hidden="true">→</span></a><button type="button" data-copy-stop aria-label="Copy link to Fusion Cave"><span class="scene-picker__copy-wide" aria-hidden="true">Copy link</span><span class="scene-picker__copy-narrow" aria-hidden="true">Copy</span></button></li>
       </ul>
       <footer><span role="status" data-copy-status></span><form method="dialog"><button type="submit">Close</button></form></footer>
     </dialog>
@@ -199,14 +201,15 @@
             <p class="scene__k">Hi, I’m</p>
             <h3>Nathan Pham</h3>
             <p>I study computer engineering at Michigan. Here’s what I’ve been making.</p>
+            <div class="scene__go"><a class="key key--gold" href="projects.html">Projects <span aria-hidden="true">→</span></a><a class="key" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener">Résumé <span aria-hidden="true">↗</span></a></div>
           </div>
         </li>
         <li class="scene">
           <div class="scene__pic"><img src="assets/michillion-home.webp" alt="MICHILLION&rsquo;s first screen: a neon theater on State Street, and a squirrel by the ticket booth." loading="lazy"></div>
           <div class="scene__txt">
             <p class="scene__k">MICHILLION, live now</p>
-            <h3><span data-count>100</span> points</h3>
-            <p>for the rarest answer. It’s an unofficial daily trivia game about U-M and Ann Arbor.</p>
+            <h3><span data-count>100</span>+ players</h3>
+            <p>Live unofficial daily U-M trivia. 147 questions, 14,700+ answers, shared leaderboard.</p>
             <a class="key key--gold" href="https://michillion.com" target="_blank" rel="noopener">Play today’s game <span aria-hidden="true">↗</span></a>
           </div>
         </li>
@@ -215,7 +218,7 @@
           <div class="scene__txt">
             <p class="scene__k">CALEB, automatic braking</p>
             <h3><span data-count>39</span> of 40</h3>
-            <p>pencil rolls caught. I designed the vote that keeps one bad sensor from slamming the brakes.</p>
+            <p>pencil rolls caught: 19/20 at 0.1 s and 20/20 at 0.5 s. A 2-of-3 vote keeps one bad sensor from slamming the brakes.</p>
             <a class="key key--gold" href="projects.html#caleb/play">Roll the pencil <span aria-hidden="true">→</span></a>
           </div>
         </li>
@@ -224,7 +227,7 @@
           <div class="scene__txt">
             <p class="scene__k">ThermistorDAQ, circuit board</p>
             <h3><span data-count>2</span> layers</h3>
-            <p>of copper that I laid out in Altium. The board reads a temperature sensor for Michigan Supermileage.</p>
+            <p>Two-layer Altium board: an STM32 reads the thermistor and sends it on CAN. Firmware in progress.</p>
             <a class="key key--gold" href="projects.html#thermistordaq/explore">Trace the copper <span aria-hidden="true">→</span></a>
           </div>
         </li>
@@ -233,7 +236,7 @@
           <div class="scene__txt">
             <p class="scene__k">This Pond, the site you’re on</p>
             <h3><span data-count>41</span> Pokémon</h3>
-            <p>live here, in a pond, a river and a deep dive. Every one is drawn in typed characters. My favorite is Wooper!</p>
+            <p>ASCII Pokémon drawn live in a pond, a river and a deep dive. My favorite is Wooper!</p>
             <a class="key key--gold" href="projects.html?dive=combined">Dive in <span aria-hidden="true">→</span></a>
           </div>
         </li>
@@ -291,14 +294,14 @@
           <dl class="tcard__stats">
             <div><dt>pencil rolls caught by CALEB, my team’s braking prototype</dt><dd><span data-count>39</span> of 40</dd></div>
             <div><dt>youth soccer matches refereed</dt><dd><span data-count>700</span>+</dd></div>
-            <div><dt>in Valorant and Marvel Rivals. I’ve coached 30+ players</dt><dd>Top <span data-count>1</span>%</dd></div>
+            <div><dt>in Valorant and Marvel Rivals</dt><dd>Top <span data-count>1</span>%</dd></div>
           </dl>
           <h3 class="tcard__sub">My party</h3>
           <ul class="tcard__party">
-            <li><a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy"><b>MICHILLION</b></a></li>
-            <li><a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><b>CALEB</b></a></li>
-            <li><a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><b>ThermistorDAQ</b></a></li>
-            <li><a href="projects.html#this-pond"><img src="assets/pond/campus.webp" alt="" loading="lazy"><b>This Pond</b></a></li>
+            <li><a href="projects.html#michillion"><img src="assets/michillion-home.webp" alt="" loading="lazy"><b>MICHILLION</b><small>Daily U-M trivia game</small></a></li>
+            <li><a href="projects.html#caleb"><img src="assets/caleb-photo.webp" alt="" loading="lazy"><b>CALEB</b><small>Automatic braking prototype</small></a></li>
+            <li><a href="projects.html#thermistordaq"><img src="assets/thermistordaq-top.webp" alt="" loading="lazy"><b>ThermistorDAQ</b><small>Temperature board</small></a></li>
+            <li><a href="projects.html#this-pond"><img src="assets/pond/campus.webp" alt="" loading="lazy"><b>This Pond</b><small>The site itself</small></a></li>
           </ul>
         </section>
       </div>
@@ -321,6 +324,12 @@
         <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
       </button>
       <span data-weather>ann arbor, michigan</span>
+      <div class="pond-season" data-season-pick role="group" aria-label="Pond season">
+        <button type="button" data-season="winter" aria-pressed="false" aria-label="Winter">Winter</button>
+        <button type="button" data-season="spring" aria-pressed="false" aria-label="Spring">Spring</button>
+        <button type="button" data-season="summer" aria-pressed="false" aria-label="Summer">Summer</button>
+        <button type="button" data-season="fall" aria-pressed="false" aria-label="Fall">Fall</button>
+      </div>
       <span class="pond-snow" data-snow-depth role="img" hidden><span aria-hidden="true">Snow</span> <strong aria-hidden="true"></strong></span>
       <a class="hero__dive" href="projects.html?dive=combined" data-tide data-dive><span class="dive--scroll">scroll down to dive in</span><span class="dive--swipe">swipe up to dive in</span> &darr;</a>
     </div>
@@ -334,7 +343,7 @@
   <script type="module" src="js/pond.js"></script>
   <script type="module" src="js/menu.js?v=1260"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
-  <script type="module" src="js/tour.js?v=1260"></script>
-  <script type="module" src="js/card.js?v=1260"></script>
-<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1260"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
+  <script type="module" src="js/tour.js?v=1261"></script>
+  <script type="module" src="js/card.js?v=1268"></script>
+<script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1263"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

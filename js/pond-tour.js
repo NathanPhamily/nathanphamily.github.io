@@ -17,10 +17,11 @@ function player(name, label) {
     b.setAttribute("aria-label", (held ? "Play" : "Pause") + " the clip");
     if (!play) { video.pause(); return; }
     if (!video.src) video.src = `assets/pond/${name}.webm`;
-    video.play().catch(() => { if (on && !document.hidden && video.error) box.classList.add("is-still"); });
+    video.play().catch((err) => { if (err?.name !== "AbortError" && on && !document.hidden) { video.removeAttribute("src"); video.load(); box.classList.add("is-still"); } });
   };
   const show = (to, words) => { name = to; video.removeAttribute("src"); video.load(); video.poster = `assets/pond/${name}.webp`; video.setAttribute("aria-label", words); go(); };
   video.poster = `assets/pond/${name}.webp`;
+  video.addEventListener("error", () => { video.removeAttribute("src"); video.load(); box.classList.add("is-still"); });
   b.addEventListener("click", () => { held = !held; go(); });
   document.addEventListener("visibilitychange", go);
   box.append(video, b);

@@ -26,6 +26,7 @@ function setLayer(name) {
   box.dataset.showing = name;
   img.src = LAYERS[name].src;
   img.alt = LAYERS[name].alt;
+  img.dataset.caption = name === "top" ? "Top copper layer of the ThermistorDAQ board." : "Bottom copper layer of the ThermistorDAQ board.";
   for (const b of box.querySelectorAll("[data-layer]")) b.setAttribute("aria-pressed", String(b.dataset.layer === name));
   // (a spot on the other layer is let go)
   if (spot && SPOTS[spot].layer !== name) pick(null);

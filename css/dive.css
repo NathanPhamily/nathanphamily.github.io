@@ -8,7 +8,7 @@
 [data-look=vents]{--paint:#743826;--dark:#552618;--lite:#914c36}
 [data-look=abyss]{--paint:#3d3078;--dark:#2b2058;--lite:#524395}
 [data-look=seabed]{--paint:#1b5a5c;--dark:#114143;--lite:#287476}
-.dive-nav,.deep :is(.deep__banner,.wreck__tag,.loot,.deep__mark b),.dive-nav.is-folded .back-pond,.deep .is-folded>.fold{
+.dive-nav,.deep :is(.deep__banner,.wreck__tag,.loot,.deep__mark b),.dive-nav.is-folded :is(.back-pond,a:not(.back-pond)),.deep .is-folded>.fold{
   box-sizing:border-box;font-family:var(--mono);color:#fff6df;background:var(--paint);border:4px solid;border-color:#d49a62 #a56b43 #74462d;border-radius:3px;corner-shape:notch;
   box-shadow:0 0 0 2px #2a1914,inset 0 2px 0 var(--dark),inset 0 -2px 0 var(--lite),0 7px 0 1px rgb(6 18 34/.22);transition:background-color .5s}
 .deep .deep__hint{box-sizing:border-box;font-family:var(--mono);color:var(--text);background:color-mix(in oklab,var(--bg) 96%,transparent);border:4px solid;border-color:#d49a62 #a56b43 #74462d;border-radius:3px;corner-shape:notch;box-shadow:0 0 0 2px #2a1914,inset 0 2px 0 color-mix(in srgb,var(--text) 16%,transparent),0 7px 0 1px rgb(6 18 34/.22)}
@@ -46,12 +46,14 @@
 .dive-nav .fold,.deep__hint .fold{top:auto;bottom:-14px}
 .deep .deep__hint .fold{bottom:auto;top:-14px}
 .deep__gauge .fold{top:-34px;right:-8px}
-.dive-nav.is-folded{left:max(env(safe-area-inset-left),.8rem);transform:none;width:auto;gap:.35rem;padding:0;background:none;border:0;box-shadow:none}
-.dive-nav.is-folded :is(.route,a:not(.back-pond)){display:none}
+.dive-nav.is-folded{left:max(env(safe-area-inset-left),.8rem);transform:none;width:auto;max-width:calc(100% - 1.6rem);gap:.28rem;padding:0;background:none;border:0;box-shadow:none;flex-wrap:wrap;justify-content:flex-start;align-items:center}
+.dive-nav.is-folded .route{display:none}
+.dive-nav.is-folded a:not(.back-pond){display:flex;align-items:center;min-height:44px;padding:0 .62rem;font:700 .78rem/1 var(--mono)}
 .deep .deep__hint.is-folded{opacity:1;translate:none;width:auto;min-height:0;padding:0;background:none;border:0;box-shadow:none}
 .deep__hint.is-folded>:is(span,.pic),.deep__hint.is-folded::after,.deep__gauge.is-folded :is(.deep__track,.deep__mark){display:none}
 .deep .deep__gauge.is-folded{width:auto;height:auto}
-.dive-nav.is-folded .back-pond,.deep .is-folded>.fold{translate:none;position:relative;inset:auto;display:flex;align-items:center;gap:.5rem;width:auto;height:auto;min-height:42px;padding:0 .75rem 0 .5rem;font:700 .8rem/1 var(--mono);text-shadow:none}
+.dive-nav.is-folded .back-pond,.deep .is-folded>.fold{translate:none;position:relative;inset:auto;display:flex;align-items:center;gap:.4rem;width:auto;height:auto;min-height:44px;padding:0 .62rem 0 .45rem;font:700 .78rem/1 var(--mono);text-shadow:none}
+.dive-nav.is-folded>.fold{flex:none}
 .back-pond::before,.deep .is-folded>.fold::before{content:"";flex:none;width:24px;height:20px;background:var(--pic) 0 0/100% 100%;image-rendering:pixelated}
 .dive-nav:not(.is-folded) .back-pond::before{margin-right:.5rem}
 .dive-nav.is-folded .back-pond:hover,.deep .is-folded>.fold:hover{background:var(--dark)}
@@ -70,6 +72,7 @@
 .deep .deep__mark b{margin:0;padding:.3rem .5rem;font:700 .84rem/1.2 var(--mono);text-shadow:none}
 @media(max-width:1000px){
   .dive-nav{flex-wrap:wrap;justify-content:space-between;gap:.1rem;width:min(44rem,100% - 1.2rem)}
+  .dive-nav.is-folded{justify-content:flex-start;gap:.28rem;width:auto}
   .route{order:9;flex:1 0 100%}
   .deep .deep__banner{top:calc(max(env(safe-area-inset-top),.8rem) + 146px)}
 }
@@ -83,6 +86,10 @@
   .route li:nth-child(-n+2) span{left:0}.route li:nth-last-child(-n+2) span{right:0}
   .dive-nav{font-size:.8rem}.dive-nav a{padding:0 .48rem}
   .dive-nav:not(.is-folded) .back-pond::before{margin-right:.3rem;width:20px;height:17px}
+  .dive-nav.is-folded{left:max(env(safe-area-inset-left),.5rem);max-width:calc(100% - 1rem);gap:.2rem;row-gap:.28rem}
+  .dive-nav.is-folded a,.dive-nav.is-folded .back-pond,.dive-nav.is-folded>.fold{min-height:44px;padding:0 .4rem;font-size:.72rem;gap:.28rem}
+  .dive-nav.is-folded .back-pond,.dive-nav.is-folded>.fold{padding:0 .42rem 0 .34rem}
+  .dive-nav.is-folded .back-pond::before,.dive-nav.is-folded>.fold::before{width:18px;height:15px}
   .deep .deep__hint{font-size:.85rem;line-height:1.4;gap:.55rem;padding:.7rem 1.9rem .7rem .7rem}
   .deep .deep__hint>.pic{width:30px;height:auto}
   .deep .deep__hint::after{right:.7rem}
