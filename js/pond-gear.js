@@ -26,11 +26,11 @@ for (const button of gear.querySelectorAll("[data-gear-app]")) {
   win.id = button.getAttribute("aria-controls");
   win.dataset.gearWindow = key;
   win.setAttribute("aria-labelledby", win.id + "-title");
-  win.innerHTML = '<header class="card__head gear-window__bar"><h3></h3><button class="key" type="button">Close</button></header><div class="gear-window__body"></div>';
+  win.innerHTML = '<header class="card__head gear-window__bar"><h3><span class="gear-window__grip" aria-hidden="true">::</span> <span data-window-title></span></h3><button class="key" type="button">Close</button></header><div class="gear-window__body"></div>';
   const body = win.querySelector(".gear-window__body");
   const heading = win.querySelector("h3");
   heading.id = win.id + "-title";
-  heading.textContent = title;
+  heading.querySelector("[data-window-title]").textContent = title;
   const bar = win.querySelector("header"), close = win.querySelector("button");
   close.setAttribute("aria-label", "Close " + title);
   bar.tabIndex = compact.matches ? -1 : 0;
@@ -43,8 +43,7 @@ for (const button of gear.querySelectorAll("[data-gear-app]")) {
     link.href = source.href;
     link.className = "key key--gold";
     link.textContent = label + " ↗";
-    link.target = "_blank";
-    link.rel = "noopener";
+    if (key === "resume") { link.target = "_blank"; link.rel = "noopener"; }
     body.append(link);
     if (key === "resume") {
       const download = document.querySelector("#links a[download]");
@@ -91,7 +90,10 @@ function raise(app) {
 }
 
 function layerWindows() {
-  stack.forEach(({ win }, i) => { win.style.zIndex = i + 2; });
+  stack.forEach(({ win }, i) => {
+    win.style.zIndex = i + 2;
+    win.toggleAttribute("data-front", i === stack.length - 1);
+  });
   status.textContent = stack.at(-1)?.title || "Choose an app";
 }
 
@@ -201,6 +203,15 @@ function escape(event) {
   if (stack.length) closeWindow(stack.at(-1));
   else closeGear();
 }
+
+launcher.addEventListener("keydown", event => {
+  const tiles = [...apps.values()].map(app => app.button), i = tiles.indexOf(event.target);
+  const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
+  if (i < 0 || !Object.hasOwn(moves, event.key)) return;
+  event.preventDefault();
+  const next = i + moves[event.key];
+  if (next >= 0 && next < tiles.length) tiles[next].focus();
+});
 
 gear.addEventListener("cancel", escape);
 gear.addEventListener("keydown", event => { if (event.key === "Escape") escape(event); });

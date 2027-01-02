@@ -98,7 +98,7 @@
   <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
   <link rel="stylesheet" href="css/pond-ui.css?v=1271">
-  <link rel="stylesheet" href="css/pond-play.css?v=4">
+  <link rel="stylesheet" href="css/pond-play.css?v=5">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -151,7 +151,7 @@
         <p class="place place--lily" data-place="lily"><span>Wooper Pond</span></p>
         <div class="plate__top">
           <h1>Nathan Pham</h1>
-          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper aria-label="Résumé PDF. Opens in a new tab. Pelipper also brings a letter.">Résumé PDF <span aria-hidden="true">↗</span></a>
+          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper aria-label="Ask Pelipper to deliver the résumé PDF">Résumé PDF <span aria-hidden="true">↗</span></a>
         </div>
         <p class="affiliation">Computer Engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
         <p class="openTo"><a href="contact.html"><i aria-hidden="true"></i>Open to summer 2027 internships</a></p>
@@ -175,7 +175,6 @@
         <ul class="cmd__list" data-page="play" data-asks="What do you want to play?" hidden>
           <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny."><span data-shiny-label>Shiny Off</span></button></li>
-          <li hidden><button type="button" data-color-open data-say="Paint the pond’s ASCII art.">Color</button></li>
           <li><button type="button" data-gear-open data-pond-target="manual" aria-haspopup="dialog" aria-controls="pond-gear" data-say="Open the pond’s handheld.">Open PokéGear</button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
@@ -322,17 +321,6 @@
     <button class="sonar" type="button" data-sonar aria-label="Sonar ping. Arrow keys aim it, Enter sends it across the pond."></button>
     <p class="sr-only" data-sonar-said aria-live="polite"></p>
 
-    <section class="pond-paint" data-pond-paint aria-label="Pond paint tools" hidden>
-      <div class="pond-paint__label"><strong>Color the pond</strong><span data-paint-color>Lake blue</span></div>
-      <div class="pond-paint__swatches" role="group" aria-label="Paint color"></div>
-      <div class="pond-paint__meter">
-        <span class="pond-paint__progress">Painted: 0%</span>
-        <progress aria-label="Painted area" value="0" max="100"></progress>
-      </div>
-      <button type="button" class="key" data-paint-done>Done</button>
-      <p data-painted hidden role="status">You colored the pond!</p>
-      <span class="pond-paint__brush" aria-hidden="true" hidden>+</span>
-    </section>
     <div class="hero__foot">
       <button class="icon-btn" type="button" data-pause data-state="playing" aria-pressed="false" aria-label="Pause animation">
         <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg>
@@ -373,6 +361,7 @@
         </ul>
       </div>
       <p class="pond-gear__status" data-gear-status>Choose an app</p>
+      <p class="pond-gear__keys"><kbd>Esc</kbd> Close the active window</p>
     </section>
   </dialog>
 
@@ -396,11 +385,11 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js?v=play3"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/pond.js?v=play4"></script>
+  <script type="module" src="js/pond.js?v=play5"></script>
   <script type="module" src="js/menu.js?v=play3"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>
   <script type="module" src="js/card.js?v=play3"></script>
-  <script type="module" src="js/pond-gear.js?v=2"></script>
+  <script type="module" src="js/pond-gear.js?v=3"></script>
 <script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1263"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

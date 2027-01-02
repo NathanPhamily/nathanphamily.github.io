@@ -101,18 +101,14 @@ export function glGrid(canvas) {
 
   // Every non-space cell of a grid cols wide, in its ink: palette[inks[i]], or rgb[i] where the ink is direct.
   // Where `over` has something of its own (even a space), this one's is left out
-  function letters(chars, cols, inks, rgb, palette, direct, pigment, over, paint, stipple) {
+  function letters(chars, cols, inks, rgb, palette, direct, pigment, over) {
     const n = chars.length;
     if (data.byteLength < n * 12) { data = new ArrayBuffer(n * 12); u16 = new Uint16Array(data); u8 = new Uint8Array(data); }
     let k = 0;
     for (let i = 0; i < n; i++) {
-      if (over && over[i]) continue;
-      const blank = chars[i] === 32 || chars[i] === 0;
-      // A faint character shows the brushed area even between sparse scenery glyphs.
-      if (blank && !(stipple?.(i))) continue;
-      const c = blank ? 43 : chars[i];
-      const raw = blank ? 0x40505a : inks[i] === direct ? rgb[i] : palette[inks[i]];
-      const v = paint ? paint(i, raw) : raw;
+      const c = chars[i];
+      if (c === 32 || c === 0 || (over && over[i])) continue;
+      const v = inks[i] === direct ? rgb[i] : palette[inks[i]];
       const o = k * 6, b = k * 12 + 8;
       u16[o] = i % cols; u16[o + 1] = (i / cols) | 0; u16[o + 2] = c < 256 && quick[c] >= 0 && !(pigment && pigment[i]) ? quick[c] : glyph(c, pigment?.[i]);
       u8[b] = (v >> 16) & 255; u8[b + 1] = (v >> 8) & 255; u8[b + 2] = v & 255; u8[b + 3] = 255;
@@ -171,9 +167,9 @@ export function glGrid(canvas) {
       }
     },
     // (flash: [r, g, b, a] (0-1) laid over everything first, or null)
-    draw(chars, cols, inks, rgb, palette, direct, flash, pigment, paint, stipple) {
+    draw(chars, cols, inks, rgb, palette, direct, flash, pigment) {
       if (lost) return false;
-      clear(flash); letters(chars, cols, inks, rgb, palette, direct, pigment, null, paint, stipple);
+      clear(flash); letters(chars, cols, inks, rgb, palette, direct, pigment);
       return true;
     },
   };

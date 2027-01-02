@@ -1,12 +1,11 @@
-import { pondPaint } from "./pond-paint.js?v=2";
 import { registerPondTargets } from "./pond-help.js?v=2";
 import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1260";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { createGrid } from "./ascii.js?v=paint";
+import { createGrid } from "./ascii.js";
 import { lakeStep } from "./lake-events.js";
 import { DIRECT } from "./shade.js";
-import { glGrid } from "./glyphs.js?v=paint";
-import { SHINE, shineAt } from "./ascii.js?v=paint";
+import { glGrid } from "./glyphs.js";
+import { SHINE, shineAt } from "./ascii.js";
 import { annArbor, sunTimes, fakeNow, townTime, weatherMood, weatherWords, reportedSnowInches, fixedSnowDepth } from "./weather.js";
 import { town, prank } from "./town.js";
 import { austinPond } from "./austin-pond.js";
@@ -313,7 +312,7 @@ const heapsRun = () => heaps?.run(running && !resting && !document.hidden && !re
 function heapUp() {
   const air = airNow(), dark = document.documentElement.dataset.time === "night" ? 0.4 : 1;
   gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
-  if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); heaps.box.dataset.paintMono = ""; wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
+  if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
   const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
   heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.still);
   heapsRun();
@@ -393,7 +392,7 @@ function dressRoute(r) {
 // The pond's label: in Ann Arbor time, with the weather there said at the end
 function sayWeather() {
   const v = eventPreview || weatherMood() ? LABEL + " Weather preview." : route && real ? `${LABEL} ${town().name} weather: ${weatherWords(real)}.` : LABEL;
-  if (!document.documentElement.hasAttribute("data-painting") && canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
+  if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
 // The snow on the bank in front of Wooper's feet (and anyone's standing there): the route's
@@ -2371,16 +2370,21 @@ function endLegend() {
 }
 // The ice ARTICUNO leaves on the pond until it melts
 /* ---------- PELIPPER brings the resume ---------- */
-// Clicking Resume on this page opens the PDF in a new tab, and sends PELIPPER over the pond
-// with it: it drops a letter on the bank, and clicking the letter opens the resume again.
-// Another Resume click while it's on its way, or while the letter waits, just opens the resume
-const RESUME = "assets/nathan-pham-resume.pdf";
-const mail = { fly: null, drop: null, btn: null, from: null };
+// The hero link requests a delivery. The delivered link opens the PDF once.
+const mail = { fly: null, drop: null, btn: null, from: null, dismiss: null };
 const mailState = (s) => { document.documentElement.dataset.pelipper = s; };
-function openResume() {
-  const w = window.open(RESUME, "_blank");
-  if (w) w.opener = null;
-  else location.href = RESUME;
+function clearMail() {
+  clearTimeout(mail.timer);
+  clearTimeout(mail.dismiss);
+  mail.timer = mail.dismiss = null;
+  mail.fly = mail.drop = null;
+  letter.remove();
+  const link = mail.btn;
+  if (link && document.activeElement === link) mail.from?.focus({ preventScroll: true });
+  link?.remove();
+  mail.btn = mail.from = null;
+  mailState("ready");
+  if (!running && L) frame();
 }
 // A folded campus letter, with a navy border and a maize wax seal.
 const envelope = String.raw`<span class="fold" aria-hidden="true">.---------.
@@ -2455,26 +2459,29 @@ function landMail() {
   mail.timer = null;
   if (mail.btn) return;
   mailState("letter");
-  const b = mail.btn = document.createElement("button");
-  b.type = "button";
+  const b = mail.btn = document.createElement("a");
   b.className = "mail";
-  b.innerHTML = `<span class="paper" aria-hidden="true">Nathan Pham<br>Résumé PDF</span>${envelope}`;
-  b.setAttribute("aria-label", "Open resume (new tab)");
-  b.addEventListener("click", () => {
-    openResume();
-    // (focus goes back to the Resume link it came from, not to the top of the page)
-    if (document.activeElement === b && mail.from && mail.from.isConnected) mail.from.focus({ preventScroll: true });
-    b.remove();
-    mail.btn = null;
-    mailState("ready");
-    if (!running) frame();
-  });
+  b.href = mail.from.href;
+  b.target = "_blank";
+  b.rel = "noopener";
+  b.innerHTML = `<span class="paper" aria-hidden="true">Nathan Pham<br>Open résumé ↗</span>${envelope}`;
+  b.setAttribute("aria-label", "Open delivered résumé PDF in a new tab");
+  // Let the browser follow the actual anchor before removing it and restoring focus.
+  b.addEventListener("click", () => setTimeout(clearMail, 0));
+  const arm = () => {
+    clearTimeout(mail.dismiss);
+    mail.dismiss = setTimeout(clearMail, 14000);
+  };
+  const hold = () => clearTimeout(mail.dismiss);
+  for (const event of ["pointerenter", "focus"]) b.addEventListener(event, hold);
+  b.addEventListener("pointerleave", () => { if (document.activeElement !== b) arm(); });
+  b.addEventListener("blur", () => { if (!b.matches(":hover")) arm(); });
+  arm();
   canvas.parentElement.append(b);
   placeMail();
   if (!running) frame();
   // (focus moves to it only if it's still where the visitor left it)
-  const at = document.activeElement;
-  if (!at || at === document.body || at === mail.from) b.focus({ preventScroll: true });
+  if (mail.keyboard && document.activeElement === mail.from) b.focus({ preventScroll: true });
   sfx("pop");
   say("PELIPPER dropped off some mail for you!", true);
   if (!L.wooper.evolve && !L.wooper.sleep) emote(L.wooper, "!", 20);
@@ -2483,9 +2490,21 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[data-pelipper]");
   if (!a || !L || !document.documentElement.dataset.pelipper) return;
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  // (the link itself opens the PDF; PELIPPER is only the delivery)
-  if (document.documentElement.dataset.pelipper === "ready") callPelipper(a);
+  e.preventDefault();
+  const state = document.documentElement.dataset.pelipper;
+  if (state === "ready") {
+    mail.keyboard = e.detail === 0;
+    callPelipper(a);
+  } else if (state === "letter") mail.btn?.focus({ preventScroll: true });
 });
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector("dialog[open], :popover-open:not(#pond-tip)") || (!mail.timer && !mail.btn)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelector("#pond-tip:popover-open")?.hidePopover();
+  clearMail();
+}, true);
 
 /* ---------- Fishing ---------- */
 // Clicking open water casts a line. The bobber floats and bobs until something bites (it
@@ -4114,37 +4133,18 @@ function styleFor(i) {
   return s;
 }
 
-const painting = grid && pondPaint(canvas, {
-  size: () => ({ cols, rows, cw, ch }),
-  refresh: () => { if (L && !running) frame(); },
-  ready: () => L && !grid.lost,
-  start: () => { if (L.entry) settleEntry(); release(); },
-  complete: () => {
-    if (!L?.wooper || reduceMotion.matches || !running) return;
-    L.wooper.sleep = false;
-    L.wooper.hop = 1;
-    emote(L.wooper, "!", 16);
-  },
-});
-if (painting && !backdrop) under.dataset.paintMono = "";
-canvas.addEventListener("webglcontextlost", () => painting?.close());
-
 let flashed = "";
 // Painting runs of same-colored characters
 function render() {
-  const paint = painting?.prepare();
-  const cursor = painting?.cursor();
-  if (cursor) put(cursor.x, cursor.y, "+", INK.white);
-  people.monochrome = !!paint;
   if (backdrop) {
-    backdrop.clear(); backdrop.letters(baseChars, cols, baseInks, baseRgb, paletteNum, DIRECT, null, chars, paint, paint && painting.stipple);
-    if (fogOn) { behind.fill(INK.line); backdrop.letters(fogChars, cols, behind, baseRgb, paletteNum, DIRECT, null, baseChars.map((c, i) => (c === 32 ? chars[i] : 1)), paint); }
+    backdrop.clear(); backdrop.letters(baseChars, cols, baseInks, baseRgb, paletteNum, DIRECT, null, chars);
+    if (fogOn) { behind.fill(INK.line); backdrop.letters(fogChars, cols, behind, baseRgb, paletteNum, DIRECT, null, baseChars.map((c, i) => (c === 32 ? chars[i] : 1))); }
   }
   people.render();
   // (a flash of lightning, or the dark of a Mega Evolution's held beat, is behind everyone)
   const flash = bolt.t >= 3 ? (light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)") : gem.n > 0 && megaPose(gem.n - 1).held ? "rgba(5, 13, 36, 0.6)" : "";
   if (flash !== flashed) under.style.background = flashed = flash;
-  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, null, paint, paint && !backdrop ? painting.stipple : null); return; }
+  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   let current = "";
@@ -4547,7 +4547,6 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
   try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !/^#(mountains|sky|stars)$/.test(location.hash) && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
-  painting?.enable();
   document.documentElement.dataset.met = ""; // (the opening's either playing by now or isn't going to, for js/ride.js)
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }

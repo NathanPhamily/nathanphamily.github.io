@@ -22,28 +22,6 @@
 @media (max-width: 760px) { .pond-help__keys { top: 7.3rem; } }
 @media (prefers-reduced-motion: reduce) { .pond-help__marks span { animation: none; } }
 
-.pond-paint {
-  position: fixed; z-index: 7; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%;
-  translate: -50% 0; width: max-content; max-width: calc(100% - 1.25rem); box-sizing: border-box;
-  display: flex; flex-wrap: wrap; gap: .35rem .65rem; align-items: center; justify-content: center;
-  border: 2px solid var(--text); border-radius: 8px; corner-shape: notch; padding: .45rem .65rem;
-  background: var(--bg); color: var(--text); box-shadow: 0 8px 28px #0005; font: 700 .82rem var(--mono);
-}
-.pond-paint[hidden], .cmd__list li[hidden] { display: none; }
-.pond-paint__swatches { display: flex; gap: .15rem; }
-.pond-paint__swatches button.key {
-  min-width: 44px; min-height: 44px; padding: 0; justify-content: center; color: var(--paint-ink);
-  text-shadow: 0 1px var(--bg);
-}
-.pond-paint__swatches button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: -2px; }
-.pond-paint__progress { min-width: 13ch; text-align: center; }
-.pond-paint [data-painted] { position: absolute; bottom: 100%; margin: 0 0 .55rem; padding: .55rem .8rem; background: var(--bg); border: 1px solid var(--text); border-radius: 5px; }
-:root[data-painting] .hero > :is(.intro, .textbox, .hero__foot, .side, .sonar, .tag, .legend, .legend__card) { visibility: hidden; pointer-events: none; }
-:root[data-painting] .pond { touch-action: none; cursor: crosshair !important; }
-.hero > :is(.pond-wash, [data-paint-mono]) { transition: filter .24s ease; }
-:root[data-painting] .hero > :is(.pond-wash, [data-paint-mono]) { filter: grayscale(1); }
-@media (max-width: 520px) { .pond-paint__swatches { justify-content: center; flex-basis: 100%; } }
-
 .pond-gear {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); overflow: clip;
@@ -109,27 +87,6 @@
 }
 .pond-help__marks span[hidden] { display: none; }
 
-.pond-paint { --selected-ink: var(--ink-wooper); column-gap: .7rem; }
-.pond-paint__label, .pond-paint__meter { display: grid; gap: .25rem; }
-.pond-paint__label span { color: var(--muted); font-size: .72rem; }
-.pond-paint__meter progress { appearance: none; width: 100%; height: 5px; background: var(--rule); accent-color: var(--selected-ink); }
-.pond-paint__meter progress::-webkit-progress-bar { background: var(--rule); }
-.pond-paint__meter progress::-webkit-progress-value { background: var(--selected-ink); }
-.pond-paint__swatches button.key span { background: color-mix(in srgb, var(--paint-ink) 22%, var(--bg)); border: 1px solid var(--paint-ink); border-radius: 3px; padding: .18rem .14rem; }
-.pond-paint__brush {
-  pointer-events: none; position: fixed; z-index: 7; translate: -50% -50%;
-  width: 2.9rem; height: 2.9rem; border: 1px dashed var(--selected-ink, var(--ink-wooper));
-  border-radius: 50%; display: grid; place-items: center;
-  color: var(--selected-ink, var(--ink-wooper)); text-shadow: 0 0 2px #111;
-  font: 700 .85rem var(--mono);
-}
-.pond-paint__brush[hidden] { display: none; }
-@media (max-width: 520px) {
-  .pond-paint__label { flex: 1 0 100%; display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; }
-  .pond-paint__swatches { gap: .1rem; }
-  .pond-paint__meter { flex: 1; }
-}
-
 /* A case and inset display around the same menu buttons the Pond already uses. */
 .pond-gear__device.card {
   border-color: var(--trim-70, var(--rule));
@@ -171,3 +128,57 @@
   .gear-window.card[data-gear-window] { max-height: min(60dvh, max(8rem, calc(100% - 15rem))); }
 }
 @media (prefers-reduced-motion: reduce) { .pond-help__timer::before { animation: none; } }
+
+.pond-gear__keys {
+  margin: 0 .5rem .25rem; padding-top: .3rem; border-top: 1px solid var(--rule);
+  color: var(--muted); font: .69rem/1.4 var(--mono);
+}
+.pond-gear__keys kbd { color: var(--text); font: inherit; }
+.gear-window__grip { color: var(--muted); }
+.gear-window[data-front] { border-color: var(--link); }
+.gear-window[data-front] .gear-window__grip { color: var(--link); }
+.gear-window__links a { position: relative; padding-right: 1.5rem; }
+.gear-window__links a::after { content: ">"; position: absolute; right: .5rem; top: .55rem; color: var(--muted); }
+.gear-window__links a:is(:hover,:focus-visible)::after { color: var(--link); }
+.hero :is(.nav, .cmd, .hero__foot) :is(button, a, select),
+.hero :is(.plate__resume, .mail),
+.pond-gear :is(button, a) { -webkit-tap-highlight-color: transparent; }
+.hero :is(.nav, .cmd, .hero__foot) :is(button, a, select):focus-visible,
+.hero :is(.plate__resume, .mail):focus-visible,
+.pond-gear :is(button, a):focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: -2px; }
+.mail { text-decoration: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero :is(.nav, .cmd, .hero__foot) :is(button, a, select),
+  .hero :is(.plate__resume, .mail),
+  .pond-gear :is(button, a) {
+    transition-property: translate, background-color, border-color, color, box-shadow;
+    transition-duration: .16s; transition-timing-function: ease-out;
+  }
+  .hero :is(.nav, .cmd, .hero__foot) :is(button, a, select):not(:disabled):focus-visible,
+  .hero :is(.plate__resume, .mail):focus-visible,
+  .pond-gear :is(button, a):focus-visible { translate: 0 -2px; }
+  .pond-gear__icons [data-gear-app] span { transition: transform .18s ease-out, background-color .18s ease-out; }
+  .pond-gear__icons [data-gear-app]:is(:hover,:focus-visible) span {
+    transform: translateY(-3px); background: var(--tide-32-fill);
+  }
+  .hero :is(.nav, .cmd, .hero__foot) :is(button, a, select):not(:disabled):active,
+  .hero :is(.plate__resume, .mail):active,
+  .pond-gear :is(button, a):active { translate: 0 2px; transition-duration: 65ms; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero :is(.nav, .cmd, .hero__foot) :is(button, a, select):not(:disabled):hover:not(:active),
+  .hero :is(.plate__resume, .mail):hover:not(:active),
+  .pond-gear :is(button, a):hover:not(:active) { translate: 0 -2px; }
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .pond-gear[open] {
+    display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .5rem;
+    box-sizing: border-box; padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom));
+  }
+  .pond-gear__device.card { position: relative; inset: auto; }
+  .gear-window.card[data-gear-window] {
+    position: relative; inset: auto !important; align-self: start;
+    width: 100%; max-height: 100%;
+  }
+  .gear-window__grip, .pond-gear__keys { display: none; }
+}
