@@ -98,7 +98,7 @@
   <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
   <link rel="stylesheet" href="css/pond-ui.css?v=1271">
-  <link rel="stylesheet" href="css/pond-play.css?v=3">
+  <link rel="stylesheet" href="css/pond-play.css?v=4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -323,10 +323,15 @@
     <p class="sr-only" data-sonar-said aria-live="polite"></p>
 
     <section class="pond-paint" data-pond-paint aria-label="Pond paint tools" hidden>
+      <div class="pond-paint__label"><strong>Color the pond</strong><span data-paint-color>Lake blue</span></div>
       <div class="pond-paint__swatches" role="group" aria-label="Paint color"></div>
-      <span class="pond-paint__progress" aria-label="Painted area">Painted: 0%</span>
+      <div class="pond-paint__meter">
+        <span class="pond-paint__progress">Painted: 0%</span>
+        <progress aria-label="Painted area" value="0" max="100"></progress>
+      </div>
       <button type="button" class="key" data-paint-done>Done</button>
       <p data-painted hidden role="status">You colored the pond!</p>
+      <span class="pond-paint__brush" aria-hidden="true" hidden>+</span>
     </section>
     <div class="hero__foot">
       <button class="icon-btn" type="button" data-pause data-state="playing" aria-pressed="false" aria-label="Pause animation">
@@ -348,30 +353,40 @@
   <dialog id="pond-gear" class="pond-gear" aria-labelledby="gear-title">
     <section class="pond-gear__device card">
       <header class="card__head">
-        <h2 id="gear-title">PokéGear</h2>
+        <h2 id="gear-title"><span aria-hidden="true">[+]</span> PokéGear</h2>
         <button type="button" class="key" data-gear-close>Close PokéGear</button>
       </header>
       <div class="pond-gear__icons cmd">
         <ul class="cmd__list" aria-label="PokéGear apps">
-          <li><button type="button" data-gear-app="trainer" aria-controls="gear-trainer" aria-expanded="false"><span aria-hidden="true">[0::]</span>Trainer Card</button></li>
-          <li><button type="button" data-gear-app="projects" aria-controls="gear-projects" aria-expanded="false"><span aria-hidden="true">[===]</span>Projects</button></li>
-          <li><button type="button" data-gear-app="resume" aria-controls="gear-resume" aria-expanded="false"><span aria-hidden="true">[::/]</span>Résumé</button></li>
-          <li><button type="button" data-gear-app="contact" aria-controls="gear-contact" aria-expanded="false"><span aria-hidden="true">[&gt;_&lt;]</span>Contact</button></li>
+          <li><button type="button" data-gear-app="trainer" aria-controls="gear-trainer" aria-expanded="false"><span aria-hidden="true"> /---+
+| o :|
++----+</span>Trainer Card</button></li>
+          <li><button type="button" data-gear-app="projects" aria-controls="gear-projects" aria-expanded="false"><span aria-hidden="true"> __
+|__|--+
+|_____|</span>Projects</button></li>
+          <li><button type="button" data-gear-app="resume" aria-controls="gear-resume" aria-expanded="false"><span aria-hidden="true"> +--._
+ | ::|
+ +---+</span>Résumé</button></li>
+          <li><button type="button" data-gear-app="contact" aria-controls="gear-contact" aria-expanded="false"><span aria-hidden="true">+-----+
+|&gt;___&lt;|
++-----+</span>Contact</button></li>
         </ul>
       </div>
+      <p class="pond-gear__status" data-gear-status>Choose an app</p>
     </section>
   </dialog>
 
   <aside id="pond-help" class="pond-help" popover="manual">
     <div class="pond-help__marks" aria-hidden="true"></div>
     <div class="pond-help__keys">
-      <strong>Pond shortcuts</strong>
+      <strong><span aria-hidden="true">[!]</span> Pond shortcuts</strong>
+      <span class="pond-help__timer" aria-hidden="true"></span>
       <ul>
-        <li><kbd>Tab</kbd> / <kbd>Enter</kbd> Move or select</li>
-        <li><kbd>/</kbd> Terminal</li>
-        <li><kbd>←</kbd> <kbd>→</kbd> Follow the shore</li>
-        <li><kbd>↑</kbd> <kbd>↓</kbd> Fly up or down</li>
-        <li><kbd>Esc</kbd> Close help</li>
+        <li><span><kbd>Tab</kbd> / <kbd>Enter</kbd></span><span>Move or select</span></li>
+        <li><span><kbd>/</kbd></span><span>Terminal</span></li>
+        <li><span><kbd>←</kbd> <kbd>→</kbd></span><span>Follow the shore</span></li>
+        <li><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Fly up or down</span></li>
+        <li><span><kbd>Esc</kbd></span><span>Close help</span></li>
       </ul>
     </div>
   </aside>
@@ -381,11 +396,11 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js?v=play3"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/pond.js?v=play2"></script>
+  <script type="module" src="js/pond.js?v=play4"></script>
   <script type="module" src="js/menu.js?v=play3"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>
   <script type="module" src="js/card.js?v=play3"></script>
-  <script type="module" src="js/pond-gear.js"></script>
+  <script type="module" src="js/pond-gear.js?v=2"></script>
 <script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1263"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

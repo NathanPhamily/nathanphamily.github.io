@@ -11,6 +11,10 @@ export function pondPaint(canvas, pond) {
   const done = tools.querySelector("[data-paint-done]");
   const swatches = tools.querySelector(".pond-paint__swatches");
   const progress = tools.querySelector(".pond-paint__progress");
+  const meter = tools.querySelector("progress");
+  const colorLabel = tools.querySelector("[data-paint-color]");
+  const brush = tools.querySelector(".pond-paint__brush");
+  document.body.append(brush);
   const message = tools.querySelector("[data-painted]");
   const nav = document.querySelector(".hero > .nav");
   const sceneKeys = ["data-side", "data-high", "data-bowl", "data-touring", "data-greet"];
@@ -25,10 +29,14 @@ export function pondPaint(canvas, pond) {
     button.setAttribute("aria-label", name);
     button.setAttribute("aria-pressed", String(i === selected));
     button.style.setProperty("--paint-ink", `var(--ink-${token})`);
-    button.innerHTML = '<span aria-hidden="true">[##]</span>';
+    button.innerHTML = '<span aria-hidden="true">###</span>';
     button.addEventListener("click", () => {
       swatches.children[selected].setAttribute("aria-pressed", "false");
       selected = i;
+      colorLabel.textContent = name;
+      const ink = `var(--ink-${token})`;
+      tools.style.setProperty("--selected-ink", ink);
+      brush.style.setProperty("--selected-ink", ink);
       button.setAttribute("aria-pressed", "true");
     });
     swatches.append(button);
@@ -66,6 +74,7 @@ export function pondPaint(canvas, pond) {
     const next = Math.floor(ratio * 100);
     if (next !== percentage) {
       percentage = next;
+      meter.value = next;
       progress.textContent = `Painted: ${next}%`;
     }
     if (!complete && ratio >= .98) {
@@ -120,7 +129,7 @@ export function pondPaint(canvas, pond) {
 
   function close() {
     if (!active) return;
-    active = false; tools.hidden = true;
+    active = false; tools.hidden = true; brush.hidden = true;
     delete root.dataset.painting;
     canvas.removeAttribute("tabindex");
     canvas.setAttribute("role", "img");
@@ -141,6 +150,7 @@ export function pondPaint(canvas, pond) {
     active = true; tools.hidden = false; root.dataset.painting = "";
     complete = false; message.hidden = true; percentage = 0;
     progress.textContent = "Painted: 0%";
+    meter.value = 0;
     readColors();
     measure();
     canvas.tabIndex = 0;
@@ -157,6 +167,11 @@ export function pondPaint(canvas, pond) {
   function pointerEvent(event) {
     if (!active) return;
     event.stopImmediatePropagation();
+    if (event.type === "pointermove" && event.pointerType === "mouse") {
+      brush.hidden = false;
+      brush.style.left = event.clientX + "px";
+      brush.style.top = event.clientY + "px";
+    }
     if (event.type === "pointerdown" && pointer === null && event.button === 0) {
       pointer = event.pointerId; point = keyPoint = null;
       canvas.setPointerCapture(pointer);
@@ -169,6 +184,7 @@ export function pondPaint(canvas, pond) {
   for (const event of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"]) {
     canvas.addEventListener(event, pointerEvent, true);
   }
+  canvas.addEventListener("pointerleave", () => { brush.hidden = true; });
   canvas.addEventListener("touchstart", event => {
     if (active) event.stopImmediatePropagation();
   }, { capture: true, passive: true });

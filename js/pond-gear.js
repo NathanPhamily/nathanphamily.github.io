@@ -1,8 +1,9 @@
-import { closePondHelp, registerPondControl } from "./pond-help.js";
+import { closePondHelp, registerPondControl } from "./pond-help.js?v=2";
 
 const gear = document.querySelector("#pond-gear");
 const opener = document.querySelector("[data-gear-open]");
 const launcher = gear.querySelector(".pond-gear__device");
+const status = gear.querySelector("[data-gear-status]");
 const card = document.querySelector("[data-card]");
 const cardHome = document.createComment("Trainer Card");
 card.before(cardHome);
@@ -34,8 +35,10 @@ for (const button of gear.querySelectorAll("[data-gear-app]")) {
   close.setAttribute("aria-label", "Close " + title);
   bar.tabIndex = compact.matches ? -1 : 0;
   bar.setAttribute("aria-label", title + " window title. Use arrow keys to move the window.");
+  let source;
   if (key !== "trainer") {
-    const [selector, label] = links[key], source = document.querySelector(selector);
+    const [selector, label] = links[key];
+    source = document.querySelector(selector);
     const link = document.createElement("a");
     link.href = source.href;
     link.className = "key key--gold";
@@ -43,9 +46,20 @@ for (const button of gear.querySelectorAll("[data-gear-app]")) {
     link.target = "_blank";
     link.rel = "noopener";
     body.append(link);
+    if (key === "resume") {
+      const download = document.querySelector("#links a[download]");
+      if (download) {
+        const save = document.createElement("a");
+        save.href = download.href;
+        save.download = download.download;
+        save.textContent = download.textContent;
+        save.className = "key";
+        body.append(save);
+      }
+    }
   }
   gear.append(win);
-  const app = { key, button, win, body, bar, close };
+  const app = { key, title, button, win, body, bar, close, source };
   apps.set(key, app);
   button.addEventListener("click", () => openWindow(app));
   close.addEventListener("click", () => closeWindow(app));
@@ -78,6 +92,7 @@ function raise(app) {
 
 function layerWindows() {
   stack.forEach(({ win }, i) => { win.style.zIndex = i + 2; });
+  status.textContent = stack.at(-1)?.title || "Choose an app";
 }
 
 function place({ win }, x, y) {
@@ -110,7 +125,40 @@ function openWindow(app) {
     place(app, deck.right + 20 + shift, deck.top + 28 + shift);
   }
   layerWindows();
+  if (app.key === "projects" || app.key === "contact") enrich(app);
   app.close.focus({ preventScroll: true });
+}
+
+// The two page launchers surface links from the source pages. The canonical link is
+// already present if the request fails, so no app depends on the extra preview.
+function enrich(app) {
+  app.preview ??= fetch(app.source.href).then(async response => {
+    if (!response.ok) throw new Error("Page unavailable");
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const projects = app.key === "projects";
+    const rows = projects ? [...page.querySelectorAll(".project[id]")].map(project => ({
+      label: project.querySelector("h2")?.firstChild?.textContent.trim(),
+      caption: project.dataset.line,
+      href: "#" + project.id,
+    })) : [...page.querySelectorAll('[data-email], .post__who a[href*="linkedin.com"], .post__who a[href*="github.com"]')].map(link => ({
+      label: link.textContent.trim(),
+      href: link.getAttribute("href"),
+    }));
+    if (!rows.length) return;
+    const list = document.createElement("ul");
+    list.className = "gear-window__links";
+    for (const row of rows) {
+      const item = list.appendChild(document.createElement("li"));
+      const link = item.appendChild(document.createElement("a"));
+      link.href = new URL(row.href, app.source.href).href;
+      link.textContent = row.label;
+      if (row.caption) {
+        const caption = link.appendChild(document.createElement("small"));
+        caption.textContent = row.caption;
+      }
+    }
+    app.body.prepend(list);
+  }).catch(() => { app.preview = null; });
 }
 
 function closeWindow(app, focus = true) {

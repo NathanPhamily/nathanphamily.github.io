@@ -1,5 +1,5 @@
-import { pondPaint } from "./pond-paint.js";
-import { registerPondTargets } from "./pond-help.js";
+import { pondPaint } from "./pond-paint.js?v=2";
+import { registerPondTargets } from "./pond-help.js?v=2";
 import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1260";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js?v=paint";
