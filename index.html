@@ -175,6 +175,7 @@
         <ul class="cmd__list" data-page="play" data-asks="What do you want to play?" hidden>
           <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny."><span data-shiny-label>Shiny Off</span></button></li>
+          <li hidden><button type="button" data-color-open data-say="Paint the pond’s ASCII art.">Color</button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
       </nav>
@@ -320,6 +321,12 @@
     <button class="sonar" type="button" data-sonar aria-label="Sonar ping. Arrow keys aim it, Enter sends it across the pond."></button>
     <p class="sr-only" data-sonar-said aria-live="polite"></p>
 
+    <section class="pond-paint" data-pond-paint aria-label="Pond paint tools" hidden>
+      <div class="pond-paint__swatches" role="group" aria-label="Paint color"></div>
+      <span class="pond-paint__progress" aria-label="Painted area">Painted: 0%</span>
+      <button type="button" class="key" data-paint-done>Done</button>
+      <p data-painted hidden role="status">You colored the pond!</p>
+    </section>
     <div class="hero__foot">
       <button class="icon-btn" type="button" data-pause data-state="playing" aria-pressed="false" aria-label="Pause animation">
         <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg>
@@ -356,7 +363,7 @@
   <script type="module" src="js/sound.js"></script>
   <script type="module" src="js/term.js"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/pond.js?v=play1"></script>
+  <script type="module" src="js/pond.js?v=play2"></script>
   <script type="module" src="js/menu.js?v=1260"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>

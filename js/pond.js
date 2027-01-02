@@ -1,11 +1,12 @@
+import { pondPaint } from "./pond-paint.js";
 import { registerPondTargets } from "./pond-help.js";
 import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1260";
 import { director, stagePair, due, reserve } from "./encounters.js";
-import { createGrid } from "./ascii.js";
+import { createGrid } from "./ascii.js?v=paint";
 import { lakeStep } from "./lake-events.js";
 import { DIRECT } from "./shade.js";
-import { glGrid } from "./glyphs.js";
-import { SHINE, shineAt } from "./ascii.js";
+import { glGrid } from "./glyphs.js?v=paint";
+import { SHINE, shineAt } from "./ascii.js?v=paint";
 import { annArbor, sunTimes, fakeNow, townTime, weatherMood, weatherWords, reportedSnowInches, fixedSnowDepth } from "./weather.js";
 import { town, prank } from "./town.js";
 import { austinPond } from "./austin-pond.js";
@@ -107,7 +108,7 @@ function resize(grown = 0) {
   ch = Math.round(fontSize * 1.2);
   if (grid) grid.resize(FONT, fontSize, cw, ch, dpr);
   if (backdrop) { backdrop.canvas.width = canvas.width; backdrop.canvas.height = canvas.height; backdrop.resize(FONT, fontSize, cw, ch, dpr); }
-  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
+  else if (ctx) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
   cols = Math.ceil(W / cw);
   rows = Math.ceil(H / ch);
   chars = new Uint16Array(cols * rows);
@@ -312,7 +313,7 @@ const heapsRun = () => heaps?.run(running && !resting && !document.hidden && !re
 function heapUp() {
   const air = airNow(), dark = document.documentElement.dataset.time === "night" ? 0.4 : 1;
   gloom.style.opacity = ({ storm: 0.4, rain: 0.2, snow: 0.06 }[air.kind] || 0) * dark;
-  if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
+  if (!heaps) { if (air.kind === "fog" || heaping) return; heaping = import("./clouds.js").then((m) => { heaping = null; if (!route || heaps) return; heaps = m.createClouds(); heaps.box.dataset.paintMono = ""; wash.after(heaps.box); heapUp(); if (!running) frame(); }); return; }
   const R = route, i = Math.floor(L.waterRow * 0.45) * cols * 4, over = [0, 0, 0]; for (let x = 0, n = 0; x < cols; x++) if (R.sky[i / 4 + x]) { n++; for (let q = 0; q < 3; q++) over[q] += (R.wash[i + x * 4 + q] - over[q]) / n; }
   heaps.set(air, { W, H, cols, rows: rows * 2, grid: [cw, ch / 2], cell: [3.6, 7], few: true, open: (x, y) => R.sky2[y * cols + x] === 1, sky: over, top: Math.min(0.12, 70 / H), foot: (L.waterRow / rows) * 0.62 }, R.still);
   heapsRun();
@@ -392,7 +393,7 @@ function dressRoute(r) {
 // The pond's label: in Ann Arbor time, with the weather there said at the end
 function sayWeather() {
   const v = eventPreview || weatherMood() ? LABEL + " Weather preview." : route && real ? `${LABEL} ${town().name} weather: ${weatherWords(real)}.` : LABEL;
-  if (canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
+  if (!document.documentElement.hasAttribute("data-painting") && canvas.getAttribute("aria-label") !== v) canvas.setAttribute("aria-label", v);
 }
 
 // The snow on the bank in front of Wooper's feet (and anyone's standing there): the route's
@@ -4109,18 +4110,37 @@ function styleFor(i) {
   return s;
 }
 
+const painting = grid && pondPaint(canvas, {
+  size: () => ({ cols, rows, cw, ch }),
+  refresh: () => { if (L && !running) frame(); },
+  ready: () => L && !grid.lost,
+  start: () => { if (L.entry) settleEntry(); release(); },
+  complete: () => {
+    if (!L?.wooper || reduceMotion.matches || !running) return;
+    L.wooper.sleep = false;
+    L.wooper.hop = 1;
+    emote(L.wooper, "!", 16);
+  },
+});
+if (painting && !backdrop) under.dataset.paintMono = "";
+canvas.addEventListener("webglcontextlost", () => painting?.close());
+
 let flashed = "";
 // Painting runs of same-colored characters
 function render() {
+  const paint = painting?.prepare();
+  const cursor = painting?.cursor();
+  if (cursor) put(cursor.x, cursor.y, "+", INK.white);
+  people.monochrome = !!paint;
   if (backdrop) {
-    backdrop.clear(); backdrop.letters(baseChars, cols, baseInks, baseRgb, paletteNum, DIRECT, null, chars);
-    if (fogOn) { behind.fill(INK.line); backdrop.letters(fogChars, cols, behind, baseRgb, paletteNum, DIRECT, null, baseChars.map((c, i) => (c === 32 ? chars[i] : 1))); }
+    backdrop.clear(); backdrop.letters(baseChars, cols, baseInks, baseRgb, paletteNum, DIRECT, null, chars, paint, paint && painting.stipple);
+    if (fogOn) { behind.fill(INK.line); backdrop.letters(fogChars, cols, behind, baseRgb, paletteNum, DIRECT, null, baseChars.map((c, i) => (c === 32 ? chars[i] : 1)), paint); }
   }
   people.render();
   // (a flash of lightning, or the dark of a Mega Evolution's held beat, is behind everyone)
   const flash = bolt.t >= 3 ? (light ? "rgba(255, 255, 255, 0.35)" : "rgba(200, 220, 255, 0.07)") : gem.n > 0 && megaPose(gem.n - 1).held ? "rgba(5, 13, 36, 0.6)" : "";
   if (flash !== flashed) under.style.background = flashed = flash;
-  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT); return; }
+  if (grid) { grid.draw(chars, cols, inks, rgb, paletteNum, DIRECT, null, null, paint, paint && !backdrop ? painting.stipple : null); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   let current = "";
@@ -4523,6 +4543,7 @@ Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), loadC
   let arrived = how === "back_forward" || how === "navigate" && document.referrer.startsWith(location.origin);
   try { arrived &&= !!sessionStorage.getItem("arrived"); } catch { /* storage blocked */ }
   if (!arrived && running && !/^#(mountains|sky|stars)$/.test(location.hash) && !asked && lg == null && !new URLSearchParams(location.search).has("evolve")) startEntry();
+  painting?.enable();
   document.documentElement.dataset.met = ""; // (the opening's either playing by now or isn't going to, for js/ride.js)
   const weatherDone = () => { weatherSaid = true; tellRiver(); };
   if (new URLSearchParams(location.search).has("rain")) { rain.wait = 0; rain.amt = 1; startRain(rnd(400, 600)); weatherDone(); }

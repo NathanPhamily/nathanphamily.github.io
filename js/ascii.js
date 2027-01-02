@@ -235,7 +235,10 @@ export function createGrid(canvas, inkNames, opts = {}) {
       type(back, chars);
       if (cast) { lay(sheet); cast.render(); lay(cast.sheet); gl.clear(); }
       else gl.cast(paint, reach, { cols, rows, cw, ch, depth, scene, lamp: radius > 0 ? [lx, ly, radius] : null });
-      type({ chars, inks, rgb }); lay(sheet);
+      type({ chars, inks, rgb });
+      if (G.monochrome) ctx.filter = "grayscale(1)";
+      lay(sheet);
+      if (G.monochrome) ctx.filter = "none";
       return;
     }
     if (cast) { cast.render(); ctx.drawImage(cast.sheet, 0, 0, G.W, G.H); }
