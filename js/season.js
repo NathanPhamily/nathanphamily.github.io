@@ -32,16 +32,10 @@ export function markSeason() {
 }
 
 export function bindSeasonControl(root = document) {
-  const box = root.querySelector("[data-season-pick]");
-  if (!box) return;
-  const paint = () => {
-    const now = seasonNow();
-    for (const b of box.querySelectorAll("[data-season]")) b.setAttribute("aria-pressed", String(b.dataset.season === now));
-  };
-  box.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-season]");
-    if (b) pickSeason(b.dataset.season);
-  });
-  document.addEventListener("seasonchange", paint);
-  paint();
+  const picker = root.querySelector("[data-season-pick]");
+  if (!picker) return;
+  const sync = () => { picker.value = seasonNow(); };
+  picker.addEventListener("change", () => pickSeason(picker.value));
+  document.addEventListener("seasonchange", sync);
+  sync();
 }
