@@ -2731,19 +2731,23 @@ const CARRIED = {
 };
 let press = null, grip = null; // a press that may turn into a drag, and what's being carried
 
-function interactiveActors() {
-  return ["wooper", "altaria", "gull", "swablu", "lapras", "quag"].filter(key =>
-    (key !== "lapras" || L.showLapras) && (key !== "wooper" || !L.wooper.evolve) && L[key].box);
+const actorKeys = ["wooper", "altaria", "gull", "swablu", "lapras", "quag"];
+function actorAvailable(key) {
+  return (key !== "lapras" || L.showLapras) && (key !== "wooper" || !L.wooper.evolve);
 }
 
 function whoAt(p) {
-  return interactiveActors().find(key => hit(L[key].box, p)) || null;
+  return actorKeys.find(key => actorAvailable(key) && hit(L[key].box, p)) || null;
 }
 
 registerPondTargets(() => {
   if (!L || L.entry) return [];
   const rect = canvas.getBoundingClientRect();
-  const targets = interactiveActors().map(key => L[key].box);
+  const targets = actorKeys.filter(actorAvailable).map(key => L[key].box).filter(Boolean);
+  if (sonarBtn && getComputedStyle(sonarBtn).visibility === "visible") {
+    const { x, y } = aim();
+    targets.push([x - 12, y - 12, 24, 24]);
+  }
   if (legend.on && legend.box) targets.push(legend.box);
   return targets.map(([x, y, w, h]) => {
     const left = x + rect.left, top = y + rect.top;

@@ -93,6 +93,11 @@ const COMMANDS = {
   dex: { about: "the pond's POKéDEX", run: () => pond("dex") || offHome },
   poke: { about: "poke one of them", args: () => ["wooper", "quagsire", "lapras", "swablu", "wingull", "altaria"], run: ([who]) => pond("poke", who) || offHome },
   summon: { about: "call a legend (lugia, articuno or suicune)", args: () => ["lugia", "articuno", "suicune"], run: ([who]) => pond("summon", who) || offHome },
+  ...(onHome ? { pokegear: { about: "open PokéGear", run: () => {
+    box.close();
+    document.dispatchEvent(new Event("pond:gear"));
+    return "";
+  } } } : {}),
   shiny: { about: "turn everyone shiny (or back)", run: () => pond("shiny") || offHome },
   rain: { about: "start a shower", run: () => pond("rain") || offHome },
   arrival: { about: "replay WOOPER's entrance", run: () => { const r = pond("arrival"); if (r && !r.startsWith("arrival:")) box.close(); return r || offHome; } },

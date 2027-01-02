@@ -43,3 +43,44 @@
 .hero > :is(.pond-wash, [data-paint-mono]) { transition: filter .24s ease; }
 :root[data-painting] .hero > :is(.pond-wash, [data-paint-mono]) { filter: grayscale(1); }
 @media (max-width: 520px) { .pond-paint__swatches { justify-content: center; flex-basis: 100%; } }
+
+.pond-gear {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: var(--text); overflow: clip;
+}
+.pond-gear::backdrop { background: var(--navy-7-86a, #081321c9); }
+.pond-gear__device.card, .gear-window.card {
+  box-sizing: border-box; border: 2px solid var(--text); border-radius: 9px; corner-shape: notch;
+  background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 3px var(--bg), 0 11px 36px #0007;
+  font-family: var(--mono);
+}
+.pond-gear__device.card { position: absolute; top: clamp(1rem, 12vh, 6rem); left: clamp(1rem, 8vw, 6rem); width: min(22rem, calc(100% - 2rem)); margin: 0; }
+.pond-gear__device .card__head, .gear-window .card__head {
+  display: flex; align-items: center; justify-content: space-between; gap: .45rem;
+  min-height: 48px; padding: .15rem .55rem .15rem .8rem; background: var(--tide-18-fill);
+}
+.pond-gear h2, .pond-gear h3 { margin: 0; font: 800 .95rem var(--mono); }
+.pond-gear .card__head .key { min-height: 44px; padding-inline: .55rem; }
+.pond-gear__icons.cmd { margin: 0; padding: .55rem; border: 0; box-shadow: none; background: transparent; }
+.pond-gear__icons .cmd__list button { display: grid; justify-items: center; gap: .3rem; min-height: 73px; }
+.pond-gear__icons .cmd__list span { color: var(--link); font-size: 1.1rem; letter-spacing: .08em; }
+.gear-window.card {
+  position: absolute; inset: auto; margin: 0; padding: 0; max-width: none; max-height: calc(100% - 1rem);
+  width: min(21rem, calc(100% - 1rem)); overflow: hidden;
+}
+.gear-window[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.gear-window__bar { cursor: grab; touch-action: none; }
+.gear-window__bar:active { cursor: grabbing; }
+.gear-window__bar:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.gear-window__body { padding: .65rem .8rem; overflow: auto; overscroll-behavior: contain; }
+.gear-window[data-gear-window="trainer"] { width: min(44rem, calc(100% - 1rem)); }
+.gear-window[data-gear-window="trainer"] .gear-window__body { padding: 0; }
+.gear-window .tcard { position: static; inset: auto; box-sizing: border-box; width: 100%; max-height: none; margin: 0; }
+.gear-window .tcard__foot button[type="submit"] { display: none; }
+.gear-window .tcard__who h3 { font: 400 clamp(1.65rem, 4vw, 2.5rem)/1 var(--serif-display); }
+@media (max-width: 720px), (pointer: coarse) {
+  .pond-gear__device.card { inset: max(.5rem, env(safe-area-inset-top)) .5rem auto; width: auto; }
+  .gear-window.card[data-gear-window] { inset: auto 0 0 !important; width: 100%; max-height: min(62dvh, calc(100% - 14.5rem)); }
+  .gear-window__bar { cursor: default; touch-action: auto; }
+  .pond-gear__icons .cmd__list button { min-height: 60px; }
+}

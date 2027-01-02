@@ -98,7 +98,7 @@
   <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
   <link rel="stylesheet" href="css/pond-ui.css?v=1271">
-  <link rel="stylesheet" href="css/pond-play.css">
+  <link rel="stylesheet" href="css/pond-play.css?v=3">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -176,6 +176,7 @@
           <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny."><span data-shiny-label>Shiny Off</span></button></li>
           <li hidden><button type="button" data-color-open data-say="Paint the pond’s ASCII art.">Color</button></li>
+          <li><button type="button" data-gear-open data-pond-target="manual" aria-haspopup="dialog" aria-controls="pond-gear" data-say="Open the pond’s handheld.">Open PokéGear</button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
       </nav>
@@ -344,6 +345,23 @@
     </div>
   </div>
 
+  <dialog id="pond-gear" class="pond-gear" aria-labelledby="gear-title">
+    <section class="pond-gear__device card">
+      <header class="card__head">
+        <h2 id="gear-title">PokéGear</h2>
+        <button type="button" class="key" data-gear-close>Close PokéGear</button>
+      </header>
+      <div class="pond-gear__icons cmd">
+        <ul class="cmd__list" aria-label="PokéGear apps">
+          <li><button type="button" data-gear-app="trainer" aria-controls="gear-trainer" aria-expanded="false"><span aria-hidden="true">[0::]</span>Trainer Card</button></li>
+          <li><button type="button" data-gear-app="projects" aria-controls="gear-projects" aria-expanded="false"><span aria-hidden="true">[===]</span>Projects</button></li>
+          <li><button type="button" data-gear-app="resume" aria-controls="gear-resume" aria-expanded="false"><span aria-hidden="true">[::/]</span>Résumé</button></li>
+          <li><button type="button" data-gear-app="contact" aria-controls="gear-contact" aria-expanded="false"><span aria-hidden="true">[&gt;_&lt;]</span>Contact</button></li>
+        </ul>
+      </div>
+    </section>
+  </dialog>
+
   <aside id="pond-help" class="pond-help" popover="manual">
     <div class="pond-help__marks" aria-hidden="true"></div>
     <div class="pond-help__keys">
@@ -361,12 +379,13 @@
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/austin.js"></script>
   <script type="module" src="js/sound.js"></script>
-  <script type="module" src="js/term.js"></script>
+  <script type="module" src="js/term.js?v=play3"></script>
   <script type="module" src="js/tide.js"></script>
   <script type="module" src="js/pond.js?v=play2"></script>
-  <script type="module" src="js/menu.js?v=1260"></script>
+  <script type="module" src="js/menu.js?v=play3"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>
-  <script type="module" src="js/card.js?v=1268"></script>
+  <script type="module" src="js/card.js?v=play3"></script>
+  <script type="module" src="js/pond-gear.js"></script>
 <script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1263"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

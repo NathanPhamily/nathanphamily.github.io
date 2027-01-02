@@ -6,16 +6,22 @@ export function registerPondTargets(read) {
   return () => targets.delete(read);
 }
 
-registerPondTargets(() => [...document.querySelectorAll(controls)].flatMap(element => {
+function controlTarget(element) {
   if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
-  const rect = element.getBoundingClientRect();
-  return [{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, element }];
-}));
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return [{ left, top, width, height, element }];
+}
+
+export function registerPondControl(element) {
+  return registerPondTargets(() => controlTarget(element));
+}
+
+registerPondTargets(() => [...document.querySelectorAll(controls)]
+  .filter(element => element.dataset.pondTarget !== "manual").flatMap(controlTarget));
 
 const toggle = document.querySelector("[data-pond-help]");
 const panel = document.querySelector("#pond-help");
 const layer = panel.querySelector(".pond-help__marks");
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let timer, frame, lastPaint = -Infinity;
 const marks = [];
 
@@ -42,7 +48,7 @@ function draw(now) {
   for (; index < marks.length; index++) marks[index].hidden = true;
 }
 
-function close() {
+export function closePondHelp() {
   if (!panel.matches(":popover-open")) return;
   clearTimeout(timer);
   cancelAnimationFrame(frame);
@@ -51,16 +57,16 @@ function close() {
 }
 
 toggle.addEventListener("click", () => {
-  if (panel.matches(":popover-open")) { close(); return; }
+  if (panel.matches(":popover-open")) { closePondHelp(); return; }
   panel.showPopover();
   toggle.setAttribute("aria-expanded", "true");
   lastPaint = -Infinity;
   draw(performance.now());
-  timer = setTimeout(close, 5000);
+  timer = setTimeout(closePondHelp, 5000);
 });
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !panel.matches(":popover-open")) return;
   event.preventDefault();
   event.stopPropagation();
-  close();
+  closePondHelp();
 }, true);
