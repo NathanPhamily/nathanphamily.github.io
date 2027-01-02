@@ -98,6 +98,7 @@
   <link rel="stylesheet" href="css/side.css?v=1261">
   <link rel="stylesheet" href="css/ride.css?v=1260">
   <link rel="stylesheet" href="css/pond-ui.css?v=1271">
+  <link rel="stylesheet" href="css/pond-play.css?v=5">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -126,6 +127,7 @@
           <svg class="icon-talk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="8.5" cy="10.75" r="0.6" fill="currentColor"/><circle cx="12" cy="10.75" r="0.6" fill="currentColor"/><circle cx="15.5" cy="10.75" r="0.6" fill="currentColor"/></svg>
           <svg class="icon-hush" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v7.5a2 2 0 0 1-2 2H12l-4 3.5v-3.5H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m9.5 8.5 5 4.5M14.5 8.5l-5 4.5"/></svg>
         </button>
+        <button class="icon-btn" type="button" data-pond-help aria-label="Pond controls and shortcuts" aria-controls="pond-help" aria-expanded="false">?</button>
       </div>
       <nav class="nav__pages" aria-label="Pages">
         <a href="index.html" aria-current="page">Home</a>
@@ -149,7 +151,7 @@
         <p class="place place--lily" data-place="lily"><span>Wooper Pond</span></p>
         <div class="plate__top">
           <h1>Nathan Pham</h1>
-          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper aria-label="Résumé PDF. Opens in a new tab. Pelipper also brings a letter.">Résumé PDF <span aria-hidden="true">↗</span></a>
+          <a class="plate__resume" href="assets/nathan-pham-resume.pdf" target="_blank" rel="noopener" data-pelipper aria-label="Ask Pelipper to deliver the résumé PDF">Résumé PDF <span aria-hidden="true">↗</span></a>
         </div>
         <p class="affiliation">Computer Engineering at Michigan <i aria-hidden="true">·</i> <span>Class of 2028</span></p>
         <p class="openTo"><a href="contact.html"><i aria-hidden="true"></i>Open to summer 2027 internships</a></p>
@@ -173,6 +175,7 @@
         <ul class="cmd__list" data-page="play" data-asks="What do you want to play?" hidden>
           <li><button type="button" data-bowl data-say="Five on five, one play left.">Football</button></li>
           <li><button type="button" data-shiny aria-pressed="false" data-say="Turn everyone shiny."><span data-shiny-label>Shiny Off</span></button></li>
+          <li><button type="button" data-gear-open data-pond-target="manual" aria-haspopup="dialog" aria-controls="pond-gear" data-say="Open the pond’s handheld.">Open PokéGear</button></li>
           <li class="cmd__back"><button type="button" data-turn="main" data-say="Back to the first menu.">Back</button></li>
         </ul>
       </nav>
@@ -335,15 +338,58 @@
     </div>
   </div>
 
+  <dialog id="pond-gear" class="pond-gear" aria-labelledby="gear-title">
+    <section class="pond-gear__device card">
+      <header class="card__head">
+        <h2 id="gear-title"><span aria-hidden="true">[+]</span> PokéGear</h2>
+        <button type="button" class="key" data-gear-close>Close PokéGear</button>
+      </header>
+      <div class="pond-gear__icons cmd">
+        <ul class="cmd__list" aria-label="PokéGear apps">
+          <li><button type="button" data-gear-app="trainer" aria-controls="gear-trainer" aria-expanded="false"><span aria-hidden="true"> /---+
+| o :|
++----+</span>Trainer Card</button></li>
+          <li><button type="button" data-gear-app="projects" aria-controls="gear-projects" aria-expanded="false"><span aria-hidden="true"> __
+|__|--+
+|_____|</span>Projects</button></li>
+          <li><button type="button" data-gear-app="resume" aria-controls="gear-resume" aria-expanded="false"><span aria-hidden="true"> +--._
+ | ::|
+ +---+</span>Résumé</button></li>
+          <li><button type="button" data-gear-app="contact" aria-controls="gear-contact" aria-expanded="false"><span aria-hidden="true">+-----+
+|&gt;___&lt;|
++-----+</span>Contact</button></li>
+        </ul>
+      </div>
+      <p class="pond-gear__status" data-gear-status>Choose an app</p>
+      <p class="pond-gear__keys"><kbd>Esc</kbd> Close the active window</p>
+    </section>
+  </dialog>
+
+  <aside id="pond-help" class="pond-help" popover="manual">
+    <div class="pond-help__marks" aria-hidden="true"></div>
+    <div class="pond-help__keys">
+      <strong><span aria-hidden="true">[!]</span> Pond shortcuts</strong>
+      <span class="pond-help__timer" aria-hidden="true"></span>
+      <ul>
+        <li><span><kbd>Tab</kbd> / <kbd>Enter</kbd></span><span>Move or select</span></li>
+        <li><span><kbd>/</kbd></span><span>Terminal</span></li>
+        <li><span><kbd>←</kbd> <kbd>→</kbd></span><span>Follow the shore</span></li>
+        <li><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Fly up or down</span></li>
+        <li><span><kbd>Esc</kbd></span><span>Close help</span></li>
+      </ul>
+    </div>
+  </aside>
+
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/austin.js"></script>
   <script type="module" src="js/sound.js"></script>
-  <script type="module" src="js/term.js"></script>
+  <script type="module" src="js/term.js?v=play3"></script>
   <script type="module" src="js/tide.js"></script>
-  <script type="module" src="js/pond.js"></script>
-  <script type="module" src="js/menu.js?v=1260"></script>
+  <script type="module" src="js/pond.js?v=play5"></script>
+  <script type="module" src="js/menu.js?v=play3"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/tour.js?v=1261"></script>
-  <script type="module" src="js/card.js?v=1268"></script>
+  <script type="module" src="js/card.js?v=play3"></script>
+  <script type="module" src="js/pond-gear.js?v=3"></script>
 <script type="module" src="js/side.js"></script><script type="module" src="js/refine.js?v=1263"></script><script type="module" src="js/buttons.js?v=1260"></script></body>
 </html>

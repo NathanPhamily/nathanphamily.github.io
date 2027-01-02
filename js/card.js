@@ -79,13 +79,17 @@ if (card?.showModal && opener) {
     card.setAttribute("aria-labelledby", over ? "card-back" : "card-title");
   }
 
-  const stage = onStage(card, "card", async () => {
-    card.showModal();
+  async function showCard() {
+    if (card.closest(".gear-window")) card.show();
+    else card.showModal();
     ready ||= Promise.all([document.fonts.load(`10px "JetBrains Mono"`).catch(() => {}), (WOOPER.base ? null : loadCast([WOOPER]))]); // (the pond has usually loaded it already)
     await ready;
+    if (!card.open) return;
     G.readPalette(); size(); paint(); draw();
     if (!reduceMotion.matches) { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(loop); }
-  }, { sounds: ["rise", "sink"], face: ".tcard__turn" }).listen();
+  }
+  const stage = onStage(card, "card", showCard, { sounds: ["rise", "sink"], face: ".tcard__turn" }).listen();
+  card.addEventListener("pond:gear-card", () => { side(false, false); void showCard(); });
   opener.addEventListener("click", () => { side(false, false); stage.open(); const tip = document.getElementById("pond-tip"); if (tip) tip.hidden = true; });
   // (measured by its layout box: while the card is turning, how it looks is narrower)
   function size() {

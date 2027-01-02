@@ -1,3 +1,4 @@
+import { registerPondTargets } from "./pond-help.js?v=2";
 import { ridePose, plan, kick, rideSheet } from "./rodeo.js?v=1260";
 import { director, stagePair, due, reserve } from "./encounters.js";
 import { createGrid } from "./ascii.js";
@@ -106,7 +107,7 @@ function resize(grown = 0) {
   ch = Math.round(fontSize * 1.2);
   if (grid) grid.resize(FONT, fontSize, cw, ch, dpr);
   if (backdrop) { backdrop.canvas.width = canvas.width; backdrop.canvas.height = canvas.height; backdrop.resize(FONT, fontSize, cw, ch, dpr); }
-  else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
+  else if (ctx) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = measure.font; ctx.textBaseline = "top"; }
   cols = Math.ceil(W / cw);
   rows = Math.ceil(H / ch);
   chars = new Uint16Array(cols * rows);
@@ -2369,16 +2370,21 @@ function endLegend() {
 }
 // The ice ARTICUNO leaves on the pond until it melts
 /* ---------- PELIPPER brings the resume ---------- */
-// Clicking Resume on this page opens the PDF in a new tab, and sends PELIPPER over the pond
-// with it: it drops a letter on the bank, and clicking the letter opens the resume again.
-// Another Resume click while it's on its way, or while the letter waits, just opens the resume
-const RESUME = "assets/nathan-pham-resume.pdf";
-const mail = { fly: null, drop: null, btn: null, from: null };
+// The hero link requests a delivery. The delivered link opens the PDF once.
+const mail = { fly: null, drop: null, btn: null, from: null, dismiss: null };
 const mailState = (s) => { document.documentElement.dataset.pelipper = s; };
-function openResume() {
-  const w = window.open(RESUME, "_blank");
-  if (w) w.opener = null;
-  else location.href = RESUME;
+function clearMail() {
+  clearTimeout(mail.timer);
+  clearTimeout(mail.dismiss);
+  mail.timer = mail.dismiss = null;
+  mail.fly = mail.drop = null;
+  letter.remove();
+  const link = mail.btn;
+  if (link && document.activeElement === link) mail.from?.focus({ preventScroll: true });
+  link?.remove();
+  mail.btn = mail.from = null;
+  mailState("ready");
+  if (!running && L) frame();
 }
 // A folded campus letter, with a navy border and a maize wax seal.
 const envelope = String.raw`<span class="fold" aria-hidden="true">.---------.
@@ -2453,26 +2459,29 @@ function landMail() {
   mail.timer = null;
   if (mail.btn) return;
   mailState("letter");
-  const b = mail.btn = document.createElement("button");
-  b.type = "button";
+  const b = mail.btn = document.createElement("a");
   b.className = "mail";
-  b.innerHTML = `<span class="paper" aria-hidden="true">Nathan Pham<br>Résumé PDF</span>${envelope}`;
-  b.setAttribute("aria-label", "Open resume (new tab)");
-  b.addEventListener("click", () => {
-    openResume();
-    // (focus goes back to the Resume link it came from, not to the top of the page)
-    if (document.activeElement === b && mail.from && mail.from.isConnected) mail.from.focus({ preventScroll: true });
-    b.remove();
-    mail.btn = null;
-    mailState("ready");
-    if (!running) frame();
-  });
+  b.href = mail.from.href;
+  b.target = "_blank";
+  b.rel = "noopener";
+  b.innerHTML = `<span class="paper" aria-hidden="true">Nathan Pham<br>Open résumé ↗</span>${envelope}`;
+  b.setAttribute("aria-label", "Open delivered résumé PDF in a new tab");
+  // Let the browser follow the actual anchor before removing it and restoring focus.
+  b.addEventListener("click", () => setTimeout(clearMail, 0));
+  const arm = () => {
+    clearTimeout(mail.dismiss);
+    mail.dismiss = setTimeout(clearMail, 14000);
+  };
+  const hold = () => clearTimeout(mail.dismiss);
+  for (const event of ["pointerenter", "focus"]) b.addEventListener(event, hold);
+  b.addEventListener("pointerleave", () => { if (document.activeElement !== b) arm(); });
+  b.addEventListener("blur", () => { if (!b.matches(":hover")) arm(); });
+  arm();
   canvas.parentElement.append(b);
   placeMail();
   if (!running) frame();
   // (focus moves to it only if it's still where the visitor left it)
-  const at = document.activeElement;
-  if (!at || at === document.body || at === mail.from) b.focus({ preventScroll: true });
+  if (mail.keyboard && document.activeElement === mail.from) b.focus({ preventScroll: true });
   sfx("pop");
   say("PELIPPER dropped off some mail for you!", true);
   if (!L.wooper.evolve && !L.wooper.sleep) emote(L.wooper, "!", 20);
@@ -2481,9 +2490,21 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[data-pelipper]");
   if (!a || !L || !document.documentElement.dataset.pelipper) return;
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  // (the link itself opens the PDF; PELIPPER is only the delivery)
-  if (document.documentElement.dataset.pelipper === "ready") callPelipper(a);
+  e.preventDefault();
+  const state = document.documentElement.dataset.pelipper;
+  if (state === "ready") {
+    mail.keyboard = e.detail === 0;
+    callPelipper(a);
+  } else if (state === "letter") mail.btn?.focus({ preventScroll: true });
 });
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector("dialog[open], :popover-open:not(#pond-tip)") || (!mail.timer && !mail.btn)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelector("#pond-tip:popover-open")?.hidePopover();
+  clearMail();
+}, true);
 
 /* ---------- Fishing ---------- */
 // Clicking open water casts a line. The bobber floats and bobs until something bites (it
@@ -2729,14 +2750,30 @@ const CARRIED = {
 };
 let press = null, grip = null; // a press that may turn into a drag, and what's being carried
 
-function whoAt(p) {
-  for (const key of ["wooper", "altaria", "gull", "swablu", "lapras", "quag"]) {
-    if (key === "lapras" && !L.showLapras) continue;
-    if (key === "wooper" && L.wooper.evolve) continue;
-    if (hit(L[key].box, p)) return key;
-  }
-  return null;
+const actorKeys = ["wooper", "altaria", "gull", "swablu", "lapras", "quag"];
+function actorAvailable(key) {
+  return (key !== "lapras" || L.showLapras) && (key !== "wooper" || !L.wooper.evolve);
 }
+
+function whoAt(p) {
+  return actorKeys.find(key => actorAvailable(key) && hit(L[key].box, p)) || null;
+}
+
+registerPondTargets(() => {
+  if (!L || L.entry) return [];
+  const rect = canvas.getBoundingClientRect();
+  const targets = actorKeys.filter(actorAvailable).map(key => L[key].box).filter(Boolean);
+  if (sonarBtn && getComputedStyle(sonarBtn).visibility === "visible") {
+    const { x, y } = aim();
+    targets.push([x - 12, y - 12, 24, 24]);
+  }
+  if (legend.on && legend.box) targets.push(legend.box);
+  return targets.map(([x, y, w, h]) => {
+    const left = x + rect.left, top = y + rect.top;
+    return { left, top, width: w, height: h, element: canvas };
+  });
+});
+
 // Below the waterline it's drawn wet (only over the pond, not the bank)
 function wetAt(x, y, def, s) {
   return x + (def.w * s) / 2 > L.bankEnd * cw ? (L.waterY - y) / s : null;

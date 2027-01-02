@@ -36,6 +36,7 @@ if (menu && ask) {
     const sign = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
     let next, nearest = Infinity;
     for (const item of items) {
+      if (!item.getClientRects().length) continue;
       const box = item.getBoundingClientRect();
       const dy = box.top - current.top;
       const dx = box.left - current.left;
