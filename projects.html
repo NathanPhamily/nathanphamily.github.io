@@ -83,7 +83,7 @@
   <link rel="stylesheet" href="css/style.css?v=1261">
   <link rel="stylesheet" href="css/dive.css?v=1261">
   <link rel="stylesheet" href="css/details.css?v=1260">
-  <link rel="stylesheet" href="css/pokedex.css?v=1263">
+  <link rel="stylesheet" href="css/pokedex.css?v=1266">
   <link rel="stylesheet" href="css/austin.css?v=1261">
   <link rel="stylesheet" href="css/evolve.css?v=1260">
   <script src="js/dye.js?v=1260"></script>
@@ -437,23 +437,32 @@
         <section class="entry__page" data-page="Explore">
           <section class="board" data-board data-showing="top" aria-labelledby="board-title" hidden>
             <h3 id="board-title" class="sr-only">Explore the board</h3>
-            <div class="board__view">
-              <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async" data-caption="Top copper layer of the ThermistorDAQ board.">
-              <span class="board__frame" hidden></span>
-              <button class="board__mark" type="button" data-spot="power" data-on="top" style="left: 29.6%; top: 5.9%" tabindex="-1" aria-hidden="true">1</button>
-              <button class="board__mark" type="button" data-spot="u2" data-on="top" style="left: 17.1%; top: 50%" tabindex="-1" aria-hidden="true">2</button>
-              <button class="board__mark" type="button" data-spot="vias" data-on="bottom" style="left: 52.6%; top: 28.3%" tabindex="-1" aria-hidden="true">3</button>
+            <div class="board__stage">
+              <div class="board__view">
+                <img src="assets/thermistordaq-top.webp" alt="Top copper layer of the ThermistorDAQ board: red copper with yellow part labels, and the Michigan Supermileage logo in the top left corner." width="760" height="760" loading="lazy" decoding="async" data-caption="Top copper layer of the ThermistorDAQ board.">
+                <span class="board__frame" hidden></span>
+              </div>
+              <div class="board__stack" hidden>
+                <div class="board__sheet" data-sheet="bottom"><canvas aria-hidden="true"></canvas></div>
+                <div class="board__sheet" data-sheet="core"><canvas aria-hidden="true"></canvas></div>
+                <div class="board__sheet" data-sheet="top"><canvas aria-hidden="true"></canvas></div>
+                <div class="board__sheet board__parts" data-sheet="parts"><canvas aria-hidden="true"></canvas></div>
+                <ul class="board__legend" aria-label="Stack order from top to bottom">
+                  <li>Parts</li><li>Top copper</li><li>Board core</li><li>Bottom copper</li>
+                </ul>
+              </div>
             </div>
             <div class="board__side">
               <div class="board__layers" role="group" aria-label="Copper layer">
                 <button type="button" data-layer="top" aria-pressed="true">Top copper</button>
                 <button type="button" data-layer="bottom" aria-pressed="false">Bottom copper</button>
               </div>
-              <ol class="board__spots" aria-label="Spots on the board">
-                <li><button type="button" data-spot="power" aria-pressed="false">Power along the top</button></li>
-                <li><button type="button" data-spot="u2" aria-pressed="false">U2 capacitors</button></li>
-                <li><button type="button" data-spot="vias" aria-pressed="false">Reset trace and vias</button></li>
-              </ol>
+              <div class="board__separation">
+                <label for="board-separation">Layer separation</label>
+                <output id="board-percent" for="board-separation" aria-hidden="true">0%</output>
+                <input id="board-separation" type="range" min="0" max="100" step="1" value="0">
+              </div>
+              <ol class="board__spots" aria-label="Spots on the board"></ol>
               <div class="board__zoom" aria-hidden="true" hidden></div>
               <output aria-live="polite"></output>
             </div>
@@ -477,7 +486,7 @@
               <h2>This Pond <span class="project__org">The site itself</span></h2>
               <p class="project__summary">A pond, a river and a dive to 6,000 m, drawn live as ASCII characters in the browser.</p>
               <p class="front__fact"><b>6</b> tour scenes</p>
-              <div class="entry__go"><a class="play" href="projects.html?dive=combined" data-tide>Dive in</a><button type="button" class="go__more" data-open="tour">Take the tour</button><button type="button" class="go__more" data-open="made">How I made it</button></div>
+              <div class="entry__go"><a class="play" href="projects.html?dive=combined" data-tide>Dive in</a><button type="button" class="go__more" data-open="tour">Take the tour</button><button type="button" class="go__more" data-open="made">How I made it</button><button type="button" class="go__more" data-open="activity">Activity log</button></div>
               <p class="front__note"><a href="https://github.com/NathanPhamily" target="_blank" rel="noopener">More on GitHub ↗</a></p>
             </div>
             <div class="front__more">
@@ -531,6 +540,15 @@
             <li><b>Speed</b> The big scenes draw their characters on the graphics card.</li>
           </ul>
         </section>
+        <section class="entry__page" data-page="Activity log" data-key="activity">
+          <section class="lily-log" data-lily-log aria-labelledby="lily-title">
+            <h3 id="lily-title">Lily-pad activity log</h3>
+            <p>Commits in public GitHub pushes by week. Older weeks may be outside GitHub’s event history.</p>
+            <ol class="lily-log__water" aria-label="Last 12 weeks, oldest to newest"></ol>
+            <p class="lily-log__note" role="status">Looking for ripples…</p>
+          </section>
+          <noscript><p class="entry__note">The pond’s quiet right now.</p></noscript>
+        </section>
         <section class="entry__page" data-page="Tour">
           <ul class="tour" data-tour>
             <li><a href="index.html" data-tide data-go="Go to the pond"><img src="assets/pond/campus.webp" alt="" loading="lazy" width="720" height="450"><b>The pond</b><span>Burton Tower, the campus and a pond where Pokémon meet, fish and play. It can follow the real time of day in Ann Arbor.</span></a></li>
@@ -576,14 +594,15 @@
   <script type="module" src="js/deep.js?v=1260"></script>
   <script type="module" src="js/ride.js?v=1260"></script>
   <script type="module" src="js/trailer.js?v=1261"></script>
-  <script type="module" src="js/lightbox.js?v=1260"></script>
+  <script type="module" src="js/lightbox.js?v=1264"></script>
   <script type="module" src="js/pokedex.js?v=1261"></script>
   <script type="module" src="js/hatchery.js?v=1260"></script>
   <script type="module" src="js/sensor-vote.js?v=1260"></script>
   <script type="module" src="js/story.js?v=1260"></script>
   <script type="module" src="js/pond-tour.js?v=1261"></script>
   <script type="module" src="js/echo-replay.js?v=1260"></script>
-  <script type="module" src="js/board.js?v=1261"></script>
+  <script type="module" src="js/board.js?v=1262"></script>
+  <script type="module" src="js/lily-log.js?v=3"></script>
   <script type="module" src="js/pencil-roll.js?v=1260"></script>
   <script type="module" src="js/trivia.js?v=1260"></script>
   <script type="module" src="js/weather.js"></script>

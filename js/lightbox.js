@@ -88,7 +88,7 @@ function openFrom(node) {
 }
 
 document.addEventListener("click", (e) => {
-  if (e.target.closest(".lightbox, button.board__mark, .board__layers, .board__spots")) return;
+  if (e.target.closest(".lightbox, button.board__node, .board__layers, .board__spots")) return;
   const fig = e.target.closest("figure.shot, figure.made__figure, .pcb-strip figure, .board__view");
   if (!fig) return;
   const node = e.target.closest("img") || fig.querySelector("img") || fig.querySelector("div") || fig;
